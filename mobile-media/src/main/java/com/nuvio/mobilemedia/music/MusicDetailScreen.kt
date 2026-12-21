@@ -420,7 +420,6 @@ private fun MusicDetailActions(
                                 }
                             )
                     )
-                    LibrarySaveButton(state, firstTrackFocus)
                 }
             }
             Row(
@@ -459,6 +458,7 @@ private fun MusicDetailActions(
                 )
             }
         }
+        LibrarySaveButton(state, firstTrackFocus)
     }
 }
 
