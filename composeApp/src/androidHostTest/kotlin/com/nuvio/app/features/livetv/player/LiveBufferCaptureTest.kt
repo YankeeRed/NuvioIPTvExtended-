@@ -121,7 +121,7 @@ class LiveBufferCaptureTest {
         } finally { capture.revoke(); capture.closeConnections(); capture.deleteOwned() }
     }
 
-    @Test fun `HLS refresh keeps the redirected URL across unchanged and advancing manifests after close`() {
+    @Test fun `HLS refresh keeps the redirected URL across unchanged and advancing manifests after close`() = runBlocking {
         val source = "https://fixture.invalid/live.m3u8"
         val resolved = "https://edge.invalid/channel/index.m3u8"
         val first = "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:8\n#EXTINF:2,\n8.ts\n"
@@ -135,7 +135,7 @@ class LiveBufferCaptureTest {
         val dir = temporary.newFolder()
         val track = LiveBufferHls.Track(source, dir, "v", emptyMap(), connections::open)
         val playlist = File(dir, "video.m3u8")
-        fun refresh(): Double {
+        suspend fun refresh(): Double {
             val added = track.saveNew(track.fetch(), startAt = { 0 })
             track.write(playlist, ended = false)
             return added
@@ -153,6 +153,31 @@ class LiveBufferCaptureTest {
         assertFalse(playlist.readText().contains("#EXT-X-ENDLIST"))
         assertEquals(1, transport.peak.get())
         assertEquals(0, transport.active.get())
+    }
+
+    @Test fun `HLS offers the saved start position before requesting the rest of its opening window`() = runBlocking {
+        val source = "https://fixture.invalid/live.m3u8"
+        val head = "https://fixture.invalid/1.ts"
+        val manifest = "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:1\n" +
+            (1..3).joinToString("") { "#EXTINF:2,\n$it.ts\n" }
+        val transport = FixtureTransport(mapOf(source to manifest.toByteArray()) +
+            (1..3).associate { "https://fixture.invalid/$it.ts" to byteArrayOf(it.toByte()) })
+        val disk = disk()
+        val ready = CompletableDeferred<Unit>()
+        val capture = LiveBufferCapture(disk, transport, source, emptyMap(), true, true,
+            options, 5_300, null, { true }) { file, ts, position ->
+            assertFalse(ts)
+            assertEquals(700L, position)
+            assertEquals(2.0, LiveBufferHls.savedSec(file), 0.0)
+            assertEquals(listOf(source, head), transport.requests)
+            ready.complete(Unit)
+        }
+        val job = launch(Dispatchers.IO) { capture.run() }
+        try {
+            withTimeout(5000) { ready.await() }
+        } finally { withContext(NonCancellable) {
+            job.cancel(); capture.revoke(); capture.closeConnections(); job.join(); capture.deleteOwned()
+        } }
     }
 
     @Test fun `HLS refresh retains the request URL when a source does not expose a resolved URI`() {

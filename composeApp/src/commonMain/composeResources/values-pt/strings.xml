@@ -2446,8 +2446,8 @@
     <string name="player_external_loading_subtitles">A carregar legendas das extensões…</string>
     <string name="player_external_downloading_subtitles">A transferir legendas...</string>
     <plurals name="entity_browse_title_count">
-        <item quantity="one">%d título</item>
-        <item quantity="other">%d títulos</item>
+        <item quantity="one">%1$d título</item>
+        <item quantity="other">%1$d títulos</item>
     </plurals>
     <string name="settings_playback_auto_skip_segments">Salto automático</string>
     <string name="settings_playback_auto_skip_none">Nenhum</string>
@@ -2792,4 +2792,12 @@
     <string name="livetv_playlist_rename_error">Não foi possível renomear esta playlist. Tente de novo.</string>
     <string name="streams_notice_addons_retrying">Os add-ons não responderam, por isso só é mostrado On Demand. A tentar novamente…</string>
     <string name="streams_notice_addons_failed">Os add-ons não responderam, por isso só é mostrado On Demand. Prima Atualizar para tentar novamente.</string>
+    <string name="livetv_xtream_backup_hosts">Servidores de reserva (opcional, separados por vírgulas)</string>
+    <string name="livetv_xtream_backup_hosts_error">Introduza até cinco endereços de servidor HTTP ou HTTPS sem credenciais nem parâmetros de consulta.</string>
+    <string name="livetv_xtream_lineup_title">Lista de canais</string>
+    <string name="livetv_xtream_lineup_provider">Lista de canais · Xtream</string>
+    <string name="livetv_xtream_lineup_m3u">Lista de canais · M3U</string>
+    <string name="livetv_xtream_lineup_url">URL da playlist M3U (opcional)</string>
+    <string name="livetv_xtream_lineup_description">Usa os nomes, grupos e ordem dos canais da M3U enquanto a reprodução passa por este início de sessão Xtream. Entradas sem correspondência são ignoradas. Deixe em branco para usar a lista Xtream. Adicione o link XMLTV separadamente em Guias.</string>
+    <string name="livetv_xtream_lineup_invalid_url">Introduza um URL de playlist HTTP ou HTTPS válido.</string>
 </resources>

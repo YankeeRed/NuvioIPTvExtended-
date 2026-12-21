@@ -44,6 +44,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** Real production SQLiteOpenHelpers, using temporary JVM-only files and synthetic provider data. */
@@ -162,6 +163,24 @@ class StalkerStoreMigrationTest {
         assertEquals("S1 E2", light[0].episode)
         assertEquals(future, EpgStore.channelRange("legacy", 9_000, 12_000).single())
         assertEquals(EpgAssignment("guide", "provider-channel"), EpgStore.autoMatches()["legacy"])
+    }
+
+    @Test fun bulkLightGuideSharesTextAndFarListingsRemainAvailableOnDemand() {
+        installHelper(EpgStore)
+        val current = EpgProgram(1_000, 2_000, "Équipe ⚽", description = "Today's match", episode = "S1 E2", icon = "fixture-icon")
+        val future = current.copy(startMs = 100_000, stopMs = 101_000, description = "The rematch", stalkerProgramId = "archive-id")
+        EpgStore.replaceAll("test-guide", mapOf("one" to listOf(current, future), "two" to listOf(current)), emptyMap())
+
+        val window = EpgStore.range(0, 2_000, light = true)
+        val one = window.getValue("one").single()
+        val two = window.getValue("two").single()
+        assertEquals(current.copy(description = null), one)
+        assertEquals(one, two)
+        assertSame(one.title, two.title)
+        assertSame(one.episode, two.episode)
+        assertSame(one.icon, two.icon)
+        assertEquals(listOf(future.copy(description = null)), EpgStore.range(99_000, 102_000, light = true, channels = listOf("one")).getValue("one"))
+        assertEquals(future, EpgStore.program("one", future.startMs))
     }
 
     @Test fun pagedGuideAssignmentsRetryAfterARefreshBetweenPages() {

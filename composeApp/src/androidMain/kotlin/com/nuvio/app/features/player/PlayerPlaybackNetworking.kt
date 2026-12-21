@@ -142,7 +142,8 @@ internal object PlayerPlaybackNetworking {
             }
         }
         // recordDiagnostics controls Sentry breadcrumbs; Multiview still needs VPN media counters.
-        return if (recordVpnMedia) com.nuvio.vpn.android.VpnByteBufferDataSources.observe(factory) else factory
+        val routed = com.nuvio.app.features.livetv.data.XtreamMediaDataSourceFactory(factory)
+        return if (recordVpnMedia) com.nuvio.vpn.android.VpnByteBufferDataSources.observe(routed) else routed
     }
 
     fun createDataSourceFactory(

@@ -199,6 +199,9 @@ internal actual object EpgStore {
     ): Map<String, List<EpgProgram>> {
         val db = readable ?: return emptyMap()
         val out = HashMap<String, ArrayList<EpgProgram>>()
+        // The startup light range reads every channel and is kept in memory by the repository.
+        // Viewport reads already limit the channels, so don't allocate a cache for each scroll.
+        val strings = if (light && channels == null) GuideStrings() else null
         // A guide import normally has just one identity per provider, shared by all its rows.
         val sourceIdentities = HashMap<String, String>()
         val columns = if (light) "ch, start, stop, title, ep, icon, stalker_program, stalker_archive, stalker_source" else "ch, start, stop, title, descr, cat, ep, icon, year, people, stalker_program, stalker_archive, stalker_source"
@@ -214,9 +217,9 @@ internal actual object EpgStore {
                     val p = if (light) EpgProgram(
                         startMs = c.getLong(1),
                         stopMs = c.getLong(2),
-                        title = c.getString(3),
-                        episode = if (c.isNull(4)) null else c.getString(4),
-                        icon = if (c.isNull(5)) null else c.getString(5),
+                        title = c.getString(3).let { strings?.reuse(it) ?: it },
+                        episode = if (c.isNull(4)) null else c.getString(4).let { strings?.reuse(it) ?: it },
+                        icon = if (c.isNull(5)) null else c.getString(5).let { strings?.reuse(it) ?: it },
                         stalkerProgramId = if (c.isNull(6)) null else c.getString(6),
                         stalkerArchiveAvailable = c.getInt(7) != 0,
                         stalkerSourceIdentity = if (c.isNull(8)) null else c.getString(8).let { sourceIdentities.getOrPut(it) { it } }

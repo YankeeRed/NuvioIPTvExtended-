@@ -18,6 +18,10 @@ internal class DownloadNameConflictException : IOException("A file with this nam
 internal class DownloadFormatException :
     IOException("This playlist entry did not return a downloadable video file.")
 
+/** Thrown when Android refuses to start the download job (API 34+ JobScheduler path). */
+internal class DownloadStartException :
+    Exception("Android could not start the download. Open the app and try again.")
+
 /** Only document URIs created for this download are opened for writing or deletion. */
 internal class AndroidDownloadDocuments(private val resolver: ContentResolver, folder: DownloadFolder) {
     private val tree = Uri.parse(folder.treeUri)

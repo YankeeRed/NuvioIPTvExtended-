@@ -5,6 +5,10 @@ import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
 import java.io.File
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_rec_drive_unavailable
+import nuvio.composeapp.generated.resources.livetv_rec_storage_unavailable
+import org.jetbrains.compose.resources.getString
 
 /** Only Android-provided app-specific roots. No path strings, SAF or all-files permission. */
 internal object AndroidRecordingStorage {
@@ -31,7 +35,7 @@ internal class ManagedRecordingStorage(private val choices: () -> List<Recording
         val wanted = RecordingStorageSelection.normalize(selection)
         val choice = all.firstOrNull { it.id == wanted } ?: all.first { it.isDevice }
         return File(choice.root).absoluteFile.also {
-            check((it.isDirectory || it.mkdirs()) && recordingStorageRootUsable(it)) { "Recording storage is unavailable" }
+            check((it.isDirectory || it.mkdirs()) && recordingStorageRootUsable(it)) { LiveTvRecorder.text("Recording storage is unavailable") { getString(Res.string.livetv_rec_storage_unavailable) } }
         }
     }
     fun rootOf(path: String): File? = runCatching {
@@ -47,9 +51,9 @@ internal class ManagedRecordingStorage(private val choices: () -> List<Recording
     fun free(path: String): Long = rootOf(path)?.takeIf { it.isDirectory }?.usableSpace ?: 0
     fun target(id: String): File {
         require(id == RecordingStorageSelection.normalize(id) && id != RecordingStorageSelection.NETWORK)
-        val choice = choices().firstOrNull { it.id == id } ?: error("The selected recording drive is unavailable")
+        val choice = choices().firstOrNull { it.id == id } ?: error(LiveTvRecorder.text("The selected recording drive is unavailable") { getString(Res.string.livetv_rec_drive_unavailable) })
         return File(choice.root).absoluteFile.also {
-            check((it.isDirectory || it.mkdirs()) && recordingStorageRootUsable(it)) { "Recording storage is unavailable" }
+            check((it.isDirectory || it.mkdirs()) && recordingStorageRootUsable(it)) { LiveTvRecorder.text("Recording storage is unavailable") { getString(Res.string.livetv_rec_storage_unavailable) } }
         }
     }
     fun directories(): List<String> = choices().flatMap { choice ->

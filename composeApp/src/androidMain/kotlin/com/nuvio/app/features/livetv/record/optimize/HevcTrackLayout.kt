@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv.record.optimize
 
+import com.nuvio.app.features.livetv.record.HevcSkipReason
+
 import java.io.DataInputStream
 import java.io.File
 import java.io.RandomAccessFile
@@ -185,5 +187,5 @@ internal object HevcTrackLayout {
         value
     }
     private fun ByteArray.u(index: Int): Int = this[index].toInt() and 255
-    private fun unsupported(): Nothing = throw HevcMediaInspection.Unsupported("The recording contains unsupported, changing or unverifiable tracks and is kept in its original format.")
+    private fun unsupported(): Nothing = throw HevcMediaInspection.Unsupported(HevcSkipReason.TRACK_LAYOUT.name)
 }

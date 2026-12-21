@@ -41,6 +41,13 @@ import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import com.nuvio.app.features.livetv.ondemand.PlaylistDownloadUnavailableException
 import com.nuvio.app.features.livetv.ondemand.playlistDownloadSourceAllowed
+import com.nuvio.app.features.livetv.record.LiveTvRecorder
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.playlist_download_could_not_start
+import nuvio.composeapp.generated.resources.playlist_download_folder_unavailable
+import nuvio.composeapp.generated.resources.playlist_download_name_conflict
+import nuvio.composeapp.generated.resources.playlist_download_no_video
+import org.jetbrains.compose.resources.getString
 
 internal class AndroidDownloadScheduler(val context: Context) {
     val store = AndroidDownloadStore(File(context.filesDir, "download-transfers"))
@@ -55,13 +62,13 @@ internal class AndroidDownloadScheduler(val context: Context) {
         if (existing && Build.VERSION.SDK_INT >= 34) return transfer
         try {
             if (Build.VERSION.SDK_INT >= 34) {
-                check(jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS) {
-                    "Android could not start the download. Open the app and try again."
-                }
+                if (jobScheduler().schedule(buildJob(transfer)) != JobScheduler.RESULT_SUCCESS) throw DownloadStartException()
             } else {
                 val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
                     .setInputData(workDataOf(FILE_NAME to item.fileName, GENERATION to transfer.generation))
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(
+                        // Settings › Downloads › Only on Wi-Fi: waits for Wi-Fi, then carries on.
+                        if (wifiOnly()) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                     .build()
                 val operation = WorkManager.getInstance(context).enqueueUniqueWork(
@@ -82,11 +89,16 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return store.get(item.fileName) ?: transfer
     }
 
+    private fun wifiOnly(): Boolean {
+        DownloadRules.load(context)
+        return DownloadRules.wifiOnly.value
+    }
+
     @RequiresApi(34)
     internal fun buildJob(transfer: AndroidDownloadTransfer): JobInfo =
         JobInfo.Builder(transfer.jobId, ComponentName(context, DownloadsTransferJobService::class.java))
             .setUserInitiated(true)
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .setRequiredNetworkType(if (wifiOnly()) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
             .setPersisted(true)
             .setEstimatedNetworkBytes(transfer.item.totalBytes ?: JobInfo.NETWORK_BYTES_UNKNOWN.toLong(), 0L)
             .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
@@ -186,9 +198,26 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 downloadToFolder(transfer, folder, client, onHeaders, progress)
                 return@withLock false
             }
-            val partial = if (destination.isFile) destination else transferAndroidDownload(
-                transfer.item, directory, transfer.validator, client, onHeaders, progress,
-            )
+            val torrentSource = transfer.item.torrentSource
+            val partial = when {
+                destination.isFile -> destination
+                torrentSource != null -> transferTorrentDownload(
+                    context = context,
+                    item = transfer.item,
+                    source = torrentSource,
+                    directory = directory,
+                    onHeaders = onHeaders,
+                    onProgress = progress,
+                )
+                else -> transferAndroidDownload(
+                    item = transfer.item,
+                    directory = directory,
+                    validator = transfer.validator,
+                    client = client,
+                    onHeaders = onHeaders,
+                    onProgress = progress,
+                )
+            }
             currentCoroutineContext().ensureActive()
             updateActive(transfer) { current ->
                 if (partial != destination && !partial.renameTo(destination)) {
@@ -299,9 +328,12 @@ internal class AndroidDownloadScheduler(val context: Context) {
     fun fail(transfer: AndroidDownloadTransfer, error: Exception) {
         updateActive(transfer) {
             val message = when {
+                error is DownloadFolderException -> LiveTvRecorder.text(error.message ?: "Download failed") { getString(Res.string.playlist_download_folder_unavailable) }
+                error is DownloadNameConflictException -> LiveTvRecorder.text(error.message ?: "Download failed") { getString(Res.string.playlist_download_name_conflict) }
+                error is DownloadFormatException -> LiveTvRecorder.text(error.message ?: "Download failed") { getString(Res.string.playlist_download_no_video) }
+                error is DownloadStartException -> LiveTvRecorder.text(error.message ?: "Download failed") { getString(Res.string.playlist_download_could_not_start) }
                 it.item.folder == null -> error.message
-                error is DownloadHttpException || error is DownloadFormatException || error is DownloadFolderException || error is PlaylistDownloadUnavailableException ||
-                    error is DownloadNameConflictException -> error.message
+                error is DownloadHttpException || error is PlaylistDownloadUnavailableException -> error.message
                 else -> "Download interrupted. Check the connection and available space, then retry."
             }
             it.copy(item = it.item.copy(status = DownloadStatus.Failed, errorMessage = message ?: "Download failed"))

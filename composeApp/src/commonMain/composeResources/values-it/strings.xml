@@ -2548,8 +2548,8 @@
         <item quantity="other">%1$d stagioni</item>
     </plurals>
     <plurals name="entity_browse_title_count">
-        <item quantity="one">%d titolo</item>
-        <item quantity="other">%d titoli</item>
+        <item quantity="one">%1$d titolo</item>
+        <item quantity="other">%1$d titoli</item>
     </plurals>
     <string name="addons_tracking_consent_title">Addon di tracciamento</string>
     <string name="addons_tracking_consent_body">%1$s è un addon di tracciamento. Nuvio gli invierà la tua attività: cosa riproduci, metti in pausa e interrompi con la posizione di riproduzione, cosa aggiungi o rimuovi dalla libreria e cosa segni come visto o non visto. Questi dati escono da Nuvio e sono gestiti dallo sviluppatore dell'addon e dal servizio a cui si collega.</string>
@@ -2841,4 +2841,12 @@
     <string name="livetv_playlist_rename_error">Impossibile rinominare questa playlist. Riprova.</string>
     <string name="streams_notice_addons_retrying">Gli add-on non hanno risposto, quindi è mostrato solo On Demand. Nuovo tentativo…</string>
     <string name="streams_notice_addons_failed">Gli add-on non hanno risposto, quindi è mostrato solo On Demand. Premi Aggiorna per riprovare.</string>
+    <string name="livetv_xtream_backup_hosts">Server di riserva (facoltativo, separati da virgole)</string>
+    <string name="livetv_xtream_backup_hosts_error">Inserisci fino a cinque indirizzi server HTTP o HTTPS senza credenziali né parametri di query.</string>
+    <string name="livetv_xtream_lineup_title">Elenco canali</string>
+    <string name="livetv_xtream_lineup_provider">Elenco canali · Xtream</string>
+    <string name="livetv_xtream_lineup_m3u">Elenco canali · M3U</string>
+    <string name="livetv_xtream_lineup_url">URL playlist M3U (facoltativo)</string>
+    <string name="livetv_xtream_lineup_description">Usa nomi, gruppi e ordine dei canali della M3U mentre la riproduzione passa da questo accesso Xtream. Le voci senza corrispondenza vengono saltate. Lascia vuoto per usare l'elenco Xtream. Aggiungi il link XMLTV separatamente in Guide.</string>
+    <string name="livetv_xtream_lineup_invalid_url">Inserisci un URL di playlist HTTP o HTTPS valido.</string>
 </resources>

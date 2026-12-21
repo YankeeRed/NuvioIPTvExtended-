@@ -22,6 +22,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.iptv_sports_open
+import nuvio.composeapp.generated.resources.livetv_rec_channel_recordings
+import nuvio.composeapp.generated.resources.livetv_rec_channel_recordings_desc
+import nuvio.composeapp.generated.resources.livetv_rec_channel_reminders
+import nuvio.composeapp.generated.resources.livetv_rec_channel_reminders_desc
+import nuvio.composeapp.generated.resources.livetv_rec_dir_not_owned
+import nuvio.composeapp.generated.resources.livetv_rec_prepare_before_playback
+import nuvio.composeapp.generated.resources.livetv_rec_problem_connection_open_failed
+import nuvio.composeapp.generated.resources.livetv_rec_problem_error_page
+import nuvio.composeapp.generated.resources.livetv_rec_problem_invalid_playlist
+import nuvio.composeapp.generated.resources.livetv_rec_problem_playlist_too_large
+import nuvio.composeapp.generated.resources.livetv_rec_problem_provider_timeout
+import nuvio.composeapp.generated.resources.livetv_rec_problem_server_not_found
+import nuvio.composeapp.generated.resources.livetv_rec_problem_server_unreachable
+import nuvio.composeapp.generated.resources.livetv_rec_title_save_failed
+import org.jetbrains.compose.resources.getString
 import kotlin.coroutines.coroutineContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -109,7 +126,7 @@ internal actual object RecordingPlatform {
             check(file.isFile && file.readText() == expected) { RecordingRename.CHANGED }
             // Same-directory rename replaces atomically on Android. Never truncate the old
             // metadata as a fallback when storage is full, removed, or read-only.
-            check(temp.renameTo(file)) { "The recording's title couldn't be saved" }
+            check(temp.renameTo(file)) { LiveTvRecorder.text("The recording's title couldn't be saved") { getString(Res.string.livetv_rec_title_save_failed) } }
         } finally { temp.delete() }
     }
 
@@ -117,7 +134,7 @@ internal actual object RecordingPlatform {
 
     actual fun deleteDir(path: String) {
         if (RecordingDocumentFiles.attempt(path)) { check(RecordingDocumentFiles.delete(path, false) { true }); return }
-        check(storage()?.owns(path, File(path).name) == true) { "Recording directory is not owned by this device" }
+        check(storage()?.owns(path, File(path).name) == true) { LiveTvRecorder.text("Recording directory is not owned by this device") { getString(Res.string.livetv_rec_dir_not_owned) } }
         File(path).deleteRecursively()
     }
 
@@ -132,7 +149,7 @@ internal actual object RecordingPlatform {
         return runCatching { (root() ?: appContext?.filesDir)?.usableSpace ?: Long.MAX_VALUE }.getOrDefault(Long.MAX_VALUE)
     }
 
-    actual fun playUrl(path: String): String { check(!RecordingDocumentFiles.attempt(path)) { "Prepare this recording before playback" }; return File(path).toURI().toString() }
+    actual fun playUrl(path: String): String { check(!RecordingDocumentFiles.attempt(path)) { LiveTvRecorder.text("Prepare this recording before playback") { getString(Res.string.livetv_rec_prepare_before_playback) } }; return File(path).toURI().toString() }
 
     @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
     actual suspend fun download(url: String, headers: Map<String, String>, path: String, append: Boolean, shouldStop: () -> Boolean, mediaPolicy: com.nuvio.app.features.livetv.stalker.StalkerMediaPolicy?, onProgress: (Long) -> Unit) =
@@ -165,9 +182,9 @@ internal actual object RecordingPlatform {
                     val hlsHint = type in HLS_TYPES ||
                         response.request.url.encodedPath.endsWith(".m3u8", ignoreCase = true)
                     if (!binary && prefix.startsWith("#EXTM3U")) {
-                        if (source.request(MAX_PLAYLIST_BYTES + 1)) throw RecordingContentError("The provider's HLS playlist is too large")
+                        if (source.request(MAX_PLAYLIST_BYTES + 1)) throw RecordingContentError(getString(Res.string.livetv_rec_problem_playlist_too_large))
                         val text = source.readUtf8().removePrefix("\uFEFF").trimStart()
-                        if (!text.startsWith("#EXTM3U")) throw RecordingContentError("The provider returned an invalid HLS playlist")
+                        if (!text.startsWith("#EXTM3U")) throw RecordingContentError(getString(Res.string.livetv_rec_problem_invalid_playlist))
                         throw RecordingHlsResponse(text, response.request.url.toString())
                     }
                     val text = prefix.none { it == '\uFFFD' || (it.code < 32 && !it.isWhitespace()) }
@@ -176,8 +193,8 @@ internal actual object RecordingPlatform {
                         (prefix.startsWith("[") && jsonStart in listOf('"', '{', '[', ']'))
                     if (!binary && text && (hlsHint || type == "text/html" || type == "application/json" || type == "text/json" ||
                         prefix.startsWith("<!doctype html", ignoreCase = true) || prefix.startsWith("<html", ignoreCase = true) || json)) {
-                        throw RecordingContentError(if (hlsHint) "The provider returned an invalid HLS playlist"
-                            else "The provider returned an error page instead of video")
+                        throw RecordingContentError(if (hlsHint) getString(Res.string.livetv_rec_problem_invalid_playlist)
+                            else getString(Res.string.livetv_rec_problem_error_page))
                     }
                     body.byteStream().use { input ->
                         (if (document) RecordingDocumentCapturePlatform.output(path, append)
@@ -247,11 +264,11 @@ internal actual object RecordingPlatform {
         }
     } }
 
-    private fun describe(e: Exception): String = when (e) {
-        is UnknownHostException -> "Couldn't find the provider's server"
-        is SocketTimeoutException -> "The provider stopped sending (timeout)"
-        is java.net.ConnectException -> "Couldn't connect to the provider's server"
-        else -> "The recording connection could not be opened"
+    private suspend fun describe(e: Exception): String = when (e) {
+        is UnknownHostException -> getString(Res.string.livetv_rec_problem_server_not_found)
+        is SocketTimeoutException -> getString(Res.string.livetv_rec_problem_provider_timeout)
+        is java.net.ConnectException -> getString(Res.string.livetv_rec_problem_server_unreachable)
+        else -> getString(Res.string.livetv_rec_problem_connection_open_failed)
     }
 
     actual fun keepAlive(active: Boolean) {
@@ -315,16 +332,16 @@ internal actual object RecordingPlatform {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Live TV recordings", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Recordings starting, finishing or failing"
+                NotificationChannel(CHANNEL_ID, LiveTvRecorder.text("Live TV recordings") { getString(Res.string.livetv_rec_channel_recordings) }, NotificationManager.IMPORTANCE_LOW).apply {
+                    description = LiveTvRecorder.text("Recordings starting, finishing or failing") { getString(Res.string.livetv_rec_channel_recordings_desc) }
                     setShowBadge(false)
                 }
             )
         }
         if (manager.getNotificationChannel(REMINDER_CHANNEL_ID) == null) {
             manager.createNotificationChannel(
-                NotificationChannel(REMINDER_CHANNEL_ID, "Live TV reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Shows and games you asked to be reminded about, and scores for teams you follow"
+                NotificationChannel(REMINDER_CHANNEL_ID, LiveTvRecorder.text("Live TV reminders") { getString(Res.string.livetv_rec_channel_reminders) }, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = LiveTvRecorder.text("Shows and games you asked to be reminded about, and scores for teams you follow") { getString(Res.string.livetv_rec_channel_reminders_desc) }
                     setShowBadge(true)
                 }
             )
@@ -354,7 +371,7 @@ internal actual object RecordingPlatform {
             .setCategory(if (important) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
             .setDefaults(if (important) NotificationCompat.DEFAULT_ALL else 0)
             .setContentIntent(contentIntent)
-            .apply { if (openUrl != null) addAction(0, "Open", contentIntent) }
+            .apply { if (openUrl != null) addAction(0, LiveTvRecorder.text("Open") { getString(Res.string.iptv_sports_open) }, contentIntent) }
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(notificationId(id), notification) }
     }

@@ -270,12 +270,12 @@ internal object LiveBufferHls {
          * Saves the pieces in [m] not saved yet. The first time (and after [restart]) it starts
          * at [startAt]'s index. Returns the seconds added.
          */
-        fun saveNew(
+        suspend fun saveNew(
             m: Media,
             /** Tries per piece (a catch-up save can't come back for a piece it missed). */
             tries: Int = 1,
             /** After each piece saved (a long catch-up list shows progress as it goes). */
-            onPiece: (() -> Unit)? = null,
+            onPiece: (suspend () -> Unit)? = null,
             startAt: (Media) -> Int
         ): Double {
             if (saved.isNotEmpty() && m.mapUri != sourceMap) throw IOException("Unsupported HLS initialization change")

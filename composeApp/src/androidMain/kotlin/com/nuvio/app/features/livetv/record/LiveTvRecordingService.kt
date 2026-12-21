@@ -11,6 +11,10 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.nuvio.app.features.settings.AppIconPlatform
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_rec_notification_fallback
+import nuvio.composeapp.generated.resources.livetv_rec_notification_title
+import org.jetbrains.compose.resources.getString
 
 /**
  * Keeps recordings going while the app is in the background: a foreground service (Android shows
@@ -59,8 +63,8 @@ class LiveTvRecordingService : Service() {
             setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val notification: Notification = NotificationCompat.Builder(this, RecordingPlatform.CHANNEL_ID)
-            .setContentTitle("Recording Live TV")
-            .setContentText(LiveTvRecorder.recordings.value.filter { it.isRecording }.joinToString(", ") { it.title }.ifBlank { "Recording" })
+            .setContentTitle(LiveTvRecorder.text("Recording Live TV") { getString(Res.string.livetv_rec_notification_title) })
+            .setContentText(LiveTvRecorder.recordings.value.filter { it.isRecording }.joinToString(", ") { it.title }.ifBlank { LiveTvRecorder.text("Recording") { getString(Res.string.livetv_rec_notification_fallback) } })
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

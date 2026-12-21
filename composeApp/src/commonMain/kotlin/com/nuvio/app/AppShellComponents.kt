@@ -90,6 +90,7 @@ internal data class AppTabActions(
     val onSwitchProfile: (() -> Unit)? = null,
     val onSettingsPageClick: ((pageName: String, title: String, settingTitle: String?) -> Unit)? = null,
     val onHomescreenSettingsClick: () -> Unit = {},
+    val onCatalogsSettingsClick: () -> Unit = {},
     val onMetaScreenSettingsClick: () -> Unit = {},
     val onContinueWatchingSettingsClick: () -> Unit = {},
     val onAddonsSettingsClick: () -> Unit = {},
@@ -118,6 +119,10 @@ internal data class AppTabActions(
         onPlay = { _, _ -> }, onPlayCatchup = { _, _ -> }, onOpenGame = {}, onOpenLeague = {},
     ),
     val onLiveTvMultiviewClick: () -> Unit = {},
+    /** Opens a page from the menu bar or the More tab (Settings › Menu & Features). */
+    val onOpenMenuPage: (MenuPage) -> Unit = {},
+    /** Opens Settings › Menu & Features. */
+    val onEditMenuClick: () -> Unit = {},
 )
 
 @Composable
@@ -148,7 +153,7 @@ internal fun AppTabHost(
                         onContinueWatchingLongPress = actions.onContinueWatchingLongPress,
                         continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                         onFolderClick = actions.onFolderClick,
-                        onFirstCatalogRendered = actions.onInitialHomeContentRendered,
+                        onInitialContentRendered = actions.onInitialHomeContentRendered,
                     )
                 }
             }
@@ -207,6 +212,15 @@ internal fun AppTabHost(
                 )
             }
 
+            AppScreenTab.More -> {
+                MoreScreen(
+                    onOpenPage = actions.onOpenMenuPage,
+                    onEditMenu = actions.onEditMenuClick,
+                    onSwitchProfile = actions.onSwitchProfile,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
             AppScreenTab.Settings -> {
                 SettingsScreen(
                     modifier = Modifier.fillMaxSize(),
@@ -218,6 +232,7 @@ internal fun AppTabHost(
                     onNavigatePage = actions.onSettingsPageClick,
                     onSwitchProfile = actions.onSwitchProfile,
                     onHomescreenClick = actions.onHomescreenSettingsClick,
+                    onCatalogsClick = actions.onCatalogsSettingsClick,
                     onMetaScreenClick = actions.onMetaScreenSettingsClick,
                     onContinueWatchingClick = actions.onContinueWatchingSettingsClick,
                     onAddonsClick = actions.onAddonsSettingsClick,

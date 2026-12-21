@@ -2,6 +2,11 @@ package com.nuvio.app.features.livetv.record.documents
 
 import com.nuvio.app.features.livetv.record.*
 import kotlinx.coroutines.*
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_rec_capture_finalize_failed
+import nuvio.composeapp.generated.resources.livetv_rec_capture_folder_unavailable
+import nuvio.composeapp.generated.resources.livetv_rec_capture_not_prepared
+import org.jetbrains.compose.resources.getString
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -19,7 +24,7 @@ internal actual object RecordingDocumentCapturePlatform {
         val choice = RecordingDocumentsAndroid.choices(context, ::admitted).firstOrNull { it.id == destination && it.ready }
         if (choice == null) {
             if (!admitted()) throw CancellationException("Recording preparation changed")
-            RecordingNotices.show("The recording folder is unavailable; saving to this device")
+            RecordingNotices.show(getString(Res.string.livetv_rec_capture_folder_unavailable))
             val root = RecordingPlatform.recordingsRoot()
             check(root.isNotBlank()) { "Internal recording storage is unavailable" }
             return recording.copy(dir = "$root/${recording.id}")
@@ -58,11 +63,11 @@ internal actual object RecordingDocumentCapturePlatform {
     actual suspend fun finish(location: String): RecordingDocumentFinalization? {
         if (!location.startsWith("doc-")) return null
         val capture = captures[location] ?: return RecordingDocumentFinalization(false, 0,
-            "The recording folder could not be prepared; no source connection was opened")
+            getString(Res.string.livetv_rec_capture_not_prepared))
         return try {
             val result = capture.finish()
             RecordingDocumentFinalization(result.complete, result.bytes, if (result.complete) null else
-                "The recording folder could not be finalized; written parts were preserved (${result.reason?.name ?: "storage changed"})")
+                getString(Res.string.livetv_rec_capture_finalize_failed, result.reason?.name ?: "storage changed"))
         } finally { captures.remove(location, capture) }
     }
 }

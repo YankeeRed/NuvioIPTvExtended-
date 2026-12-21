@@ -4,6 +4,11 @@ import android.content.Context
 import com.nuvio.app.features.livetv.record.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_rec_optimization_converted
+import nuvio.composeapp.generated.resources.livetv_rec_optimization_copy_saved
+import nuvio.composeapp.generated.resources.livetv_rec_optimization_cleanup_stopped
+import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
@@ -108,7 +113,7 @@ internal suspend fun RecordingDocumentsAndroid.optimizationAccess(context: Conte
                 live = published
                 // No provider IO is performed under the recorder's small model monitor.
                 if (!LiveTvRecorder.optimizedDocument(recording, name, bytes))
-                    return@withContext RecordingOptimizationState("DONE", 100, "Converted copy saved; refresh recordings before further storage work")
+                    return@withContext RecordingOptimizationState("DONE", 100, getString(Res.string.livetv_rec_optimization_copy_saved))
                 // Post-publication verification precedes every source reclamation attempt.
                 backend.proof.verifyMedia(root, live, lease)
                 val metadata = backend.proof.metadata(root, live, lease)
@@ -157,8 +162,8 @@ internal suspend fun RecordingDocumentsAndroid.optimizationAccess(context: Conte
                     } catch (_: Exception) { cleaned = false; break@cleanup }
                 }
                 if (cleaned) backend.registry.replace(live, live.copy(retiredMedia = emptyList(), phase = RecordingDocumentPhase.COMPLETE), ::admitted)
-                RecordingOptimizationState("DONE", 100, if (cleaned) "Converted to HEVC"
-                    else "Converted to HEVC; original cleanup stopped and remaining parts were kept")
+                RecordingOptimizationState("DONE", 100, if (cleaned) getString(Res.string.livetv_rec_optimization_converted)
+                    else getString(Res.string.livetv_rec_optimization_cleanup_stopped))
             }
             override fun close() { if (closed.compareAndSet(false, true)) { cancellation?.dispose(); lease.close() } }
         }

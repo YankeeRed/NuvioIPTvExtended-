@@ -6,8 +6,15 @@ import com.nuvio.app.features.livetv.model.PlaylistSource
 import com.nuvio.vpn.android.VpnHttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_files_invalid_web_address
+import nuvio.composeapp.generated.resources.livetv_files_provider_timeout
+import nuvio.composeapp.generated.resources.livetv_files_secure_connection_failed
+import nuvio.composeapp.generated.resources.livetv_files_server_not_found
+import nuvio.composeapp.generated.resources.livetv_rec_problem_server_unreachable
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.jetbrains.compose.resources.getString
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.InputStream
@@ -38,10 +45,10 @@ internal actual object LiveTvFiles {
             .build()
     }
 
-    private val playlistHttp by lazy { VpnHttpClient.wrapForRefresh(http) }
+    private val playlistHttp by lazy { VpnHttpClient.wrapForRefresh(http, XtreamHostRouting.interceptor) }
 
     /** Guide files: a busy provider can take minutes to start sending one (playlists keep 90 s). */
-    private val guideHttp by lazy { VpnHttpClient.wrapForRefresh(http.newBuilder().readTimeout(4, TimeUnit.MINUTES).build()) }
+    private val guideHttp by lazy { VpnHttpClient.wrapForRefresh(http.newBuilder().readTimeout(4, TimeUnit.MINUTES).build(), XtreamHostRouting.interceptor) }
 
     private fun dir(dir: String): File {
         val base = appContext?.filesDir ?: File(System.getProperty("java.io.tmpdir") ?: ".")
@@ -206,14 +213,14 @@ internal actual object LiveTvFiles {
         return null
     }
 
-    private fun describe(e: Exception): String = when (e) {
+    private suspend fun describe(e: Exception): String = when (e) {
         // Names the address that wasn't found (as the TV app does): it can differ from the one typed
         // in, when the provider sends the app on to another server.
-        is UnknownHostException -> "Couldn't find the provider's server${missingHost(e)}. Check the address, your internet, or try again later."
-        is SocketTimeoutException -> "The provider took too long to answer (timeout). It may be busy; try again later."
-        is java.net.ConnectException -> "Couldn't connect to the provider's server."
-        is javax.net.ssl.SSLException -> "Secure connection to the provider failed."
-        is IllegalArgumentException -> "That isn't a valid web address."
+        is UnknownHostException -> getString(Res.string.livetv_files_server_not_found, missingHost(e))
+        is SocketTimeoutException -> getString(Res.string.livetv_files_provider_timeout)
+        is java.net.ConnectException -> getString(Res.string.livetv_rec_problem_server_unreachable)
+        is javax.net.ssl.SSLException -> getString(Res.string.livetv_files_secure_connection_failed)
+        is IllegalArgumentException -> getString(Res.string.livetv_files_invalid_web_address)
         else -> e.message ?: e.javaClass.simpleName
     }
 

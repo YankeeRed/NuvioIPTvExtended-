@@ -15,8 +15,15 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.nuvio.app.features.livetv.record.LiveTvRecorder
 import com.nuvio.app.features.livetv.record.RecordingPlatform
 import com.nuvio.app.features.settings.AppIconPlatform
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_sports_live_scores_channel
+import nuvio.composeapp.generated.resources.livetv_sports_live_scores_channel_desc
+import nuvio.composeapp.generated.resources.livetv_sports_live_scores_stop
+import nuvio.composeapp.generated.resources.livetv_sports_live_scores_waiting
+import org.jetbrains.compose.resources.getString
 
 internal actual object SportsLivePlatform {
     actual val supported: Boolean = true
@@ -74,8 +81,8 @@ class SportsLiveService : Service() {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "Live scores", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "The score while a team you follow is playing"
+                    NotificationChannel(CHANNEL_ID, LiveTvRecorder.text("Live scores") { getString(Res.string.livetv_sports_live_scores_channel) }, NotificationManager.IMPORTANCE_LOW).apply {
+                        description = LiveTvRecorder.text("The score while a team you follow is playing") { getString(Res.string.livetv_sports_live_scores_channel_desc) }
                         setShowBadge(false)
                     }
                 )
@@ -84,7 +91,7 @@ class SportsLiveService : Service() {
 
         internal fun build(context: Context): Notification {
             ensureChannel(context)
-            val c = content ?: Content("Live scores", "Waiting for the game", null)
+            val c = content ?: Content(LiveTvRecorder.text("Live scores") { getString(Res.string.livetv_sports_live_scores_channel) }, LiveTvRecorder.text("Waiting for the game") { getString(Res.string.livetv_sports_live_scores_waiting) }, null)
             val open = Intent().apply {
                 component = AppIconPlatform.currentLauncherComponent(context)
                 action = if (c.openUrl != null) Intent.ACTION_VIEW else Intent.ACTION_MAIN
@@ -109,7 +116,7 @@ class SportsLiveService : Service() {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setContentIntent(openIntent)
-                .addAction(0, "Stop", stopIntent)
+                .addAction(0, LiveTvRecorder.text("Stop") { getString(Res.string.livetv_sports_live_scores_stop) }, stopIntent)
                 .build()
         }
     }

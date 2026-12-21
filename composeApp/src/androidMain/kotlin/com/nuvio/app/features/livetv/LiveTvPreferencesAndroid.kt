@@ -2,6 +2,10 @@ package com.nuvio.app.features.livetv
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.features.livetv.data.XtreamHostRouting
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.nuvio.app.features.livetv.data.EpgStore
 import com.nuvio.app.features.livetv.data.LiveTvFiles
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
@@ -35,6 +39,11 @@ internal object LiveTvPreferencesAndroid {
         LiveTvFiles.initialize(context)
         // The DNS setting, before any Live TV request.
         com.nuvio.app.features.livetv.data.ForkDns.init(context)
+        val manager = context.getSystemService(android.app.ActivityManager::class.java)
+        val ram = android.app.ActivityManager.MemoryInfo().also { manager?.getMemoryInfo(it) }
+        com.nuvio.app.features.livetv.data.GuideDemand.configure(
+            manager?.isLowRamDevice == true, ram.totalMem, Runtime.getRuntime().maxMemory()
+        )
         EpgStore.initialize(context)
         OnDemandStore.initialize(context)
         RecordingPlatform.initialize(context)
@@ -51,6 +60,11 @@ internal object LiveTvPreferencesAndroid {
             saveDevice = { data -> write(devicePreferences, data) },
             saveAcknowledged = { data, current -> writeAcknowledged(preferences, data, current) },
         )
+        XtreamHostRouting.initialize(context)
+        XtreamHostRouting.update(LiveTvPreferences.currentPlaylists())
+        CoroutineScope(Dispatchers.Default).launch {
+            LiveTvPreferences.playlists.collect { XtreamHostRouting.update(LiveTvPreferences.currentPlaylists()) }
+        }
         com.nuvio.app.features.livetv.data.MobileSetupPreferencesAndroid(context, LiveTvPreferences).install()
         initialized = true
     }

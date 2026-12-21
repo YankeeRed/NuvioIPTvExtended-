@@ -103,7 +103,7 @@
     <string name="collections_editor_show_all_tab">Zobraziť kartu „Všetko“</string>
     <string name="collections_editor_show_gif_when_configured_desc">Prehrávať nakonfigurovaný GIF namiesto statického obalu, ak je dostupný.</string>
     <string name="collections_editor_show_gif_when_configured">Zobraziť GIF, ak je nakonfigurovaný</string>
-    <string name="collections_editor_source_count">%1$d zdrojov</string>
+    <string name="collections_editor_source_count">%1$d zdrojov · %2$s</string>
     <string name="collections_editor_tile_shape">Tvar dlaždice</string>
     <string name="collections_editor_view_mode_rows">Riadky</string>
     <string name="collections_editor_view_mode_tabs">Karty</string>
@@ -2496,10 +2496,10 @@
     <string name="continue_watching_up_next">Nasleduje</string>
     <string name="continue_watching_up_next_episode">Nasleduje • S%1$d E%2$d</string>
     <plurals name="entity_browse_title_count">
-        <item quantity="one">%d titul</item>
-        <item quantity="few">%d tituly</item>
-        <item quantity="many">%d titulov</item>
-        <item quantity="other">%d titulov</item>
+        <item quantity="one">%1$d titul</item>
+        <item quantity="few">%1$d tituly</item>
+        <item quantity="many">%1$d titulov</item>
+        <item quantity="other">%1$d titulov</item>
     </plurals>
     <string name="player_engine_switching_automatic_message">Prehrávanie zlyhalo – prepína sa na %1$s...</string>
     <string name="stream_info_server">Server</string>
@@ -2851,4 +2851,12 @@
     <string name="livetv_playlist_rename_error">Tento playlist nemožno premenovať. Skúste to znova.</string>
     <string name="streams_notice_addons_retrying">Doplnky neodpovedali, preto je zobrazené len On Demand. Skúšam znova…</string>
     <string name="streams_notice_addons_failed">Doplnky neodpovedali, preto je zobrazené len On Demand. Stlačte Obnoviť a skúste to znova.</string>
+    <string name="livetv_xtream_backup_hosts">Záložné servery (voliteľné, oddelené čiarkou)</string>
+    <string name="livetv_xtream_backup_hosts_error">Zadajte až päť adries serverov HTTP alebo HTTPS bez prihlasovacích údajov a parametrov dopytu.</string>
+    <string name="livetv_xtream_lineup_title">Zoznam kanálov</string>
+    <string name="livetv_xtream_lineup_provider">Zoznam kanálov · Xtream</string>
+    <string name="livetv_xtream_lineup_m3u">Zoznam kanálov · M3U</string>
+    <string name="livetv_xtream_lineup_url">URL playlistu M3U (voliteľné)</string>
+    <string name="livetv_xtream_lineup_description">Použije názvy kanálov, skupiny a poradie z M3U, kým prehrávanie prebieha cez toto prihlásenie Xtream. Nezhodné položky sa preskočia. Nechajte prázdne pre zoznam Xtream. Odkaz XMLTV pridajte zvlášť v Sprievodcoch.</string>
+    <string name="livetv_xtream_lineup_invalid_url">Zadajte platnú URL playlistu HTTP alebo HTTPS.</string>
 </resources>

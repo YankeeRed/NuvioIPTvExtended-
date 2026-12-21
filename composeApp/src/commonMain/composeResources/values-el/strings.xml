@@ -2512,8 +2512,8 @@
     <string name="updates_waiting_for_stable">Θα λαμβάνετε την επόμενη σταθερή έκδοση μόλις γίνει διαθέσιμη</string>
     <string name="updates_release_missing_title">Η έκδοση κυκλοφορίας δεν έχει ετικέτα ή όνομα</string>
     <plurals name="entity_browse_title_count">
-        <item quantity="one">%d τίτλος</item>
-        <item quantity="other">%d τίτλοι</item>
+        <item quantity="one">%1$d τίτλος</item>
+        <item quantity="other">%1$d τίτλοι</item>
     </plurals>
     <string name="settings_playback_auto_skip_segments">Αυτόματη παράλειψη</string>
     <string name="settings_playback_auto_skip_none">Κανένα</string>
@@ -2806,4 +2806,12 @@
     <string name="livetv_playlist_rename_error">Δεν ήταν δυνατή η μετονομασία της λίστας. Δοκιμάστε ξανά.</string>
     <string name="streams_notice_addons_retrying">Τα πρόσθετα δεν απάντησαν, οπότε εμφανίζεται μόνο το On Demand. Νέα προσπάθεια…</string>
     <string name="streams_notice_addons_failed">Τα πρόσθετα δεν απάντησαν, οπότε εμφανίζεται μόνο το On Demand. Πατήστε Ανανέωση για νέα προσπάθεια.</string>
+    <string name="livetv_xtream_backup_hosts">Εφεδρικοί διακομιστές (προαιρετικό, χωρισμένοι με κόμμα)</string>
+    <string name="livetv_xtream_backup_hosts_error">Εισαγάγετε έως πέντε διευθύνσεις διακομιστών HTTP ή HTTPS χωρίς στοιχεία σύνδεσης ή παραμέτρους ερωτήματος.</string>
+    <string name="livetv_xtream_lineup_title">Λίστα καναλιών</string>
+    <string name="livetv_xtream_lineup_provider">Λίστα καναλιών · Xtream</string>
+    <string name="livetv_xtream_lineup_m3u">Λίστα καναλιών · M3U</string>
+    <string name="livetv_xtream_lineup_url">URL λίστας M3U (προαιρετικό)</string>
+    <string name="livetv_xtream_lineup_description">Χρήση ονομάτων καναλιών, ομάδων και σειράς από το M3U ενώ η αναπαραγωγή γίνεται μέσω αυτής της σύνδεσης Xtream. Οι εγγραφές χωρίς αντιστοίχιση παραλείπονται. Αφήστε κενό για τη λίστα του Xtream. Προσθέστε τον σύνδεσμο XMLTV ξεχωριστά στους Οδηγούς.</string>
+    <string name="livetv_xtream_lineup_invalid_url">Εισαγάγετε έγκυρο URL λίστας HTTP ή HTTPS.</string>
 </resources>

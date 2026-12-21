@@ -242,10 +242,17 @@ internal class LiveBufferCapture(
             disk.refresh()
             kotlinx.coroutines.awaitCancellation()
         }
-        suspend fun publish() {
+        suspend fun publish(batchComplete: Boolean = false) {
             if (published || !videoFile.isFile || (audio != null && !audioFile.isFile)) return
+            // A large initial window can trim before the first batch is finished. In that
+            // case the final retained playlist is the only safe place to calculate its offset.
+            if (!batchComplete && (video.sourceLeadSec > options.windowSeconds || trimmedMs > 0)) return
+            val sourceSeconds = if (batchComplete) video.totalSec else video.sourceLeadSec
+            val firstPosition = leadMs?.let { (sourceSeconds * 1000 - it).toLong().coerceAtLeast(0) } ?: 0
+            if (video.totalSec * 1000 <= firstPosition ||
+                (audio != null && audio.totalSec * 1000 <= firstPosition)) return
+            checkValid()
             published = true
-            val firstPosition = if (leadMs != null) (video.totalSec * 1000 - leadMs).toLong().coerceAtLeast(0) else 0
             onReady(if (audio == null) videoFile else master, false, firstPosition)
         }
         while (true) {
@@ -257,6 +264,7 @@ internal class LiveBufferCapture(
                     trimmedMs += (video.trim(options.windowSeconds) * 1000).toLong()
                     video.write(videoFile, ended = false)
                     disk.refresh()
+                    if (audio == null) publish()
                 })
                 if (audio != null) {
                     checkValid()
@@ -265,10 +273,10 @@ internal class LiveBufferCapture(
                     audio.saveNew(a, startAt = { LiveBufferHls.matchingStart(it.pieces, video) }, onPiece = {
                         audio.trim(options.windowSeconds); audio.write(audioFile, ended = false)
                         disk.refresh()
+                        publish()
                     })
                 }
-                // Publish after the first complete video/audio pair; no fixed loading cycle.
-                publish()
+                publish(batchComplete = true)
                 firstBatch = false
                 if (media.ended) throw IOException("Live HLS ended")
                 failures = 0
@@ -279,7 +287,7 @@ internal class LiveBufferCapture(
                 delay((video.target * 500L).coerceIn(250, 3000))
             } catch (failure: IOException) {
                 checkValid()
-                if (firstBatch || failure.message?.contains("Encrypted") == true ||
+                if ((firstBatch && !published) || failure.message?.contains("Encrypted") == true ||
                     failure.message?.contains("Unsupported") == true || failure.message?.contains("limit") == true) throw failure
                 failures++
                 // Once something is saved, a live channel's list gets several tries (2, 4, then

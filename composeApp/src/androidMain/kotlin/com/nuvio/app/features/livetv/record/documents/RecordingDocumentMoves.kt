@@ -3,6 +3,7 @@ package com.nuvio.app.features.livetv.record.documents
 import android.content.Context
 import com.nuvio.app.features.livetv.data.parseObject
 import com.nuvio.app.features.livetv.record.AndroidRecordingStorage
+import com.nuvio.app.features.livetv.record.LiveTvRecorder
 import com.nuvio.app.features.livetv.record.LiveTvRecording
 import com.nuvio.app.features.livetv.record.ManagedRecordingStorage
 import com.nuvio.app.features.livetv.record.RecordingMoveResult
@@ -15,6 +16,9 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.security.MessageDigest
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_rec_move_restore_selection_failed
+import org.jetbrains.compose.resources.getString
 
 internal data class RecordingDocumentMoveFile(val name: String, val bytes: Long, val media: Boolean)
 
@@ -94,7 +98,9 @@ internal class RecordingDocumentMoveAdapter(
             // Persist before the coordinator is allowed to restore its in-memory row.
             val expected = RecordingDocumentSelection(recording.id, recording.startedAtMs, destination)
             check(writeSelection(expected.copy(location = source), expected)) {
-                "Could not restore the original recording selection"
+                LiveTvRecorder.text("Could not restore the original recording selection") {
+                    getString(Res.string.livetv_rec_move_restore_selection_failed)
+                }
             }
         }
         return result
@@ -113,7 +119,9 @@ internal class RecordingDocumentMoveAdapter(
         val accepted = publish(destination)
         if (!accepted) {
             check(writeSelection(selected.copy(location = source), expected = selected)) {
-                "Could not restore the original recording selection"
+                LiveTvRecorder.text("Could not restore the original recording selection") {
+                    getString(Res.string.livetv_rec_move_restore_selection_failed)
+                }
             }
         }
         return accepted

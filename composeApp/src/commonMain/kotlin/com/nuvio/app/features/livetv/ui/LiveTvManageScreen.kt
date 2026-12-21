@@ -69,10 +69,15 @@ import nuvio.composeapp.generated.resources.livetv_manage_hint
 import nuvio.composeapp.generated.resources.livetv_manage_reset_order
 import nuvio.composeapp.generated.resources.livetv_manage_show_all
 import nuvio.composeapp.generated.resources.livetv_manage_show_all_in_group
+import nuvio.composeapp.generated.resources.livetv_manage_your_group
 import nuvio.composeapp.generated.resources.livetv_rename_hint
+import nuvio.composeapp.generated.resources.livetv_ui_channels_n
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import nuvio.composeapp.generated.resources.home_rows_pick_favorites
+import nuvio.composeapp.generated.resources.home_rows_pick_recent
 
 /**
  * Manage: groups (drag to reorder, rename, show or hide) and channels (pick a group; drag to
@@ -96,18 +101,22 @@ fun LiveTvManageScreen(
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     val playlists by LiveTvPreferences.playlists.collectAsStateWithLifecycle()
     // Everything, hidden and locked included: that's what's being managed.
-    val all = remember(channels, user, settings, playlists) {
+    val favoritesTitle = stringResource(Res.string.home_rows_pick_favorites)
+    val recentTitle = stringResource(Res.string.home_rows_pick_recent)
+    val all = remember(channels, user, settings, playlists, favoritesTitle, recentTitle) {
         LiveTvViewState.build(
             channels,
             user.copy(hiddenChannels = emptySet(), hiddenGroups = emptySet()),
             settings.copy(parentalPin = "", showFavoritesGroup = true, showRecentGroup = false),
             playlists.any { it.liveEnabled },
+            favoritesTitle = favoritesTitle,
+            recentTitle = recentTitle,
         )
     }
     Column(modifier = modifier.fillMaxSize().background(tokens.colors.background).statusBarsPadding().liveTvSideInsets()) {
         NuvioScreenHeader(
             title = stringResource(Res.string.livetv_manage),
-            includeStatusBarPadding = false,
+            topPadding = MaterialTheme.nuvio.spacing.screenTop,
             onBack = onBack,
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8),
             actions = {
@@ -188,7 +197,7 @@ private fun ManageGroups(groups: List<ChannelGroup>, hidden: Set<String>) {
                 val isHidden = g.id in hidden
                 ManageRow(
                     title = g.title,
-                    subtitle = listOfNotNull(if (g.id.startsWith(ChannelGroup.CUSTOM_PREFIX)) "Your group" else null, "${g.count} channels").joinToString(" · "),
+                    subtitle = listOfNotNull(if (g.id.startsWith(ChannelGroup.CUSTOM_PREFIX)) stringResource(Res.string.livetv_manage_your_group) else null, pluralStringResource(Res.plurals.livetv_ui_channels_n, g.count, g.count)).joinToString(" · "),
                     hidden = isHidden,
                     onToggle = { LiveTvPreferences.setGroupHidden(g.id, !isHidden) },
                     onClick = { renaming = g },

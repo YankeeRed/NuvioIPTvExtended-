@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.home_rows_pick_favorites
+import nuvio.composeapp.generated.resources.home_rows_pick_recent
+import org.jetbrains.compose.resources.getString
 
 /** One group in the channel list, with its channels in display order. */
 data class LiveGroupSection(
@@ -60,18 +64,24 @@ internal data class LiveTvListState(
  * "Reorder channels" order shows with Playlist order).
  */
 internal object LiveTvViewState {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Building a snapshot for channel management must not start the app-wide collector
+    // or read localized resources. Once first requested, keep the live list up to date.
+    val list: StateFlow<LiveTvListState> by lazy { observeList() }
 
-    val list: StateFlow<LiveTvListState> = combine(
+    private fun observeList(): StateFlow<LiveTvListState> = combine(
         combine(LiveTvRepository.displayChannels, LiveTvRepository.channels) { display, raw -> display to raw },
         LiveTvPreferences.userState,
         LiveTvPreferences.settings,
         LiveTvPreferences.playlists,
         ParentalControls.unlocked,
     ) { (display, raw), user, s, playlists, unlocked ->
-        val built = build(display, user, s, playlists.any { it.liveEnabled }, unlocked)
+        val built = build(
+            display, user, s, playlists.any { it.liveEnabled && !it.sportsOnly }, unlocked,
+            favoritesTitle = getString(Res.string.home_rows_pick_favorites),
+            recentTitle = getString(Res.string.home_rows_pick_recent),
+        )
         if (!s.groupDuplicateChannels) built else groupedStations(built, display, raw, s, playlists.associate { it.id to it.name }, unlocked)
-    }.stateIn(scope, SharingStarted.Eagerly, LiveTvListState())
+    }.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, LiveTvListState())
 
     private data class StationInputs(
         val display: List<LiveChannel>,
@@ -117,7 +127,7 @@ internal object LiveTvViewState {
         )
     }
 
-    fun build(channels: List<LiveChannel>, user: LiveUserState, s: LiveTvSettings, hasSources: Boolean, unlocked: Set<String> = emptySet()): LiveTvListState {
+    fun build(channels: List<LiveChannel>, user: LiveUserState, s: LiveTvSettings, hasSources: Boolean, unlocked: Set<String> = emptySet(), favoritesTitle: String = "Favorites", recentTitle: String = "Recently watched"): LiveTvListState {
         // A playlist this profile doesn't show ("Show on Profiles") supplies nothing, your own groups included.
         val ownChannels = if (user.hiddenPlaylists.isEmpty()) channels else channels.filter { !user.hidesPlaylistOf(it) }
         // Nothing hidden or locked (the usual case): the same list is passed on, not copied again.
@@ -185,10 +195,10 @@ internal object LiveTvViewState {
 
         val sections = ArrayList<LiveGroupSection>()
         if (s.showFavoritesGroup && favorites.isNotEmpty()) {
-            sections += LiveGroupSection(ChannelGroup(ChannelGroup.FAVORITES, "Favorites", favorites.size, special = true), shownFavorites)
+            sections += LiveGroupSection(ChannelGroup(ChannelGroup.FAVORITES, favoritesTitle, favorites.size, special = true), shownFavorites)
         }
         if (s.showRecentGroup && recent.isNotEmpty()) {
-            sections += LiveGroupSection(ChannelGroup(ChannelGroup.RECENT, "Recently watched", recent.size, special = true), recent)
+            sections += LiveGroupSection(ChannelGroup(ChannelGroup.RECENT, recentTitle, recent.size, special = true), recent)
         }
 
         val regular = ArrayList<LiveGroupSection>()

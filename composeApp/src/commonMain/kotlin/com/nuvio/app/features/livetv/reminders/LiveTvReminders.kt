@@ -6,6 +6,7 @@ import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.model.ChannelPlacement
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import com.nuvio.app.features.livetv.model.Reminder
+import com.nuvio.app.features.livetv.record.LiveTvRecorder
 import com.nuvio.app.features.livetv.record.RecordingPlatform
 import com.nuvio.app.features.livetv.calendar.CalendarPlanCommitResult
 import com.nuvio.app.features.livetv.calendar.CalendarPlanRejection
@@ -19,6 +20,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_reminder_starting_in_minute
+import nuvio.composeapp.generated.resources.livetv_reminder_starting_in_minutes
+import nuvio.composeapp.generated.resources.livetv_reminder_starting_now
+import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.Volatile
 
 /**
@@ -56,9 +62,9 @@ internal object LiveTvReminders {
     fun heading(startMs: Long, now: Long): String {
         val mins = ((startMs - now) / MINUTE).toInt()
         return when {
-            mins <= 0 -> "Starting now"
-            mins == 1 -> "Starting in a minute"
-            else -> "Starting in $mins minutes"
+            mins <= 0 -> LiveTvRecorder.text("Starting now") { getString(Res.string.livetv_reminder_starting_now) }
+            mins == 1 -> LiveTvRecorder.text("Starting in a minute") { getString(Res.string.livetv_reminder_starting_in_minute) }
+            else -> LiveTvRecorder.text("Starting in $mins minutes") { getString(Res.string.livetv_reminder_starting_in_minutes, mins) }
         }
     }
 

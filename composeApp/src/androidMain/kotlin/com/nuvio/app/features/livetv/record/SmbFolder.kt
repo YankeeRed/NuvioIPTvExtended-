@@ -20,6 +20,26 @@ import java.io.OutputStream
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_network_access_denied
+import nuvio.composeapp.generated.resources.livetv_network_account_disabled
+import nuvio.composeapp.generated.resources.livetv_network_auth_failed
+import nuvio.composeapp.generated.resources.livetv_network_disk_full
+import nuvio.composeapp.generated.resources.livetv_network_failed
+import nuvio.composeapp.generated.resources.livetv_network_failed_detail
+import nuvio.composeapp.generated.resources.livetv_network_folder_not_found
+import nuvio.composeapp.generated.resources.livetv_network_host_not_found
+import nuvio.composeapp.generated.resources.livetv_network_no_share
+import nuvio.composeapp.generated.resources.livetv_network_password_expired
+import nuvio.composeapp.generated.resources.livetv_network_said_no
+import nuvio.composeapp.generated.resources.livetv_network_share_not_found
+import nuvio.composeapp.generated.resources.livetv_network_smb1_only
+import nuvio.composeapp.generated.resources.livetv_network_smb_unsupported
+import nuvio.composeapp.generated.resources.livetv_network_test_save_failed
+import nuvio.composeapp.generated.resources.livetv_network_timeout
+import nuvio.composeapp.generated.resources.livetv_network_unreachable
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 
 /**
  * Reads and writes files in a [NetworkFolderConfig] folder. One connection is kept open and
@@ -48,7 +68,8 @@ class SmbFolder(val config: NetworkFolderConfig) : Closeable {
         val s = c.authenticate(auth)
         session = s
         val d = s.connectShare(config.share) as? DiskShare
-            ?: throw NetworkFolderException("\"${config.share}\" on ${config.activeHost} isn't a shared folder")
+            ?: throw NetworkFolderException("\"${config.share}\" on ${config.activeHost} isn't a shared folder",
+                Res.string.livetv_network_share_not_found, arrayOf(config.share, config.activeHost))
         disk = d
         d
     }
@@ -330,7 +351,8 @@ class SmbFolder(val config: NetworkFolderConfig) : Closeable {
         writeBytes(name, bytes)
         val got = size(name)
         runCatching { delete(name) }
-        if (got != bytes.size.toLong()) throw NetworkFolderException("A test file couldn't be saved there in full")
+        if (got != bytes.size.toLong()) throw NetworkFolderException("A test file couldn't be saved there in full",
+            Res.string.livetv_network_test_save_failed)
         return space()
     }
 
@@ -416,33 +438,38 @@ class SmbFolder(val config: NetworkFolderConfig) : Closeable {
             val host = config.activeHost
             var t: Throwable? = e
             while (t != null) {
-                when (t) {
-                    is NetworkFolderException -> return t.message ?: "The network folder didn't work"
-                    is SMBApiException -> return when (t.status) {
-                        NtStatus.STATUS_LOGON_FAILURE -> "Wrong username or password for $host"
-                        NtStatus.STATUS_ACCOUNT_DISABLED -> "That account is turned off on $host"
-                        NtStatus.STATUS_PASSWORD_EXPIRED -> "That account's password has expired on $host"
-                        NtStatus.STATUS_BAD_NETWORK_NAME -> "There's no shared folder called \"${config.share}\" on $host"
-                        NtStatus.STATUS_ACCESS_DENIED -> "That folder can't be saved to. Share it with Read/Write for this user"
-                        NtStatus.STATUS_OBJECT_PATH_NOT_FOUND, NtStatus.STATUS_OBJECT_NAME_NOT_FOUND -> "That folder isn't there and couldn't be made"
-                        NtStatus.STATUS_DISK_FULL -> "The network folder is full"
-                        NtStatus.STATUS_NOT_SUPPORTED -> "$host doesn't allow this. Make sure SMB 2 or 3 file sharing is turned on"
-                        else -> "$host said no (${t.status})"
+                when (val c = t) {
+                    is NetworkFolderException -> return c.resId?.let { LiveTvRecorder.text(c.message ?: "The network folder didn't work") { getString(it, *c.formatArgs) } }
+                        ?: c.message ?: LiveTvRecorder.text("The network folder didn't work") { getString(Res.string.livetv_network_failed) }
+                    is SMBApiException -> return when (c.status) {
+                        NtStatus.STATUS_LOGON_FAILURE -> LiveTvRecorder.text("Wrong username or password for $host") { getString(Res.string.livetv_network_auth_failed, host) }
+                        NtStatus.STATUS_ACCOUNT_DISABLED -> LiveTvRecorder.text("That account is turned off on $host") { getString(Res.string.livetv_network_account_disabled, host) }
+                        NtStatus.STATUS_PASSWORD_EXPIRED -> LiveTvRecorder.text("That account's password has expired on $host") { getString(Res.string.livetv_network_password_expired, host) }
+                        NtStatus.STATUS_BAD_NETWORK_NAME -> LiveTvRecorder.text("There's no shared folder called \"${config.share}\" on $host") { getString(Res.string.livetv_network_no_share, config.share, host) }
+                        NtStatus.STATUS_ACCESS_DENIED -> LiveTvRecorder.text("That folder can't be saved to. Share it with Read/Write for this user") { getString(Res.string.livetv_network_access_denied) }
+                        NtStatus.STATUS_OBJECT_PATH_NOT_FOUND, NtStatus.STATUS_OBJECT_NAME_NOT_FOUND -> LiveTvRecorder.text("That folder isn't there and couldn't be made") { getString(Res.string.livetv_network_folder_not_found) }
+                        NtStatus.STATUS_DISK_FULL -> LiveTvRecorder.text("The network folder is full") { getString(Res.string.livetv_network_disk_full) }
+                        NtStatus.STATUS_NOT_SUPPORTED -> LiveTvRecorder.text("$host doesn't allow this. Make sure SMB 2 or 3 file sharing is turned on") { getString(Res.string.livetv_network_smb_unsupported, host) }
+                        else -> LiveTvRecorder.text("$host said no (${c.status})") { getString(Res.string.livetv_network_said_no, host, c.status.toString()) }
                     }
-                    is java.net.UnknownHostException -> return "Couldn't find \"$host\". Try the computer's IP address instead (like 192.168.1.20)"
+                    is java.net.UnknownHostException -> return LiveTvRecorder.text("Couldn't find \"$host\". Try the computer's IP address instead (like 192.168.1.20)") { getString(Res.string.livetv_network_host_not_found, host) }
                     is java.net.ConnectException, is java.net.NoRouteToHostException ->
-                        return "Couldn't reach $host. Check it's turned on, on the same network, and that file sharing is on"
+                        return LiveTvRecorder.text("Couldn't reach $host. Check it's turned on, on the same network, and that file sharing is on") { getString(Res.string.livetv_network_unreachable, host) }
                     is java.net.SocketTimeoutException, is java.util.concurrent.TimeoutException ->
-                        return "$host didn't answer in time. Check it's awake and on the same network"
+                        return LiveTvRecorder.text("$host didn't answer in time. Check it's awake and on the same network") { getString(Res.string.livetv_network_timeout, host) }
                 }
                 t = t.cause
             }
             val msg = e.message.orEmpty()
             if (msg.contains("negotiat", ignoreCase = true) || msg.contains("dialect", ignoreCase = true))
-                return "$host only offers old file sharing (SMB 1). Turn on SMB 2 or 3 on it"
-            return "The network folder didn't work (${msg.ifBlank { e.javaClass.simpleName }})"
+                return LiveTvRecorder.text("$host only offers old file sharing (SMB 1). Turn on SMB 2 or 3 on it") { getString(Res.string.livetv_network_smb1_only, host) }
+            return LiveTvRecorder.text("The network folder didn't work (${msg.ifBlank { e.javaClass.simpleName }})") { getString(Res.string.livetv_network_failed_detail, msg.ifBlank { e.javaClass.simpleName }) }
         }
     }
 }
 
-class NetworkFolderException(message: String) : java.io.IOException(message)
+class NetworkFolderException(
+    message: String,
+    val resId: StringResource? = null,
+    val formatArgs: Array<out Any> = emptyArray(),
+) : java.io.IOException(message)

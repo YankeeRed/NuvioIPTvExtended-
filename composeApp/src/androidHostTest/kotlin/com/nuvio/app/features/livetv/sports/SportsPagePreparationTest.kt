@@ -21,6 +21,9 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 
+// The actual builders resolve Android resources, including the current device locale.
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34], application = android.app.Application::class)
 class SportsPagePreparationTest {
     private val hour = 3_600_000L
     private val day = 24 * hour
@@ -39,7 +42,7 @@ class SportsPagePreparationTest {
 
     private fun match(id: String, from: Long = now - hour, until: Long = now + hour) = ChannelMatch(
         LiveChannel(id, "test", "Test", id, null, null, null, "test", "Test", 1, "https://example.invalid/test"),
-        100, "Test", EpgProgram(from, until, id), null, false,
+        100, MatchReason.Legacy("Test"), EpgProgram(from, until, id), null, false,
     )
 
     private fun inputs(events: List<SportsEvent>, sport: String? = null, filter: Boolean = false,

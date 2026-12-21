@@ -25,6 +25,7 @@ internal actual object LiveTvDns {
 internal actual suspend fun <T> withXtreamHttpClient(request: suspend (HttpClient) -> T): T =
     withContext(Dispatchers.IO) {
         initializeRefreshVpnProfile()
+        XtreamHostRouting.update(LiveTvPreferences.currentPlaylists())
         val entry = XtreamHttpClients.acquire()
         try { request(entry.client) }
         finally { XtreamHttpClients.release(entry) }
@@ -46,6 +47,7 @@ private object XtreamHttpClients {
             .dns(ForkDns.provider)
             .addInterceptor(NetworkErrorInterceptor())
             .build(),
+        XtreamHostRouting.interceptor,
     )
 
     class Entry(val transport: OkHttpClient, val client: HttpClient) {
