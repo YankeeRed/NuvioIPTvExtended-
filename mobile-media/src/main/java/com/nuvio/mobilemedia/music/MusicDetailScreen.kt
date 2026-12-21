@@ -374,90 +374,90 @@ private fun MusicDetailActions(
             )
         }
         if (progress.total > 0 || progress.canQueue) {
-        Box(
-            Modifier
-                .clip(RoundedCornerShape(50))
-                .background(
-                    when {
-                        allDownloaded -> MusicPalette.accentSoft
-                        downloadFocused -> MusicPalette.text
-                        else -> MusicPalette.surfaceRaised
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        when {
+                            allDownloaded -> MusicPalette.accentSoft
+                            downloadFocused -> MusicPalette.text
+                            else -> MusicPalette.surfaceRaised
+                        }
+                    )
+                    .border(
+                        2.dp,
+                        when {
+                            downloadFocused -> MusicPalette.text
+                            allDownloaded -> MusicPalette.accent.copy(alpha = 0.55f)
+                            else -> MusicPalette.border
+                        },
+                        RoundedCornerShape(50)
+                    )
+                    .onFocusChanged { downloadFocused = it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown &&
+                            event.key == Key.DirectionDown
+                        ) {
+                            runCatching { firstTrackFocus.requestFocus() }.isSuccess
+                        } else false
                     }
-                )
-                .border(
-                    2.dp,
-                    when {
-                        downloadFocused -> MusicPalette.text
-                        allDownloaded -> MusicPalette.accent.copy(alpha = 0.55f)
-                        else -> MusicPalette.border
-                    },
-                    RoundedCornerShape(50)
-                )
-                .onFocusChanged { downloadFocused = it.isFocused }
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown &&
-                        event.key == Key.DirectionDown
-                    ) {
-                        runCatching { firstTrackFocus.requestFocus() }.isSuccess
-                    } else false
+                    .clickable(enabled = progress.canQueue && !state.preparingDownload, onClick = onDownload)
+            ) {
+                if (progress.active || allDownloaded) {
+                    Box(Modifier.matchParentSize().clip(RoundedCornerShape(50))) {
+                        Box(
+                            Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(animatedDownloadProgress)
+                                .background(
+                                    when {
+                                        allDownloaded ->
+                                            MusicPalette.accent.copy(alpha = 0.30f)
+                                        downloadFocused ->
+                                            MusicPalette.accent.copy(alpha = 0.55f)
+                                        else ->
+                                            MusicPalette.accent.copy(alpha = 0.35f)
+                                    }
+                                )
+                        )
+                    }
                 }
-                .clickable(enabled = progress.canQueue && !state.preparingDownload, onClick = onDownload)
-        ) {
-            if (progress.active || allDownloaded) {
-                Box(Modifier.matchParentSize().clip(RoundedCornerShape(50))) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(animatedDownloadProgress)
-                            .background(
-                                when {
-                                    allDownloaded ->
-                                        MusicPalette.accent.copy(alpha = 0.30f)
-                                    downloadFocused ->
-                                        MusicPalette.accent.copy(alpha = 0.55f)
-                                    else ->
-                                        MusicPalette.accent.copy(alpha = 0.35f)
-                                }
-                            )
+                Row(
+                    Modifier.heightIn(min = 48.dp).padding(horizontal = if (compact) 16.dp else 22.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        if (allDownloaded) Icons.Default.DownloadDone
+                        else Icons.Default.Download,
+                        contentDescription = null,
+                        tint = when {
+                            downloadFocused -> MusicPalette.background
+                            allDownloaded -> MusicPalette.accent
+                            else -> MusicPalette.text
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = when {
+                            state.preparingDownload -> stringResource(R.string.touch_music_ui_preparing)
+                            allDownloaded -> stringResource(R.string.music_dl_downloaded)
+                            progress.canQueue && (progress.completed > 0 || progress.active) ->
+                                stringResource(R.string.music_dl_rest)
+                            progress.canQueue -> stringResource(R.string.music_dl_all)
+                            progress.paused -> stringResource(R.string.music_dl_paused)
+                            else -> stringResource(R.string.music_dl_downloading_pct, (progress.fraction * 100).roundToInt())
+                        },
+                        color = when {
+                            downloadFocused -> MusicPalette.background
+                            allDownloaded -> MusicPalette.accent
+                            else -> MusicPalette.text
+                        },
+                        fontSize = if (compact) 14.sp else 15.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
-            Row(
-                Modifier.heightIn(min = 48.dp).padding(horizontal = if (compact) 16.dp else 22.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    if (allDownloaded) Icons.Default.DownloadDone
-                    else Icons.Default.Download,
-                    contentDescription = null,
-                    tint = when {
-                        downloadFocused -> MusicPalette.background
-                        allDownloaded -> MusicPalette.accent
-                        else -> MusicPalette.text
-                    },
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = when {
-                        state.preparingDownload -> stringResource(R.string.touch_music_ui_preparing)
-                        allDownloaded -> stringResource(R.string.music_dl_downloaded)
-                        progress.canQueue && (progress.completed > 0 || progress.active) ->
-                            stringResource(R.string.music_dl_rest)
-                        progress.canQueue -> stringResource(R.string.music_dl_all)
-                        progress.paused -> stringResource(R.string.music_dl_paused)
-                        else -> stringResource(R.string.music_dl_downloading_pct, (progress.fraction * 100).roundToInt())
-                    },
-                    color = when {
-                        downloadFocused -> MusicPalette.background
-                        allDownloaded -> MusicPalette.accent
-                        else -> MusicPalette.text
-                    },
-                    fontSize = if (compact) 14.sp else 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
         }
         LibrarySaveButton(state, firstTrackFocus)
     }
