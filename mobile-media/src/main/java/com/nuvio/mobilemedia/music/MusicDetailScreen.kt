@@ -373,7 +373,7 @@ private fun MusicDetailActions(
                 fontWeight = FontWeight.Bold
             )
         }
-        if (progress.total == 0 && !progress.canQueue) return@FlowRow
+        if (progress.total > 0 || progress.canQueue) {
         Box(
             Modifier
                 .clip(RoundedCornerShape(50))
@@ -457,6 +457,7 @@ private fun MusicDetailActions(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        }
         }
         LibrarySaveButton(state, firstTrackFocus)
     }
