@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Oynatma listesine göre değişir</string>
+    <string name="livetv_stream_format_all">Tüm Xtream oynatma listelerinde kullan</string>
+    <string name="livetv_stream_format_all_message">Bu, ayrı ayarladıklarınız dahil tüm Xtream oynatma listelerini değiştirir. Yalnızca birini değiştirmek için oynatma listeleri arasında ona dokunun.</string>
+</resources>

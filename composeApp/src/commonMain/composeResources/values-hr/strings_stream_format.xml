@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Razlikuje se po playlisti</string>
+    <string name="livetv_stream_format_all">Koristi za sve Xtream playliste</string>
+    <string name="livetv_stream_format_all_message">Ovo mijenja sve Xtream playliste, uključujući one koje ste zasebno postavili. Da promijenite samo jednu, dodirnite je na popisu playlista.</string>
+</resources>

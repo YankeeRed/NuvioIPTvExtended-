@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Lejátszási listánként eltérő</string>
+    <string name="livetv_stream_format_all">Használat minden Xtream lejátszási listához</string>
+    <string name="livetv_stream_format_all_message">Ez minden Xtream lejátszási listát módosít, a külön beállítottakat is. Ha csak egyet szeretnél módosítani, koppints rá a lejátszási listák között.</string>
+</resources>

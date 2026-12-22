@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Διαφέρει ανά λίστα</string>
+    <string name="livetv_stream_format_all">Χρήση για όλες τις λίστες Xtream</string>
+    <string name="livetv_stream_format_all_message">Αυτό αλλάζει όλες τις λίστες Xtream, ακόμη και όσες ρυθμίσατε ξεχωριστά. Για να αλλάξετε μόνο μία, πατήστε την στον κατάλογο των λιστών αναπαραγωγής.</string>
+</resources>

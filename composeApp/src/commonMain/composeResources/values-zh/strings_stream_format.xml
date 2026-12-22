@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">因播放列表而异</string>
+    <string name="livetv_stream_format_all">用于所有 Xtream 播放列表</string>
+    <string name="livetv_stream_format_all_message">这会更改所有 Xtream 播放列表，包括您单独设置过的。如只需更改一个，请在播放列表中点按它。</string>
+</resources>

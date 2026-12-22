@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Diferă în funcție de playlist</string>
+    <string name="livetv_stream_format_all">Folosește pentru toate playlisturile Xtream</string>
+    <string name="livetv_stream_format_all_message">Se modifică toate playlisturile Xtream, inclusiv cele setate separat. Pentru a modifica doar unul, atinge-l în lista de playlisturi.</string>
+</resources>

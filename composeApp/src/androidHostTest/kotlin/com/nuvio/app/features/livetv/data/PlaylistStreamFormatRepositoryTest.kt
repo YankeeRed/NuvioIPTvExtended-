@@ -96,12 +96,12 @@ class PlaylistStreamFormatRepositoryTest {
         } finally { unmockkObject(LiveTvRepository, LiveTvFiles, LiveTvPreferences, EpgStore) }
     }
 
-    private fun changeAndRetire(format: String, afterWrite: () -> Unit = {}) = runBlocking {
+    private fun changeAndRetire(format: String, onlyId: String? = null, afterWrite: () -> Unit = {}) = runBlocking {
         rebuildStarted = CompletableDeferred()
         releaseRebuild = CompletableDeferred()
         baselineJobs = scope.coroutineContext[Job]!!.children.toSet()
         operationStarted = true
-        LiveTvRepository.setXtreamStreamFormat(format)
+        LiveTvRepository.setXtreamStreamFormat(format, onlyId)
         afterWrite()
         withTimeout(3_000) {
             rebuildStarted.await()
@@ -132,6 +132,13 @@ class PlaylistStreamFormatRepositoryTest {
         assertEquals(1, matches.get())
         assertEquals(1, addonRequests.get(), "A missing add-on is attempted once, not once per provider")
         assertTrue(LiveTvRepository.status.value.error.orEmpty().contains("no longer offers"))
+    }
+
+    @Test fun oneProvidersChoiceLeavesTheOthersAlone() {
+        val picked = providers[1]
+        changeAndRetire("ts", onlyId = picked.id)
+        assertEquals(providers.map { if (it.id == picked.id) it.copy(streamFormat = "ts") else it } + missingAddon, saved)
+        assertEquals(listOf(picked.id), providerRequests.map { it.id })
     }
 
     @Test fun batchCopiesOnlyTheFormatFromTheFreshStoredSources() {

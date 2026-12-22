@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Зависит от плейлиста</string>
+    <string name="livetv_stream_format_all">Использовать для всех плейлистов Xtream</string>
+    <string name="livetv_stream_format_all_message">Это изменит все плейлисты Xtream, включая настроенные отдельно. Чтобы изменить только один, нажмите на него в списке плейлистов.</string>
+</resources>

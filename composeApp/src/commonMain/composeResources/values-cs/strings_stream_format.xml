@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Liší se podle playlistu</string>
+    <string name="livetv_stream_format_all">Použít pro všechny playlisty Xtream</string>
+    <string name="livetv_stream_format_all_message">Změní se všechny playlisty Xtream, včetně těch nastavených zvlášť. Chcete-li změnit jen jeden, klepněte na něj v seznamu playlistů.</string>
+</resources>

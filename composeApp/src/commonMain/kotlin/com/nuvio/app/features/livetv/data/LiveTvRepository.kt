@@ -447,13 +447,16 @@ internal object LiveTvRepository {
         }
     }
 
-    /** A global format choice updates fresh stored sources and refreshes them together. */
-    fun setXtreamStreamFormat(format: String) {
+    /**
+     * The stream format of one Xtream playlist ([onlyId]), or of every one (null). Updates fresh
+     * stored sources and refreshes them together.
+     */
+    fun setXtreamStreamFormat(format: String, onlyId: String? = null) {
         if (format !in listOf("auto", "ts", "m3u8")) return
         val liveIds = HashSet<String>()
         prefs.updatePlaylists { list ->
             list.map { current ->
-                if (!current.isXtream || current.streamFormat == format) current
+                if (!current.isXtream || current.streamFormat == format || (onlyId != null && current.id != onlyId)) current
                 else current.copy(streamFormat = format).also { if (it.liveEnabled) liveIds += it.id }
             }
         }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">يختلف حسب قائمة التشغيل</string>
+    <string name="livetv_stream_format_all">استخدام لكل قوائم تشغيل Xtream</string>
+    <string name="livetv_stream_format_all_message">يغيّر هذا كل قوائم تشغيل Xtream، بما فيها التي ضبطتها على حدة. لتغيير قائمة واحدة فقط، اضغط عليها ضمن قوائم التشغيل.</string>
+</resources>

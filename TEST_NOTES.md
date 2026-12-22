@@ -9,6 +9,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 -->
 
 ## Live TV
+- Stream format is now set for each Xtream playlist: tap the playlist, then Stream format. Changing it for all of them in Settings › Live TV asks first, so it no longer replaces the formats you picked on your TV without warning.
 
 ## Recordings
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Varierer mellom spillelister</string>
+    <string name="livetv_stream_format_all">Bruk for alle Xtream-spillelister</string>
+    <string name="livetv_stream_format_all_message">Dette endrer alle Xtream-spillelister, også de du har stilt inn hver for seg. Trykk på en spilleliste i listen for å endre bare den.</string>
+</resources>

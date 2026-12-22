@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Je nach Playlist verschieden</string>
+    <string name="livetv_stream_format_all">Für alle Xtream-Playlists verwenden</string>
+    <string name="livetv_stream_format_all_message">Das ändert alle Xtream-Playlists, auch einzeln eingestellte. Um nur eine zu ändern, tippe sie in der Playlist-Liste an.</string>
+</resources>

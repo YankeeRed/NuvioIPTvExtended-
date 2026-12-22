@@ -571,6 +571,9 @@ import nuvio.composeapp.generated.resources.livetv_sports_show_highlights_descri
 import nuvio.composeapp.generated.resources.livetv_show_tab_description
 import nuvio.composeapp.generated.resources.livetv_stream_format
 import nuvio.composeapp.generated.resources.livetv_stream_format_auto
+import nuvio.composeapp.generated.resources.livetv_stream_format_all
+import nuvio.composeapp.generated.resources.livetv_stream_format_all_message
+import nuvio.composeapp.generated.resources.livetv_stream_format_varies
 import nuvio.composeapp.generated.resources.livetv_stream_format_description
 import nuvio.composeapp.generated.resources.livetv_switch_backup
 import nuvio.composeapp.generated.resources.livetv_switch_backup_description
@@ -718,6 +721,8 @@ private sealed interface LiveDialog {
     data object FutureDays : LiveDialog
     data object PastHours : LiveDialog
     data object StreamFormat : LiveDialog
+    data class StreamFormatForAll(val format: String) : LiveDialog
+    data class PlaylistStreamFormat(val source: PlaylistSource) : LiveDialog
     data object BackupOrder : LiveDialog
     data object SubtitleSize : LiveDialog
     data object SubtitlePosition : LiveDialog
@@ -1300,7 +1305,9 @@ internal fun LiveTvSettingsBody(
                     title = stringResource(Res.string.livetv_stream_format),
                     description = stringResource(Res.string.livetv_stream_format_description),
                     isTablet = isTablet,
-                    trailingContent = { ValueLabel(streamFormatLabel(playlists.firstOrNull { it.isXtream }?.streamFormat ?: "auto")) },
+                    trailingContent = { ValueLabel(
+                        sharedStreamFormat(playlists)?.let { streamFormatLabel(it) } ?: stringResource(Res.string.livetv_stream_format_varies)
+                    ) },
                     onClick = { dialog = LiveDialog.StreamFormat },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
@@ -2096,6 +2103,11 @@ internal fun LiveTvSettingsBody(
                     stringResource(if (d.source.logoSource == "epg") Res.string.livetv_logos_prefer_epg else Res.string.livetv_logos_prefer_playlist) to {
                         LiveTvRepository.setPlaylistLogoSource(d.source.id, if (d.source.logoSource == "epg") "playlist" else "epg"); close()
                     },
+                // Which stream format to ask this provider for (the same per-playlist choice as on the TV).
+                if (!d.source.isXtream) null else
+                    stringResource(Res.string.livetv_stream_format) + ": " + streamFormatLabel(d.source.streamFormat) to {
+                        dialog = LiveDialog.PlaylistStreamFormat(d.source)
+                    },
                 // Portal archives use provider programme IDs; their date parsing uses the portal configuration's time zone.
                 if (d.source.isStalker || d.source.isAddon) null else
                     stringResource(Res.string.livetv_catchup_zone) + ": " + catchupZoneLabel(d.source) to { dialog = LiveDialog.CatchupZone(d.source) },
@@ -2279,14 +2291,36 @@ internal fun LiveTvSettingsBody(
             selected = settings.subtitleAppearance.verticalOffsetPercent,
             onDismiss = close,
         ) { value -> update { it.copy(subtitleAppearance = it.subtitleAppearance.copy(verticalOffsetPercent = value)) } }
-        LiveDialog.StreamFormat -> ChoiceDialog(
-            title = stringResource(Res.string.livetv_stream_format),
-            options = listOf("auto" to stringResource(Res.string.livetv_stream_format_auto), "ts" to "MPEG-TS", "m3u8" to "HLS (m3u8)"),
-            selected = playlists.firstOrNull { it.isXtream }?.streamFormat ?: "auto",
-            onDismiss = close,
-        ) { v ->
-            LiveTvRepository.setXtreamStreamFormat(v)
+        LiveDialog.StreamFormat -> {
+            val several = playlists.count { it.isXtream } > 1
+            val shared = sharedStreamFormat(playlists)
+            ChoiceDialog(
+                title = stringResource(if (several) Res.string.livetv_stream_format_all else Res.string.livetv_stream_format),
+                options = streamFormatOptions(),
+                selected = shared,
+                onDismiss = close,
+            ) { v ->
+                when {
+                    v == null || v == shared -> Unit
+                    // Several playlists: ask first (once this list has closed), so formats picked
+                    // for single playlists, here or on the TV, aren't replaced by accident.
+                    several -> scope.launch { dialog = LiveDialog.StreamFormatForAll(v) }
+                    else -> LiveTvRepository.setXtreamStreamFormat(v)
+                }
+            }
         }
+        is LiveDialog.StreamFormatForAll -> ConfirmDialog(
+            title = stringResource(Res.string.livetv_stream_format) + ": " + streamFormatLabel(d.format),
+            message = stringResource(Res.string.livetv_stream_format_all_message),
+            confirm = stringResource(Res.string.action_save),
+            onDismiss = close,
+        ) { LiveTvRepository.setXtreamStreamFormat(d.format) }
+        is LiveDialog.PlaylistStreamFormat -> ChoiceDialog(
+            title = stringResource(Res.string.livetv_stream_format) + ": " + d.source.name,
+            options = streamFormatOptions(),
+            selected = d.source.streamFormat,
+            onDismiss = close,
+        ) { v -> if (v != null) LiveTvRepository.setXtreamStreamFormat(v, onlyId = d.source.id) }
         LiveDialog.VodTabPosition -> ChoiceDialog(
             title = stringResource(Res.string.livetv_vod_tab_position),
             options = listOf("FIRST", "AFTER_FIRST", "LAST").map { it to vodTabPositionLabel(it) },
@@ -2571,6 +2605,15 @@ private fun scoreDelayLabel(seconds: Int): String = when {
 
 @Composable
 private fun leadLabel(m: Int): String = if (m == 0) stringResource(Res.string.livetv_reminder_lead_at_start) else stringResource(Res.string.livetv_reminder_lead_minutes, m)
+
+/** The format every Xtream playlist uses ("auto" without any), or null when they differ. */
+private fun sharedStreamFormat(playlists: List<PlaylistSource>): String? {
+    val formats = playlists.filter { it.isXtream }.map { it.streamFormat }.distinct()
+    return if (formats.isEmpty()) "auto" else formats.singleOrNull()
+}
+
+@Composable
+private fun streamFormatOptions(): List<Pair<String?, String>> = listOf("auto", "ts", "m3u8").map { it to streamFormatLabel(it) }
 
 @Composable
 private fun streamFormatLabel(f: String) = when (f) { "ts" -> "MPEG-TS"; "m3u8" -> "HLS (m3u8)"; else -> stringResource(Res.string.livetv_stream_format_auto) }

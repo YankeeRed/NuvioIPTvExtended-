@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">প্লেলিস্ট অনুযায়ী আলাদা</string>
+    <string name="livetv_stream_format_all">সব Xtream প্লেলিস্টে ব্যবহার করুন</string>
+    <string name="livetv_stream_format_all_message">এতে সব Xtream প্লেলিস্ট বদলে যাবে, আলাদাভাবে সেট করাগুলোও। শুধু একটি বদলাতে প্লেলিস্টের তালিকায় সেটিতে ট্যাপ করুন।</string>
+</resources>

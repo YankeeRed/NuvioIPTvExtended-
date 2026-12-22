@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Verschilt per playlist</string>
+    <string name="livetv_stream_format_all">Gebruiken voor alle Xtream-playlists</string>
+    <string name="livetv_stream_format_all_message">Dit wijzigt alle Xtream-playlists, ook die je apart hebt ingesteld. Tik op een playlist in de lijst om alleen die te wijzigen.</string>
+</resources>

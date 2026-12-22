@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Khác nhau theo danh sách phát</string>
+    <string name="livetv_stream_format_all">Dùng cho mọi danh sách phát Xtream</string>
+    <string name="livetv_stream_format_all_message">Thao tác này thay đổi mọi danh sách phát Xtream, kể cả những danh sách bạn đã đặt riêng. Để chỉ đổi một danh sách, hãy chạm vào nó trong phần danh sách phát.</string>
+</resources>

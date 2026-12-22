@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">ہر پلے لسٹ میں مختلف</string>
+    <string name="livetv_stream_format_all">تمام Xtream پلے لسٹس کے لیے استعمال کریں</string>
+    <string name="livetv_stream_format_all_message">اس سے تمام Xtream پلے لسٹس بدل جائیں گی، الگ سے سیٹ کی گئی بھی۔ صرف ایک بدلنے کے لیے پلے لسٹس کی فہرست میں اس پر ٹیپ کریں۔</string>
+</resources>

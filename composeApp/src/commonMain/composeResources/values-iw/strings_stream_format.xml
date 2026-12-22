@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">משתנה לפי פלייליסט</string>
+    <string name="livetv_stream_format_all">שימוש בכל הפלייליסטים של Xtream</string>
+    <string name="livetv_stream_format_all_message">הפעולה משנה את כל הפלייליסטים של Xtream, כולל אלה שהוגדרו בנפרד. כדי לשנות רק אחד, יש להקיש עליו ברשימת הפלייליסטים.</string>
+</resources>

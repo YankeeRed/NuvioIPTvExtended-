@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Berbeda tiap playlist</string>
+    <string name="livetv_stream_format_all">Gunakan untuk semua playlist Xtream</string>
+    <string name="livetv_stream_format_all_message">Ini mengubah semua playlist Xtream, termasuk yang Anda atur terpisah. Untuk mengubah satu saja, ketuk playlist itu di daftar playlist.</string>
+</resources>

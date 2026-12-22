@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">பிளேலிஸ்ட்டைப் பொறுத்து மாறும்</string>
+    <string name="livetv_stream_format_all">எல்லா Xtream பிளேலிஸ்ட்களுக்கும் பயன்படுத்து</string>
+    <string name="livetv_stream_format_all_message">இது தனியாக அமைத்தவை உட்பட எல்லா Xtream பிளேலிஸ்ட்களையும் மாற்றும். ஒன்றை மட்டும் மாற்ற, பிளேலிஸ்ட் பட்டியலில் அதைத் தட்டவும்.</string>
+</resources>

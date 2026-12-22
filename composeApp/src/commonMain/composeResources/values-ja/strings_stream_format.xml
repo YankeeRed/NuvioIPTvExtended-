@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">プレイリストごとに異なります</string>
+    <string name="livetv_stream_format_all">すべてのXtreamプレイリストに使用</string>
+    <string name="livetv_stream_format_all_message">個別に設定したものも含め、すべてのXtreamプレイリストが変更されます。1つだけ変更するには、プレイリスト一覧でそのプレイリストをタップしてください。</string>
+</resources>

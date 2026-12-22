@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Varía según la lista</string>
+    <string name="livetv_stream_format_all">Usar para todas las listas Xtream</string>
+    <string name="livetv_stream_format_all_message">Esto cambia todas las listas Xtream, incluidas las que ajustaste por separado. Para cambiar solo una, tócala en la lista de listas de reproducción.</string>
+</resources>

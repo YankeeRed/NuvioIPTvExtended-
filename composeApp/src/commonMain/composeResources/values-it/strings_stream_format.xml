@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="livetv_stream_format_varies">Varia in base alla playlist</string>
+    <string name="livetv_stream_format_all">Usa per tutte le playlist Xtream</string>
+    <string name="livetv_stream_format_all_message">Questa modifica riguarda tutte le playlist Xtream, comprese quelle impostate separatamente. Per modificarne solo una, toccala nell’elenco delle playlist.</string>
+</resources>
