@@ -412,6 +412,8 @@
     <string name="livetv_sports_score_delay_minutes">%1$d minutes</string>
     <string name="livetv_sports_only_my_channels">Seulement les matchs sur mes chaînes</string>
     <string name="livetv_sports_only_my_channels_description">Écarter les matchs qu’aucune de vos chaînes ne diffuse (les matchs de vos équipes s’affichent toujours)</string>
+    <string name="livetv_sports_include_hidden_groups">Inclure les groupes masqués</string>
+    <string name="livetv_sports_include_hidden_groups_description">Les chaînes des groupes que vous avez masqués dans la TV en direct comptent aussi pour les matchs. Les chaînes et playlists masquées restent exclues</string>
     <string name="livetv_sports_region">Région</string>
     <string name="livetv_sports_channels_from">Chaînes de</string>
     <string name="livetv_sports_remind_my_teams">Me rappeler les matchs de mes équipes</string>

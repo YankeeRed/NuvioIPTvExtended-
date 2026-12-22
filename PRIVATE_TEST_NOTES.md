@@ -17,6 +17,7 @@ uses the box instead and leaves this file alone.
 
 
 ## Sports
+- Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
 - Updated to Nuvio Mobile 1.1.0-beta.10: library statuses, much better automatic subtitle sync with a new panel, Simkl rewatches, rebuilt Trakt sync, rating order and remembered brightness. Please check Home, Continue Watching, Trakt sign-in and sync, the player, external players and subtitles.
