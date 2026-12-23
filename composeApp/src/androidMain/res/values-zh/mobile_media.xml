@@ -19,7 +19,10 @@
     <string name="nt_download_progress">请在“已保存和下载”中查看进度</string>
     <string name="nt_downloads">下载内容</string>
     <string name="nt_download_detail">要在此个人资料中保存一份副本以便离线播放吗？只下载你有权保存的视频。这可能会使用移动数据。</string>
-    <string name="nt_download_failed">下载失败。请检查存储空间，并尝试音频和视频均可下载的视频。</string>
+    <string name="nt_download_failed">下载失败。请检查网络连接后重试。</string>
+    <string name="nt_download_no_link">YouTube 未提供此视频的下载链接。请稍后重试。</string>
+    <string name="nt_download_no_space">此手机的可用空间不足，无法下载此视频。</string>
+    <string name="nt_download_live">无法下载直播。</string>
     <string name="nt_copy">保存副本</string>
     <string name="nt_copied">视频已保存</string>
     <string name="nt_remove">移除</string>

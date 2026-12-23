@@ -24,6 +24,8 @@ data class MediaDownload(
     val albumKey: String? = null,
     val albumTitle: String? = null,
     val artist: String? = null,
+    /** Why a failed download failed, in words to show. */
+    val problem: String? = null,
 ) {
     val active: Boolean get() = state != MediaDownloadState.Done
     val progress: Float get() = if (total > 0L) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f

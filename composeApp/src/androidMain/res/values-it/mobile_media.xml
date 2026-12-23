@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Controlla l\'avanzamento in Salvati e download</string>
     <string name="nt_downloads">Download</string>
     <string name="nt_download_detail">Salvare una copia per la riproduzione offline in questo profilo? Scarica solo video che hai il permesso di salvare. Può usare dati mobili.</string>
-    <string name="nt_download_failed">Download non riuscito. Controlla lo spazio di archiviazione e prova un video con audio e video scaricabili.</string>
+    <string name="nt_download_failed">Download non riuscito. Controlla la connessione e riprova.</string>
+    <string name="nt_download_no_link">YouTube non ha fornito un link di download per questo video. Riprova più tardi.</string>
+    <string name="nt_download_no_space">Su questo telefono non c’è abbastanza spazio libero per questo video.</string>
+    <string name="nt_download_live">Le dirette non si possono scaricare.</string>
     <string name="nt_copy">Salva una copia</string>
     <string name="nt_copied">Video salvato</string>
     <string name="nt_remove">Rimuovi</string>

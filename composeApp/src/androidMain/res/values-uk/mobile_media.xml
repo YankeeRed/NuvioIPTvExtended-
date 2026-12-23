@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Перебіг завантаження — у розділі «Збережене та завантаження»</string>
     <string name="nt_downloads">Завантаження</string>
     <string name="nt_download_detail">Зберегти копію для перегляду офлайн у цьому профілі? Завантажуйте лише відео, які вам дозволено зберігати. Може витрачатися мобільний трафік.</string>
-    <string name="nt_download_failed">Не вдалося завантажити. Перевірте пам’ять і спробуйте відео, у якого можна завантажити звук і зображення.</string>
+    <string name="nt_download_failed">Не вдалося завантажити. Перевірте з’єднання та спробуйте ще раз.</string>
+    <string name="nt_download_no_link">YouTube не надав посилання для завантаження цього відео. Спробуйте пізніше.</string>
+    <string name="nt_download_no_space">На цьому телефоні недостатньо вільного місця для цього відео.</string>
+    <string name="nt_download_live">Прямі трансляції не можна завантажити.</string>
     <string name="nt_copy">Зберегти копію</string>
     <string name="nt_copied">Відео збережено</string>
     <string name="nt_remove">Видалити</string>

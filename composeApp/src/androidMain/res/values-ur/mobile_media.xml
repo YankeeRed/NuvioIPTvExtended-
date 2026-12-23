@@ -19,7 +19,10 @@
     <string name="nt_download_progress">پیش رفت کے لیے محفوظ کردہ اور ڈاؤن لوڈز دیکھیں</string>
     <string name="nt_downloads">ڈاؤن لوڈز</string>
     <string name="nt_download_detail">اس پروفائل میں آف لائن دیکھنے کے لیے ایک کاپی محفوظ کریں؟ صرف وہی ویڈیوز ڈاؤن لوڈ کریں جنہیں محفوظ کرنے کی آپ کو اجازت ہو۔ اس میں موبائل ڈیٹا استعمال ہو سکتا ہے۔</string>
-    <string name="nt_download_failed">ڈاؤن لوڈ ناکام ہو گیا۔ اسٹوریج چیک کریں اور ایسی ویڈیو آزمائیں جس کی آواز اور تصویر ڈاؤن لوڈ ہو سکے۔</string>
+    <string name="nt_download_failed">ڈاؤن لوڈ ناکام ہو گیا۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔</string>
+    <string name="nt_download_no_link">YouTube نے اس ویڈیو کا ڈاؤن لوڈ لنک نہیں دیا۔ بعد میں دوبارہ کوشش کریں۔</string>
+    <string name="nt_download_no_space">اس ویڈیو کے لیے اس فون میں کافی خالی جگہ نہیں ہے۔</string>
+    <string name="nt_download_live">لائیو نشریات ڈاؤن لوڈ نہیں کی جا سکتیں۔</string>
     <string name="nt_copy">کاپی محفوظ کریں</string>
     <string name="nt_copied">ویڈیو محفوظ ہو گئی</string>
     <string name="nt_remove">ہٹائیں</string>

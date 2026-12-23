@@ -18,7 +18,10 @@
     <string name="nt_download_progress">Check Saved &amp; downloads for progress</string>
     <string name="nt_downloads">Downloads</string>
     <string name="nt_download_detail">Save a copy for offline playback in this profile? Only download videos you have permission to save. This can use mobile data.</string>
-    <string name="nt_download_failed">Download failed. Check storage and try a video with downloadable audio and video.</string>
+    <string name="nt_download_failed">Download failed. Check your connection and try again.</string>
+    <string name="nt_download_no_link">YouTube didn\'t give a download link for this video. Try again later.</string>
+    <string name="nt_download_no_space">There isn\'t enough free space on this phone for this video.</string>
+    <string name="nt_download_live">Live streams can\'t be downloaded.</string>
     <string name="nt_copy">Save a copy</string>
     <string name="nt_copied">Video saved</string>
     <string name="nt_remove">Remove</string>

@@ -19,7 +19,10 @@
     <string name="nt_download_progress">முன்னேற்றத்தைச் சேமித்தவை &amp; பதிவிறக்கங்களில் பார்க்கவும்</string>
     <string name="nt_downloads">பதிவிறக்கங்கள்</string>
     <string name="nt_download_detail">இந்தச் சுயவிவரத்தில் ஆஃப்லைனில் பார்க்க ஒரு நகலைச் சேமிக்கவா? சேமிக்க அனுமதி உள்ள வீடியோக்களை மட்டும் பதிவிறக்கவும். இது மொபைல் டேட்டாவைப் பயன்படுத்தலாம்.</string>
-    <string name="nt_download_failed">பதிவிறக்கம் தோல்வியடைந்தது. சேமிப்பிடத்தைச் சரிபார்த்து, பதிவிறக்கக்கூடிய ஆடியோ, வீடியோ உள்ள வீடியோவை முயலவும்.</string>
+    <string name="nt_download_failed">பதிவிறக்கம் தோல்வியடைந்தது. உங்கள் இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.</string>
+    <string name="nt_download_no_link">இந்த வீடியோவுக்கான பதிவிறக்க இணைப்பை YouTube தரவில்லை. பிறகு மீண்டும் முயலவும்.</string>
+    <string name="nt_download_no_space">இந்த வீடியோவுக்குப் போதுமான காலி இடம் இந்த ஃபோனில் இல்லை.</string>
+    <string name="nt_download_live">நேரலை ஒளிபரப்புகளைப் பதிவிறக்க முடியாது.</string>
     <string name="nt_copy">ஒரு நகலைச் சேமி</string>
     <string name="nt_copied">வீடியோ சேமிக்கப்பட்டது</string>
     <string name="nt_remove">அகற்று</string>

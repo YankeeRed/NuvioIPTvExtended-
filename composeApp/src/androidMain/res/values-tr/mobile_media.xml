@@ -19,7 +19,10 @@
     <string name="nt_download_progress">İlerlemeyi Kaydedilenler ve indirilenler bölümünde görün</string>
     <string name="nt_downloads">İndirilenler</string>
     <string name="nt_download_detail">Bu profilde çevrimdışı oynatmak için bir kopya kaydedilsin mi? Yalnızca kaydetme izniniz olan videoları indirin. Mobil veri kullanabilir.</string>
-    <string name="nt_download_failed">İndirme başarısız. Depolamayı kontrol edin ve sesi ile görüntüsü indirilebilen bir video deneyin.</string>
+    <string name="nt_download_failed">İndirme başarısız. Bağlantınızı kontrol edip yeniden deneyin.</string>
+    <string name="nt_download_no_link">YouTube bu video için indirme bağlantısı vermedi. Daha sonra yeniden deneyin.</string>
+    <string name="nt_download_no_space">Bu telefonda bu video için yeterli boş alan yok.</string>
+    <string name="nt_download_live">Canlı yayınlar indirilemez.</string>
     <string name="nt_copy">Kopya kaydet</string>
     <string name="nt_copied">Video kaydedildi</string>
     <string name="nt_remove">Kaldır</string>

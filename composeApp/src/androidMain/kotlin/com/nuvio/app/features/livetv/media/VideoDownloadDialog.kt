@@ -39,6 +39,7 @@ internal fun VideoDownloadDialog(
     var choices by remember { mutableStateOf<List<VideoDownloadQuality>?>(null) }
     var selected by remember { mutableIntStateOf(0) }
     var message by remember { mutableIntStateOf(0) }
+    var problem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         try {
             val saved = withContext(Dispatchers.IO) {
@@ -60,12 +61,14 @@ internal fun VideoDownloadDialog(
                 dismiss()
                 return@LaunchedEffect
             }
-            val source = checkNotNull(resolve(clip.watch))
+            val found = NuTubeDownloads.choices(app, profile, clip, resolve = resolve)
             ensureActive()
-            choices = downloadQualities(app, source)
+            choices = found
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            NuTubeDownloads.report(clip, "no qualities to pick from: ${NuTubeDownloads.describe(error)}")
+            problem = (error as? VideoDownloadProblem)?.message
             message = R.string.nt_download_failed
         }
     }
@@ -74,7 +77,7 @@ internal fun VideoDownloadDialog(
         title = { Text(clip.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (message != 0) Text(stringResource(message))
+                if (message != 0) Text(problem ?: stringResource(message))
                 else {
                     Text(stringResource(R.string.nt_download_detail))
                     Text(stringResource(R.string.nt_download_quality), style = MaterialTheme.typography.titleSmall)

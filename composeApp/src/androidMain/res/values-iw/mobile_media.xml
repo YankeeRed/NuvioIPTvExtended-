@@ -19,7 +19,10 @@
     <string name="nt_download_progress">אפשר לראות את ההתקדמות בשמורים והורדות</string>
     <string name="nt_downloads">הורדות</string>
     <string name="nt_download_detail">לשמור עותק לצפייה במצב לא מקוון בפרופיל הזה? הורידו רק סרטונים שמותר לכם לשמור. ייתכן שימוש בנתונים סלולריים.</string>
-    <string name="nt_download_failed">ההורדה נכשלה. בדקו את האחסון ונסו סרטון עם שמע ווידאו שניתנים להורדה.</string>
+    <string name="nt_download_failed">ההורדה נכשלה. בדקו את החיבור ונסו שוב.</string>
+    <string name="nt_download_no_link">YouTube לא סיפק קישור להורדת הסרטון הזה. נסו שוב מאוחר יותר.</string>
+    <string name="nt_download_no_space">אין מספיק מקום פנוי בטלפון הזה לסרטון הזה.</string>
+    <string name="nt_download_live">אי אפשר להוריד שידורים חיים.</string>
     <string name="nt_copy">שמירת עותק</string>
     <string name="nt_copied">הסרטון נשמר</string>
     <string name="nt_remove">הסרה</string>

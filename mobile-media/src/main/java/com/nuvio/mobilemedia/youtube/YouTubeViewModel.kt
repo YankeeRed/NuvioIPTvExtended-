@@ -1716,25 +1716,8 @@ class YouTubeViewModel(
     }
 
     /** Turns YouTube's reason for refusing a video into something that says what to do. */
-    private fun friendlyReason(reason: String?): String {
-        val r = reason.orEmpty().lowercase()
-        val signedIn = runCatching { service.signInService.isSigned }.getOrDefault(false)
-        return when {
-            "age" in r || "confirm your age" in r || "inappropriate" in r ->
-                if (signedIn) text(R.string.nutube_age_account)
-                else text(R.string.nutube_age_signin)
-            "country" in r || "region" in r || "location" in r -> text(R.string.nutube_country)
-            "private" in r -> text(R.string.nutube_private)
-            "member" in r || "join this channel" in r -> text(R.string.nutube_members)
-            "premiere" in r || "will begin" in r || "live event" in r -> text(R.string.nutube_not_started)
-            "copyright" in r -> text(R.string.nutube_copyright)
-            "removed" in r || "terminated" in r || "no longer available" in r || "unavailable" in r ->
-                text(R.string.nutube_unavailable)
-            "sign in" in r -> text(R.string.nutube_sign_in_watch)
-            reason.isNullOrBlank() -> text(R.string.nutube_cant_play)
-            else -> reason
-        }
-    }
+    private fun friendlyReason(reason: String?): String =
+        youTubeRefusalText(context, reason, runCatching { service.signInService.isSigned }.getOrDefault(false))
 
     private fun playable(info: MediaItemFormatInfo): Boolean {
         if (info.isUnplayable) return false

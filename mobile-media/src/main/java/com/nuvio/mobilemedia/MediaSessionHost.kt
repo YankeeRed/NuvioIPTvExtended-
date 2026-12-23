@@ -106,6 +106,29 @@ object MobileMedia {
     }
 
     /**
+     * The qualities [videoId] can be downloaded in, found the way NuTube's player finds its streams. Works with NuTube
+     * closed too (a retry on the Downloads page): the profile's sign-in is opened just for the lookup.
+     */
+    suspend fun videoDownload(
+        context: Context, profile: Int, videoId: String, refused: Set<String> = emptySet(),
+    ): VideoDownloadLinks = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        val key = Any()
+        val job = currentCoroutineContext()
+        val opened = switching.withLock {
+            if (YouTubeAccountScopes.currentOrNull() != null) false
+            else { YouTubeAccountScopes.open(app, profile, key); true }
+        }
+        try {
+            VideoDownloadLookup.find(app, videoId, refused) { job.ensureActive() }
+        } finally {
+            if (opened) withContext(NonCancellable) {
+                switching.withLock { YouTubeAccountScopes.leaveVideos(app, profile, key) }
+            }
+        }
+    }
+
+    /**
      * Settings › NuTube and Settings › Music: the same settings list the page's ⚙ shows, inside the app's settings
      * list (no scrolling of its own). Opens the section's sign-in and storage like the page does, without pausing music.
      */

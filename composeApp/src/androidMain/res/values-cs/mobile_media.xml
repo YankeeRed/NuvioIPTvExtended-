@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Průběh najdete v části Uložené a stažené</string>
     <string name="nt_downloads">Stažené</string>
     <string name="nt_download_detail">Uložit kopii pro přehrávání offline v tomto profilu? Stahujte jen videa, která smíte ukládat. Může to spotřebovat mobilní data.</string>
-    <string name="nt_download_failed">Stahování selhalo. Zkontrolujte úložiště a zkuste video se stažitelným zvukem i obrazem.</string>
+    <string name="nt_download_failed">Stahování selhalo. Zkontrolujte připojení a zkuste to znovu.</string>
+    <string name="nt_download_no_link">YouTube pro toto video neposkytl odkaz ke stažení. Zkuste to později.</string>
+    <string name="nt_download_no_space">V tomto telefonu není pro toto video dost volného místa.</string>
+    <string name="nt_download_live">Živá vysílání nelze stáhnout.</string>
     <string name="nt_copy">Uložit kopii</string>
     <string name="nt_copied">Video uloženo</string>
     <string name="nt_remove">Odebrat</string>

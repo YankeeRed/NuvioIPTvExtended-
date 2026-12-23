@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Suivez la progression dans Enregistrés et téléchargements</string>
     <string name="nt_downloads">Téléchargements</string>
     <string name="nt_download_detail">Enregistrer une copie pour la lecture hors ligne dans ce profil ? Ne téléchargez que des vidéos que vous avez le droit d’enregistrer. Cela peut utiliser des données mobiles.</string>
-    <string name="nt_download_failed">Échec du téléchargement. Vérifiez le stockage et essayez une vidéo dont l’audio et l’image sont téléchargeables.</string>
+    <string name="nt_download_failed">Échec du téléchargement. Vérifiez votre connexion et réessayez.</string>
+    <string name="nt_download_no_link">YouTube n’a pas fourni de lien de téléchargement pour cette vidéo. Réessayez plus tard.</string>
+    <string name="nt_download_no_space">Il n’y a pas assez d’espace libre sur ce téléphone pour cette vidéo.</string>
+    <string name="nt_download_live">Les directs ne peuvent pas être téléchargés.</string>
     <string name="nt_copy">Enregistrer une copie</string>
     <string name="nt_copied">Vidéo enregistrée</string>
     <string name="nt_remove">Retirer</string>

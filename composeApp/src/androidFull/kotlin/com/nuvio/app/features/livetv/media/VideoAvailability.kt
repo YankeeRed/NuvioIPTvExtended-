@@ -104,8 +104,25 @@ internal fun installContinueVideos() {
     }
 }
 
+/** NuTube downloads get their links from the lookup NuTube's player uses. */
+private suspend fun playerDownloadLinks(
+    context: Context, profile: Int, id: String, refused: Set<String>,
+): List<VideoDownloadQuality> = try {
+    val found = MobileMedia.videoDownload(context, profile, id, refused)
+    found.choices.map {
+        VideoDownloadQuality(it.height, androidx.media3.common.MediaItem.fromUri(it.videoUrl), VideoParts(
+            client = found.client, userAgent = found.userAgent,
+            videoUrl = it.videoUrl, videoBytes = it.videoBytes, audioUrl = it.audioUrl, audioBytes = it.audioBytes,
+        ))
+    }
+} catch (e: com.nuvio.mobilemedia.youtube.VideoDownloadRefused) {
+    if (e.live) throw VideoDownloadProblem(context.getString(com.nuvio.app.R.string.nt_download_live), final = true)
+    throw VideoDownloadProblem(e.reason ?: context.getString(com.nuvio.app.R.string.nt_download_no_link))
+}
+
 /** Settings › NuTube / Settings › Music show the page's own ⚙ list; the Music ⚙ shows the app's Music switches. */
 internal fun installMediaOptions() {
     com.nuvio.app.features.livetv.ui.MediaPages.options = { videos, profile -> MobileMedia.Options(profile, videos) }
+    NuTubeDownloads.links = ::playerDownloadLinks
     MobileMedia.musicSwitches = { com.nuvio.app.features.livetv.ui.MusicPageSwitches() }
 }

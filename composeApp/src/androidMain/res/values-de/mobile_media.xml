@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Fortschritt unter Gespeichert &amp; Downloads ansehen</string>
     <string name="nt_downloads">Downloads</string>
     <string name="nt_download_detail">Eine Kopie für die Offline-Wiedergabe in diesem Profil speichern? Laden Sie nur Videos herunter, die Sie speichern dürfen. Dabei können mobile Daten anfallen.</string>
-    <string name="nt_download_failed">Download fehlgeschlagen. Prüfen Sie den Speicher und versuchen Sie ein Video mit herunterladbarem Ton und Bild.</string>
+    <string name="nt_download_failed">Download fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="nt_download_no_link">YouTube hat für dieses Video keinen Download-Link geliefert. Versuchen Sie es später erneut.</string>
+    <string name="nt_download_no_space">Auf diesem Telefon ist nicht genug freier Speicher für dieses Video.</string>
+    <string name="nt_download_live">Livestreams können nicht heruntergeladen werden.</string>
     <string name="nt_copy">Kopie speichern</string>
     <string name="nt_copied">Video gespeichert</string>
     <string name="nt_remove">Entfernen</string>

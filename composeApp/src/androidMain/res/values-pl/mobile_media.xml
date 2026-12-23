@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Postęp sprawdzisz w sekcji Zapisane i pobrane</string>
     <string name="nt_downloads">Pobrane</string>
     <string name="nt_download_detail">Zapisać kopię do oglądania offline w tym profilu? Pobieraj tylko filmy, które masz prawo zapisać. Może to zużywać dane mobilne.</string>
-    <string name="nt_download_failed">Pobieranie nie powiodło się. Sprawdź pamięć i spróbuj filmu z dźwiękiem i obrazem do pobrania.</string>
+    <string name="nt_download_failed">Pobieranie nie powiodło się. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="nt_download_no_link">YouTube nie udostępnił linku do pobrania tego filmu. Spróbuj ponownie później.</string>
+    <string name="nt_download_no_space">Na tym telefonie nie ma wystarczająco dużo wolnego miejsca na ten film.</string>
+    <string name="nt_download_live">Transmisji na żywo nie można pobrać.</string>
     <string name="nt_copy">Zapisz kopię</string>
     <string name="nt_copied">Film zapisany</string>
     <string name="nt_remove">Usuń</string>

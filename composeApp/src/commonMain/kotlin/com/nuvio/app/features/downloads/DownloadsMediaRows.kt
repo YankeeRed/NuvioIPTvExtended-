@@ -144,10 +144,10 @@ internal fun DownloadFilterChips(
     }
 }
 
-/** The card at the top: "Downloading · 3", Pause all / Resume all, then every download still going. */
+/** The card at the top: "Downloading · 3" ("Failed · 1" when nothing else is left in it), Pause all / Resume all, then every download still going. */
 @Composable
 internal fun ActiveDownloadsCard(
-    count: Int,
+    title: String,
     actionText: String?,
     onAction: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
@@ -160,7 +160,7 @@ internal fun ActiveDownloadsCard(
     ) {
         Row(Modifier.fillMaxWidth().padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(Res.string.dlp_downloading, count),
+                text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = tokens.colors.textPrimary,
@@ -189,11 +189,15 @@ internal fun ActiveMediaRow(item: MediaDownload, onToggle: () -> Unit, onRemove:
                 MediaDownloadState.Downloading -> if (item.total > 0L) "${(item.progress * 100).toInt()}%" else null
                 MediaDownloadState.Done -> null
             }
+            val failed = item.state == MediaDownloadState.Failed
+            val detail = item.detail.takeIf { it.isNotBlank() }
             Text(
-                text = listOfNotNull(item.detail.takeIf { it.isNotBlank() }, status).joinToString(DownloadTextSeparator),
+                // A failed one says why first, with room to read it.
+                text = if (failed && item.problem != null) item.problem
+                    else (if (failed) listOfNotNull(status, detail) else listOfNotNull(detail, status)).joinToString(DownloadTextSeparator),
                 style = MaterialTheme.nuvioTypeScale.bodySm,
-                color = if (item.state == MediaDownloadState.Failed) tokens.colors.danger else tokens.colors.textSecondary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (failed) tokens.colors.danger else tokens.colors.textSecondary,
+                maxLines = if (failed) 4 else 1, overflow = TextOverflow.Ellipsis,
             )
             if (item.state == MediaDownloadState.Downloading) {
                 if (item.total > 0L) LinearProgressIndicator(

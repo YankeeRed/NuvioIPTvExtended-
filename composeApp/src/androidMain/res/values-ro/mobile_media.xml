@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Vezi progresul în Salvate și descărcări</string>
     <string name="nt_downloads">Descărcări</string>
     <string name="nt_download_detail">Salvezi o copie pentru redare offline în acest profil? Descarcă doar videoclipuri pe care ai dreptul să le salvezi. Poate folosi date mobile.</string>
-    <string name="nt_download_failed">Descărcarea a eșuat. Verifică spațiul de stocare și încearcă un videoclip cu sunet și imagine descărcabile.</string>
+    <string name="nt_download_failed">Descărcarea a eșuat. Verifică conexiunea și încearcă din nou.</string>
+    <string name="nt_download_no_link">YouTube nu a oferit un link de descărcare pentru acest videoclip. Încearcă din nou mai târziu.</string>
+    <string name="nt_download_no_space">Nu există suficient spațiu liber pe acest telefon pentru acest videoclip.</string>
+    <string name="nt_download_live">Transmisiunile live nu pot fi descărcate.</string>
     <string name="nt_copy">Salvează o copie</string>
     <string name="nt_copied">Videoclip salvat</string>
     <string name="nt_remove">Elimină</string>

@@ -179,11 +179,11 @@ internal fun ColumnScope.VideoPage(profile: Int) {
     if (active != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val message = when {
-                active.failed -> stringResource(R.string.nt_download_failed)
+                active.failed -> active.problem ?: stringResource(R.string.nt_download_failed)
                 active.percent < 0 -> stringResource(R.string.nt_downloading)
                 else -> active.percent.toString() + "%"
             }
-            Text(message + " · " + active.clip.title, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(message + " · " + active.clip.title, modifier = Modifier.weight(1f), maxLines = if (active.failed) 4 else 2, overflow = TextOverflow.Ellipsis)
             TextButton(onClick = { NuTubeDownloads.drop(context, active.requestId) }) {
                 Text(stringResource(if (active.failed) R.string.nt_close else android.R.string.cancel))
             }

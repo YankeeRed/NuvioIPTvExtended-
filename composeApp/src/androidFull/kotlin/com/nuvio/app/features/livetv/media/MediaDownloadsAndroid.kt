@@ -99,6 +99,7 @@ internal class AndroidMediaDownloads(private val app: Context) : MediaDownloadSo
             running -> MediaDownloadState.Downloading
             else -> MediaDownloadState.Waiting
         },
+        problem = if (failed) problem ?: app.getString(R.string.nt_download_failed) else null,
     )
 
     private fun SavedVideo.toItem() = MediaDownload(

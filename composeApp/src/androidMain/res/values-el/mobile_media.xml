@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Δείτε την πρόοδο στα Αποθηκευμένα και λήψεις</string>
     <string name="nt_downloads">Λήψεις</string>
     <string name="nt_download_detail">Αποθήκευση αντιγράφου για αναπαραγωγή εκτός σύνδεσης σε αυτό το προφίλ; Κατεβάζετε μόνο βίντεο που έχετε δικαίωμα να αποθηκεύσετε. Μπορεί να χρησιμοποιηθούν δεδομένα κινητής.</string>
-    <string name="nt_download_failed">Η λήψη απέτυχε. Ελέγξτε τον αποθηκευτικό χώρο και δοκιμάστε βίντεο με ήχο και εικόνα που κατεβαίνουν.</string>
+    <string name="nt_download_failed">Η λήψη απέτυχε. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.</string>
+    <string name="nt_download_no_link">Το YouTube δεν έδωσε σύνδεσμο λήψης για αυτό το βίντεο. Δοκιμάστε ξανά αργότερα.</string>
+    <string name="nt_download_no_space">Δεν υπάρχει αρκετός ελεύθερος χώρος σε αυτό το τηλέφωνο για αυτό το βίντεο.</string>
+    <string name="nt_download_live">Δεν είναι δυνατή η λήψη ζωντανών μεταδόσεων.</string>
     <string name="nt_copy">Αποθήκευση αντιγράφου</string>
     <string name="nt_copied">Το βίντεο αποθηκεύτηκε</string>
     <string name="nt_remove">Αφαίρεση</string>

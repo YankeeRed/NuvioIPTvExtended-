@@ -25,7 +25,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Keep the selection with this transfer only. Never persist a temporary playback URL. */
-class VideoDownloadQuality internal constructor(val height: Int?, internal val item: MediaItem)
+class VideoDownloadQuality internal constructor(
+    val height: Int?,
+    internal val item: MediaItem,
+    /** Picture and sound as two files (NuTube's player lookup); null when [item] holds both. */
+    internal val parts: VideoParts? = null,
+)
 
 suspend fun downloadQualities(context: Context, source: String): List<VideoDownloadQuality> =
     withContext(Dispatchers.IO) {

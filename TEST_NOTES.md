@@ -22,4 +22,6 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 - Fixed: the private test app on phones didn't show the newest test build after the move to Nuvio Mobile beta.10. It shows up as an update again.
-- NuTube downloads work for more kids' videos. Please try one, and check that trailers still play.
+- NuTube downloads now find the video the same way the player does, so kids' videos like Blippi that play but wouldn't download should save. If one still fails, the Downloads page says why, and so does the report. Please try a few videos, long ones too, with the quality on Ask each time and on a set quality.
+- Fixed: the Downloads heading no longer breaks in the middle of the word, and a failed download says so instead of sitting under Downloading.
+- Trailers have one more way to find their video. Please check that they still play.

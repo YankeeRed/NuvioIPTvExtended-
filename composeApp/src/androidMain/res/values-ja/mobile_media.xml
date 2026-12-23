@@ -19,7 +19,10 @@
     <string name="nt_download_progress">進行状況は「保存済みとダウンロード」で確認できます</string>
     <string name="nt_downloads">ダウンロード</string>
     <string name="nt_download_detail">このプロフィールにオフライン再生用のコピーを保存しますか？保存が許可されている動画だけをダウンロードしてください。モバイルデータを使う場合があります。</string>
-    <string name="nt_download_failed">ダウンロードに失敗しました。ストレージを確認し、音声と映像をダウンロードできる動画でお試しください。</string>
+    <string name="nt_download_failed">ダウンロードに失敗しました。接続を確認して、もう一度お試しください。</string>
+    <string name="nt_download_no_link">YouTube からこの動画のダウンロードリンクを取得できませんでした。後でもう一度お試しください。</string>
+    <string name="nt_download_no_space">このスマートフォンには、この動画を保存する空き容量が足りません。</string>
+    <string name="nt_download_live">ライブ配信はダウンロードできません。</string>
     <string name="nt_copy">コピーを保存</string>
     <string name="nt_copied">動画を保存しました</string>
     <string name="nt_remove">削除</string>

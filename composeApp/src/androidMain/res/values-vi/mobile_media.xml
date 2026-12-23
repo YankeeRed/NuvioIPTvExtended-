@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Xem tiến độ trong Đã lưu và tải xuống</string>
     <string name="nt_downloads">Bản tải xuống</string>
     <string name="nt_download_detail">Lưu một bản để xem ngoại tuyến trong hồ sơ này? Chỉ tải video bạn được phép lưu. Việc này có thể dùng dữ liệu di động.</string>
-    <string name="nt_download_failed">Tải xuống thất bại. Hãy kiểm tra bộ nhớ và thử video có âm thanh và hình ảnh tải được.</string>
+    <string name="nt_download_failed">Tải xuống thất bại. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="nt_download_no_link">YouTube không cung cấp liên kết tải xuống cho video này. Hãy thử lại sau.</string>
+    <string name="nt_download_no_space">Điện thoại này không đủ dung lượng trống cho video này.</string>
+    <string name="nt_download_live">Không thể tải xuống buổi phát trực tiếp.</string>
     <string name="nt_copy">Lưu một bản</string>
     <string name="nt_copied">Đã lưu video</string>
     <string name="nt_remove">Xóa</string>

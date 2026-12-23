@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Ход загрузки — в разделе «Сохранённое и загрузки»</string>
     <string name="nt_downloads">Загрузки</string>
     <string name="nt_download_detail">Сохранить копию для просмотра офлайн в этом профиле? Скачивайте только видео, которые вам разрешено сохранять. Может расходоваться мобильный трафик.</string>
-    <string name="nt_download_failed">Не удалось скачать. Проверьте память и попробуйте видео, у которого можно скачать звук и изображение.</string>
+    <string name="nt_download_failed">Не удалось скачать. Проверьте подключение и повторите попытку.</string>
+    <string name="nt_download_no_link">YouTube не предоставил ссылку для скачивания этого видео. Повторите попытку позже.</string>
+    <string name="nt_download_no_space">На этом телефоне недостаточно свободного места для этого видео.</string>
+    <string name="nt_download_live">Прямые трансляции нельзя скачать.</string>
     <string name="nt_copy">Сохранить копию</string>
     <string name="nt_copied">Видео сохранено</string>
     <string name="nt_remove">Удалить</string>

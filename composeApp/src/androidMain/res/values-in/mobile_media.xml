@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Lihat progres di Tersimpan &amp; unduhan</string>
     <string name="nt_downloads">Unduhan</string>
     <string name="nt_download_detail">Simpan salinan untuk diputar offline di profil ini? Hanya unduh video yang boleh Anda simpan. Ini bisa memakai data seluler.</string>
-    <string name="nt_download_failed">Unduhan gagal. Periksa penyimpanan dan coba video dengan audio dan video yang bisa diunduh.</string>
+    <string name="nt_download_failed">Unduhan gagal. Periksa koneksi Anda dan coba lagi.</string>
+    <string name="nt_download_no_link">YouTube tidak memberikan tautan unduhan untuk video ini. Coba lagi nanti.</string>
+    <string name="nt_download_no_space">Ruang kosong di ponsel ini tidak cukup untuk video ini.</string>
+    <string name="nt_download_live">Siaran langsung tidak dapat diunduh.</string>
     <string name="nt_copy">Simpan salinan</string>
     <string name="nt_copied">Video disimpan</string>
     <string name="nt_remove">Hapus</string>

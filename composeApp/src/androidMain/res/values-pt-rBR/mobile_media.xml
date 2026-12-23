@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Veja o progresso em Salvos e downloads</string>
     <string name="nt_downloads">Downloads</string>
     <string name="nt_download_detail">Salvar uma cópia para assistir offline neste perfil? Baixe apenas vídeos que você tem permissão para salvar. Pode usar dados móveis.</string>
-    <string name="nt_download_failed">Falha no download. Verifique o armazenamento e tente um vídeo com áudio e vídeo baixáveis.</string>
+    <string name="nt_download_failed">Falha no download. Verifique sua conexão e tente novamente.</string>
+    <string name="nt_download_no_link">O YouTube não forneceu um link de download para este vídeo. Tente novamente mais tarde.</string>
+    <string name="nt_download_no_space">Não há espaço livre suficiente neste celular para este vídeo.</string>
+    <string name="nt_download_live">Transmissões ao vivo não podem ser baixadas.</string>
     <string name="nt_copy">Salvar uma cópia</string>
     <string name="nt_copied">Vídeo salvo</string>
     <string name="nt_remove">Remover</string>

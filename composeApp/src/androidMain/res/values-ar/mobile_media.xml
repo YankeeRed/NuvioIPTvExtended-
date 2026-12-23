@@ -19,7 +19,10 @@
     <string name="nt_download_progress">راجع المحفوظات والتنزيلات لمعرفة التقدم</string>
     <string name="nt_downloads">التنزيلات</string>
     <string name="nt_download_detail">حفظ نسخة للتشغيل دون اتصال في هذا الملف الشخصي؟ نزّل فقط الفيديوهات التي يحق لك حفظها. قد يستهلك هذا بيانات الجوال.</string>
-    <string name="nt_download_failed">فشل التنزيل. تحقق من مساحة التخزين وجرّب فيديو يحتوي على صوت وصورة قابلين للتنزيل.</string>
+    <string name="nt_download_failed">فشل التنزيل. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="nt_download_no_link">لم يوفر YouTube رابط تنزيل لهذا الفيديو. حاول مرة أخرى لاحقًا.</string>
+    <string name="nt_download_no_space">لا توجد مساحة خالية كافية على هذا الهاتف لهذا الفيديو.</string>
+    <string name="nt_download_live">لا يمكن تنزيل البث المباشر.</string>
     <string name="nt_copy">حفظ نسخة</string>
     <string name="nt_copied">تم حفظ الفيديو</string>
     <string name="nt_remove">إزالة</string>

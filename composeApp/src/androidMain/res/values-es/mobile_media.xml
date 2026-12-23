@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Consulta el progreso en Guardados y descargas</string>
     <string name="nt_downloads">Descargas</string>
     <string name="nt_download_detail">¿Guardar una copia para verla sin conexión en este perfil? Descarga solo vídeos que tengas permiso para guardar. Puede usar datos móviles.</string>
-    <string name="nt_download_failed">Error en la descarga. Comprueba el almacenamiento y prueba un vídeo con audio y vídeo descargables.</string>
+    <string name="nt_download_failed">Error en la descarga. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="nt_download_no_link">YouTube no ha dado un enlace de descarga para este vídeo. Inténtalo más tarde.</string>
+    <string name="nt_download_no_space">No hay suficiente espacio libre en este teléfono para este vídeo.</string>
+    <string name="nt_download_live">Las emisiones en directo no se pueden descargar.</string>
     <string name="nt_copy">Guardar una copia</string>
     <string name="nt_copied">Vídeo guardado</string>
     <string name="nt_remove">Quitar</string>

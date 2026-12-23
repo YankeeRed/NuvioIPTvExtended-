@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Veja o progresso em Guardados e transferências</string>
     <string name="nt_downloads">Transferências</string>
     <string name="nt_download_detail">Guardar uma cópia para ver offline neste perfil? Transfira apenas vídeos que tem permissão para guardar. Pode usar dados móveis.</string>
-    <string name="nt_download_failed">A transferência falhou. Verifique o armazenamento e experimente um vídeo com áudio e vídeo transferíveis.</string>
+    <string name="nt_download_failed">A transferência falhou. Verifique a ligação e tente novamente.</string>
+    <string name="nt_download_no_link">O YouTube não forneceu uma ligação de transferência para este vídeo. Tente novamente mais tarde.</string>
+    <string name="nt_download_no_space">Não há espaço livre suficiente neste telemóvel para este vídeo.</string>
+    <string name="nt_download_live">As emissões em direto não podem ser transferidas.</string>
     <string name="nt_copy">Guardar uma cópia</string>
     <string name="nt_copied">Vídeo guardado</string>
     <string name="nt_remove">Remover</string>

@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Вижте напредъка в Запазени и изтегляния</string>
     <string name="nt_downloads">Изтегляния</string>
     <string name="nt_download_detail">Да се запази ли копие за офлайн гледане в този профил? Изтегляйте само видеоклипове, които имате право да запазвате. Може да се използват мобилни данни.</string>
-    <string name="nt_download_failed">Изтеглянето е неуспешно. Проверете хранилището и опитайте видео с аудио и видео за изтегляне.</string>
+    <string name="nt_download_failed">Изтеглянето е неуспешно. Проверете връзката и опитайте отново.</string>
+    <string name="nt_download_no_link">YouTube не предостави връзка за изтегляне на това видео. Опитайте отново по-късно.</string>
+    <string name="nt_download_no_space">Няма достатъчно свободно място на този телефон за това видео.</string>
+    <string name="nt_download_live">Предаванията на живо не могат да се изтеглят.</string>
     <string name="nt_copy">Запазване на копие</string>
     <string name="nt_copied">Видеото е запазено</string>
     <string name="nt_remove">Премахване</string>

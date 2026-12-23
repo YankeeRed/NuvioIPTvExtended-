@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Se fremdriften under Lagret og nedlastinger</string>
     <string name="nt_downloads">Nedlastinger</string>
     <string name="nt_download_detail">Lagre en kopi for frakoblet avspilling i denne profilen? Last bare ned videoer du har lov til å lagre. Dette kan bruke mobildata.</string>
-    <string name="nt_download_failed">Nedlastingen mislyktes. Sjekk lagringsplassen og prøv en video med lyd og bilde som kan lastes ned.</string>
+    <string name="nt_download_failed">Nedlastingen mislyktes. Sjekk tilkoblingen og prøv igjen.</string>
+    <string name="nt_download_no_link">YouTube ga ingen nedlastingslenke for denne videoen. Prøv igjen senere.</string>
+    <string name="nt_download_no_space">Det er ikke nok ledig plass på denne telefonen til denne videoen.</string>
+    <string name="nt_download_live">Direktesendinger kan ikke lastes ned.</string>
     <string name="nt_copy">Lagre en kopi</string>
     <string name="nt_copied">Video lagret</string>
     <string name="nt_remove">Fjern</string>

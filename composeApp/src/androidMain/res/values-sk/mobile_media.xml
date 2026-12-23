@@ -19,7 +19,10 @@
     <string name="nt_download_progress">Priebeh nájdete v časti Uložené a stiahnuté</string>
     <string name="nt_downloads">Stiahnuté</string>
     <string name="nt_download_detail">Uložiť kópiu na offline prehrávanie v tomto profile? Sťahujte len videá, ktoré smiete ukladať. Môže to spotrebovať mobilné dáta.</string>
-    <string name="nt_download_failed">Sťahovanie zlyhalo. Skontrolujte úložisko a skúste video so stiahnuteľným zvukom aj obrazom.</string>
+    <string name="nt_download_failed">Sťahovanie zlyhalo. Skontrolujte pripojenie a skúste to znova.</string>
+    <string name="nt_download_no_link">YouTube pre toto video neposkytol odkaz na stiahnutie. Skúste to neskôr.</string>
+    <string name="nt_download_no_space">V tomto telefóne nie je pre toto video dosť voľného miesta.</string>
+    <string name="nt_download_live">Živé vysielania sa nedajú stiahnuť.</string>
     <string name="nt_copy">Uložiť kópiu</string>
     <string name="nt_copied">Video uložené</string>
     <string name="nt_remove">Odstrániť</string>

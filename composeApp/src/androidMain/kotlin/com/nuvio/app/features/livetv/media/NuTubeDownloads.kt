@@ -60,6 +60,8 @@ internal data class Transfer(
     val failed: Boolean = false,
     val paused: Boolean = false,
     val waitingForWifi: Boolean = false,
+    /** Why it failed, in words to show (null: no particular reason known). */
+    val problem: String? = null,
     val requestId: String = UUID.randomUUID().toString(),
 ) {
     val waiting get() = !failed && !paused
@@ -208,7 +210,7 @@ object NuTubeDownloads {
     }
 
     internal fun resume(context: Context, requestId: String) {
-        _queue.update { list -> list.map { if (it.requestId == requestId) it.copy(paused = false, failed = false, quality = null) else it } }
+        _queue.update { list -> list.map { if (it.requestId == requestId) it.copy(paused = false, failed = false, problem = null, quality = null) else it } }
         kick(context)
     }
 
@@ -258,8 +260,8 @@ object NuTubeDownloads {
         status.update { if (it?.requestId == requestId) null else it }
     }
 
-    internal fun failed(requestId: String) {
-        _queue.update { list -> list.map { if (it.requestId == requestId) it.copy(failed = true, percent = -1, waitingForWifi = false) else it } }
+    internal fun failed(requestId: String, problem: String? = null) {
+        _queue.update { list -> list.map { if (it.requestId == requestId) it.copy(failed = true, problem = problem, percent = -1, waitingForWifi = false) else it } }
         status.update { if (it?.requestId == requestId) null else it }
     }
 
@@ -349,10 +351,49 @@ object NuTubeDownloads {
         }
     }
 
+    /** NuTube's own link lookup (context, profile, video, clients to skip); not there in builds without NuTube's player. */
+    internal var links: (suspend (Context, Int, String, Set<String>) -> List<VideoDownloadQuality>)? = null
+
+    /**
+     * The qualities [clip] can be saved in, best first: the way NuTube's player finds its streams, else the way
+     * trailers do. Throws [VideoDownloadProblem] with the reason when there are none.
+     */
+    internal suspend fun choices(
+        context: Context, profile: Int, clip: Clip, refused: Set<String> = emptySet(),
+        resolve: suspend (String) -> String? = TrailerPlaybackResolver::resolveSingleUrlFromYouTubeUrl,
+    ): List<VideoDownloadQuality> {
+        var problem: VideoDownloadProblem? = null
+        val find = links
+        if (find != null) {
+            try {
+                return find(context, profile, clip.id, refused)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (known: VideoDownloadProblem) {
+                if (known.final) throw known
+                problem = known
+            } catch (error: Exception) {
+                report(clip, "link lookup failed: ${describe(error)}")
+            }
+        }
+        val source = resolve(clip.watch)
+            ?: throw (problem ?: VideoDownloadProblem(context.getString(R.string.nt_download_no_link)))
+        return downloadQualities(context, source)
+    }
+
+    /** One line in the debug report about a video download. */
+    internal fun report(clip: Clip, what: String) {
+        com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("NuTube download \"${clip.title}\": $what")
+    }
+
+    /** The error in a few words, never with a link in it. */
+    internal fun describe(error: Throwable): String = error.message?.takeIf { "://" !in it } ?: error.javaClass.simpleName
+
     /** The picked quality, looked up fresh: the tallest picture up to [height] (null: the original). */
-    internal suspend fun lookUp(context: Context, clip: Clip, height: Int?): VideoDownloadQuality {
-        val source = checkNotNull(TrailerPlaybackResolver.resolveSingleUrlFromYouTubeUrl(clip.watch))
-        val choices = downloadQualities(context, source)
+    internal suspend fun lookUp(
+        context: Context, profile: Int, clip: Clip, height: Int?, refused: Set<String> = emptySet(),
+    ): VideoDownloadQuality {
+        val choices = choices(context, profile, clip, refused)
         if (height == null) return choices.first()
         return choices.filter { (it.height ?: 0) in 1..height }.maxByOrNull { it.height ?: 0 }
             ?: choices.filter { it.height != null }.minByOrNull { it.height ?: 0 }
@@ -428,6 +469,14 @@ internal class VideoDownloadService : Service() {
     private var owner: String? = null
     private val manager get() = getSystemService(NotificationManager::class.java)
     private val notificationId = 48371
+
+    private companion object {
+        /** Free space always left on the phone. */
+        const val MIN_FREE = 32L * 1024 * 1024
+        /** How many refused links before giving up. */
+        const val MAX_REFUSED = 4
+    }
+
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -491,7 +540,7 @@ internal class VideoDownloadService : Service() {
                     // Discover can request an item that is already in Saved & downloads.
                     if (NuTubeDownloads.saved(this@VideoDownloadService, profile).any { it.clip.id == clip.id }) return@withContext true
                     dir.listFiles()?.filter { it.extension == "part" }?.forEach { it.delete() }
-                    check(dir.usableSpace > 32L * 1024 * 1024)
+                    if (dir.usableSpace <= MIN_FREE) throw VideoDownloadProblem(getString(R.string.nt_download_no_space))
                     false
                 }
                 if (existing) {
@@ -507,17 +556,43 @@ internal class VideoDownloadService : Service() {
                     NuTubeDownloads.patch(id) { it.copy(waitingForWifi = false) }
                     manager.notify(notificationId, notice.setContentTitle(getString(R.string.nt_downloading)).build())
                 }
-                val source = request.quality ?: NuTubeDownloads.lookUp(this@VideoDownloadService, clip, request.height)
+                var source = request.quality ?: NuTubeDownloads.lookUp(this@VideoDownloadService, profile, clip, request.height)
                 ensureActive()
-                NuTubeDownloads.export(this@VideoDownloadService, source, part) { percent ->
+                val show: (Int) -> Unit = { percent ->
                     val current = NuTubeDownloads.status.value
                     if (current != null && current.requestId == id && current.percent != percent) {
                         NuTubeDownloads.patch(id) { it.copy(percent = percent) }
                         manager.notify(notificationId, notice.setProgress(100, percent, false).build())
                     }
                 }
+                // A refused link is looked up again through YouTube's next client, a few times.
+                val refused = mutableSetOf<String>()
+                var refusals = 0
+                while (true) {
+                    val parts = source.parts
+                    if (parts == null) {
+                        NuTubeDownloads.export(this@VideoDownloadService, source, part, show)
+                        break
+                    }
+                    // Both files and the joined one are on the phone for a moment.
+                    val needed = (parts.videoBytes + parts.audioBytes) * 2 + MIN_FREE
+                    if (withContext(Dispatchers.IO) { dir.usableSpace } < needed) {
+                        throw VideoDownloadProblem(getString(R.string.nt_download_no_space))
+                    }
+                    try {
+                        VideoPartsDownload.save(parts, part, show)
+                        break
+                    } catch (no: VideoLinkRefused) {
+                        NuTubeDownloads.report(clip, "${no.message} (client ${parts.client})")
+                        if (++refusals >= MAX_REFUSED) throw VideoDownloadProblem(getString(R.string.nt_download_no_link))
+                        refused += parts.client
+                        source = NuTubeDownloads.lookUp(this@VideoDownloadService, profile, clip, source.height, refused)
+                        ensureActive()
+                    }
+                }
+                val height = source.height
                 withContext(Dispatchers.IO) {
-                    check(NuTubeDownloads.hasAudioAndVideo(part, source.height))
+                    check(NuTubeDownloads.hasAudioAndVideo(part, height.takeIf { source.parts == null }))
                     ensureActive()
                     check(profile == LiveTvPreferences.activeProfile.value && LiveTvPreferences.settings.value.videosEnabled)
                     check(NuTubeDownloads.status.value?.requestId == id)
@@ -542,8 +617,13 @@ internal class VideoDownloadService : Service() {
                 NuTubeDownloads.revision.value++
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                NuTubeDownloads.failed(id)
+            } catch (error: Exception) {
+                NuTubeDownloads.report(clip, "failed: ${NuTubeDownloads.describe(error)}")
+                NuTubeDownloads.failed(id, when {
+                    error is VideoDownloadProblem -> error.message
+                    withContext(Dispatchers.IO) { dir.usableSpace } < MIN_FREE -> getString(R.string.nt_download_no_space)
+                    else -> null
+                })
             } finally {
                 profileWatch.cancel()
                 featureWatch.cancel()
