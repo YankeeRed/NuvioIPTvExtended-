@@ -21,4 +21,5 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- Fixed: the private test app on phones didn't show the newest test build after the move to Nuvio Mobile beta.10. It shows up as an update again.
 - NuTube downloads work for more kids' videos. Please try one, and check that trailers still play.

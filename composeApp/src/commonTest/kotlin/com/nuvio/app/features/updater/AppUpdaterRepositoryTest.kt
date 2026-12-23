@@ -134,5 +134,9 @@ class UpdateChecksumTest {
     fun newerTestBuildsCompareAsNewer() {
         assertEquals(true, VersionUtils.isRemoteNewer("0.6.6-test.200", "0.6.6-test.99"))
         assertEquals(false, VersionUtils.isRemoteNewer("0.6.6-test.99", "0.6.6-test.200"))
+        assertEquals(true, VersionUtils.isRemoteNewer("1.1.0-test.300+beta.10", "1.1.0-test.200+beta.8"))
+        // Test builds named the old way still see the next one.
+        assertEquals(true, VersionUtils.isRemoteNewer("1.1.0-test.300+beta.10", "1.1.0-beta.8-test.200"))
+        assertEquals(true, VersionUtils.isRemoteNewer("1.1.0-test.300+beta.10", "1.1.0-beta.10-test.200"))
     }
 }

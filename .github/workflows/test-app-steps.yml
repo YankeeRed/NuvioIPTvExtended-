@@ -104,7 +104,11 @@ jobs:
         run: |
           BASE=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*([^[:space:]#]+).*$/\1/p' iosApp/Configuration/Version.xcconfig | head -1)
           MINUTES=$(( ($(date -u +%s) - 1767225600) / 60 ))
-          echo "name=${BASE%-beta}-test.$MINUTES" >> "$GITHUB_OUTPUT"
+          # "1.1.0-beta.10" becomes "1.1.0-test.<minutes>+beta.10" (like the TV): only the build number
+          # decides which test build is newer, so beta.10 never counts as older than beta.8.
+          NAME="${BASE%%-*}-test.$MINUTES"
+          if [ "$BASE" != "${BASE#*-}" ]; then NAME="$NAME+${BASE#*-}"; fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$MINUTES" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
