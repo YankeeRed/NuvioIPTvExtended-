@@ -35,9 +35,11 @@ suspend fun downloadQualities(context: Context, source: String): List<VideoDownl
         }
         val original = VideoDownloadQuality(null,
             MediaItem.Builder().setUri(uri).setMimeType(MimeTypes.APPLICATION_M3U8).build())
-        val master = ParsingLoadable.load(
-            DefaultDataSource.Factory(context).createDataSource(), HlsPlaylistParser(), uri, C.DATA_TYPE_MANIFEST,
-        ) as? HlsMultivariantPlaylist ?: return@withContext listOf(original)
+        val master = runCatching {
+            ParsingLoadable.load(
+                DefaultDataSource.Factory(context).createDataSource(), HlsPlaylistParser(), uri, C.DATA_TYPE_MANIFEST,
+            ) as? HlsMultivariantPlaylist
+        }.getOrNull() ?: return@withContext listOf(original)
         master.downloadQualities(uri).ifEmpty { listOf(original) }
     }
 

@@ -129,6 +129,26 @@ private val CLIENTS = listOf(
         ),
         priority = 2,
     ),
+    // Fallback for Made-for-Kids / YouTube Kids videos where mobile clients omit direct URLs.
+    YouTubeClient(
+        key = "android_vr",
+        id = "28",
+        version = "1.60.19",
+        userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 " +
+            "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+        context = jsonObjectOf(
+            "clientName" to "ANDROID_VR",
+            "clientVersion" to "1.60.19",
+            "deviceMake" to "Oculus",
+            "deviceModel" to "Quest 3",
+            "osName" to "Android",
+            "osVersion" to "12L",
+            "androidSdkVersion" to 32,
+            "hl" to "en",
+            "gl" to "US",
+        ),
+        priority = 3,
+    ),
 )
 
 class InAppYouTubeExtractor {

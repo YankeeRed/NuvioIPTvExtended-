@@ -78,4 +78,14 @@ class VideoDownloadQualityTest {
         assertNull(original.height)
         assertEquals(url, original.item.localConfiguration?.uri.toString())
     }
+
+    @Test fun unreadableHlsMasterFallsBackToOriginalQuality() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val missing = Uri.fromFile(File(context.cacheDir, "missing-master.m3u8")).toString()
+        val original = downloadQualities(context, missing).single()
+        assertNull(original.height)
+        val selected = checkNotNull(original.item.localConfiguration)
+        assertEquals(MimeTypes.APPLICATION_M3U8, selected.mimeType)
+        assertTrue(selected.streamKeys.isEmpty())
+    }
 }
