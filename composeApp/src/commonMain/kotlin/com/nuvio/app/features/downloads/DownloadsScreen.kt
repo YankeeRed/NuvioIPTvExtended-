@@ -43,6 +43,8 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.profiles.ProfileRepository
+import nuvio.composeapp.generated.resources.dlp_downloading
+import nuvio.composeapp.generated.resources.downloads_status_failed
 import nuvio.composeapp.generated.resources.playlist_download_reconnect
 import nuvio.composeapp.generated.resources.playlist_download_folder
 import nuvio.composeapp.generated.resources.playlist_download_choose
