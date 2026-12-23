@@ -19,4 +19,3 @@ uses the box instead and leaves this file alone.
 ## Sports
 
 ## Other
-- Fixed: the private test app on phones didn't show the newest test build after the move to Nuvio Mobile beta.10. It shows up as an update again.
