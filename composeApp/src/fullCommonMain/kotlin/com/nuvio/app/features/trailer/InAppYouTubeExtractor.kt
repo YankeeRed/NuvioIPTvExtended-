@@ -28,6 +28,7 @@ private data class YouTubeClient(
     val userAgent: String,
     val context: JsonObject,
     val priority: Int,
+    val fallback: Boolean = false,
 )
 
 private data class WatchConfig(
@@ -148,6 +149,7 @@ private val CLIENTS = listOf(
             "gl" to "US",
         ),
         priority = 3,
+        fallback = true,
     ),
 )
 
@@ -209,6 +211,9 @@ class InAppYouTubeExtractor {
         val manifestUrls = mutableListOf<Triple<String, Int, String>>()
 
         for (client in CLIENTS) {
+            // The fallback is only asked when the others gave nothing that can be used.
+            if (client.fallback && (progressive.isNotEmpty() || manifestUrls.isNotEmpty() ||
+                    (!singleUrl && adaptiveVideo.isNotEmpty()))) continue
             runCatching {
                 val playerResponse = fetchPlayerResponse(
                     apiKey = apiKey,
