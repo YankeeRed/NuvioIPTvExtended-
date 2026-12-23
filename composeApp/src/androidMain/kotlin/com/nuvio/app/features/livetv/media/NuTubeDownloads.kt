@@ -304,7 +304,9 @@ object NuTubeDownloads {
                 val format = extractor.getTrackFormat(it)
                 val type = format.getString(MediaFormat.KEY_MIME)?.substringBefore('/')
                 if (format.containsKey(MediaFormat.KEY_DURATION) && format.getLong(MediaFormat.KEY_DURATION) <= 0) null
-                else if (type == "video" && expectedHeight != null && format.getInteger(MediaFormat.KEY_HEIGHT) != expectedHeight) null
+                else if (type == "video" && expectedHeight != null &&
+                    (!format.containsKey(MediaFormat.KEY_HEIGHT) || format.getInteger(MediaFormat.KEY_HEIGHT) != expectedHeight)
+                ) null
                 else type
             }
             "video" in types && "audio" in types
