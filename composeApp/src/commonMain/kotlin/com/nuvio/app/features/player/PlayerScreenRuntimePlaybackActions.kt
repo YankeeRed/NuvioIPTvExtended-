@@ -768,7 +768,7 @@ internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
 
 // Encrypted HLS stays on ExoPlayer (libmpv's FFmpeg cannot decrypt it), so a switch to libmpv would do nothing.
 private val PlayerScreenRuntime.clearKeyHlsNeedsExoPlayer: Boolean
-    get() = activeStream?.behaviorHints?.clearKeys != null &&
+    get() = activeClearKeys != null &&
         (activeStreamType == "hls" || activeSourceUrl.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
 
 internal fun PlayerScreenRuntime.switchPlaybackEngine() {

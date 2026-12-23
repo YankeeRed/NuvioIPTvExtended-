@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.livetv.model.DrmInfo
+import com.nuvio.app.features.streams.toStreamClearKeys
+import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -286,4 +289,14 @@ internal fun PlayerScreenRuntime.RenderLiveTvChannels() {
             }
         },
     )
+}
+
+// Resolve against the playing URL on each switch or fallback, not the original launch.
+internal val PlayerScreenRuntime.activeClearKeys: String?
+    get() = activeStream?.behaviorHints?.clearKeys
+        ?: if (isLiveTv) LiveTvPlayback.continuousChannel(activeSourceUrl)?.drm?.inlineClearKeys() else null
+
+internal fun DrmInfo.inlineClearKeys(): String? {
+    if (scheme != "clearkey" || "://" in license) return null
+    return JsonPrimitive(license).toStreamClearKeys()
 }

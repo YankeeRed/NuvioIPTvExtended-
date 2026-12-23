@@ -254,7 +254,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     sourceHeaders = activeSourceHeaders,
                     stalkerMediaPolicy = activeStalkerMediaPolicy,
                     sourceResponseHeaders = activeSourceResponseHeaders,
-                    clearKeys = activeStream?.behaviorHints?.clearKeys,
+                    clearKeys = activeClearKeys,
                     externalSubtitles = externalSubtitles,
                     streamType = activeStreamType,
                     continuousLive = isContinuousLivePlayback,
@@ -494,7 +494,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onChaptersClick = if (chapters.isNotEmpty()) { { openChaptersPanel() } } else null,
             onOpenInExternalPlayer = args.onOpenInExternalPlayer
                 // External players cannot be handed ClearKey keys (or a portal's single-use links).
-                ?.takeUnless { activeStalkerMediaPolicy != null || ServerStreams.isServerSourceId(activeProviderAddonId) || activeStream?.behaviorHints?.clearKeys != null }
+                ?.takeUnless { activeStalkerMediaPolicy != null || ServerStreams.isServerSourceId(activeProviderAddonId) || activeClearKeys != null }
                 ?.let { openExternal ->
                 {
                     val loadedSubtitles = addonSubtitles
