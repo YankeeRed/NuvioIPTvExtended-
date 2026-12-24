@@ -1,10 +1,9 @@
 package com.nuvio.app.features.livetv.data
 
+
 import android.app.Application
 import com.nuvio.app.features.livetv.model.PlaylistSource
-import com.nuvio.vpn.android.AndroidVpnSettings
-import com.nuvio.vpn.android.VpnPlaybackProtection
-import com.nuvio.vpn.core.VpnPreferences
+import com.nuvio.vpn.android.useDirectNetworkForTest
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -34,10 +33,7 @@ class PlaylistFailedLoadTest {
     private var saved = true
 
     @Before fun setup() {
-        val context = RuntimeEnvironment.getApplication()
-        VpnPlaybackProtection.initialize(context)
-        VpnPlaybackProtection.setActiveUserProfile(1)
-        AndroidVpnSettings(context).save(VpnPreferences.defaults())
+        useDirectNetworkForTest(RuntimeEnvironment.getApplication())
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
