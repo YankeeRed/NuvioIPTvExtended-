@@ -816,7 +816,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             val addon = scope.async(Dispatchers.IO) {
                 runCatching { MusicAddonRegistry.substitute(song) }.getOrNull()
             }
-            val substitute = withTimeoutOrNull(2_500L) { addon.await() }
+            val substitute = withTimeoutOrNull(ADDON_SUBSTITUTION_BUDGET_MS) { addon.await() }
             if (substitute != null) {
                 youtube.cancel()
                 Result.success(
