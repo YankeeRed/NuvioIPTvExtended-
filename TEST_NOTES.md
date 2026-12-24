@@ -32,3 +32,5 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Trailers have one more way to find their video. Please check that they still play.
 - On Demand keeps your saved titles and categories when the provider sends a bad reply (bArKEr).
 - Music add-ons now play on the phone's speaker and Bluetooth instead of falling back to YouTube (bArKEr). A song an add-on doesn't have can take up to 6 seconds to start.
+- Home's Live TV rows have a switch to hide channel numbers (the row's own options).
+- Settings › Downloads has a switch to hide Download in the ⋮ menu on movie and show pages.

@@ -26,3 +26,5 @@ uses the box instead and leaves this file alone.
 - Fixed: On Demand on the phone couldn't download its genre list, so sorting movies and shows into genres could be slow or incomplete. Please open On Demand and check that genres fill in.
 - On Demand keeps your saved titles and categories when the provider sends a bad reply (bArKEr).
 - Music add-ons now play on the phone's speaker and Bluetooth instead of falling back to YouTube (bArKEr). A song an add-on doesn't have can take up to 6 seconds to start.
+- Home's Live TV rows have a switch to hide channel numbers (the row's own options).
+- Settings › Downloads has a switch to hide Download in the ⋮ menu on movie and show pages.

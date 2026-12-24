@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dlp_show_button">பதிவிறக்கு பொத்தானைக் காட்டு</string>
+    <string name="dlp_show_button_desc">திரைப்படம் அல்லது தொடர் பக்கத்தின் ⋮ மெனுவில்</string>
+</resources>

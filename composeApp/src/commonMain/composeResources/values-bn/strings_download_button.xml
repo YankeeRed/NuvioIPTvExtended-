@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dlp_show_button">ডাউনলোড বোতাম দেখান</string>
+    <string name="dlp_show_button_desc">সিনেমা বা সিরিজের পাতার ⋮ মেনুতে</string>
+</resources>

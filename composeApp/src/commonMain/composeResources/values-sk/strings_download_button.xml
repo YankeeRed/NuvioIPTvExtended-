@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dlp_show_button">Zobraziť tlačidlo Stiahnuť</string>
+    <string name="dlp_show_button_desc">V ponuke ⋮ na stránke filmu alebo seriálu</string>
+</resources>

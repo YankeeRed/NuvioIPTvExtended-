@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dlp_show_button">顯示下載按鈕</string>
+    <string name="dlp_show_button_desc">在電影或影集頁面的 ⋮ 選單中</string>
+</resources>
