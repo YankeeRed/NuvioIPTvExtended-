@@ -1042,9 +1042,10 @@ internal object LiveTvRepository {
     /** An Xtream login: the API's channel list written as an M3U; get.php when the API won't answer. */
     private suspend fun downloadXtream(pl: PlaylistSource, file: String): Boolean {
         val reading = getString(Res.string.livetv_repository_reading_playlist_count, pl.name, PROGRESS_MARK)
-        val viaApi = runCatching { xtream.livePlaylistM3u(pl) { count -> setStatus(loading = true, message = reading.replace(PROGRESS_MARK, count.toString())) } }
-        val playlist = viaApi.getOrNull()
-        if (playlist != null) {
+        suspend fun fromApi(withCategories: Boolean) = xtream.livePlaylistM3u(pl, withCategories) { count ->
+            setStatus(loading = true, message = reading.replace(PROGRESS_MARK, count.toString()))
+        }
+        suspend fun save(playlist: XtreamClient.LivePlaylist): Boolean {
             playlist.account.account?.let { a ->
                 prefs.setPlaylistAccount(pl.id, a)
                 a.daysLeftLabel()?.let { REPORT.add("Account for \"${pl.name}\": " + if (it == "expired") "expired" else "expires in $it") }
@@ -1056,15 +1057,27 @@ internal object LiveTvRepository {
             }
             return LiveTvFiles.writeText(LiveTvDirs.PLAYLISTS, file, playlist.m3u)
         }
+        val viaApi = runCatching { fromApi(withCategories = true) }
+        viaApi.getOrNull()?.let { return save(it) }
         val e = viaApi.exceptionOrNull()
+        val categoriesFailed = e is XtreamCategoriesError
         if (e is XtreamLoginError) throw e
+        // A refused category request alone doesn't mean the login is refused.
         if (e is HttpStatusException && (e.code == 401 || e.code == 403)) throw e
         if (e is kotlinx.coroutines.CancellationException) throw e
         // The panel's API failed: the plain playlist link usually still works.
         REPORT.add("Playlist \"${pl.name}\": the Xtream API didn't answer (${e?.message?.take(120) ?: "no reason given"}); trying the plain playlist link")
         val downloading = getString(Res.string.livetv_repository_downloading_playlist_size, pl.name, PROGRESS_MARK)
-        return LiveTvFiles.download(pl.resolvedUrl(), LiveTvDirs.PLAYLISTS, file, pl.userAgent) { bytes ->
-            setStatus(loading = true, message = downloading.replace(PROGRESS_MARK, sizeLabel(bytes)))
+        return try {
+            LiveTvFiles.download(pl.resolvedUrl(), LiveTvDirs.PLAYLISTS, file, pl.userAgent, checkPlaylist = true) { bytes ->
+                setStatus(loading = true, message = downloading.replace(PROGRESS_MARK, sizeLabel(bytes)))
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (fallback: Exception) {
+            // With no saved list to protect, channels without their categories beat none.
+            if (categoriesFailed && !LiveTvFiles.exists(LiveTvDirs.PLAYLISTS, file)) save(fromApi(withCategories = false))
+            else error(e?.message ?: fallback.message ?: "The playlist couldn't be loaded")
         }
     }
 
@@ -1079,7 +1092,11 @@ internal object LiveTvRepository {
         val url = pl.resolvedUrl()
         val downloading = getString(Res.string.livetv_repository_downloading_playlist_size, pl.name, PROGRESS_MARK)
         val progress: (Long) -> Unit = { bytes -> setStatus(loading = true, message = downloading.replace(PROGRESS_MARK, sizeLabel(bytes))) }
-        if (pl.userAgent.isNotBlank()) return LiveTvFiles.download(url, LiveTvDirs.PLAYLISTS, file, pl.userAgent, onProgress = progress)
+        if (pl.userAgent.isNotBlank()) return try {
+            LiveTvFiles.download(url, LiveTvDirs.PLAYLISTS, file, pl.userAgent, checkPlaylist = true, onProgress = progress)
+        } catch (e: NotAPlaylistException) {
+            error("The link sent ${e.what} instead of a channel list. Check the user agent in this playlist's settings.")
+        }
         val first = pl.fallbackUserAgent.ifBlank { XtreamClient.DEFAULT_UA }
         val second = if (first == XtreamClient.DEFAULT_UA) PLAYER_UA else XtreamClient.DEFAULT_UA
         val firstProblem = try {
