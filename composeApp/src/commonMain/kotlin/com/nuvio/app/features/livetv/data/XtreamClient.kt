@@ -208,7 +208,7 @@ internal class XtreamClient(
 
     // ---------- live ----------
 
-    /** get_live_categories: category id → name. Empty when the panel has none (or refuses). */
+    /** get_live_categories: category id → name. Empty when the panel has none; fails when it refuses. */
     suspend fun liveCategories(pl: PlaylistSource): Map<String, String> = fetchCategories(pl, "get_live_categories")
 
     /** get_live_streams, both as a list and as the TV app's keyed-object form. */
@@ -315,17 +315,16 @@ internal class XtreamClient(
 
     // ---------- On Demand ----------
 
-    /** get_vod_categories / get_series_categories, in the provider's order (blank names become "Other"). */
+    /** get_vod_categories / get_series_categories, in the provider's order (blank names become "Other"); fails when the reply isn't a list. */
     suspend fun vodCategories(pl: PlaylistSource, series: Boolean): List<Pair<String, String>> {
         val action = if (series) "get_series_categories" else "get_vod_categories"
         // Resolved once here: the mapping lambda below can't call getString.
         val other = getString(Res.string.livetv_od_other_category)
-        return runCatching {
-            jsonArrayOf(getText("${pl.xtreamApiUrl()}&action=$action", pl.userAgent)).mapNotNull { e ->
-                val c = e as? JsonObject ?: return@mapNotNull null
-                c.optString("category_id") to c.optString("category_name").ifBlank { other }
-            }
-        }.getOrDefault(emptyList())
+        val reply = liveTvJson.parseToJsonElement(getText("${pl.xtreamApiUrl()}&action=$action", pl.userAgent))
+        return (reply as? JsonArray ?: error("The provider didn't send a category list")).mapNotNull { e ->
+            val c = e as? JsonObject ?: return@mapNotNull null
+            c.optString("category_id") to c.optString("category_name").ifBlank { other }
+        }
     }
 
     /**
@@ -412,8 +411,6 @@ internal class XtreamClient(
         }
         return f
     }
-
-    private fun jsonArrayOf(text: String): JsonArray = (liveTvJson.parseToJsonElement(text) as? JsonArray) ?: JsonArray(emptyList())
 
     private fun parseObjectOrNull(text: String): JsonObject? =
         runCatching { liveTvJson.parseToJsonElement(text) as? JsonObject }.getOrNull()

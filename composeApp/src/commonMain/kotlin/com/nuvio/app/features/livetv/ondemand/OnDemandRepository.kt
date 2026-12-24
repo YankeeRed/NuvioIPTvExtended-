@@ -289,10 +289,19 @@ internal object OnDemandRepository {
     private suspend fun importXtream(pl: PlaylistSource, kind: VodKind): Int {
         val series = kind == VodKind.SERIES
         val what = if (series) "series" else "movies"
-        val categories = xtream.vodCategories(pl, series)
+        // The categories didn't come: the titles are still updated, under the ones saved last time.
+        val categories = runCatching { xtream.vodCategories(pl, series) }.getOrElse {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("On Demand \"${pl.name}\": the $what categories didn't come; using the saved ones")
+            withContext(Dispatchers.Default) { OnDemandStore.savedCategories(pl.id, kind) }
+        }
         _status.value = OnDemandStatus(true, getString(if (series) Res.string.livetv_od_importing_series else Res.string.livetv_od_importing_movies, pl.name), silent = quietImport)
         val latest = VodTitles.latestYear()
         val raw = xtream.vodItems(pl, series)
+        // No titles at all from a provider that had some: a bad reply, so the saved ones stay.
+        if (raw.isEmpty() && withContext(Dispatchers.Default) { OnDemandStore.hasTitles(pl.id, kind) }) {
+            error(getString(Res.string.livetv_xtream_empty_response))
+        }
         _status.value = OnDemandStatus(true, getString(if (series) Res.string.livetv_od_storing_series else Res.string.livetv_od_storing_movies, raw.size, pl.name), silent = quietImport)
         val items = raw.asSequence().map { x ->
             VodItem(

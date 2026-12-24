@@ -66,6 +66,11 @@ internal expect object OnDemandStore {
 
     fun categoryNames(playlistId: String, kind: VodKind): Map<String, String>
 
+    /** A provider's saved categories (id and name), in the order it listed them. */
+    fun savedCategories(playlistId: String, kind: VodKind): List<Pair<String, String>>
+
+    fun hasTitles(playlistId: String, kind: VodKind): Boolean
+
     fun item(playlistId: String, kind: VodKind, id: String): VodItem?
 
     /** Works out this provider's title tags from its catalog and stores them; returns every provider's tags. */

@@ -150,6 +150,12 @@ internal actual object OnDemandStore {
 
     actual fun versions(item: VodItem): List<VodItem> = listOf(item)
 
+    actual fun savedCategories(playlistId: String, kind: VodKind): List<Pair<String, String>> =
+        categories[key(playlistId, kind)].orEmpty().map { it.id to it.name }
+
+    actual fun hasTitles(playlistId: String, kind: VodKind): Boolean =
+        items.values.any { it.playlistId == playlistId && it.kind == kind }
+
     actual fun categoryNames(playlistId: String, kind: VodKind): Map<String, String> =
         categories[key(playlistId, kind)].orEmpty().associate { it.id to it.name }
 

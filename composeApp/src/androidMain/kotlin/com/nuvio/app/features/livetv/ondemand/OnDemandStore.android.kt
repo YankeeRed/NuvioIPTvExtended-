@@ -465,6 +465,20 @@ internal actual object OnDemandStore {
             arrayListOf(item.kind.key, VodTitles.normalize(item.name), (item.year ?: 0).toString())
         )
 
+    actual fun savedCategories(playlistId: String, kind: VodKind): List<Pair<String, String>> {
+        val db = readable ?: return emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        db.rawQuery("SELECT id, name FROM categories WHERE pl = ? AND kind = ? ORDER BY position", arrayOf(playlistId, kind.key)).use { c ->
+            while (c.moveToNext()) out += c.getString(0) to c.getString(1)
+        }
+        return out
+    }
+
+    actual fun hasTitles(playlistId: String, kind: VodKind): Boolean {
+        val db = readable ?: return false
+        return db.rawQuery("SELECT 1 FROM items WHERE pl = ? AND kind = ? LIMIT 1", arrayOf(playlistId, kind.key)).use { it.moveToFirst() }
+    }
+
     actual fun categoryNames(playlistId: String, kind: VodKind): Map<String, String> {
         val db = readable ?: return emptyMap()
         val out = HashMap<String, String>()
