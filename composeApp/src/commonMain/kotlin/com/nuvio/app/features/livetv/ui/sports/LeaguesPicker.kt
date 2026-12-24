@@ -46,7 +46,9 @@ import com.nuvio.app.features.livetv.sports.Sport
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_done
 import nuvio.composeapp.generated.resources.livetv_sports_edit_league_list
+import nuvio.composeapp.generated.resources.livetv_sports_follow
 import nuvio.composeapp.generated.resources.livetv_sports_following
+import nuvio.composeapp.generated.resources.livetv_sports_unfollow
 import nuvio.composeapp.generated.resources.livetv_sports_hidden_count
 import nuvio.composeapp.generated.resources.livetv_sports_leagues_remove_desc
 import nuvio.composeapp.generated.resources.livetv_sports_more_leagues
@@ -222,6 +224,15 @@ private fun LeagueChoiceRow(league: League, settings: SportsSettings, followed: 
             })
             MenuItem(stringResource(Res.string.livetv_source_move_down, league.name), enabled = i in 0 until sportLeagues.lastIndex, onClick = {
                 SportsRepository.updateSettings { SportsCatalog.moveLeague(league, 1, it) }; moveMenu = false
+            })
+            // On in Sports and followed are two things: following the whole league is offered here too.
+            val follows by SportsRepository.follows.collectAsStateWithLifecycle()
+            val pinned = league.id in follows.pins
+            val whole = league.id in follows.leagues
+            MenuItem(stringResource(if (pinned || whole) Res.string.livetv_sports_unfollow else Res.string.livetv_sports_follow), onClick = {
+                if (whole) SportsRepository.toggleLeague(league.id)
+                if (pinned || !whole) SportsRepository.togglePin(league.id)
+                moveMenu = false
             })
         }
     }

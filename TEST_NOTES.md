@@ -18,6 +18,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 
 ## Sports
+- Pick Your Teams lists every league, including the ones without teams: Boxing, UFC, Formula 1, MotoGP, Darts, Snooker, WWE and more (Discord #254, #256). Pressing and holding a league in Edit League List can now follow it. To test: follow and unfollow Boxing from both places, and search for a team.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
