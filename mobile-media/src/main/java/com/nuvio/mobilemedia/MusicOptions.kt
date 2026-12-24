@@ -41,6 +41,15 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true) {
     val scope = rememberCoroutineScope()
     val settings = MusicSettings
     val player = MusicPlayer
+    val registry = MusicAddonRegistry
+    val scrobbler = MusicScrobbler
+    LaunchedEffect(app) {
+        settings.init(app)
+        registry.init(app)
+        MusicLosslessOutput.init(app)
+        MusicLosslessOutput.refresh()
+        scrobbler.init(app)
+    }
     val audio by settings.audioQuality.collectAsState()
     val autoplay by settings.autoplay.collectAsState()
     val silence by settings.skipSilence.collectAsState()
@@ -48,9 +57,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true) {
     val fade by settings.fadeSeconds.collectAsState()
     val equalizer by settings.equalizerPreset.collectAsState()
     val prefer by settings.preferAddonSources.collectAsState()
-    val registry = MusicAddonRegistry
     val addons by registry.configs.collectAsState()
-    val scrobbler = MusicScrobbler
     val account by scrobbler.config.collectAsState()
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }

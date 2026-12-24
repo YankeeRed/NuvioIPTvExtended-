@@ -390,6 +390,16 @@ internal class MusicAddonClient(
  * Keys are `addon:<config id>:<base64 track id>` so a [Song] can travel through the existing
  * queue, history and scrobbler code without any of them knowing where it came from.
  */
+internal const val ADDON_SUBSTITUTION_BUDGET_MS = 6_000L
+
+/**
+ * On Android Mobile, phones primarily play over built-in speakers or Bluetooth headphones
+ * (including LDAC/aptX/LHDC, which Android reports as TYPE_BLUETOOTH_A2DP). ExoPlayer plays
+ * FLAC/lossless streams over any output via the system mixer, so an enabled addon must not be
+ * blocked solely because `checkValidLossless` was declared in its manifest.
+ */
+internal fun isAddonUsable(config: MusicAddonConfig): Boolean = config.enabled
+
 class MusicAddonRegistryStore internal constructor(private val library: MusicRuntime) {
     val TRACK_PREFIX = "addon:"
 
@@ -401,7 +411,7 @@ class MusicAddonRegistryStore internal constructor(private val library: MusicRun
     private val DIRECT_STREAM_TTL_MS = 4 * 60 * 1000L
     private val SUBSTITUTION_TTL_MS = 4 * 60 * 1000L
     private val SUBSTITUTION_MISS_TTL_MS = 2 * 60 * 1000L
-    private val SUBSTITUTION_BUDGET_MS = 2500L
+    private val SUBSTITUTION_BUDGET_MS = ADDON_SUBSTITUTION_BUDGET_MS
 
     private val _configs = MutableStateFlow<List<MusicAddonConfig>>(emptyList())
     val configs: StateFlow<List<MusicAddonConfig>> = _configs.asStateFlow()
@@ -561,9 +571,7 @@ class MusicAddonRegistryStore internal constructor(private val library: MusicRun
 
     /** Searches every enabled addon in parallel; a slow or broken one never holds up the rest. */
     suspend fun search(query: String): List<MusicAddonSearchHit> = withContext(Dispatchers.IO) {
-        val enabled = _configs.value.filter {
-            it.enabled && (!it.requiresLossless || MusicLosslessOutput.capable)
-        }
+        val enabled = _configs.value.filter { isAddonUsable(it) }
         if (enabled.isEmpty() || query.isBlank()) return@withContext emptyList()
         val hits = coroutineScope {
             enabled.map { config ->
@@ -611,8 +619,7 @@ class MusicAddonRegistryStore internal constructor(private val library: MusicRun
             val source = _configs.value.firstOrNull { it.id == cached.configId }
             val usable = now - cached.savedAt < SUBSTITUTION_TTL_MS &&
                 source != null &&
-                source.enabled &&
-                (!source.requiresLossless || MusicLosslessOutput.capable)
+                isAddonUsable(source)
             if (usable) return cached.stream
             substitutions.remove(song.videoId)
         }
@@ -624,16 +631,22 @@ class MusicAddonRegistryStore internal constructor(private val library: MusicRun
         if (target.artist.isBlank()) return null
         val queries = TrackMatcher.queries(target).take(2)
         if (queries.isEmpty()) return null
-        val available = _configs.value.count {
-            it.enabled && (!it.requiresLossless || MusicLosslessOutput.capable)
-        }
+        val available = _configs.value.count { isAddonUsable(it) }
         if (available == 0) return null
 
         val deadline = now + SUBSTITUTION_BUDGET_MS
+        var timedOut = false
         for (query in queries) {
             val remaining = deadline - System.currentTimeMillis()
-            if (remaining <= 0) break
-            val hits = withTimeoutOrNull(remaining) { search(query) }.orEmpty()
+            if (remaining <= 0) {
+                timedOut = true
+                break
+            }
+            val hits = withTimeoutOrNull(remaining) { search(query) }
+            if (hits == null) {
+                timedOut = true
+                break
+            }
             if (hits.isEmpty()) continue
             val byId = LinkedHashMap<String, Pair<MusicAddonSearchHit, Song>>()
             hits.forEach { hit ->
@@ -642,7 +655,10 @@ class MusicAddonRegistryStore internal constructor(private val library: MusicRun
             }
             val ranked = TrackMatcher.ranked(byId.values.map { it.second }, target)
             for (candidate in ranked.take(4)) {
-                if (System.currentTimeMillis() >= deadline) break
+                if (System.currentTimeMillis() >= deadline) {
+                    timedOut = true
+                    break
+                }
                 val source = byId[candidate.videoId]?.first ?: continue
                 val stream = resolveStream(candidate.videoId).getOrNull() ?: continue
                 if (substitutions.size > 256) substitutions.clear()
@@ -653,9 +669,14 @@ class MusicAddonRegistryStore internal constructor(private val library: MusicRun
                 )
                 return stream
             }
+            if (timedOut) break
         }
-        if (substitutionMisses.size > 512) substitutionMisses.clear()
-        substitutionMisses[song.videoId] = System.currentTimeMillis()
+        if (!timedOut) {
+            if (substitutionMisses.size > 512) substitutionMisses.clear()
+            substitutionMisses[song.videoId] = System.currentTimeMillis()
+        } else {
+            Log.d(TAG, "addon substitution timed out after ${SUBSTITUTION_BUDGET_MS}ms")
+        }
         return null
     }
 
@@ -670,13 +691,6 @@ class MusicAddonRegistryStore internal constructor(private val library: MusicRun
         if (!config.enabled) {
             return Result.failure(
                 IllegalStateException("${config.name} is turned off in Music sources.")
-            )
-        }
-        if (config.requiresLossless && !MusicLosslessOutput.capable) {
-            return Result.failure(
-                IllegalStateException(
-                    "${config.name} needs a lossless-capable output (HDMI, USB or wired)."
-                )
             )
         }
         directStreams[videoId]?.let { (savedAt, stream) ->
