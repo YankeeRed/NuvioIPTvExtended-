@@ -96,6 +96,9 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     abstract val testerKey: Property<String>
 
     @get:Input
+    abstract val testUpdateRepo: Property<String>
+
+    @get:Input
     abstract val appKey: Property<String>
 
     @TaskAction
@@ -266,6 +269,7 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |    const val IS_TEST_BUILD = ${testBuild.get()}
                 |    const val TEST_UPDATES_URL = "https://livetv-cloud.nuvioplusiptv.workers.dev"
                 |    const val TESTER_KEY = "${testerKey.get()}"
+                |    const val TEST_UPDATE_REPO = "${testUpdateRepo.get()}"
                 |    const val APP_KEY = "${appKey.get()}"
                 |}
                 """.trimMargin()
@@ -417,6 +421,12 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     val isTestBuild = providers.gradleProperty("nuvio.app.testBuild").orNull == "true"
     testBuild.set(isTestBuild)
     testerKey.set(if (isTestBuild) runtimeConfigValue("LIVETV_TESTER_KEY") else "")
+    // A fork's test builds update from the fork's own GitHub releases instead ("owner/name"; blank = off).
+    val updateRepo = providers.gradleProperty("nuvio.app.testUpdateRepo").orNull.orEmpty().trim()
+    require(updateRepo.isEmpty() || Regex("[A-Za-z0-9-]+/[A-Za-z0-9._-]+").matches(updateRepo)) {
+        "nuvio.app.testUpdateRepo must look like owner/name."
+    }
+    testUpdateRepo.set(if (isTestBuild) updateRepo else "")
     // Our own builds carry the app key (secret LIVETV_APP_KEY) for cloud sync and the sports files.
     appKey.set(runtimeConfigValue("LIVETV_APP_KEY"))
     sentryEnvironment.set(

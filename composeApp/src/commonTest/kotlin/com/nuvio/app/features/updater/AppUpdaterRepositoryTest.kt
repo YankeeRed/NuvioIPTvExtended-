@@ -131,6 +131,31 @@ class UpdateChecksumTest {
     }
 
     @Test
+    fun forkTestBuildsUpdateFromTheNewestTestRelease() {
+        val base = "https://github.com/me/fork/releases/download"
+        fun release(number: Int, extra: String = "", url: String = "$base/mobile-test-$number/app.apk") = """{
+            "tag_name": "mobile-test-$number", "name": "Mobile 1.1.0-test.$number+beta.10", "prerelease": true, $extra
+            "body": "Notes $number", "assets": [
+                {"name": "source.tar.gz", "browser_download_url": "$base/mobile-test-$number/source.tar.gz"},
+                {"name": "app.apk", "browser_download_url": "$url", "digest": "sha256:$hash"}]
+        }"""
+        fun select(vararg releases: String) = AppUpdaterRepository.selectForkTestUpdate(
+            releases.joinToString(",", "[", "]"), "Me/Fork", listOf("arm64-v8a"),
+        )
+
+        val publicRelease = """{"tag_name": "9.0.0", "name": "9.0.0", "assets": [
+            {"name": "app.apk", "browser_download_url": "$base/9.0.0/app.apk"}]}"""
+        val update = select(release(99), publicRelease, release(200), release(300, extra = "\"draft\": true,"))!!
+        assertEquals("1.1.0-test.200+beta.10", update.tag)
+        assertEquals("Notes 200", update.notes)
+        assertEquals("$base/mobile-test-200/app.apk", update.assetUrl)
+        assertEquals(hash, update.sha256)
+
+        assertNull(select(publicRelease))
+        assertNull(select(release(400, url = "https://evil.example/app.apk")))
+    }
+
+    @Test
     fun newerTestBuildsCompareAsNewer() {
         assertEquals(true, VersionUtils.isRemoteNewer("0.6.6-test.200", "0.6.6-test.99"))
         assertEquals(false, VersionUtils.isRemoteNewer("0.6.6-test.99", "0.6.6-test.200"))

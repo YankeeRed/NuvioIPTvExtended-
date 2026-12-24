@@ -1,8 +1,8 @@
 name: Build Private Test App
 
 # Run it by hand from the Actions tab. Builds the private "Nuvio + IPTV Test" app and sends the APK to
-# the private test repo (homelessbrian/Nuvio_Testing), or keeps it as a download on the workflow run when
-# the TEST_BUILDS_PUBLISH_TOKEN secret isn't set (as on a fork). Kept separate so private test
+# the private test repo (homelessbrian/Nuvio_Testing). On a fork, without TEST_BUILDS_PUBLISH_TOKEN, it's
+# published on the fork itself or kept as a download on the run: see test-app-steps.yml. Kept separate so private test
 # builds keep working beside Release Beta to Users.
 on:
   workflow_dispatch:

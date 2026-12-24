@@ -50,13 +50,59 @@ internal data class TestBuildApkDto(
 internal class NoChannelReleaseException : IllegalStateException()
 
 internal object AppUpdaterRepository {
+    private const val PUBLIC_REPO = "homelessbrian/NuvioPlusIPTV-Mobile"
+    private const val FORK_TEST_TAG = "mobile-test-"
+
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
     }
 
     suspend fun getLatestChannelUpdate(channel: UpdateChannel, manual: Boolean): Result<AppUpdate> =
-        if (UpdateConfig.IS_TEST_BUILD) getLatestTestUpdate() else getLatestGitHubUpdate(channel, manual)
+        when {
+            !UpdateConfig.IS_TEST_BUILD -> getLatestGitHubUpdate(channel, manual)
+            UpdateConfig.TEST_UPDATE_REPO.isNotEmpty() -> getLatestForkTestUpdate(UpdateConfig.TEST_UPDATE_REPO)
+            else -> getLatestTestUpdate()
+        }
+
+    /** A fork's test app asks the fork's own GitHub releases (mobile-test-<number>). */
+    private suspend fun getLatestForkTestUpdate(repo: String): Result<AppUpdate> = runCatching {
+        selectForkTestUpdate(
+            requestRelease("releases?per_page=100", repo),
+            repo,
+            AppUpdaterPlatform.getSupportedAbis(),
+        ) ?: throw NoChannelReleaseException()
+    }
+
+    internal fun selectForkTestUpdate(responseBody: String, repo: String, supportedAbis: List<String>): AppUpdate? =
+        json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
+            .filterNot(GitHubReleaseDto::draft)
+            .mapNotNull { release ->
+                val build = release.tagName?.takeIf { it.startsWith(FORK_TEST_TAG) }
+                    ?.removePrefix(FORK_TEST_TAG)?.toLongOrNull()
+                build?.let { it to release }
+            }
+            .sortedByDescending { (build, _) -> build }
+            .firstNotNullOfOrNull { (_, release) ->
+                // The release is titled "Mobile <version name>".
+                val version = release.name.orEmpty().removePrefix("Mobile ").trim()
+                    .takeIf { VersionUtils.parse(it) != null } ?: return@firstNotNullOfOrNull null
+                val downloads = "https://github.com/$repo/releases/download/"
+                val asset = chooseBestApkAsset(
+                    release.assets.filter { it.browserDownloadUrl.startsWith(downloads, ignoreCase = true) },
+                    supportedAbis,
+                ) ?: return@firstNotNullOfOrNull null
+                AppUpdate(
+                    tag = version,
+                    title = version,
+                    notes = release.body.orEmpty(),
+                    releaseUrl = release.htmlUrl,
+                    assetName = asset.name,
+                    assetUrl = asset.browserDownloadUrl,
+                    assetSizeBytes = asset.size,
+                    sha256 = UpdateChecksum.fromDigest(asset.digest),
+                )
+            }
 
     /** The test app asks the private test service (tester key) instead of GitHub. */
     private suspend fun getLatestTestUpdate(): Result<AppUpdate> = runCatching {
@@ -98,10 +144,10 @@ internal object AppUpdaterRepository {
         )
     }
 
-    private suspend fun requestRelease(path: String): String {
+    private suspend fun requestRelease(path: String, repo: String = PUBLIC_REPO): String {
         val response = httpRequestRaw(
             method = "GET",
-            url = "https://api.github.com/repos/homelessbrian/NuvioPlusIPTV-Mobile/$path",
+            url = "https://api.github.com/repos/$repo/$path",
             headers = mapOf(
                 "Accept" to "application/vnd.github+json",
                 "User-Agent" to "NuvioMobile",
