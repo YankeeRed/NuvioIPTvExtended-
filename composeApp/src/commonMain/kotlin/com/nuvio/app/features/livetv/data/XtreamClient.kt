@@ -39,6 +39,7 @@ import nuvio.composeapp.generated.resources.livetv_xtream_reply_not_account
 import nuvio.composeapp.generated.resources.livetv_xtream_response_too_large
 import nuvio.composeapp.generated.resources.livetv_xtream_unnamed_channel
 import org.jetbrains.compose.resources.getString
+import kotlin.coroutines.cancellation.CancellationException
 
 /** What player_api.php says about an account (user_info and server_info). */
 internal data class XtreamAccountInfo(
@@ -97,6 +98,9 @@ internal data class XtreamVodItem(
 
 /** A login was refused, or the account can't be used (expired, banned). */
 internal class XtreamLoginError(message: String) : Exception(message)
+
+/** The live category list couldn't be read. Its channels mustn't be filed without it. */
+internal class XtreamCategoriesError(cause: Throwable) : Exception(cause.message, cause)
 
 /**
  * The Xtream Codes API (player_api.php), the way the TV app calls it: account check, live
@@ -205,7 +209,7 @@ internal class XtreamClient(
     // ---------- live ----------
 
     /** get_live_categories: category id → name. Empty when the panel has none (or refuses). */
-    suspend fun liveCategories(pl: PlaylistSource): Map<String, String> = categories(pl, "get_live_categories")
+    suspend fun liveCategories(pl: PlaylistSource): Map<String, String> = fetchCategories(pl, "get_live_categories")
 
     /** get_live_streams, both as a list and as the TV app's keyed-object form. */
     suspend fun liveStreams(pl: PlaylistSource): List<XtreamLiveStream> {
@@ -244,10 +248,22 @@ internal class XtreamClient(
      * Throws [XtreamLoginError] when the login itself is the problem; anything else is a network
      * or panel failure the caller may fall back from (the TV then tries get.php).
      */
-    suspend fun livePlaylistM3u(pl: PlaylistSource, onProgress: ((Int) -> Unit)? = null): LivePlaylist {
+    suspend fun livePlaylistM3u(
+        pl: PlaylistSource,
+        withCategories: Boolean = true,
+        onProgress: ((Int) -> Unit)? = null,
+    ): LivePlaylist {
         val info = accountInfo(pl)
         info.loginError()?.let { throw XtreamLoginError(it) }
-        val categories = runCatching { liveCategories(pl) }.getOrDefault(emptyMap())
+        // Hidden and locked groups are known by name, so a failed request must not pass for
+        // "this provider has no categories".
+        val categories = if (!withCategories) emptyMap() else try {
+            liveCategories(pl)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            throw XtreamCategoriesError(e)
+        }
         val streams = liveStreams(pl)
         val ext = streamExtension(pl, info.allowedFormats)
         val base = pl.xtreamBase()
@@ -359,15 +375,20 @@ internal class XtreamClient(
 
     // ---------- plumbing ----------
 
-    private suspend fun categories(pl: PlaylistSource, action: String): Map<String, String> = runCatching {
+    private suspend fun categories(pl: PlaylistSource, action: String): Map<String, String> =
+        runCatching { fetchCategories(pl, action) }.getOrDefault(emptyMap())
+
+    /** A category list, throwing when the reply isn't one. */
+    private suspend fun fetchCategories(pl: PlaylistSource, action: String): Map<String, String> {
         // In the provider's order (the group list follows it).
         val out = LinkedHashMap<String, String>()
-        jsonArrayOf(getText("${pl.xtreamApiUrl()}&action=$action", pl.userAgent)).forEach { e ->
+        val reply = liveTvJson.parseToJsonElement(getText("${pl.xtreamApiUrl()}&action=$action", pl.userAgent))
+        (reply as? JsonArray ?: error("The provider didn't send a category list")).forEach { e ->
             val c = e as? JsonObject ?: return@forEach
             out[c.optString("category_id")] = c.optString("category_name")
         }
-        out
-    }.getOrDefault(emptyMap())
+        return out
+    }
 
     /**
      * A panel's list as flat string maps (nested values skipped), whether it sends a list or,
