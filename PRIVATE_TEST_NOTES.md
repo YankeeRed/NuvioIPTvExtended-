@@ -9,6 +9,8 @@ uses the box instead and leaves this file alone.
 -->
 
 ## Live TV
+- A failed update no longer replaces your saved channel list with a broken one (bArKEr).
+- If a different account signs in on this phone, the app asks before syncing instead of mixing the two setups. Please try it if two people share a device.
 
 ## Recordings
 
@@ -21,3 +23,5 @@ uses the box instead and leaves this file alone.
 
 ## Other
 - Fixed: On Demand on the phone couldn't download its genre list, so sorting movies and shows into genres could be slow or incomplete. Please open On Demand and check that genres fill in.
+- On Demand keeps your saved titles and categories when the provider sends a bad reply (bArKEr).
+- Music add-ons now play on the phone's speaker and Bluetooth instead of falling back to YouTube (bArKEr). A song an add-on doesn't have can take up to 6 seconds to start.

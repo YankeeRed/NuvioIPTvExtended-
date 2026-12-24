@@ -10,6 +10,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Live TV
 - Stream format is now set for each Xtream playlist: tap the playlist, then Stream format. Changing it for all of them in Settings › Live TV asks first, so it no longer replaces the formats you picked on your TV without warning.
+- A failed update no longer replaces your saved channel list with a broken one (bArKEr).
+- If a different account signs in on this phone, the app asks before syncing instead of mixing the two setups. Please try it if two people share a device.
 
 ## Recordings
 
@@ -27,3 +29,5 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - NuTube downloads now find the video the same way the player does, so kids' videos like Blippi that play but wouldn't download should save. If one still fails, the Downloads page says why, and so does the report. Please try a few videos, long ones too, with the quality on Ask each time and on a set quality.
 - Fixed: the Downloads heading no longer breaks in the middle of the word, and a failed download says so instead of sitting under Downloading.
 - Trailers have one more way to find their video. Please check that they still play.
+- On Demand keeps your saved titles and categories when the provider sends a bad reply (bArKEr).
+- Music add-ons now play on the phone's speaker and Bluetooth instead of falling back to YouTube (bArKEr). A song an add-on doesn't have can take up to 6 seconds to start.
