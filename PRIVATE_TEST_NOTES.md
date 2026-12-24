@@ -19,3 +19,4 @@ uses the box instead and leaves this file alone.
 ## Sports
 
 ## Other
+- Fixed: On Demand on the phone couldn't download its genre list, so sorting movies and shows into genres could be slow or incomplete. Please open On Demand and check that genres fill in.

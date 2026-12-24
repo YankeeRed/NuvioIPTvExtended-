@@ -21,6 +21,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- Fixed: On Demand on the phone couldn't download its genre list, so sorting movies and shows into genres could be slow or incomplete. Please open On Demand and check that genres fill in.
 - Fixed: the private test app on phones didn't show the newest test build after the move to Nuvio Mobile beta.10. It shows up as an update again.
 - NuTube downloads now find the video the same way the player does, so kids' videos like Blippi that play but wouldn't download should save. If one still fails, the Downloads page says why, and so does the report. Please try a few videos, long ones too, with the quality on Ask each time and on a set quality.
 - Fixed: the Downloads heading no longer breaks in the middle of the word, and a failed download says so instead of sitting under Downloading.

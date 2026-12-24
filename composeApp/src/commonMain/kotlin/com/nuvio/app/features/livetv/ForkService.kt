@@ -12,7 +12,7 @@ internal object ForkService {
     const val HEADER = "X-App-Key"
 
     private const val PUBLIC_DATA = "https://raw.githubusercontent.com/homelessbrian/nuvio-data/main/"
-    private val DATA_FOLDERS = listOf("sportsdb/", "espn/", "football/")
+    private val DATA_FOLDERS = listOf("sportsdb/", "espn/", "football/", "genres/")
 
     val appKey: String = UpdateConfig.APP_KEY.trim()
     val hasKey: Boolean get() = appKey.isNotEmpty()
@@ -21,7 +21,7 @@ internal object ForkService {
     fun syncPath(v1Path: String): String =
         if (hasKey && v1Path.startsWith("/v1/")) "/v2/" + v1Path.removePrefix("/v1/") else v1Path
 
-    /** The service's address for a public nuvio-data sports file, or null to use [url] as is. */
+    /** The service's address for a nuvio-data file (sports, and On Demand's genre file), or null to use [url] as is. */
     fun dataUrl(url: String): String? {
         if (!hasKey || !url.startsWith(PUBLIC_DATA)) return null
         val rest = url.removePrefix(PUBLIC_DATA)
