@@ -11,14 +11,18 @@ import com.wireguard.config.InetNetwork;
 import com.wireguard.config.Interface;
 import com.wireguard.config.Peer;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.CharArrayReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.Inet6Address;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /** Real WireGuard parsing and app-scope normalization. Does not start a VPN. */
 public final class WireGuardProfiles {
@@ -29,6 +33,52 @@ public final class WireGuardProfiles {
             throw new IOException("A WireGuard configuration is required.");
         }
         return parseContents(candidate.copyContents());
+    }
+
+    /** The picked text, stopping just past the import limit so the import itself reports it as too big. */
+    static byte[] readText(InputStream input) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int count;
+        while (out.size() <= ProfileImport.MAX_BYTES && (count = input.read(buffer)) != -1) out.write(buffer, 0, count);
+        Arrays.fill(buffer, (byte) 0);
+        return out.toByteArray();
+    }
+
+    /** A WireGuard file without a usable PrivateKey (missing, or a "put your key here" text). */
+    static boolean lacksPrivateKey(byte[] raw) {
+        boolean inInterface = false, interfaceSeen = false, peerSeen = false;
+        for (String line : lines(raw)) {
+            if (line.trim().startsWith("[")) {
+                inInterface = line.trim().toLowerCase(Locale.ROOT).startsWith("[interface]");
+                interfaceSeen |= inInterface;
+                peerSeen |= !inInterface;
+            } else if (inInterface && isPrivateKey(line)) {
+                int from = line.indexOf('=') + 1, comment = line.indexOf('#');
+                return !line.substring(from, comment < from ? line.length() : comment).trim().matches("[A-Za-z0-9+/]{43}=");
+            }
+        }
+        return interfaceSeen && peerSeen;
+    }
+
+    /** [raw] with [key] as its PrivateKey. */
+    static byte[] withPrivateKey(byte[] raw, String key) {
+        StringBuilder out = new StringBuilder();
+        for (String line : lines(raw)) {
+            if (isPrivateKey(line)) continue;
+            out.append(line).append('\n');
+            if (line.trim().toLowerCase(Locale.ROOT).startsWith("[interface]")) out.append("PrivateKey = ").append(key).append('\n');
+        }
+        return out.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String[] lines(byte[] raw) {
+        String text = new String(raw, StandardCharsets.UTF_8);
+        return (text.startsWith("\uFEFF") ? text.substring(1) : text).split("\\r?\\n");
+    }
+
+    private static boolean isPrivateKey(String line) {
+        return line.split("=", 2)[0].trim().equalsIgnoreCase("PrivateKey") && line.indexOf('=') > 0;
     }
 
     /** Reopens the encrypted selection, validates it, and prepares host-only routing; starts no service. */
@@ -72,7 +122,11 @@ public final class WireGuardProfiles {
             Config config = Config.parse(reader);
             validate(config);
             return config;
-        } catch (BadConfigException | IllegalArgumentException e) {
+        } catch (BadConfigException e) {
+            // Only which setting it is and what is wrong with it: both fixed names of the parser, never the value.
+            throw new IOException("WireGuard configuration is invalid (" + e.getLocation().getName() + ": "
+                    + e.getReason().name().toLowerCase(Locale.ROOT).replace('_', ' ') + ").");
+        } catch (IllegalArgumentException e) {
             // WireGuard parser diagnostics can contain the rejected private key or other input.
             throw new IOException("WireGuard configuration is invalid.");
         } finally { Arrays.fill(text, '\0'); }

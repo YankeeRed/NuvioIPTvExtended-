@@ -88,4 +88,18 @@
     <string name="vpn_apply_all_detail">Share the VPN selection and protection mode with every Nuvio profile using the default.</string>
     <string name="vpn_apply_one">Only this profile</string>
     <string name="vpn_apply_one_detail">Start with the shared settings and choose a separate VPN or protection mode for this Nuvio profile.</string>
+    <string name="vpn_paste_title">Paste a WireGuard configuration</string>
+    <string name="vpn_paste_detail">Copy the text of the .conf file and paste it here</string>
+    <string name="vpn_paste_hint">[Interface]\nPrivateKey = …</string>
+    <string name="vpn_paste_import">Import</string>
+    <string name="vpn_private_key">Private key</string>
+    <string name="vpn_private_key_title">Add your private key</string>
+    <string name="vpn_private_key_detail">This file has no private key in it. Some providers, such as Surfshark, leave it out and show it only when you make the key pair. Paste that private key here. If you no longer have it, make a new key pair on the provider\'s website.</string>
+    <string name="vpn_need_profile_title">Add a VPN profile first</string>
+    <string name="vpn_need_profile_detail">Import the file from your VPN provider. This protection turns on with it.</string>
+    <string name="vpn_pick_profile_title">Which VPN profile should it use?</string>
+    <string name="vpn_import_wireguard">WireGuard file</string>
+    <string name="vpn_import_openvpn">OpenVPN file</string>
+    <string name="vpn_profiles_imported_selected">Imported and selected. Now choose what it protects under Automatic protection.</string>
+    <string name="vpn_profiles_imported_on">Imported, selected and turned on.</string>
 </resources>

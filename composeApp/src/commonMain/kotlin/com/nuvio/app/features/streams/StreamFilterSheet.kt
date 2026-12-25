@@ -30,6 +30,12 @@ import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_clear
 import nuvio.composeapp.generated.resources.action_done
+import nuvio.composeapp.generated.resources.smart_downloads_prefer
+import nuvio.composeapp.generated.resources.smart_downloads_prefer_help
+import nuvio.composeapp.generated.resources.stream_filter_dub
+import nuvio.composeapp.generated.resources.stream_filter_dual_audio
+import nuvio.composeapp.generated.resources.stream_filter_english_dub
+import nuvio.composeapp.generated.resources.stream_filter_subbed
 import nuvio.composeapp.generated.resources.stream_filter_audio
 import nuvio.composeapp.generated.resources.stream_filter_codec
 import nuvio.composeapp.generated.resources.stream_filter_language
@@ -47,7 +53,7 @@ import nuvio.composeapp.generated.resources.stream_filter_video
 import org.jetbrains.compose.resources.stringResource
 
 /** Quality, language, video type and the rest, for the sources in [streams]. Changes apply at once. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StreamFilterSheet(streams: List<StreamItem>, onDismiss: () -> Unit) {
     val colors = MaterialTheme.nuvio.colors
@@ -86,23 +92,81 @@ internal fun StreamFilterSheet(streams: List<StreamItem>, onDismiss: () -> Unit)
             if (options.isEmpty()) {
                 Text(stringResource(Res.string.stream_filter_none), color = colors.textSecondary)
             }
-            options.forEach { (group, values) ->
-                Column {
-                    Text(group.label(), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        values.forEach { value ->
-                            FilterChip(
-                                selected = value in picked[group].orEmpty(),
-                                onClick = { StreamFilters.toggle(group, value) },
-                                label = { Text(streamFilterLabel(group, value)) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    labelColor = colors.textPrimary,
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                            )
-                        }
-                    }
+            StreamFilterChips(options, picked, StreamFilters::toggle)
+        }
+    }
+}
+
+/** Every option Smart downloads can prefer, whatever sources there are right now. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StreamPreferenceSheet(
+    picked: StreamTags,
+    onToggle: (StreamFilterGroup, String) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.nuvio.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun close() {
+        scope.launch { dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss) }
+    }
+
+    NuvioModalBottomSheet(onDismissRequest = ::close, sheetState = sheetState) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(Res.string.smart_downloads_prefer),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.textPrimary,
+            )
+            if (picked.isNotEmpty()) TextButton(onClick = onClear) { Text(stringResource(Res.string.action_clear)) }
+            TextButton(onClick = ::close) { Text(stringResource(Res.string.action_done)) }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = nuvioSafeBottomPadding(16.dp)),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(Res.string.smart_downloads_prefer_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+            StreamFilterChips(remember { streamPreferenceOptions() }, picked, onToggle)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StreamFilterChips(
+    options: Map<StreamFilterGroup, List<String>>,
+    picked: StreamTags,
+    onToggle: (StreamFilterGroup, String) -> Unit,
+) {
+    val colors = MaterialTheme.nuvio.colors
+    options.forEach { (group, values) ->
+        Column {
+            Text(group.label(), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                values.forEach { value ->
+                    FilterChip(
+                        selected = value in picked[group].orEmpty(),
+                        onClick = { onToggle(group, value) },
+                        label = { Text(streamFilterLabel(group, value)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            labelColor = colors.textPrimary,
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    )
                 }
             }
         }
@@ -113,6 +177,7 @@ internal fun StreamFilterSheet(streams: List<StreamItem>, onDismiss: () -> Unit)
 private fun StreamFilterGroup.label(): String = stringResource(
     when (this) {
         StreamFilterGroup.RESOLUTION -> Res.string.stream_filter_resolution
+        StreamFilterGroup.DUB -> Res.string.stream_filter_dub
         StreamFilterGroup.LANGUAGE -> Res.string.stream_filter_language
         StreamFilterGroup.SOURCE -> Res.string.stream_filter_source
         StreamFilterGroup.VIDEO -> Res.string.stream_filter_video
@@ -123,8 +188,15 @@ private fun StreamFilterGroup.label(): String = stringResource(
 )
 
 @Composable
-private fun streamFilterLabel(group: StreamFilterGroup, value: String): String {
+internal fun streamFilterLabel(group: StreamFilterGroup, value: String): String {
     if (value == STREAM_FILTER_UNKNOWN) return stringResource(Res.string.stream_filter_not_stated)
+    if (group == StreamFilterGroup.DUB) return stringResource(
+        when (value) {
+            STREAM_FILTER_ENGLISH_DUB -> Res.string.stream_filter_english_dub
+            STREAM_FILTER_DUAL_AUDIO -> Res.string.stream_filter_dual_audio
+            else -> Res.string.stream_filter_subbed
+        },
+    )
     if (group != StreamFilterGroup.SIZE) return value
     val from = value.toInt()
     val to = STREAM_FILTER_SIZES_GB.firstOrNull { it > from }

@@ -62,4 +62,34 @@ class StreamFiltersTest {
         val picked = streamFilterOptions(listOf(streamFilterTags(web)), mapOf(StreamFilterGroup.LANGUAGE to setOf("German")))
         assertEquals(listOf("French", "German"), picked[StreamFilterGroup.LANGUAGE])
     }
+
+    private fun dub(name: String) = streamFilterTags(stream(name)).getValue(StreamFilterGroup.DUB).single()
+
+    @Test
+    fun `dub and sub are told apart`() {
+        assertEquals(STREAM_FILTER_ENGLISH_DUB, dub("Show - 01 [English Dub] 1080p"))
+        assertEquals(STREAM_FILTER_ENGLISH_DUB, dub("Show.S01E01.DUBBED.1080p"))
+        assertEquals(STREAM_FILTER_DUAL_AUDIO, dub("[Group] Show - 01 [Dual-Audio][Multi-Subs]"))
+        assertEquals(STREAM_FILTER_DUAL_AUDIO, dub("Show.S01E01.1080p.WEB.DUAL.H.264"))
+        assertEquals(STREAM_FILTER_SUBBED, dub("Show - 01 English Subs"))
+        assertEquals(STREAM_FILTER_UNKNOWN, dub("Show - 01 Hindi Dubbed"))
+        assertEquals(STREAM_FILTER_UNKNOWN, dub("Dual.Survival.S01E01.1080p"))
+        assertEquals(STREAM_FILTER_UNKNOWN, dub("Dublin.Murders.S01E01.1080p"))
+    }
+
+    @Test
+    fun `flags name languages and a dotted codec counts`() {
+        val tags = streamFilterTags(stream("Show S01E01 1080p H.265\n🇬🇧 / 🇯🇵"))
+        assertEquals(setOf("English", "Japanese"), tags.getValue(StreamFilterGroup.LANGUAGE))
+        assertEquals(setOf("HEVC"), tags.getValue(StreamFilterGroup.CODEC))
+        assertEquals(setOf("AV1"), streamFilterTags(stream("Show 1080p AV1")).getValue(StreamFilterGroup.CODEC))
+    }
+
+    @Test
+    fun `smart downloads can prefer everything but size`() {
+        val options = streamPreferenceOptions()
+        assertFalse(StreamFilterGroup.SIZE in options)
+        assertTrue("AV1" in options.getValue(StreamFilterGroup.CODEC))
+        assertTrue(options.values.none { "Unknown" in it })
+    }
 }

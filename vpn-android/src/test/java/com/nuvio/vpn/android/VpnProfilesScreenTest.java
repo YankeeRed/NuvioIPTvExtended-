@@ -1,0 +1,177 @@
+package com.nuvio.vpn.android;
+
+import static org.junit.Assert.*;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Application;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Looper;
+import android.widget.RadioButton;
+import com.nuvio.vpn.core.ProtectionMode;
+import com.nuvio.vpn.core.VpnPreferences;
+import com.wireguard.crypto.KeyPair;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.LooperMode;
+import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowVpnService;
+
+/** Importing a file and choosing what is protected, as a person does on Settings › VPN profiles. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {28, 35})
+@LooperMode(LooperMode.Mode.PAUSED)
+public final class VpnProfilesScreenTest {
+    private static final int IMPORT_WIREGUARD = 202;
+    private static final Uri FILE = Uri.parse("content://fixture.documents/wg.conf");
+    private Context context;
+    private TestAndroidKeyStore keys;
+    private ActivityController<VpnProfilesActivity> screen;
+
+    @Before public void setUp() throws Exception {
+        context = RuntimeEnvironment.getApplication();
+        for (String name : new String[] {"vpn-scope-v1", "vpn-settings-v2"}) {
+            for (String suffix : new String[] {"", ".bak", ".new"}) {
+                File file = new File(context.getNoBackupFilesDir(), name + suffix);
+                if (file.exists()) assertTrue(file.delete());
+            }
+        }
+        keys = new TestAndroidKeyStore();
+        VpnPlaybackProtection.initialize(context);
+        VpnPlaybackProtection.setActiveUserProfile(1);
+        for (AndroidProfileStore.Entry entry : new AndroidProfileStore(context).list()) new AndroidProfileStore(context).delete(entry.id);
+        ShadowVpnService.setPrepareResult(null);
+        ShadowAlertDialog.reset();
+    }
+
+    @After public void tearDown() throws Exception {
+        if (screen != null) screen.pause().stop().destroy();
+        drain(null);
+        if (keys != null) keys.close();
+    }
+
+    @Test public void choosingAProtectionFirstLeadsToTheImportAndThenTurnsItOn() throws Exception {
+        VpnProfilesActivity page = open(null);
+        click(page, "httpsId");
+        assertEquals(ProtectionMode.OFF, saved().getMode());
+        assertTrue(option(page, "offId").isChecked());
+        AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("Says that a profile is needed", dialog);
+        assertTrue(dialog.isShowing());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+
+        pick(page, configuration(new KeyPair().getPrivateKey().toBase64()));
+        drain(page);
+        assertEquals(1, new AndroidProfileStore(context).list().size());
+        assertEquals(ProtectionMode.HTTP_HTTPS, saved().getMode());
+        assertNotNull(saved().getSelectedProfileId());
+        assertTrue(option(page, "httpsId").isChecked());
+    }
+
+    @Test public void anImportedFileIsSelectedButStaysOffAndEveryModeCanThenBeChosen() throws Exception {
+        VpnProfilesActivity page = open(null);
+        pick(page, configuration(new KeyPair().getPrivateKey().toBase64()));
+        drain(page);
+        assertNotNull(saved().getSelectedProfileId());
+        assertEquals(ProtectionMode.OFF, saved().getMode());
+        click(page, "httpId");
+        assertEquals(ProtectionMode.HTTP_ONLY, saved().getMode());
+        click(page, "httpsId");
+        assertEquals(ProtectionMode.HTTP_HTTPS, saved().getMode());
+        click(page, "appId");
+        assertEquals(ProtectionMode.APP_WIDE, saved().getMode());
+        click(page, "offId");
+        assertEquals(ProtectionMode.OFF, saved().getMode());
+    }
+
+    @Test public void aFilePickedWhileThePageWasRebuiltIsStillImported() throws Exception {
+        Bundle state = new Bundle();
+        state.putInt("vpn_user", 1);
+        screen = Robolectric.buildActivity(VpnProfilesActivity.class).create(state).start();
+        // Android hands the result over before the saved profiles have been read.
+        pick(screen.get(), configuration(new KeyPair().getPrivateKey().toBase64()));
+        screen.resume().visible();
+        drain(screen.get());
+        assertEquals(1, new AndroidProfileStore(context).list().size());
+    }
+
+    @Test public void aFileWithoutItsPrivateKeyAsksForIt() throws Exception {
+        VpnProfilesActivity page = open(null);
+        pick(page, configuration("<insert_your_private_key_here>"));
+        drain(page);
+        assertEquals(0, new AndroidProfileStore(context).list().size());
+        AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(dialog);
+        assertTrue(dialog.isShowing());
+    }
+
+    @Test public void aRefusedFileSaysWhyInADialog() throws Exception {
+        VpnProfilesActivity page = open(null);
+        pick(page, "hello");
+        drain(page);
+        AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(dialog);
+        assertTrue(Shadows.shadowOf(dialog).getMessage().toString().contains("Interface"));
+    }
+
+    private VpnProfilesActivity open(Bundle state) throws Exception {
+        screen = Robolectric.buildActivity(VpnProfilesActivity.class).create(state).start().resume().visible();
+        drain(screen.get());
+        return screen.get();
+    }
+
+    private void pick(VpnProfilesActivity page, String text) {
+        Shadows.shadowOf(context.getContentResolver()).registerInputStream(FILE,
+                new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+        page.onActivityResult(IMPORT_WIREGUARD, Activity.RESULT_OK, new Intent().setData(FILE));
+    }
+
+    private void click(VpnProfilesActivity page, String field) throws Exception {
+        RadioButton button = option(page, field);
+        assertTrue(button.isEnabled());
+        button.performClick();
+        drain(page);
+    }
+
+    private static RadioButton option(VpnProfilesActivity page, String field) throws Exception {
+        Field id = VpnProfilesActivity.class.getDeclaredField(field);
+        id.setAccessible(true);
+        return page.findViewById(id.getInt(page));
+    }
+
+    private VpnPreferences saved() throws Exception { return new AndroidVpnSettings(context).read(); }
+
+    private static String configuration(String privateKey) throws Exception {
+        return "[Interface]\nPrivateKey = " + privateKey + "\nAddress = 192.0.2.2/32\nDNS = 192.0.2.53\n[Peer]\nPublicKey = "
+                + new KeyPair().getPublicKey().toBase64() + "\nAllowedIPs = 0.0.0.0/0\nEndpoint = 192.0.2.1:51820\n";
+    }
+
+    private static void drain(VpnProfilesActivity page) throws Exception {
+        Field shared = VpnPlaybackProtection.class.getDeclaredField("worker");
+        shared.setAccessible(true);
+        Field own = VpnProfilesActivity.class.getDeclaredField("worker");
+        own.setAccessible(true);
+        for (int i = 0; i < 6; i++) {
+            if (page != null) ((ExecutorService) own.get(page)).submit(() -> {}).get(5, TimeUnit.SECONDS);
+            ((ExecutorService) shared.get(null)).submit(() -> {}).get(5, TimeUnit.SECONDS);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+        }
+    }
+}

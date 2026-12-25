@@ -47,3 +47,5 @@ uses the box instead and leaves this file alone.
 - Insights › Add past watches: mark films, whole shows or seasons you saw before Nuvio.
 - Sports: with a VPN that ESPN refuses, scores come from a shared copy (up to a few hours old).
 - English texts no longer show stray backslashes.
+- Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
+- VPN profiles: the first file you import is selected for you, choosing a protection without a profile leads to the import, problems are shown in a message, and a configuration can be pasted. A WireGuard file without its private key (Surfshark) asks for it.
