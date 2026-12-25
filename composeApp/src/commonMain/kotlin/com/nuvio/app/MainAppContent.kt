@@ -106,6 +106,7 @@ import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryPlaybackResult
 import com.nuvio.app.features.cloud.CloudLibraryPlaybackTargetLookupResult
 import com.nuvio.app.features.cloud.CloudLibraryRepository
+import com.nuvio.app.features.cloud.CloudTitles
 import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
 import com.nuvio.app.features.cloud.playbackVideoId
 import com.nuvio.app.features.cloud.providerPosterUrl
@@ -1282,6 +1283,9 @@ internal fun MainAppContent(
                     val playbackTitle = resolved.filename
                         ?.takeIf { it.isNotBlank() }
                         ?: file.name.ifBlank { item.name }
+                    // Also when played from Home, so that finishing it counts for the film or episode it is.
+                    coroutineScope.launch { CloudTitles.identify(listOf(item)) }
+                    val knownTitle = CloudTitles.titles.value[item.stableKey]
                     val playerLaunch = PlayerLaunch(
                         profileId = activePlaybackProfileId,
                         title = playbackTitle,
@@ -1290,7 +1294,7 @@ internal fun MainAppContent(
                         streamSubtitle = item.name.takeIf { it != playbackTitle },
                         providerName = item.providerName,
                         providerAddonId = "cloud:${item.providerId}",
-                        poster = item.providerPosterUrl(),
+                        poster = knownTitle?.poster ?: item.providerPosterUrl(),
                         contentType = CloudLibraryContentType,
                         videoId = item.playbackVideoId(file),
                         parentMetaId = item.stableKey,
@@ -1925,6 +1929,7 @@ internal fun MainAppContent(
                                 },
                                 onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
+                                onInsightsClick = { navController.navigate(InsightsRoute()) },
                                 onDownloadPlay = ::openDownloadedItem,
                                 onDownloadedShowClick = { showId, title -> navController.navigate(DownloadShowRoute(showId, title)) },
                                 onContinueWatchingClick = onContinueWatchingClick,
@@ -2249,6 +2254,17 @@ internal fun MainAppContent(
                 }
                 entry<CalendarRoute> { route ->
                     CalendarDestination(route = route, navController = navController)
+                }
+                entry<InsightsRoute> { route ->
+                    com.nuvio.app.features.insights.InsightsScreen(
+                        onBack = rememberGuardedPopBackStack(navController, route),
+                        onAddPastWatches = { navController.navigate(PastWatchesRoute()) },
+                    )
+                }
+                entry<PastWatchesRoute> { route ->
+                    com.nuvio.app.features.insights.PastWatchesScreen(
+                        onBack = rememberGuardedPopBackStack(navController, route),
+                    )
                 }
                 entry<DownloadShowRoute> { route ->
                     DownloadShowDestination(

@@ -59,6 +59,7 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.iptv_sports_no_answer
+import nuvio.composeapp.generated.resources.iptv_sports_espn_blocked
 import nuvio.composeapp.generated.resources.iptv_sports_scores_unreachable
 import nuvio.composeapp.generated.resources.iptv_sports_shared_copy_not_yet
 import nuvio.composeapp.generated.resources.iptv_sports_shared_copy_out_of_date
@@ -1383,7 +1384,10 @@ internal object SportsRepository {
     private suspend fun fetchViaSharedCache(l: League, days: List<String>, now: Long, espnProblem: String? = null): List<String> {
         val read = feeds.espnShared(l.id)
         val shared = read.raw
-        val got = feeds.espnSharedDays(shared, days, 90 * MINUTE, now) { i -> if (i == 1) 20 * MINUTE else 90 * MINUTE }
+        val got = feeds.espnSharedDays(shared, days, 90 * MINUTE, now) { i ->
+            // With ESPN turning this phone away, scores from a while ago beat none at all.
+            if (feeds.espnRefused(now)) (if (i == 1) 3 * HOUR else 12 * HOUR) else if (i == 1) 20 * MINUTE else 90 * MINUTE
+        }
         val byDay = days.map { d -> d to got[d] }
         val have = byDay.mapNotNull { it.second }
         val missing = byDay.filter { it.second == null }.map { it.first }
@@ -1396,7 +1400,8 @@ internal object SportsRepository {
         } else emptyList()
         val all = have + direct
         if (all.isEmpty()) {
-            val espn = espnWhy ?: if (feeds.espnRefused(now)) "HTTP 403" else getString(Res.string.iptv_sports_no_answer)
+            if (feeds.espnRefused(now)) throw FeedError(getString(Res.string.iptv_sports_espn_blocked))
+            val espn = espnWhy ?: getString(Res.string.iptv_sports_no_answer)
             val sharedWhy = read.problem ?: if (shared != null) getString(Res.string.iptv_sports_shared_copy_out_of_date) else getString(Res.string.iptv_sports_shared_copy_not_yet)
             throw FeedError("ESPN: $espn; $sharedWhy")
         }
@@ -1405,7 +1410,7 @@ internal object SportsRepository {
 
     private suspend fun fetchWeekViaSharedCache(l: League, singleDays: List<String>, now: Long): List<String> {
         val shared = feeds.espnSharedRaw(l.id)
-        val got = feeds.espnSharedDays(shared, singleDays, 6 * HOUR, now)
+        val got = feeds.espnSharedDays(shared, singleDays, (if (feeds.espnRefused(now)) 24 else 6) * HOUR, now)
         val byDay = singleDays.map { d -> d to got[d] }
         val have = byDay.mapNotNull { it.second }
         val missing = byDay.filter { it.second == null }.map { it.first }
@@ -1470,7 +1475,7 @@ internal object SportsRepository {
         if (body.startsWith(GAMES_MARK)) SportsEventCodec.decode(body.substring(GAMES_MARK.length)).orEmpty()
         else body.split(RAW_SEP).flatMap { SportsFeeds.parseScoreboard(l, it) }.distinctBy { it.id }
 
-    private fun describe(e: Throwable): String = e.message?.take(80)?.ifBlank { null } ?: "unknown problem"
+    private fun describe(e: Throwable): String = e.message?.take(140)?.ifBlank { null } ?: "unknown problem"
 
     private suspend fun coroutineScopeFetch(list: List<League>, block: suspend (League) -> Unit) {
         coroutineScope { list.map { l -> async { block(l) } }.awaitAll() }

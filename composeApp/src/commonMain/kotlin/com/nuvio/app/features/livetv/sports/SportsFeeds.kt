@@ -3,6 +3,7 @@ package com.nuvio.app.features.livetv.sports
 import com.nuvio.app.features.livetv.ForkService
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import com.nuvio.app.features.profiles.ProfilePinCrypto
+import com.nuvio.app.features.updater.UpdateConfig
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
@@ -143,7 +144,22 @@ internal class SportsFeeds {
     /** [espnSharedRaw], and why it couldn't be had ([problem], null when it could). */
     class Shared(val raw: String?, val problem: String?)
 
-    suspend fun espnShared(leagueId: String): Shared = try {
+    suspend fun espnShared(leagueId: String): Shared {
+        // A fork's build has no key for our service: its own repository keeps a copy (see sports-data.yml).
+        val own = UpdateConfig.TEST_UPDATE_REPO
+        if (!ForkService.hasKey && own.isNotEmpty()) {
+            try {
+                return Shared(get("https://raw.githubusercontent.com/$own/sports-data/espn/" + safeFileId(leagueId) + ".json"), null)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Not made yet, or can't be reached: the public copy.
+            }
+        }
+        return espnSharedPublic(leagueId)
+    }
+
+    private suspend fun espnSharedPublic(leagueId: String): Shared = try {
         Shared(get(DATA_URL + "espn/" + safeFileId(leagueId) + ".json"), null)
     } catch (e: kotlin.coroutines.cancellation.CancellationException) {
         throw e

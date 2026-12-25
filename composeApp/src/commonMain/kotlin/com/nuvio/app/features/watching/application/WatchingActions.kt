@@ -13,6 +13,7 @@ import com.nuvio.app.features.watched.toEpisodeWatchedItem
 import com.nuvio.app.features.watched.toSeriesWatchedItem
 import com.nuvio.app.features.watched.toWatchedItem
 import com.nuvio.app.features.cloud.CloudLibraryContentType
+import com.nuvio.app.features.cloud.CloudTitles
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
@@ -160,6 +161,10 @@ object WatchingActions {
 
     fun onProgressEntryUpdated(entry: WatchProgressEntry, syncRemote: Boolean = true) {
         if (!entry.isCompleted) return
+        if (entry.parentMetaType == CloudLibraryContentType) {
+            // A cloud file: counts for the film or episode it was recognised as.
+            CloudTitles.asWatchedTitle(entry)?.let { onProgressEntryUpdated(it, syncRemote) }
+        }
 
         val watchedItem = WatchedItem(
             id = entry.parentMetaId,

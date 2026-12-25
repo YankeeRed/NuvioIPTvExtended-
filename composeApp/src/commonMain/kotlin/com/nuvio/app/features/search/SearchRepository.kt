@@ -656,7 +656,7 @@ private data class SearchCatalogRequest(
     val supportsPagination: Boolean,
 )
 
-private fun AddonCatalog.supportsSearch(): Boolean =
+internal fun AddonCatalog.supportsSearch(): Boolean =
     extra.any { property -> property.name == "search" } &&
         extra.none { property -> property.isRequired && property.name != "search" }
 

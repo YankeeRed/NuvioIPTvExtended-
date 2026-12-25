@@ -117,6 +117,20 @@ data class CalendarRoute(override val title: String = "") : AppRoute {
         get() = "Library"
 }
 
+/** What the active profile has watched, in numbers. */
+@Serializable
+data class InsightsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Library"
+}
+
+/** Marking films and shows watched before Nuvio. */
+@Serializable
+data class PastWatchesRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Library"
+}
+
 @Serializable
 data class DownloadShowRoute(
     val showId: String,

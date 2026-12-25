@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.getValue
@@ -53,11 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.network.NetworkCondition
@@ -76,15 +80,22 @@ import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
 import com.nuvio.app.features.cloud.CloudLibraryRepository
 import com.nuvio.app.features.cloud.CloudLibraryUiState
+import com.nuvio.app.features.cloud.CloudTitle
+import com.nuvio.app.features.cloud.CloudTitleGroup
+import com.nuvio.app.features.cloud.CloudTitles
+import com.nuvio.app.features.cloud.groupCloudItems
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
+import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
@@ -116,6 +127,7 @@ fun LibraryScreen(
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     onCalendarClick: (() -> Unit)? = null,
+    onInsightsClick: (() -> Unit)? = null,
     onDownloadPlay: ((com.nuvio.app.features.downloads.DownloadItem) -> Unit)? = null,
     onDownloadedShowClick: ((showId: String, title: String) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
@@ -133,6 +145,9 @@ fun LibraryScreen(
         if (CustomPosterScreen.LIBRARY in libraryPosterScreens) libraryPosterPattern else ""
     }
     val cloudUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
+    val cloudTitles by CloudTitles.titles.collectAsStateWithLifecycle()
+    var cloudAsList by rememberSaveable { mutableStateOf(false) }
+    val addonsState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val cloudSettings by remember {
         DebridSettingsRepository.ensureLoaded()
         DebridSettingsRepository.uiState
@@ -295,6 +310,11 @@ fun LibraryScreen(
         if (sourceMode == LibraryViewMode.Servers) serverShelves = loadServerShelves()
     }
 
+    val searchableAddons = addonsState.addons.count { it.isActive }
+    LaunchedEffect(sourceMode == LibraryViewMode.Cloud, cloudUiState.items, searchableAddons) {
+        if (sourceMode == LibraryViewMode.Cloud && cloudUiState.items.isNotEmpty()) CloudTitles.identify(cloudUiState.items)
+    }
+
     ScreenActivityEffect(sourceMode, cloudSettings.cloudLibraryEnabled, cloudSettings.providerApiKeys) { screenActive ->
         if (screenActive && sourceMode == LibraryViewMode.Cloud) {
             CloudLibraryRepository.ensureLoaded()
@@ -392,6 +412,15 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
+                                if (onInsightsClick != null) {
+                                    IconButton(onClick = onInsightsClick) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DonutLarge,
+                                            contentDescription = stringResource(Res.string.insights_title),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                                 if (onCalendarClick != null) {
                                     IconButton(onClick = onCalendarClick) {
                                         Icon(
@@ -449,6 +478,14 @@ fun LibraryScreen(
                     onFileSelected = { item, file -> onCloudFilePlay?.invoke(item, file) },
                     onBackToItems = { selectedCloudItemKey = null },
                     onRefresh = { CloudLibraryRepository.refresh() },
+                    titles = cloudTitles,
+                    asList = cloudAsList,
+                    onAsListChange = { cloudAsList = it },
+                    columns = gridColumns,
+                    watchedKeys = watchedUiState.watchedKeys,
+                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    onGroupSelected = { selectedCloudItemKey = it.key },
+                    onOpenTitle = onPreviewClick,
                     onConnectCloudClick = onConnectCloudClick,
                 )
             } else if (downloadedState != null) {
@@ -591,6 +628,14 @@ private fun LazyListScope.cloudLibraryContent(
     onFileSelected: (CloudLibraryItem, CloudLibraryFile) -> Unit,
     onBackToItems: () -> Unit,
     onRefresh: () -> Unit,
+    titles: Map<String, CloudTitle>,
+    asList: Boolean,
+    onAsListChange: (Boolean) -> Unit,
+    columns: Int,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    onGroupSelected: (CloudTitleGroup) -> Unit,
+    onOpenTitle: ((MetaPreview) -> Unit)?,
     onConnectCloudClick: (() -> Unit)?,
 ) {
     when {
@@ -641,12 +686,25 @@ private fun LazyListScope.cloudLibraryContent(
             } else {
                 typeFilteredItems.filter { item ->
                     item.name.contains(trimmedQuery, ignoreCase = true) ||
+                        titles[item.stableKey]?.name?.contains(trimmedQuery, ignoreCase = true) == true ||
                         item.files.any { file -> file.name.contains(trimmedQuery, ignoreCase = true) }
                 }
             }
             val selectedItem = filteredItems.firstOrNull { it.stableKey == selectedCloudItemKey }
 
-            if (selectedItem != null) {
+            val groups = groupCloudItems(filteredItems) { titles[it.stableKey] }
+            val selectedGroup = groups.firstOrNull { it.title != null && it.key == selectedCloudItemKey }
+
+            if (selectedGroup != null) {
+                item {
+                    CloudTitleFiles(
+                        group = selectedGroup,
+                        onBack = onBackToItems,
+                        onFileSelected = onFileSelected,
+                        onOpenTitle = onOpenTitle,
+                    )
+                }
+            } else if (selectedItem != null) {
                 item {
                     CloudLibraryFilePicker(
                         item = selectedItem,
@@ -664,6 +722,8 @@ private fun LazyListScope.cloudLibraryContent(
                         onProviderSelected = onProviderSelected,
                         onTypeSelected = onTypeSelected,
                         onRefresh = onRefresh,
+                        asList = asList,
+                        onAsListChange = onAsListChange,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -716,6 +776,34 @@ private fun LazyListScope.cloudLibraryContent(
                             ),
                             actionLabel = if (hasActiveFilter) null else stringResource(Res.string.action_retry),
                             onActionClick = if (hasActiveFilter) null else onRefresh,
+                        )
+                    }
+                } else if (!asList) {
+                    items(
+                        items = groups.chunked(columns),
+                        key = { row -> "cloud-row-${row.first().key}" },
+                    ) { row ->
+                        val byId = row.associateBy { it.key }
+                        PosterGridRow(
+                            items = row.map { group ->
+                                group.title?.toPreview() ?: MetaPreview(id = group.key, type = CloudLibraryContentType, name = group.items.first().name)
+                            },
+                            columns = columns,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            watchedKeys = watchedKeys,
+                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                            onPosterClick = { preview ->
+                                val group = byId["title:${preview.type}:${preview.id}"] ?: byId[preview.id]
+                                if (group?.title != null) onGroupSelected(group) else group?.items?.first()?.let(onItemSelected)
+                            },
+                            secondaryDetail = { preview ->
+                                val group = byId["title:${preview.type}:${preview.id}"] ?: byId[preview.id]
+                                group?.let {
+                                    val files = it.items.sumOf { item -> item.playableFiles.size }
+                                    val provider = it.items.map(CloudLibraryItem::providerName).distinct().joinToString(", ")
+                                    if (files == 1) provider else "$provider • " + stringResource(Res.string.cloud_library_playable_file_count, files)
+                                }
+                            },
                         )
                     }
                 } else {
@@ -822,6 +910,8 @@ private fun CloudLibraryToolbar(
     onProviderSelected: (String?) -> Unit,
     onTypeSelected: (CloudLibraryItemType?) -> Unit,
     onRefresh: () -> Unit,
+    asList: Boolean,
+    onAsListChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val providerOptions = buildList {
@@ -891,6 +981,13 @@ private fun CloudLibraryToolbar(
                             ?.let(CloudLibraryItemType::valueOf)
                         onTypeSelected(type)
                     },
+                )
+            }
+            IconButton(onClick = { onAsListChange(!asList) }) {
+                Icon(
+                    imageVector = if (asList) Icons.Rounded.GridView else Icons.Rounded.ViewAgenda,
+                    contentDescription = stringResource(if (asList) Res.string.cloud_library_show_posters else Res.string.cloud_library_show_list),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onRefresh) {
@@ -1085,6 +1182,51 @@ private fun CloudLibraryFilePicker(
                     )
                 }
             }
+        }
+    }
+}
+
+/** A film or show found in the cloud: its details page, and every file of it. */
+@Composable
+private fun CloudTitleFiles(
+    group: CloudTitleGroup,
+    onBack: () -> Unit,
+    onFileSelected: (CloudLibraryItem, CloudLibraryFile) -> Unit,
+    onOpenTitle: ((MetaPreview) -> Unit)?,
+) {
+    val title = group.title ?: return
+    val files = remember(group) { group.files }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(Res.string.action_back))
+            }
+            if (title.poster != null) {
+                AsyncImage(
+                    model = title.poster,
+                    contentDescription = null,
+                    modifier = Modifier.size(width = 64.dp, height = 94.dp).clip(RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                title.year?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (onOpenTitle != null) {
+                    TextButton(onClick = { onOpenTitle(title.toPreview()) }) {
+                        Text(stringResource(Res.string.cloud_library_open_title))
+                    }
+                }
+            }
+        }
+        if (files.isEmpty()) {
+            Text(stringResource(Res.string.cloud_library_no_files_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        files.forEach { (item, file) ->
+            CloudLibraryFileRow(file = file, onClick = { onFileSelected(item, file) })
         }
     }
 }
