@@ -6,62 +6,26 @@ App). Every change gets the same line here AND in TEST_NOTES.md. When the "What 
 left empty, the private test build uses this list (headings with nothing under them are left out)
 and then removes the lines it used, so the next one only shows what's new since. Typing in the box
 uses the box instead and leaves this file alone.
+
+How to write a change (the app shows it with a Simple / Advanced choice):
+- **Short title.** What it means for the person using the app, in plain English.
+  - Indented lines are the Advanced part: how it works, limits, what caused a bug.
+Keep every item on one line.
 -->
 
 ## Live TV
-- Move several channels or groups at once (Discord #233): in Manage, long-press to select more than one, then drag any of them to move them all. Back clears the selection. To test: a few favorites that aren't next to each other, groups, and dragging the same one twice in a row.
-- A failed update no longer replaces your saved channel list with a broken one (bArKEr).
-- If a different account signs in on this phone, the app asks before syncing instead of mixing the two setups. Please try it if two people share a device.
 
 ## Recordings
 
-
 ## Faster and lighter
 
-
 ## Sports
-- Pick Your Teams lists every league, including the ones without teams: Boxing, UFC, Formula 1, MotoGP, Darts, Snooker, WWE and more (Discord #254, #256). Pressing and holding a league in Edit League List can now follow it. To test: follow and unfollow Boxing from both places, and search for a team.
 
 ## Other
-- Fixed: On Demand on the phone couldn't download its genre list, so sorting movies and shows into genres could be slow or incomplete. Please open On Demand and check that genres fill in.
-- On Demand keeps your saved titles and categories when the provider sends a bad reply (bArKEr).
-- Music add-ons now play on the phone's speaker and Bluetooth instead of falling back to YouTube (bArKEr). A song an add-on doesn't have can take up to 6 seconds to start.
-- Home's Live TV rows have a switch to hide channel numbers (the row's own options).
-- Settings › Downloads has a switch to hide Download in the ⋮ menu on movie and show pages.
-- Volume goes up to 200% in the player: swipe or press volume up past 100%. The part above 100% is orange. To test: with both player engines, and that it's back to normal in the next app you open.
-- A small floating player: tap its button in the player to keep watching while you browse the app, drag it anywhere, tap it to go back. Leaving the app still uses Android's picture-in-picture. Not for torrents, Usenet, portal or server streams.
-- Home's Continue Watching cards show how many episodes are left ("9 EP left").
-- Home's Upcoming row lists every upcoming episode in your calendar, soonest first, instead of one per show. It's shown with every sort option; turn it off in Live TV settings › Calendar.
-- Library has a Downloaded tab: posters with the year, episode count and size, and filters for type, genre, year and watched.
-- After an update the app says whether it installed (Full version only).
-- Smart downloads (Settings › Downloads, off by default): saves the next 1 to 5 episodes of the shows you watched last, on Wi-Fi only, up to a file size you choose, and can remove them once watched. To test: turn it on, leave Home open for a minute and check Library › Downloaded.
-- Anime enhancement (Settings › Playback › Video, off by default): a 2x upscaler and a line sharpener (Anime4K) for anime in the libmpv player. The line under the title in the player says what's on. To test: an anime episode with each switch, and whether playback stays smooth.
-- The floating player takes over the running video instead of opening it again, both ways. To test: open and close it a few times in a film and on a live channel.
-- 200% volume is much louder (+18 dB, was +6), with a limiter against crackling.
-- The Anime enhancement switches can be turned on with any player engine; anime then plays in libmpv (not HDR).
-- Downloading a show: pick a source for each episode, see what you picked, then tap Download all.
-- Source lists have a Filters button: quality, language, release type, video type, audio, codec and size. Filters stay on until cleared or the app closes.
-- Hold a poster in Library › Downloaded to delete that film, or all downloaded episodes of that show.
-- Library › Cloud shows posters: files are matched to their film or show, episodes of a show are grouped, and finishing one marks it watched. A button switches back to the list.
-- Library has an Insights page per profile: watching, saved, upcoming, estimated watch time and favourite genres.
-- Insights › Add past watches: mark films, whole shows or seasons you saw before Nuvio.
-- Sports: with a VPN that ESPN refuses, scores come from a shared copy (up to a few hours old).
-- English texts no longer show stray backslashes.
-- Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
-- P2P sources: a warning shows before a torrent plays or downloads when no VPN covers it (only Full app covers torrents).
-- A notification says when a new version is ready, also while the app is closed. Turn it off in About › Notify about updates.
-- The app always opens on Home when it was closed, not on Downloads or the last page. A download notification still opens Downloads.
-- Torrent site search: Settings › Connected services › Torrent site search takes the address and API key of Prowlarr, Jackett or a Torznab feed; results show in Search all with Copy magnet link and Add to TorBox.
-- Copy magnet link: long-press a torrent source, or a TorBox torrent file in Search all.
-- Search › Search all (next to Movies & series): add-ons, cloud files of every kind, Live TV, library and downloads; files that are not videos download with all of Nuvio on its VPN (unless VPN protection is off) and open in another app.
-- VPN: a streams + torrents mode, a kill switch for Full app mode, and a switch that blocks torrents without a VPN.
-- VPN profiles: Test VPN shows your normal IP, the VPN's IP and country, and says Protected or Not protected.
-- VPN profiles: the first file you import is selected for you, choosing a protection without a profile leads to the import, problems are shown in a message, and a configuration can be pasted. A WireGuard file without its private key (Surfshark) asks for it.
-- Library › Cloud finds many more posters: long names, later seasons and names in two languages.
-- Player: new buttons for portrait, Cast, picture quality, rating and choosing which buttons show and where (the wrench). Anime sharpening is under the sliders button.
-- Coming back from the small window to full screen no longer leaves a loading circle.
-- Back while a video plays moves it to the small window; back while paused closes it.
-- Anime: besides a new episode, you're told when its English dub is out. New-episode alerts now also show while the app is closed.
-- Live TV › Add channels from an add-on: lists have a tick box. Ticked ones are added; untick one to remove it.
-- Insights keeps its own history of what you watch: when, how long, finished or not, episodes watched and left for every show.
-- Source filters, and the add-on picked above the list, stay until you change or clear them, also after closing the app.
+- **Update alerts.** Your phone shows a notification when a new version of Nuvio is ready, even if the app is closed. Tap it to update. You can turn this off in About › Notify about updates.
+  - Nuvio checks for a new version about every 3 hours with a background job. Android may delay it to save battery, and force-stopping the app pauses it until you open Nuvio again.
+  - Each version is announced once. Versions you chose to skip are not announced.
+  - With the VPN in Full app mode, the check waits until the VPN is connected.
+- **Clearer release notes.** They now list only what changed in the update, in plain English. Tap Advanced for the full explanation of each change.
+  - Before, the list was never emptied after a build, so the oldest notes stayed at the top. Each build now removes the notes it has published.
+  - If you skip some updates, the notes of the builds you missed are shown too, newest first.

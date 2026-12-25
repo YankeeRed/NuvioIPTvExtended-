@@ -55,7 +55,13 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - English texts no longer show stray backslashes.
 - Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
 - P2P sources: a warning shows before a torrent plays or downloads when no VPN covers it (only Full app covers torrents).
-- A notification says when a new version is ready, also while the app is closed. Turn it off in About › Notify about updates.
+- **Update alerts.** Your phone shows a notification when a new version of Nuvio is ready, even if the app is closed. Tap it to update. You can turn this off in About › Notify about updates.
+  - Nuvio checks for a new version about every 3 hours with a background job. Android may delay it to save battery, and force-stopping the app pauses it until you open Nuvio again.
+  - Each version is announced once. Versions you chose to skip are not announced.
+  - With the VPN in Full app mode, the check waits until the VPN is connected.
+- **Clearer release notes.** They now list only what changed in the update, in plain English. Tap Advanced for the full explanation of each change.
+  - Before, the list was never emptied after a build, so the oldest notes stayed at the top. Each build now removes the notes it has published.
+  - If you skip some updates, the notes of the builds you missed are shown too, newest first.
 - The app always opens on Home when it was closed, not on Downloads or the last page. A download notification still opens Downloads.
 - Torrent site search: Settings › Connected services › Torrent site search takes the address and API key of Prowlarr, Jackett or a Torznab feed; results show in Search all with Copy magnet link and Add to TorBox.
 - Copy magnet link: long-press a torrent source, or a TorBox torrent file in Search all.
