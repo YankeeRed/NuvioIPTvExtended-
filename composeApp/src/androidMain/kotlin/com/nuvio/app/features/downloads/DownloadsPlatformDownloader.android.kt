@@ -111,6 +111,22 @@ internal actual object DownloadsPlatformDownloader {
         return localFile.takeIf { it.exists() }?.toURI()?.toString()
     }
 
+    actual fun openFile(localFileUri: String): Boolean {
+        val context = appContext ?: return false
+        val file = localFileUri.toLocalFileOrNull()?.takeIf(File::isFile) ?: return false
+        return runCatching {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val known = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
+            // Many emulators and readers only list themselves for a general type.
+            for (type in listOfNotNull(known, "application/octet-stream", "*/*").distinct()) {
+                val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, type)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (runCatching { context.startActivity(view) }.isSuccess) return true
+            }
+            false
+        }.getOrDefault(false)
+    }
+
     actual fun openDownloadsDirectory(): Boolean {
         val context = appContext ?: return false
         val downloadsDir = File(context.filesDir, "downloads").apply { mkdirs() }

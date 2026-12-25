@@ -117,6 +117,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadSubtitles
+import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.ContinueWatchingRewatchMarks
 import com.nuvio.app.features.home.HomeCatalogSection
@@ -1000,6 +1001,12 @@ internal fun MainAppContent(
             if (sourceUrl == null) {
                 item.folder?.let { folder ->
                     coroutineScope.launch { NuvioToastController.show(getString(Res.string.playlist_download_reconnect, folder.label)) }
+                }
+                return
+            }
+            if (item.isFile) {
+                if (!DownloadsPlatformDownloader.openFile(sourceUrl)) {
+                    coroutineScope.launch { NuvioToastController.show(getString(Res.string.downloads_no_app_for_file)) }
                 }
                 return
             }

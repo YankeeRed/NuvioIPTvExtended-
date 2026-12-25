@@ -64,7 +64,7 @@ internal suspend fun transferDownloadBytes(
             val sourceHeaders = target?.headers ?: item.sourceHeaders
             val http: Call.Factory = target?.calls ?: if (item.folder != null) {
                 com.nuvio.vpn.android.VpnHttpClient.wrap(playlistDownloadClient(client, item))
-            } else client
+            } else if (item.isFile) com.nuvio.vpn.android.VpnHttpClient.wrap(client) else client
             var offset = if (item.folder != null && validator == null) 0L else existingBytes
             var restarted = false
 

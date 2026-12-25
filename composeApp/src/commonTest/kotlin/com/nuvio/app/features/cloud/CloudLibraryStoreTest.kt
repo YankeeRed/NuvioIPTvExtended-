@@ -154,6 +154,23 @@ class CloudLibraryStoreTest {
     }
 
     @Test
+    fun `a file that is not a video can be downloaded but not played`() = runBlocking {
+        val provider = cloudProvider(id = "torbox", name = "TorBox")
+        val api = FakeCloudProviderApi(provider = provider, items = emptyList())
+        val store = CloudLibraryStore(
+            credentialsProvider = { listOf(DebridServiceCredential(provider, "token")) },
+            providerApis = listOf(api),
+        )
+        val item = cloudItem(provider, "books")
+        val book = CloudLibraryFile(id = "7", name = "Dune.epub", playable = false)
+
+        assertEquals(CloudLibraryPlaybackResult.NotPlayable, store.resolvePlayback(item, book))
+        assertEquals(0, api.resolvePlaybackCalls)
+        store.resolveDownload(item, book)
+        assertEquals(1, api.resolvePlaybackCalls)
+    }
+
+    @Test
     fun `resolved playback url is remembered in cloud library state`() {
         val provider = cloudProvider(id = "torbox", name = "TorBox")
         val item = cloudItem(provider, "29773238")

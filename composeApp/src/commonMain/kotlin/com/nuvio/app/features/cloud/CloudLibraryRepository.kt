@@ -86,6 +86,10 @@ internal class CloudLibraryStore(
     }
 }
 
+/** The link of any file, a video or not. */
+internal suspend fun CloudLibraryStore.resolveDownload(item: CloudLibraryItem, file: CloudLibraryFile): CloudLibraryPlaybackResult =
+    resolvePlayback(item, file.copy(playable = true))
+
 object CloudLibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = CloudLibraryStore(
@@ -205,6 +209,14 @@ object CloudLibraryRepository {
             rememberResolvedPlaybackUrl(item = item, file = file, url = result.url)
         }
         return result
+    }
+
+    suspend fun resolveDownload(item: CloudLibraryItem, file: CloudLibraryFile): CloudLibraryPlaybackResult {
+        DebridSettingsRepository.ensureLoaded()
+        if (!DebridSettingsRepository.snapshot().cloudLibraryEnabled) {
+            return CloudLibraryPlaybackResult.Failed(getString(Res.string.cloud_library_playback_disabled))
+        }
+        return store.resolveDownload(item, file)
     }
 
     private fun rememberResolvedPlaybackUrl(

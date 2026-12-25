@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MoreVert
@@ -127,6 +128,28 @@ internal fun DownloadedMovieRow(
         trailing = {
             MoreActionsButton(onClick = onOpenActions)
         },
+    )
+}
+
+@Composable
+internal fun DownloadedFileRow(item: DownloadItem, onOpen: () -> Unit, onOpenActions: () -> Unit) {
+    DownloadRow(
+        artwork = { FileIcon() },
+        title = item.title,
+        subtitle = listOf(item.providerName, formatBytes(item.sizeOnDiskBytes)).joinToString(DownloadTextSeparator),
+        onClick = onOpen,
+        onLongClick = onOpenActions,
+        trailing = { MoreActionsButton(onClick = onOpenActions) },
+    )
+}
+
+@Composable
+internal fun FileIcon(icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.AutoMirrored.Rounded.InsertDriveFile) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = MaterialTheme.nuvio.colors.textMuted,
+        modifier = Modifier.size(NuvioTokens.Space.s48).padding(NuvioTokens.Space.s8),
     )
 }
 

@@ -14,6 +14,8 @@ import nuvio.composeapp.generated.resources.downloads_enqueue_unsupported_format
 import nuvio.composeapp.generated.resources.downloads_playlist_already_saved
 import org.jetbrains.compose.resources.getString
 
+internal const val DownloadFileContentType = "file"
+
 @Serializable
 enum class DownloadStatus {
     Downloading,
@@ -67,6 +69,10 @@ data class DownloadItem(
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null
+
+    /** A book, game or other file for another app, not something Nuvio plays. */
+    val isFile: Boolean
+        get() = contentType == DownloadFileContentType
 
     val isPlayable: Boolean
         get() = status == DownloadStatus.Completed && !localFileUri.isNullOrBlank()

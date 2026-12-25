@@ -98,6 +98,9 @@ fun SearchScreen(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     searchFocusRequestCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
+    onCloudFilePlay: ((com.nuvio.app.features.cloud.CloudLibraryItem, com.nuvio.app.features.cloud.CloudLibraryFile) -> Unit)? = null,
+    onDownloadPlay: ((com.nuvio.app.features.downloads.DownloadItem) -> Unit)? = null,
+    onDownloadsClick: () -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -133,6 +136,8 @@ fun SearchScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    var everything by rememberSaveable { mutableStateOf(false) }
+    val everythingState = if (everything) rememberEverythingSearchState(query.trim(), uiState.sections) else null
     val liveTvSettings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
@@ -175,8 +180,8 @@ fun SearchScreen(
         }
     }
 
-    ScreenActivityEffect(listState, query, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
-        if (!screenActive || query.isNotBlank()) return@ScreenActivityEffect
+    ScreenActivityEffect(listState, query.isNotBlank() || everything, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
+        if (!screenActive || query.isNotBlank() || everything) return@ScreenActivityEffect
 
         snapshotFlow { listState.layoutInfo }
             .map { layoutInfo ->
@@ -295,12 +300,37 @@ fun SearchScreen(
                             },
                         )
                     }
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+                    SearchScopeChips(everything = everything, onChange = { everything = it })
+                    everythingState?.let { EverythingFilterChips(it) }
+                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }
 
-        if (query.isBlank()) {
+        if (everythingState != null && query.isNotBlank()) {
+            everythingSections(
+                state = everythingState,
+                liveTvSettings = liveTvSettings,
+                loading = uiState.isLoading || addonManifestsLoading || lastRequestedQuery != query.trim(),
+                horizontalPadding = homeSectionPadding,
+                watchedKeys = watchedUiState.watchedKeys,
+                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                onPosterClick = onPosterClick,
+                onPosterLongClick = onPosterLongClick,
+                onCloudFilePlay = onCloudFilePlay,
+                onDownloadPlay = onDownloadPlay,
+                onDownloadsClick = onDownloadsClick,
+            )
+        } else if (everythingState != null) {
+            item(key = "everything_hint") { EverythingHint(Modifier.padding(horizontal = homeSectionPadding)) }
+            if (recentSearches.isNotEmpty()) item(key = "recent_searches") {
+                SearchRecentSection(
+                    recentSearches = recentSearches,
+                    onSearchPress = { recentQuery -> query = recentQuery },
+                    onRemoveSearch = SearchHistoryRepository::removeSearch,
+                )
+            }
+        } else if (query.isBlank()) {
             if (isSearchFocused && recentSearches.isNotEmpty()) {
                 item(key = "recent_searches") {
                     SearchRecentSection(

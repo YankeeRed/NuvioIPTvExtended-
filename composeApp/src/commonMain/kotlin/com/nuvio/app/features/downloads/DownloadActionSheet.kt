@@ -37,6 +37,7 @@ import nuvio.composeapp.generated.resources.action_resume
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_action_pause
 import nuvio.composeapp.generated.resources.cw_action_go_to_details
+import nuvio.composeapp.generated.resources.downloads_open_file
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,7 +82,11 @@ internal fun DownloadActionSheet(
                 DownloadStatus.Completed -> NuvioBottomSheetActionRow(
                     icon = Icons.Rounded.PlayArrow,
                     title = stringResource(
-                        if (watchStatus.progress > 0f) Res.string.action_resume else Res.string.action_play,
+                        when {
+                            item.isFile -> Res.string.downloads_open_file
+                            watchStatus.progress > 0f -> Res.string.action_resume
+                            else -> Res.string.action_play
+                        },
                     ),
                     onClick = { dismissAfter(onPlay) },
                 )
@@ -101,7 +106,7 @@ internal fun DownloadActionSheet(
                     onClick = { dismissAfter(onToggleTransfer) },
                 )
             }
-            NuvioBottomSheetActionRow(
+            if (!item.isFile) NuvioBottomSheetActionRow(
                 icon = Icons.Rounded.Info,
                 title = stringResource(Res.string.cw_action_go_to_details),
                 onClick = { dismissAfter(onOpenDetails) },

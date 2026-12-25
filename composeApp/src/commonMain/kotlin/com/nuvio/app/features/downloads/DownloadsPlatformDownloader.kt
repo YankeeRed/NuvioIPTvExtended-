@@ -56,4 +56,7 @@ internal expect object DownloadsPlatformDownloader {
     fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String?
 
     fun openDownloadsDirectory(): Boolean
+
+    /** Opens a downloaded file in another app; false when none can. */
+    fun openFile(localFileUri: String): Boolean
 }

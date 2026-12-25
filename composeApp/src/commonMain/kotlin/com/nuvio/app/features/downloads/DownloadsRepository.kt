@@ -145,6 +145,30 @@ object DownloadsRepository {
         return resolvedUri
     }
 
+    /** Downloads a book, game or other file. [key] identifies it, see [DownloadItem.parentMetaId]. */
+    fun enqueueFile(key: String, name: String, url: String, providerName: String, providerId: String): DownloadEnqueueResult =
+        enqueueFromStream(
+            contentType = DownloadFileContentType,
+            videoId = key,
+            parentMetaId = key,
+            parentMetaType = DownloadFileContentType,
+            title = name,
+            logo = null,
+            poster = null,
+            background = null,
+            seasonNumber = null,
+            episodeNumber = null,
+            episodeTitle = null,
+            episodeThumbnail = null,
+            stream = StreamItem(
+                name = name,
+                url = url,
+                addonName = providerName,
+                addonId = providerId,
+                behaviorHints = com.nuvio.app.features.streams.StreamBehaviorHints(filename = name),
+            ),
+        )
+
     fun enqueueFromStream(
         contentType: String,
         videoId: String,
@@ -218,7 +242,7 @@ object DownloadsRepository {
         }
 
         val downloadId = nextDownloadId(now)
-        val fileName = buildFileName(
+        val fileName = if (contentType == DownloadFileContentType) fileDownloadName(title, downloadId) else buildFileName(
             title = title,
             seasonNumber = seasonNumber,
             episodeNumber = episodeNumber,
@@ -251,7 +275,7 @@ object DownloadsRepository {
             sourceHeaders = if (playlistSource == null) sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request) else emptyMap(),
             sourceResponseHeaders = if (playlistSource == null) sanitizeResponseHeaders(stream.behaviorHints.proxyHeaders?.response) else emptyMap(),
             torrentSource = torrentSource,
-            subtitleRequests = if (folder != null) emptyList() else addonSubtitleRequests(
+            subtitleRequests = if (folder != null || contentType == DownloadFileContentType) emptyList() else addonSubtitleRequests(
                 type = contentType,
                 videoId = videoId,
                 extras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
@@ -649,6 +673,14 @@ private fun buildLogicalKey(
     "${parentMetaId.trim()}|$seasonNumber|$episodeNumber"
 } else {
     "${parentMetaId.trim()}|movie"
+}
+
+/** Keeps the file's own ending, which decides the app that opens it. */
+internal fun fileDownloadName(name: String, downloadId: String): String {
+    val extension = name.substringAfterLast('.', "").lowercase()
+        .takeIf { it.length in 1..8 && it.all { char -> char in 'a'..'z' || char in '0'..'9' } }
+    val base = if (extension == null) name else name.dropLast(extension.length + 1)
+    return base.sanitizeFileName().ifBlank { "file" }.take(92) + "_" + downloadId + "." + (extension ?: "bin")
 }
 
 private fun buildFileName(

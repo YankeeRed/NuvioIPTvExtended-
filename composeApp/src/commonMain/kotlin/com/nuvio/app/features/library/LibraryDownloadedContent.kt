@@ -121,7 +121,7 @@ internal fun rememberLibraryDownloadedState(library: List<LibrarySection>): Libr
     val saved = remember(library) {
         library.flatMap { it.items }.associate { it.id to DownloadedTitleInfo(it.releaseInfo, it.genres) }
     }
-    val done = downloads.completedItems
+    val done = remember(downloads) { downloads.completedItems.filterNot { it.isFile } }
     val wanted = remember(done) { done.map { it.parentMetaType to it.parentMetaId }.distinct() }
     // The library knows the year and genres of most titles; the rest come from their details.
     // Offline they're simply missing, and the filters that need them aren't shown.
