@@ -75,7 +75,7 @@ jobs:
           echo 'org.gradle.workers.max=3' >> gradle.properties
           ./gradlew :composeApp:compileAndroidMain :composeApp:testAndroidHostTest \
             --tests 'com.nuvio.app.features.livetv.*' --tests 'com.nuvio.app.features.downloads.*' --tests 'com.nuvio.app.features.updater.*' --tests '*RootTabHostTest*' --tests '*TraktAuthFlow*' --tests '*Simkl*' --tests '*PlayerVolumeBoost*' --tests '*MiniPlayer*' --tests '*PlayerToolbar*' --tests 'com.nuvio.app.features.notifications.*' --tests 'com.nuvio.app.features.watchstats.*' --tests '*EpisodesLeft*' --tests '*HomeUpcoming*' --tests '*DownloadedTitles*' --tests '*SmartDownload*' --tests '*AnimeEnhancement*' --tests '*AutoPlaybackEngine*' --tests '*SharedPlayerSurface*' --tests '*StreamFilters*' --tests '*GainAudioProcessor*' --tests 'com.nuvio.app.features.home.*' --tests 'com.nuvio.app.features.library.*' --tests 'com.nuvio.app.features.cloud.*' --tests 'com.nuvio.app.features.insights.*' --tests 'com.nuvio.app.features.search.*' --tests 'com.nuvio.app.features.watched.*' --tests 'com.nuvio.app.features.watching.*' \
-            :vpn-android:testDebugUnitTest --tests '*VpnProfilesScreen*' --tests '*VpnAppWideStartup*' --tests '*VpnAndroidTest*' \
+            :vpn-android:testDebugUnitTest --tests '*VpnProfilesScreen*' --tests '*VpnIpCheck*' --tests '*VpnAppWideStartup*' --tests '*VpnAndroidTest*' \
             -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace --continue
 
       - uses: actions/cache/save@v4

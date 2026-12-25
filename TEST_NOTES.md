@@ -54,6 +54,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Sports: with a VPN that ESPN refuses, scores come from a shared copy (up to a few hours old).
 - English texts no longer show stray backslashes.
 - Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
+- VPN profiles: Test VPN shows your normal IP, the VPN's IP and country, and says Protected or Not protected.
 - VPN profiles: the first file you import is selected for you, choosing a protection without a profile leads to the import, problems are shown in a message, and a configuration can be pasted. A WireGuard file without its private key (Surfshark) asks for it.
 - Library › Cloud finds many more posters: long names, later seasons and names in two languages.
 - Player: new buttons for portrait, Cast, picture quality, rating and choosing which buttons show and where (the wrench). Anime sharpening is under the sliders button.

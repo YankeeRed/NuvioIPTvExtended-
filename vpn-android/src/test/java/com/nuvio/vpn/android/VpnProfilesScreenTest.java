@@ -141,6 +141,50 @@ public final class VpnProfilesScreenTest {
         assertTrue(Shadows.shadowOf(dialog).getMessage().toString().contains("Interface"));
     }
 
+    @Test public void theTestButtonSaysWhetherTheAddressChanged() throws Exception {
+        VpnIpCheck.Seen home = VpnIpCheck.parse("ip=203.0.113.7\nloc=US\n");
+        VpnIpCheck.Seen[] tunnel = {VpnIpCheck.parse("ip=198.51.100.9\nloc=NL\n")};
+        VpnProfilesActivity.lookup = new VpnIpCheck.Lookup() {
+            @Override public VpnIpCheck.Seen normal(ProtectionMode mode) { return home; }
+            @Override public VpnIpCheck.Seen protectedStream(ProtectionMode mode) throws java.io.IOException {
+                if (tunnel[0] == null) throw new java.io.IOException("The VPN server rejected the login.");
+                return tunnel[0];
+            }
+        };
+        try {
+            VpnProfilesActivity page = open(null);
+            assertEquals(page.getString(R.string.vpn_test_unprotected), test(page));
+            pick(page, configuration(new KeyPair().getPrivateKey().toBase64()));
+            drain(page);
+            click(page, "httpsId");
+            assertEquals(page.getString(R.string.vpn_test_protected), test(page));
+            String detail = text(page, "testDetail");
+            assertTrue(detail, detail.contains("203.0.113.7") && detail.contains("198.51.100.9") && detail.contains("Netherlands"));
+            tunnel[0] = home;
+            assertEquals(page.getString(R.string.vpn_test_unprotected), test(page));
+            tunnel[0] = null;
+            assertEquals(page.getString(R.string.vpn_test_no_connection), test(page));
+            assertTrue(text(page, "testDetail").contains("rejected the login"));
+        } finally { VpnProfilesActivity.lookup = VpnIpCheck.NETWORK; }
+    }
+
+    private String test(VpnProfilesActivity page) throws Exception {
+        ((android.view.View) field(page, "testAction")).performClick();
+        ((ExecutorService) field(page, "testWorker")).submit(() -> {}).get(5, TimeUnit.SECONDS);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        return text(page, "testTitle");
+    }
+
+    private static String text(VpnProfilesActivity page, String name) throws Exception {
+        return ((android.widget.TextView) field(page, name)).getText().toString();
+    }
+
+    private static Object field(VpnProfilesActivity page, String name) throws Exception {
+        Field field = VpnProfilesActivity.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(page);
+    }
+
     private VpnProfilesActivity open(Bundle state) throws Exception {
         screen = Robolectric.buildActivity(VpnProfilesActivity.class).create(state).start().resume().visible();
         drain(screen.get());
