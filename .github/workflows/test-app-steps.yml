@@ -4,9 +4,12 @@ name: Build Test App (steps)
 # private test repo (homelessbrian/Nuvio_Testing) as a release named mobile-test-<number>.
 # Retained for the separate legacy tester package.
 #
-# Every secret is optional, so this also runs on a fork. Without the publish token the APK is kept as a
-# download on the workflow run instead (on a public repo, any signed-in GitHub user can get it); without the
-# signing key it is signed with a throwaway key; without the tester key it can't update itself.
+# Every secret is optional, so this also runs on a fork. Without the publish token:
+#   - with the signing key secrets, the APK is published as a mobile-test-<number> prerelease on this repo, and
+#     the app updates itself from there (needs a public repo: the app has no token);
+#   - without them it's signed with a throwaway key, which Android won't accept as an update, so the APK is
+#     only kept as a download on the workflow run.
+# Either way the APK is public on a public repo, with whatever app keys are set inside it.
 #
 # Secrets used: LIVETV_TESTER_KEY (the tester key, built into the test app so it can update itself), TEST_BUILDS_PUBLISH_TOKEN (a token that can write to Nuvio_Testing: Contents read and write),
 # the signing key secrets (made by "Create Signing Key") and the app keys (same names as the TV repo).
@@ -29,15 +32,14 @@ on:
 permissions:
   contents: write
 
-env:
-  TEST_REPO: homelessbrian/Nuvio_Testing
-
 jobs:
   build:
     runs-on: ubuntu-latest
     env:
       # Steps can't test secrets directly in "if".
-      CAN_PUBLISH: ${{ secrets.TEST_BUILDS_PUBLISH_TOKEN != '' }}
+      HAS_TOKEN: ${{ secrets.TEST_BUILDS_PUBLISH_TOKEN != '' }}
+      CAN_PUBLISH: ${{ secrets.TEST_BUILDS_PUBLISH_TOKEN != '' || (secrets.NUVIO_RELEASE_KEYSTORE_BASE64 != '' && secrets.NUVIO_RELEASE_STORE_PASSWORD != '' && secrets.NUVIO_RELEASE_KEY_ALIAS != '' && secrets.NUVIO_RELEASE_KEY_PASSWORD != '') }}
+      TEST_REPO: ${{ secrets.TEST_BUILDS_PUBLISH_TOKEN != '' && 'homelessbrian/Nuvio_Testing' || github.repository }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -109,7 +111,11 @@ jobs:
         run: |
           BASE=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*([^[:space:]#]+).*$/\1/p' iosApp/Configuration/Version.xcconfig | head -1)
           MINUTES=$(( ($(date -u +%s) - 1767225600) / 60 ))
-          echo "name=${BASE%-beta}-test.$MINUTES" >> "$GITHUB_OUTPUT"
+          # "1.1.0-beta.10" becomes "1.1.0-test.<minutes>+beta.10" (like the TV): only the build number
+          # decides which test build is newer, so beta.10 never counts as older than beta.8.
+          NAME="${BASE%%-*}-test.$MINUTES"
+          if [ "$BASE" != "${BASE#*-}" ]; then NAME="$NAME+${BASE#*-}"; fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$MINUTES" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
@@ -120,19 +126,24 @@ jobs:
           # The app key for cloud sync and the sports files (same as APP_KEY in the Worker).
           LIVETV_APP_KEY: ${{ secrets.LIVETV_APP_KEY }}
         run: |
-          [ -n "$LIVETV_TESTER_KEY" ] || echo "::warning::LIVETV_TESTER_KEY isn't set: this build can't update itself."
+          UPDATE_REPO=
+          if [ "$HAS_TOKEN" != true ] && [ "$CAN_PUBLISH" = true ]; then
+            UPDATE_REPO="$GITHUB_REPOSITORY"
+          elif [ -z "$LIVETV_TESTER_KEY" ]; then
+            echo "::warning::This build can't update itself. On a fork, add the four NUVIO_RELEASE_* signing secrets to turn updates on."
+          fi
           chmod +x gradlew
           # Fit the build into the runner's memory (the project's own settings ask for 12 GB + 8 GB).
           sed -i -E 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx6144M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/; s/^kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx5120M/' gradle.properties
           echo 'org.gradle.workers.max=3' >> gradle.properties
-          ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.testBuild=true \
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.testBuild=true -Pnuvio.app.testUpdateRepo="$UPDATE_REPO" \
             -Pnuvio.app.versionName="$NAME" -Pnuvio.app.versionCode="$CODE" --stacktrace
 
       - name: Package OpenVPN 2 corresponding source
         run: |
           python3 vpn-android/ci/package-openvpn2-sources.py --output out/openvpn2-corresponding-source.tar.gz
 
-      - name: Keep the APK on this run (no publish token)
+      - name: Keep the APK on this run (not published)
         if: env.CAN_PUBLISH != 'true'
         uses: actions/upload-artifact@v4
         with:
@@ -146,7 +157,7 @@ jobs:
       - name: Send to the test repo
         if: env.CAN_PUBLISH == 'true'
         env:
-          GH_TOKEN: ${{ secrets.TEST_BUILDS_PUBLISH_TOKEN }}
+          GH_TOKEN: ${{ secrets.TEST_BUILDS_PUBLISH_TOKEN || github.token }}
           NOTES: ${{ inputs.notes }}
           NAME: ${{ steps.ver.outputs.name }}
           CODE: ${{ steps.ver.outputs.code }}
@@ -172,12 +183,12 @@ jobs:
           cat out/test-notes.md
           gh release create "mobile-test-$CODE" "out/Nuvio-IPTV-Mobile-Test-$CODE.apk" "out/openvpn2-corresponding-source.tar.gz" -R "$TEST_REPO" \
             --title "Mobile $NAME" --notes-file out/test-notes.md --prerelease
-          echo "::notice title=Test build ready::$NAME was sent to the test repo."
+          echo "::notice title=Test build ready::$NAME was published on $TEST_REPO."
 
       # Takes the lines this build used out of PRIVATE_TEST_NOTES.md on the branch it was built from, so
       # the next test build only lists what's new since. Anything added while this build ran stays.
       - name: Clear the used test notes
-        if: hashFiles('out/used-test-notes') != ''
+        if: env.HAS_TOKEN == 'true' && hashFiles('out/used-test-notes') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           NAME: ${{ steps.ver.outputs.name }}
@@ -200,7 +211,7 @@ jobs:
       - name: Delete test builds older than a week
         if: env.CAN_PUBLISH == 'true'
         env:
-          GH_TOKEN: ${{ secrets.TEST_BUILDS_PUBLISH_TOKEN }}
+          GH_TOKEN: ${{ secrets.TEST_BUILDS_PUBLISH_TOKEN || github.token }}
         run: |
           cutoff=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
           # Newest first (by the build number in the tag); the newest one is always kept.
