@@ -411,6 +411,7 @@ private fun NowPlayingTile(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                AnimeEnhancementLine(style = typeScale.labelSm)
             }
             if (onNextEpisodeClick != null) {
                 Box(

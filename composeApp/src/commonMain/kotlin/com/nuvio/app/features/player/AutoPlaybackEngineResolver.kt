@@ -24,25 +24,21 @@ internal fun resolveAutoPlaybackEngine(
     }
 
     // HDR / Dolby Vision takes precedence: libmpv would improperly tonemap it to SDR.
-    if (HDR_OR_DOLBY_VISION_REGEX.containsMatchIn(streamMetadataText)) {
+    if (isHdrStreamText(streamMetadataText)) {
         return AndroidPlaybackEngine.ExoPlayer
     }
 
-    val hasAnimeId = videoId?.startsWith("kitsu:") == true ||
-        videoId?.startsWith("mal:") == true ||
-        videoId?.startsWith("anilist:") == true
-    if (hasAnimeId) return AndroidPlaybackEngine.Libmpv
-
-    if (genres.any { it.equals("anime", ignoreCase = true) }) {
-        return AndroidPlaybackEngine.Libmpv
-    }
-
-    val isAnimationFromJapan = genres.any { it.equals("animation", ignoreCase = true) } &&
-        isJapan(country)
-    if (isAnimationFromJapan) return AndroidPlaybackEngine.Libmpv
+    if (isAnimeContent(videoId, genres, country)) return AndroidPlaybackEngine.Libmpv
 
     return AndroidPlaybackEngine.ExoPlayer
 }
+
+internal fun isAnimeContent(videoId: String?, genres: List<String>, country: String?): Boolean =
+    listOf("kitsu:", "mal:", "anilist:").any { videoId?.startsWith(it) == true } ||
+        genres.any { it.equals("anime", ignoreCase = true) } ||
+        (genres.any { it.equals("animation", ignoreCase = true) } && isJapan(country))
+
+internal fun isHdrStreamText(text: String): Boolean = HDR_OR_DOLBY_VISION_REGEX.containsMatchIn(text)
 
 private val HDR_OR_DOLBY_VISION_REGEX = Regex("""(?i)\b(hdr|hdr10\+?|dv|dolby\s*vision)\b""")
 

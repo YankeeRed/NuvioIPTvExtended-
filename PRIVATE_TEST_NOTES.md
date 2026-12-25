@@ -35,3 +35,4 @@ uses the box instead and leaves this file alone.
 - Library has a Downloaded tab: posters with the year, episode count and size, and filters for type, genre, year and watched.
 - After an update the app says whether it installed (Full version only).
 - Smart downloads (Settings › Downloads, off by default): saves the next 1 to 5 episodes of the shows you watched last, on Wi-Fi only, up to a file size you choose, and can remove them once watched. To test: turn it on, leave Home open for a minute and check Library › Downloaded.
+- Anime enhancement (Settings › Playback › Video, off by default): a 2x upscaler and a line sharpener (Anime4K) for anime in the libmpv player. The line under the title in the player says what's on. To test: an anime episode with each switch, and whether playback stays smooth.

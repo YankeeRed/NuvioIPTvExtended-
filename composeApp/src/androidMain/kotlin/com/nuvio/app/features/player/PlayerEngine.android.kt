@@ -2033,6 +2033,15 @@ private fun LibmpvPlayerSurface(
         }
     }
 
+    // Before the source loads, so it usually starts with them already in place.
+    val animeEnhancement = LocalAnimeEnhancement.current
+    LaunchedEffect(playerViewRef, animeEnhancement) {
+        playerViewRef?.applyAnimeEnhancement(animeEnhancement)
+    }
+    DisposableEffect(playerViewRef) {
+        onDispose { ActiveAnimeEnhancement.clear() }
+    }
+
     LaunchedEffect(playerViewRef, sourceUrl, sourceAudioUrl, sanitizedSourceHeaders, clearKeys, externalSubtitles, vpnProxy) {
         val view = playerViewRef ?: return@LaunchedEffect
         startupErrorReported.set(false)
@@ -2090,6 +2099,7 @@ private fun LibmpvPlayerSurface(
         val view = playerViewRef ?: return@LaunchedEffect
         while (isActive) {
             val snapshot = view.snapshot()
+            ActiveAnimeEnhancement.set(view.appliedAnimeEnhancement, snapshot.videoHeight)
             latestOnSnapshot.value(snapshot)
             nowPlayingController?.syncPlayback(snapshot)
             view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
@@ -2332,6 +2342,40 @@ private class NuvioLibmpvView(
                 }
             }
         }
+    }
+
+    @Volatile
+    var appliedAnimeEnhancement = AnimeEnhancement()
+        private set
+
+    /**
+     * Anime4K as mpv user shaders. They need the decoded picture in ordinary textures, so hardware
+     * decoding copies it back while they're on instead of handing it straight to the screen.
+     */
+    fun applyAnimeEnhancement(enhancement: AnimeEnhancement) {
+        executeMpv {
+            if (appliedAnimeEnhancement == enhancement) return@executeMpv
+            val shaders = buildList {
+                if (enhancement.sharpen) {
+                    add("clamp.glsl")
+                    add("restore.glsl")
+                }
+                if (enhancement.upscale) add("upscale.glsl")
+            }.map(::animeShaderPath)
+            if (hardwareDecodingEnabled) mpv.setPropertyString("hwdec", if (enhancement.isActive) "auto-copy" else "auto")
+            mpv.setPropertyString("glsl-shaders", shaders.joinToString(":"))
+            appliedAnimeEnhancement = enhancement
+        }
+    }
+
+    /** mpv reads shaders from files, so they're copied out of the app once per version. */
+    private fun animeShaderPath(name: String): String {
+        val updatedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        val file = java.io.File(java.io.File(context.filesDir, "anime4k").apply { mkdirs() }, name)
+        if (!file.exists() || file.length() == 0L || file.lastModified() < updatedAt) {
+            context.assets.open("anime4k/$name").use { input -> file.outputStream().use(input::copyTo) }
+        }
+        return file.path
     }
 
     override fun initOptions() {

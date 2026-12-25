@@ -105,6 +105,30 @@ internal fun PlaybackVideoSettings(
                     )
                 }
             }
+            SettingsSection(
+                title = stringResource(Res.string.anime_enhancement_title),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.anime_upscaler_title),
+                        description = stringResource(Res.string.anime_upscaler_desc),
+                        checked = settings.animeUpscalerEnabled,
+                        enabled = libmpvOptionsEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setAnimeUpscalerEnabled,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.anime_sharpener_title),
+                        description = stringResource(Res.string.anime_sharpener_desc),
+                        checked = settings.animeSharpenerEnabled,
+                        enabled = libmpvOptionsEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setAnimeSharpenerEnabled,
+                    )
+                }
+            }
         } else {
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_ios_video_output),

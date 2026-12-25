@@ -467,6 +467,12 @@ private fun PlayerHeader(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    AnimeEnhancementLine(
+                        style = typeScale.labelSm.copy(
+                            fontSize = metrics.metadataSize,
+                            lineHeight = metrics.metadataSize * 1.25f,
+                        ),
+                    )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
