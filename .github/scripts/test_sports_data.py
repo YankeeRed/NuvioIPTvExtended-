@@ -37,7 +37,7 @@ class SportsDataTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = pathlib.Path(folder)
             sports_data.refresh(NFL, folder, NOW, lambda *_: "{}")
-            _, problem = sports_data.refresh(NFL, folder, NOW + datetime.timedelta(hours=9), broken)
+            _, problem = sports_data.refresh(NFL, folder, NOW + datetime.timedelta(hours=2), broken)
             self.assertIn("down", problem)
             days = json.loads((folder / "football_nfl.json").read_text())["days"]
             self.assertEqual(9, len(days))
