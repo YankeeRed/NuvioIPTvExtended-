@@ -60,6 +60,13 @@ jobs:
           imdb_tapframe_api_base_url: ${{ secrets.IMDB_TAPFRAME_API_BASE_URL }}
           introdb_api_url: ${{ secrets.INTRODB_API_URL }}
 
+      # Robolectric's Android images. Maven Central sometimes refuses the runner, which fails every test using them.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ github.run_id }}
+          restore-keys: robolectric-
+
       - name: Compile Android and run shared unit tests
         run: |
           chmod +x gradlew
@@ -69,7 +76,13 @@ jobs:
           ./gradlew :composeApp:compileAndroidMain :composeApp:testAndroidHostTest \
             --tests 'com.nuvio.app.features.livetv.*' --tests 'com.nuvio.app.features.downloads.*' --tests 'com.nuvio.app.features.updater.*' --tests '*RootTabHostTest*' --tests '*TraktAuthFlow*' --tests '*Simkl*' --tests '*PlayerVolumeBoost*' --tests '*MiniPlayer*' --tests '*EpisodesLeft*' --tests '*HomeUpcoming*' --tests '*DownloadedTitles*' --tests '*SmartDownload*' --tests '*AnimeEnhancement*' --tests '*AutoPlaybackEngine*' --tests '*SharedPlayerSurface*' --tests '*StreamFilters*' --tests '*GainAudioProcessor*' --tests 'com.nuvio.app.features.home.*' --tests 'com.nuvio.app.features.library.*' --tests 'com.nuvio.app.features.cloud.*' --tests 'com.nuvio.app.features.insights.*' --tests 'com.nuvio.app.features.search.*' --tests 'com.nuvio.app.features.watched.*' --tests 'com.nuvio.app.features.watching.*' \
             :vpn-android:testDebugUnitTest --tests '*VpnProfilesScreen*' --tests '*VpnAppWideStartup*' --tests '*VpnAndroidTest*' \
-            -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+            -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace --continue
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ github.run_id }}
 
       - name: List compile tasks (on failure)
         if: failure()
