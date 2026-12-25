@@ -158,4 +158,10 @@
     <string name="insights_clear">Clear history</string>
     <string name="insights_clear_message">Remove everything this profile&apos;s history kept on this device? What is marked watched stays marked.</string>
     <string name="insights_titles_empty">Nothing here yet.</string>
+    <string name="p2p_vpn_title">No VPN for this torrent</string>
+    <string name="p2p_vpn_off">Your VPN is off. Other people sharing this torrent, and your internet provider, can see your IP address.</string>
+    <string name="p2p_vpn_streams_only">Your VPN is set to protect streams only, which doesn&apos;t cover torrents. Other people sharing this torrent, and your internet provider, can see your IP address. Choose Full app to cover torrents.</string>
+    <string name="p2p_vpn_connecting">Your VPN isn&apos;t connected yet. This continues by itself once it is. If you continue now, other people sharing this torrent, and your internet provider, may see your IP address.</string>
+    <string name="p2p_vpn_continue">Continue anyway</string>
+    <string name="p2p_vpn_settings">VPN settings</string>
 </resources>

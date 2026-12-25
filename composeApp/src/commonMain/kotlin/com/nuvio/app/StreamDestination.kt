@@ -30,6 +30,9 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.p2p.P2pConsentDialog
+import com.nuvio.app.features.p2p.P2pVpnCover
+import com.nuvio.app.features.p2p.P2pVpnWarning
+import com.nuvio.app.features.p2p.P2pVpnWarningDialog
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
@@ -75,6 +78,8 @@ private data class PendingP2pStreamOpen(
     val forceExternal: Boolean,
     val forceInternal: Boolean,
     val isAutoPlay: Boolean,
+    /** P2P is on and this is why the VPN warning shows; null while P2P itself has to be turned on. */
+    val vpnWarning: P2pVpnCover? = null,
 )
 
 @Composable
@@ -346,7 +351,8 @@ internal fun StreamDestination(
             if (isAutoPlay) StreamsRepository.skipAutoPlayStream(stream)
             return
         }
-        if (!p2pEnabled) {
+        val vpnWarning = if (p2pEnabled) P2pVpnWarning.reason(isAutoPlay) else null
+        if (!p2pEnabled || vpnWarning != null) {
             pendingP2pStreamOpen = PendingP2pStreamOpen(
                 stream = stream,
                 resumePositionMs = resolvedResumePositionMs,
@@ -354,6 +360,7 @@ internal fun StreamDestination(
                 forceExternal = forceExternal,
                 forceInternal = forceInternal,
                 isAutoPlay = isAutoPlay,
+                vpnWarning = vpnWarning,
             )
             return
         }
@@ -1128,25 +1135,38 @@ internal fun StreamDestination(
             )
         }
         pendingP2pStreamOpen?.let { pending ->
-            P2pConsentDialog(
-                onEnableP2p = {
-                    P2pSettingsRepository.setP2pEnabled(true)
-                    pendingP2pStreamOpen = null
-                    openP2pStream(
-                        stream = pending.stream,
-                        resolvedResumePositionMs = pending.resumePositionMs,
-                        resolvedResumeProgressFraction = pending.resumeProgressFraction,
-                        replaceStreamRoute = pending.isAutoPlay,
-                    )
-                },
-                onDismiss = {
-                    if (pending.isAutoPlay) {
-                        StreamsRepository.skipAutoPlayStream(pending.stream)
-                        StreamsRepository.consumeAutoPlay()
-                    }
-                    pendingP2pStreamOpen = null
-                },
-            )
+            val open = {
+                pendingP2pStreamOpen = null
+                openP2pStream(
+                    stream = pending.stream,
+                    resolvedResumePositionMs = pending.resumePositionMs,
+                    resolvedResumeProgressFraction = pending.resumeProgressFraction,
+                    replaceStreamRoute = pending.isAutoPlay,
+                )
+            }
+            val dismiss = {
+                if (pending.isAutoPlay) {
+                    StreamsRepository.skipAutoPlayStream(pending.stream)
+                    StreamsRepository.consumeAutoPlay()
+                }
+                pendingP2pStreamOpen = null
+            }
+            if (pending.vpnWarning != null) {
+                P2pVpnWarningDialog(reason = pending.vpnWarning, onContinue = open, onDismiss = dismiss)
+            } else {
+                P2pConsentDialog(
+                    onEnableP2p = {
+                        P2pSettingsRepository.setP2pEnabled(true)
+                        val warning = P2pVpnWarning.reason(pending.isAutoPlay)
+                        if (warning != null) {
+                            pendingP2pStreamOpen = pending.copy(vpnWarning = warning)
+                        } else {
+                            open()
+                        }
+                    },
+                    onDismiss = dismiss,
+                )
+            }
         }
         if (showLoadingScreen) {
             StreamLoadingScreen(

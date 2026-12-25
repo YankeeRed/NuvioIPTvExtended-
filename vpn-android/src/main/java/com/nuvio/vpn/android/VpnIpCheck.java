@@ -153,7 +153,7 @@ final class VpnIpCheck {
         catch (com.wireguard.config.ParseException | IllegalArgumentException notAnAddress) { return null; }
     }
 
-    private static boolean onVpn(Context context) {
+    static boolean onVpn(Context context) {
         try {
             ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
             Network active = manager == null ? null : manager.getActiveNetwork();

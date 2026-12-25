@@ -90,6 +90,10 @@ import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
+import com.nuvio.app.features.p2p.P2pSettingsRepository
+import com.nuvio.app.features.p2p.P2pVpnCover
+import com.nuvio.app.features.p2p.P2pVpnWarning
+import com.nuvio.app.features.p2p.P2pVpnWarningDialog
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -256,6 +260,27 @@ fun StreamsScreen(
 
     if (showLoadingScreen) return
 
+    var vpnWarning by remember { mutableStateOf<Pair<P2pVpnCover, () -> Unit>?>(null) }
+
+    /** Runs [start] at once, or after the VPN warning when [torrent] and no VPN covers it. */
+    fun warnFirst(torrent: Boolean, start: () -> Unit) {
+        P2pSettingsRepository.ensureLoaded()
+        val allowed = P2pSettingsRepository.isVisible && P2pSettingsRepository.uiState.value.p2pEnabled
+        val reason = if (torrent && allowed) P2pVpnWarning.reason(isAutoPlay = false) else null
+        if (reason == null) start() else vpnWarning = reason to start
+    }
+
+    vpnWarning?.let { (reason, start) ->
+        P2pVpnWarningDialog(
+            reason = reason,
+            onContinue = {
+                vpnWarning = null
+                start()
+            },
+            onDismiss = { vpnWarning = null },
+        )
+    }
+
     fun enqueueDownload(stream: StreamItem) {
         if (ProfileRepository.activeProfileId != downloadProfileId) return
         val result = DownloadsRepository.enqueueFromStream(
@@ -285,7 +310,9 @@ fun StreamsScreen(
         } else {
             downloadScope.launch {
                 when (val source = resolveDownloadSource(stream, seasonNumber, episodeNumber)) {
-                    is DownloadSource.Ready -> enqueueDownload(source.stream)
+                    is DownloadSource.Ready -> warnFirst(
+                        torrent = source.stream.playableDirectUrl == null && source.stream.p2pInfoHash != null,
+                    ) { enqueueDownload(source.stream) }
                     is DownloadSource.Failed -> source.message?.let { NuvioToastController.show(it) }
                 }
             }
@@ -296,7 +323,10 @@ fun StreamsScreen(
         { stream, _, _ ->
             // A playlist's file asks for a folder first, so it can't wait in the list of picks.
             if (onDownloadSourcePicked == null || OnDemandStreams.isOnDemandGroup(stream.addonId)) downloadStream(stream)
-            else onDownloadSourcePicked(stream)
+            else warnFirst(
+                torrent = !debridSettings.canResolvePlayableLinks &&
+                    stream.playableDirectUrl == null && stream.p2pInfoHash != null,
+            ) { onDownloadSourcePicked(stream) }
         }
     } else {
         onStreamSelected

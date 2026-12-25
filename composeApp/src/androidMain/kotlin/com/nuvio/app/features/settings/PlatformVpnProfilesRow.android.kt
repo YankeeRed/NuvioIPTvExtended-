@@ -15,6 +15,20 @@ import com.nuvio.vpn.android.R as VpnR
 
 @Composable
 internal actual fun PlatformVpnProfilesRow(isTablet: Boolean) {
+    val open = rememberOpenVpnProfiles()
+    SettingsGroupDivider(isTablet = isTablet)
+    SettingsNavigationRow(
+        title = stringResource(VpnR.string.vpn_profiles_title),
+        description = stringResource(VpnR.string.vpn_profiles_description),
+        icon = Icons.Default.VpnKey,
+        isTablet = isTablet,
+        onClick = open,
+    )
+}
+
+/** Opens the VPN profiles page in the app's current colours and fonts. */
+@Composable
+internal fun rememberOpenVpnProfiles(): () -> Unit {
     val context = LocalContext.current
     val colors = MaterialTheme.nuvio.colors
     val type = MaterialTheme.typography
@@ -28,12 +42,5 @@ internal actual fun PlatformVpnProfilesRow(isTablet: Boolean) {
         .typography(type.headlineLarge.fontSize.value, type.bodyLarge.fontSize.value, type.bodyMedium.fontSize.value)
         .corners(NuvioTokens.Radius.card.value, NuvioTokens.Radius.compactCard.value)
         .fontAsset("composeResources/nuvio.composeapp.generated.resources/font/jetbrains_sans_regular.ttf")
-    SettingsGroupDivider(isTablet = isTablet)
-    SettingsNavigationRow(
-        title = stringResource(VpnR.string.vpn_profiles_title),
-        description = stringResource(VpnR.string.vpn_profiles_description),
-        icon = Icons.Default.VpnKey,
-        isTablet = isTablet,
-        onClick = { VpnProfilesActivity.open(context, appearance) },
-    )
+    return { VpnProfilesActivity.open(context, appearance) }
 }

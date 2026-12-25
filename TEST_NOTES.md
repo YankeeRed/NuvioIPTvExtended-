@@ -54,6 +54,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Sports: with a VPN that ESPN refuses, scores come from a shared copy (up to a few hours old).
 - English texts no longer show stray backslashes.
 - Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
+- P2P sources: a warning shows before a torrent plays or downloads when no VPN covers it (only Full app covers torrents).
 - VPN profiles: Test VPN shows your normal IP, the VPN's IP and country, and says Protected or Not protected.
 - VPN profiles: the first file you import is selected for you, choosing a protection without a profile leads to the import, problems are shown in a message, and a configuration can be pasted. A WireGuard file without its private key (Surfshark) asks for it.
 - Library › Cloud finds many more posters: long names, later seasons and names in two languages.

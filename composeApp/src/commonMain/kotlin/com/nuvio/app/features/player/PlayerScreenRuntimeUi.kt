@@ -766,10 +766,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
     PlayerScreenModalHosts(
         pendingP2pSwitch = pendingP2pSwitch,
         onPendingP2pSwitchChanged = { pendingP2pSwitch = it },
-        onP2pEpisodeStreamSelected = { stream, episode, isAutoPlay ->
-            switchToP2pEpisodeStream(stream, episode, isAutoPlay)
+        onP2pEpisodeStreamSelected = { stream, episode, isAutoPlay, vpnChecked ->
+            switchToP2pEpisodeStream(stream, episode, isAutoPlay, vpnChecked)
         },
-        onP2pSourceStreamSelected = { stream -> switchToP2pSourceStream(stream) },
+        onP2pSourceStreamSelected = { stream, vpnChecked -> switchToP2pSourceStream(stream, vpnChecked) },
         onNextEpisodeAutoPlaySearchingChanged = { nextEpisodeAutoPlaySearching = it },
         onNextEpisodeAutoPlayCountdownChanged = { nextEpisodeAutoPlayCountdown = it },
         onNextEpisodeAutoPlaySourceNameChanged = { nextEpisodeAutoPlaySourceName = it },
