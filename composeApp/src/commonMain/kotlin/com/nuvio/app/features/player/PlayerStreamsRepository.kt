@@ -69,12 +69,19 @@ object PlayerStreamsRepository {
     private var episodeStreamsRequestKey: String? = null
     private var episodeStreamsBadges: DeferredStreamBadges? = null
 
+    // Smart downloads' search, apart from both panels
+    private val _downloadStreamsState = MutableStateFlow(StreamsUiState())
+    val downloadStreamsState: StateFlow<StreamsUiState> = _downloadStreamsState.asStateFlow()
+    private var downloadStreamsJob: Job? = null
+    private var downloadStreamsBadges: DeferredStreamBadges? = null
+
     private class RecoverySlot(scope: CoroutineScope) {
         val observer = ActiveStreamRecovery(scope) { ProfileRepository.activeProfileId }
         var arm: (() -> Unit)? = null
     }
     private val sourceRecovery = RecoverySlot(scope)
     private val episodeRecovery = RecoverySlot(scope)
+    private val downloadRecovery = RecoverySlot(scope)
 
     init {
         // A release that just failed for good, or played, is relabelled and moved in both panels.
@@ -141,6 +148,41 @@ object PlayerStreamsRepository {
             badgesHolder = { episodeStreamsBadges },
             setBadges = { episodeStreamsBadges = it },
         )
+    }
+
+    fun loadDownloadStreams(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        parentMetaId: String?,
+    ) {
+        fetchStreams(
+            type = type,
+            videoId = videoId,
+            season = season,
+            episode = episode,
+            forceRefresh = false,
+            parentMetaId = parentMetaId,
+            stateFlow = _downloadStreamsState,
+            requestKeyHolder = { null },
+            setRequestKey = {},
+            jobHolder = { downloadStreamsJob },
+            setJob = { downloadStreamsJob = it },
+            recovery = downloadRecovery,
+            badgesHolder = { downloadStreamsBadges },
+            setBadges = { downloadStreamsBadges = it },
+        )
+    }
+
+    fun clearDownloadStreams() {
+        downloadRecovery.observer.cancel()
+        downloadRecovery.arm = null
+        downloadStreamsJob?.cancel()
+        downloadStreamsJob = null
+        downloadStreamsBadges?.cancel()
+        downloadStreamsBadges = null
+        _downloadStreamsState.value = StreamsUiState()
     }
 
     fun stopSourcesLoading() {

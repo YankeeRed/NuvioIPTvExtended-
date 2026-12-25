@@ -70,7 +70,11 @@ internal object DownloadRules {
     /** False while "Only on Wi-Fi" is on and the phone is on mobile data (or offline). */
     fun networkAllowed(context: Context): Boolean {
         load(context)
-        if (!_wifiOnly.value) return true
+        return !_wifiOnly.value || isUnmetered(context)
+    }
+
+    /** On Wi-Fi, or another connection Android doesn't count as mobile data. */
+    fun isUnmetered(context: Context): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
         val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)

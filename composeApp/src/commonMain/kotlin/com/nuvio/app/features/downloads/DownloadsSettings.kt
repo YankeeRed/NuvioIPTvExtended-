@@ -43,7 +43,19 @@ import nuvio.composeapp.generated.resources.dlp_show_button
 import nuvio.composeapp.generated.resources.dlp_show_button_desc
 import nuvio.composeapp.generated.resources.dlp_when
 import nuvio.composeapp.generated.resources.dlp_where
+import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.playlist_download_choose
+import nuvio.composeapp.generated.resources.smart_downloads_episodes
+import nuvio.composeapp.generated.resources.smart_downloads_episodes_desc
+import nuvio.composeapp.generated.resources.smart_downloads_gb
+import nuvio.composeapp.generated.resources.smart_downloads_no_limit
+import nuvio.composeapp.generated.resources.smart_downloads_off
+import nuvio.composeapp.generated.resources.smart_downloads_remove
+import nuvio.composeapp.generated.resources.smart_downloads_remove_desc
+import nuvio.composeapp.generated.resources.smart_downloads_size
+import nuvio.composeapp.generated.resources.smart_downloads_size_desc
+import nuvio.composeapp.generated.resources.smart_downloads_title
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -87,6 +99,49 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
             }
         }
     }
+    item(key = "downloads_smart") {
+        val smart by remember {
+            DownloadsRepository.ensureLoaded()
+            DownloadsRepository.smartSettings
+        }.collectAsStateWithLifecycle()
+        SettingsSection(title = stringResource(Res.string.smart_downloads_title), isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                DownloadChoiceRow(
+                    title = stringResource(Res.string.smart_downloads_episodes),
+                    description = stringResource(Res.string.smart_downloads_episodes_desc),
+                    choices = SmartEpisodeChoices.map { count ->
+                        if (count == 0) stringResource(Res.string.smart_downloads_off)
+                        else pluralStringResource(Res.plurals.downloads_episodes, count, count)
+                    },
+                    selected = SmartEpisodeChoices.indexOf(smart.episodes),
+                    isTablet = isTablet,
+                    onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(episodes = SmartEpisodeChoices[index]) } },
+                )
+                if (smart.episodes > 0) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    DownloadChoiceRow(
+                        title = stringResource(Res.string.smart_downloads_size),
+                        description = stringResource(Res.string.smart_downloads_size_desc),
+                        choices = SmartSizeChoices.map { gb ->
+                            if (gb == 0) stringResource(Res.string.smart_downloads_no_limit)
+                            else stringResource(Res.string.smart_downloads_gb, gb)
+                        },
+                        selected = SmartSizeChoices.indexOf(smart.maxGb),
+                        isTablet = isTablet,
+                        onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(maxGb = SmartSizeChoices[index]) } },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.smart_downloads_remove),
+                        description = stringResource(Res.string.smart_downloads_remove_desc),
+                        checked = smart.removeWatched,
+                        isTablet = isTablet,
+                        onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(removeWatched = on) } },
+                    )
+                }
+            }
+        }
+    }
     item(key = "downloads_button") {
         val live by LiveTvPreferences.settings.collectAsStateWithLifecycle()
         SettingsGroup(isTablet = isTablet) {
@@ -109,6 +164,9 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
         }
     }
 }
+
+private val SmartEpisodeChoices = listOf(0, 1, 2, 3, 5)
+private val SmartSizeChoices = listOf(1, 2, 4, 8, 15, 0)
 
 /** Settings › Downloads on its own, from the ⚙ on the Downloads page. */
 @Composable

@@ -9,4 +9,14 @@
     <string name="cw_episodes_left">%1$d EP left</string>
     <string name="library_downloaded_empty_title">Nothing downloaded yet</string>
     <string name="library_downloaded_empty_message">Films and episodes you download show up here as posters, and play without internet.</string>
+    <string name="smart_downloads_title">Smart downloads</string>
+    <string name="smart_downloads_episodes">Download next episodes</string>
+    <string name="smart_downloads_episodes_desc">Saves the next episodes of the 5 shows you watched last. Starts on Wi-Fi only, while Home is open. An episode you delete isn\'t downloaded again.</string>
+    <string name="smart_downloads_off">Off</string>
+    <string name="smart_downloads_size">Biggest file</string>
+    <string name="smart_downloads_size_desc">Bigger sources are skipped. The source is the one auto-play would pick.</string>
+    <string name="smart_downloads_no_limit">No limit</string>
+    <string name="smart_downloads_gb">%1$d GB</string>
+    <string name="smart_downloads_remove">Remove after watching</string>
+    <string name="smart_downloads_remove_desc">Only episodes Smart downloads saved. Downloads you started yourself stay.</string>
 </resources>

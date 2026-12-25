@@ -62,6 +62,8 @@ data class DownloadItem(
     val playlistSource: PlaylistDownloadSource? = null,
     /** On Demand downloads: the title's group ("movie:<playlist>:<group>"), so profiles that hide it don't see it. */
     val vodCategory: String? = null,
+    /** Saved by Smart downloads, which may also remove it once watched. */
+    val smart: Boolean = false,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null

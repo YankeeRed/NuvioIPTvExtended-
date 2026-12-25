@@ -34,3 +34,4 @@ uses the box instead and leaves this file alone.
 - Home's Upcoming row lists every upcoming episode in your calendar, soonest first, instead of one per show. It's shown with every sort option; turn it off in Live TV settings › Calendar.
 - Library has a Downloaded tab: posters with the year, episode count and size, and filters for type, genre, year and watched.
 - After an update the app says whether it installed (Full version only).
+- Smart downloads (Settings › Downloads, off by default): saves the next 1 to 5 episodes of the shows you watched last, on Wi-Fi only, up to a file size you choose, and can remove them once watched. To test: turn it on, leave Home open for a minute and check Library › Downloaded.

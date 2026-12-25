@@ -734,6 +734,13 @@ fun HomeScreen(
         CalendarRepository.ensureSourcesLoaded()
         CalendarRepository.refreshOnTargetChanges()
     }
+    val smartDownloads by com.nuvio.app.features.downloads.DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
+    ScreenActivityEffect(activeProfileId, continueWatchingItems, smartDownloads.episodes, smartDownloads.maxGb) { active ->
+        // Not while something plays: the search and the download would compete with it.
+        if (!active || smartDownloads.episodes <= 0 || com.nuvio.app.features.player.MiniPlayer.session.value != null) return@ScreenActivityEffect
+        delay(SMART_DOWNLOADS_DELAY_MS)
+        com.nuvio.app.features.downloads.SmartDownloads.run(continueWatchingItems)
+    }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
 
     ScreenActivityEffect(activeProfileId, continueWatchingItems.isNotEmpty(), hasUserScrolledContinueWatching) { active ->
@@ -1507,6 +1514,7 @@ private fun LazyListScope.homeContinueWatchingSections(
 
 private const val HOME_CATALOG_PREVIEW_LIMIT = 18
 private const val HOME_CONTINUE_WATCHING_SECTION_KEY = "home_continue_watching"
+private const val SMART_DOWNLOADS_DELAY_MS = 8_000L
 private const val HOME_UPCOMING_SECTION_KEY = "home_upcoming"
 internal const val HomeContinueWatchingMaxRecentProgressItems = 300
 internal const val HomeNextUpInitialResolutionLimit = 32

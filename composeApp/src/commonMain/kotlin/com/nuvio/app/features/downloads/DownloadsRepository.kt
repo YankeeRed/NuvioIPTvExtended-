@@ -32,6 +32,15 @@ object DownloadsRepository {
     private val _uiState = MutableStateFlow(DownloadsUiState())
     val uiState: StateFlow<DownloadsUiState> = _uiState.asStateFlow()
 
+    private val _smartSettings = MutableStateFlow(SmartDownloadSettings())
+    internal val smartSettings: StateFlow<SmartDownloadSettings> = _smartSettings.asStateFlow()
+
+    internal fun updateSmartSettings(change: (SmartDownloadSettings) -> SmartDownloadSettings) {
+        ensureLoaded()
+        _smartSettings.value = change(_smartSettings.value)
+        persist()
+    }
+
     private val _hasUnseenCompleted = MutableStateFlow(false)
     val hasUnseenCompleted: StateFlow<Boolean> = _hasUnseenCompleted.asStateFlow()
 
@@ -153,6 +162,7 @@ object DownloadsRepository {
         folder: DownloadFolder? = null,
         playlistSource: PlaylistDownloadSource? = null,
         vodCategory: String? = null,
+        smart: Boolean = false,
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -258,6 +268,7 @@ object DownloadsRepository {
             folder = folder,
             playlistSource = playlistSource,
             vodCategory = vodCategory ?: playlistSource?.categoryUid,
+            smart = smart,
         )
 
         currentItems.add(0, item)
@@ -355,7 +366,9 @@ object DownloadsRepository {
     private fun loadFromDisk() {
         _hasUnseenCompleted.value = false
         hasLoaded = true
-        val payload = mergeProfileLists(DownloadsStorage.loadPayload().orEmpty().trim())
+        val stored = DownloadsStorage.loadPayload().orEmpty().trim()
+        _smartSettings.value = DownloadsCodec.decodeSmartSettings(stored)
+        val payload = mergeProfileLists(stored)
         if (payload.isEmpty()) {
             _uiState.value = DownloadsUiState()
             notifyLiveStatusPlatform()
@@ -402,7 +415,7 @@ object DownloadsRepository {
                 else if (mergeRank(row) > mergeRank(items[i])) { extra += items[i]; items[i] = row }
                 else extra += row
             }
-        val merged = DownloadsCodec.encodeItems(items)
+        val merged = DownloadsCodec.encodeItems(items, _smartSettings.value)
         DownloadsStorage.savePayload(merged)
         DownloadsStorage.removeLegacyPayloads(legacy.keys)
         extra.forEach { row ->
@@ -532,7 +545,7 @@ object DownloadsRepository {
 
     private fun persist() {
         DownloadsStorage.savePayload(
-            DownloadsCodec.encodeItems(_uiState.value.items),
+            DownloadsCodec.encodeItems(_uiState.value.items, _smartSettings.value),
         )
     }
 
@@ -569,6 +582,7 @@ object DownloadsRepository {
 @Serializable
 private data class StoredDownloadsPayload(
     val items: List<DownloadItem> = emptyList(),
+    val smart: SmartDownloadSettings = SmartDownloadSettings(),
 )
 
 private object DownloadsCodec {
@@ -582,10 +596,14 @@ private object DownloadsCodec {
             json.decodeFromString<StoredDownloadsPayload>(payload).items
         }.getOrDefault(emptyList())
 
-    fun encodeItems(items: Collection<DownloadItem>): String =
+    fun decodeSmartSettings(payload: String): SmartDownloadSettings =
+        runCatching { json.decodeFromString<StoredDownloadsPayload>(payload).smart }.getOrDefault(SmartDownloadSettings())
+
+    fun encodeItems(items: Collection<DownloadItem>, smart: SmartDownloadSettings): String =
         json.encodeToString(
             StoredDownloadsPayload(
                 items = items.toList(),
+                smart = smart,
             ),
         )
 }
