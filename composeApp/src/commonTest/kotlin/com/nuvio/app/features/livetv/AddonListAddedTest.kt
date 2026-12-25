@@ -1,7 +1,7 @@
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.features.livetv.data.AddonChannels
-import com.nuvio.app.features.livetv.data.PlaylistSource
+import com.nuvio.app.features.livetv.model.PlaylistSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
