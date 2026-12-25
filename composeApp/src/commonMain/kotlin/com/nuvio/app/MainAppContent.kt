@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -116,6 +117,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadSubtitles
+import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.ContinueWatchingRewatchMarks
 import com.nuvio.app.features.home.HomeCatalogSection
@@ -999,6 +1001,12 @@ internal fun MainAppContent(
             if (sourceUrl == null) {
                 item.folder?.let { folder ->
                     coroutineScope.launch { NuvioToastController.show(getString(Res.string.playlist_download_reconnect, folder.label)) }
+                }
+                return
+            }
+            if (item.isFile) {
+                if (!DownloadsPlatformDownloader.openFile(sourceUrl)) {
+                    coroutineScope.launch { NuvioToastController.show(getString(Res.string.downloads_no_app_for_file)) }
                 }
                 return
             }
@@ -2784,6 +2792,13 @@ internal fun MainAppContent(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .zIndex(15f),
+            )
+
+            if (ownsAppRuntime) com.nuvio.app.core.network.VpnOfflineNotice(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .zIndex(18f),
             )
 
             NuvioToastHost(

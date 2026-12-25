@@ -35,6 +35,8 @@ final class OpenVpnTun {
             }
             if (proxy != null) return proxy.attachOpenVpn(addresses, dns, mtu);
             VpnService.Builder builder = service.new Builder().setSession("OpenVPN").setMtu(mtu);
+            // Otherwise Android counts it as mobile data, which "Only on Wi-Fi" downloads wait out.
+            if (android.os.Build.VERSION.SDK_INT >= 29) builder.setMetered(false);
             builder.addAllowedApplication(service.getPackageName());
             for (String cidr : addresses) {
                 int slash = cidr.lastIndexOf('/');
@@ -46,6 +48,7 @@ final class OpenVpnTun {
             if (ipv6) builder.addRoute("::", 0);
             ParcelFileDescriptor tun = builder.establish();
             if (tun == null) VpnConnectionService.noteFailure("Android would not set up the VPN connection.");
+            if (tun != null) service.keepOpen(tun);
             return tun == null ? -1 : tun.detachFd();
         } catch (Exception failure) {
             VpnConnectionService.noteFailure("The VPN server's tunnel settings could not be applied safely.");

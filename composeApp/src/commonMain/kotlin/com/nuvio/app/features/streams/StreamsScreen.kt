@@ -88,6 +88,7 @@ import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.centeredVerticalBarPadding
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
+import com.nuvio.app.features.debrid.DebridMagnetBuilder
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.p2p.P2pSettingsRepository
@@ -1123,6 +1124,22 @@ private fun StreamActionsSheet(
                     }
                 },
             )
+            val magnet = remember(stream) { DebridMagnetBuilder.forSharing(stream) }
+            if (magnet != null) {
+                val clipboard = LocalClipboardManager.current
+                val copied = stringResource(Res.string.magnet_copied)
+                NuvioBottomSheetActionRow(
+                    icon = Icons.Rounded.ContentCopy,
+                    title = stringResource(Res.string.magnet_copy),
+                    onClick = {
+                        clipboard.setText(AnnotatedString(magnet))
+                        NuvioToastController.show(copied)
+                        coroutineScope.launch {
+                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                        }
+                    },
+                )
+            }
             NuvioBottomSheetActionRow(
                 icon = Icons.AutoMirrored.Rounded.OpenInNew,
                 title = stringResource(

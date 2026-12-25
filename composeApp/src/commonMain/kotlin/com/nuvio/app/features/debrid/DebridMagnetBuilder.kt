@@ -26,6 +26,19 @@ internal object DebridMagnetBuilder {
         }
     }
 
+    fun fromHash(hash: String, name: String?): String =
+        "magnet:?xt=urn:btih:$hash" + name?.trim()?.takeIf { it.isNotBlank() }?.let { "&dn=" + encodePathSegment(it) }.orEmpty()
+
+    /** For sharing: also finds the torrent in the link of an add-on that resolves it at a debrid service itself. */
+    fun forSharing(stream: StreamItem): String? = fromStream(stream) ?: stream.url
+        ?.takeIf { "/resolve/" in it }
+        ?.substringBefore('?')
+        ?.split('/')
+        ?.lastOrNull { hashPattern.matches(it) }
+        ?.let { fromHash(it, stream.behaviorHints.filename) }
+
+    private val hashPattern = Regex("[0-9a-fA-F]{40}")
+
     private fun trackerUrl(source: String): String? {
         val value = source.trim()
         if (value.isBlank() || value.startsWith("dht:", ignoreCase = true)) return null

@@ -15,6 +15,7 @@ import com.nuvio.engine.NuvioStream
 import com.nuvio.engine.NuvioStreamMode
 import com.nuvio.engine.NuvioTorrentProfile
 import com.nuvio.engine.NuvioUploadMode
+import com.nuvio.vpn.android.VpnSafety
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
@@ -40,6 +41,8 @@ import kotlinx.coroutines.withContext
 private const val TAG = "P2pStreamingEngine"
 private const val DIAGNOSTIC_TAG = "NuvioP2PDiag"
 private const val DIAGNOSTIC_SAMPLE_INTERVAL_MS = 1_000L
+/** How long the VPN keeps covering torrents after the last one, so the next episode starts at once. */
+private const val VPN_RELEASE_DELAY_MS = 15_000L
 
 internal fun buildNuvioEngineConfig(
     stateDirectory: File,
@@ -546,6 +549,46 @@ actual object P2pStreamingEngine {
     }
 
     private suspend fun ensureEngine(): NuvioEngine {
+        val job = currentCoroutineContext()
+        VpnSafety.beforeTorrent { !job.isActive }
+        try {
+            return ensureCoveredEngine()
+        } catch (failure: Throwable) {
+            if (engine == null) VpnSafety.torrentsStopped()
+            throw failure
+        }
+    }
+
+    /** Closes the engine when its VPN is gone, and lets the VPN go back once no torrent has run for a while. */
+    private fun watchVpn(watched: NuvioEngine) = scope.launch {
+        var idleMs = 0L
+        while (engine === watched) {
+            delay(DIAGNOSTIC_SAMPLE_INTERVAL_MS)
+            if (VpnSafety.torrentsMustStop()) {
+                val generation = synchronized(lifecycleLock) { streamGeneration }
+                if (_state.value !is P2pStreamingState.Idle) {
+                    detachGenerationIfCurrent(generation, P2pStreamingState.Error(vpnBlockedMessage()))
+                }
+                closeEngine(watched)
+                break
+            }
+            if (!VpnSafety.torrentsHeld()) continue
+            idleMs = if (torrentsIdle()) idleMs + DIAGNOSTIC_SAMPLE_INTERVAL_MS else 0L
+            if (idleMs >= VPN_RELEASE_DELAY_MS) {
+                startMutex.withLock { if (engine === watched && torrentsIdle()) closeEngine(watched) }
+            }
+        }
+        startMutex.withLock { if (engine == null) VpnSafety.torrentsStopped() }
+    }
+
+    private fun torrentsIdle(): Boolean = synchronized(lifecycleLock) {
+        currentStreamId == null && downloadStreamIds.isEmpty() && _state.value !is P2pStreamingState.Connecting
+    }
+
+    private fun vpnBlockedMessage(): String =
+        requireContext().getString(com.nuvio.vpn.android.R.string.vpn_torrent_blocked)
+
+    private suspend fun ensureCoveredEngine(): NuvioEngine {
         val startedAtMs = SystemClock.elapsedRealtime()
         P2pSettingsRepository.ensureLoaded()
         val settings = P2pSettingsRepository.uiState.value
@@ -593,6 +636,7 @@ actual object P2pStreamingEngine {
             engine = created
             engineConfigurationKey = configurationKey
             observeEngineEvents(created)
+            watchVpn(created)
             Log.i(
                 TAG,
                 "Using Nuvio Engine ${NuvioEngine.version} (${NuvioEngine.protocolBackendVersion})"

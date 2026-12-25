@@ -169,6 +169,9 @@ internal fun AppTabHost(
                     onPosterLongClick = actions.onPosterLongClick,
                     searchFocusRequestCount = state.searchFocusRequestCount,
                     scrollToTopRequests = requests.searchScrollToTopRequests,
+                    onCloudFilePlay = actions.onCloudFilePlay,
+                    onDownloadPlay = actions.onDownloadPlay,
+                    onDownloadsClick = actions.onDownloadsClick,
                 )
             }
 

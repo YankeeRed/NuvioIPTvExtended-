@@ -121,8 +121,11 @@ internal fun TorboxCloudItemDto.toCloudLibraryItem(
         sizeBytes = size ?: totalSize ?: filesSize,
         progressFraction = listOfNotNull(progress, downloadProgress).firstOrNull()?.toProgressFraction(),
         files = mappedFiles,
+        infoHash = hash?.trim()?.takeIf { type == CloudLibraryItemType.Torrent && infoHashPattern.matches(it) },
     )
 }
+
+private val infoHashPattern = Regex("[0-9a-fA-F]{40}")
 
 internal fun TorboxCloudFileDto.toCloudLibraryFile(parentName: String? = null): CloudLibraryFile? {
     val name = bestCloudFileName(parentName = parentName)

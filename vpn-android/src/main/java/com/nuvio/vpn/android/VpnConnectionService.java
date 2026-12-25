@@ -122,6 +122,15 @@ public final class VpnConnectionService extends android.net.VpnService {
         if (running) context.startService(new Intent(context, VpnConnectionService.class).setAction(CHANGED));
         VpnPlaybackProtection.requestAutomaticAppWide(false);
     }
+    /** A Full app connection, or the dead end that stands in for it, holds this app's routes. */
+    static boolean keepsTraffic() { return running && keepsTraffic; }
+    static boolean retrying() { return retryAsked; }
+    static void retry() { if (keepsTraffic()) retryAsked = true; }
+    static void disable(Context context) {
+        if (running) context.startService(new Intent(context, VpnConnectionService.class).setAction(DISABLE));
+    }
+    private static volatile boolean keepsTraffic, retryAsked;
+
     static void refreshLan(Context context) {
         if (running && (requestedMode == ProtectionMode.APP_WIDE || requestedMode.isPlaybackScoped()))
             context.startService(new Intent(context, VpnConnectionService.class).setAction(LAN_CHANGED));
@@ -169,6 +178,12 @@ public final class VpnConnectionService extends android.net.VpnService {
     private VpnVerificationReport verificationReport = new VpnVerificationReport();
     private boolean demandFailed;
     private String egress;
+    /** A VPN interface nobody reads: what the app sends while the real one is down goes nowhere. */
+    private android.os.ParcelFileDescriptor deadEnd;
+    /** What to connect again behind the dead end, since a failed attempt forgets its own selection. */
+    private String heldProfile;
+    private long retryAt;
+    private int retries;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -254,7 +269,7 @@ public final class VpnConnectionService extends android.net.VpnService {
             });
         } else if (CHANGED.equals(action)) {
             generation.incrementAndGet();
-            worker.execute(() -> { if (!matchesSettings()) end(); });
+            worker.execute(() -> { if (engine == null && keepsTraffic) retryAsked = true; else if (!matchesSettings()) end(); });
         }
         return START_NOT_STICKY;
     }
@@ -275,6 +290,7 @@ public final class VpnConnectionService extends android.net.VpnService {
             started = SystemClock.elapsedRealtime();
             VpnPlaybackDiagnostics.INSTANCE.resetConnection();
             verificationReport = new VpnVerificationReport();
+            holdTraffic(expected, mode);
             lastProbe = lastEgressProbe = 0;
             probeVerified = false;
             unverifiedSince = started;
@@ -301,6 +317,11 @@ public final class VpnConnectionService extends android.net.VpnService {
                         VpnHttpClient.invalidate();
                         event("vpn_down");
                         updateNotification();
+                        worker.execute(() -> {
+                            if (destroyed || engine != failed) return;
+                            lost(Phase.ERROR, false);
+                            updateNotification();
+                        });
                     });
             }
             httpProxy = engine instanceof HttpStreamTunnel ? (HttpStreamTunnel) engine : null;
@@ -314,7 +335,89 @@ public final class VpnConnectionService extends android.net.VpnService {
             event("vpn_connect_failed: " + failure.getClass().getSimpleName());
             closeEngine();
             if (!destroyed) { current = new Snapshot(Phase.ERROR, 0, 0); updateNotification(); }
+            planRetry();
         }
+    }
+    /** Worker only. Puts the dead end up when the choices ask for one; a real tunnel then replaces it. */
+    private void holdTraffic(String expected, ProtectionMode mode) {
+        if (mode != ProtectionMode.APP_WIDE || !VpnSafety.holdsTraffic(this)) return;
+        heldProfile = expected;
+        try {
+            // No DNS server: Android then keeps using the normal network's, so the VPN server's name
+            // can still be looked up. Connections themselves have nowhere to go.
+            Builder builder = new Builder().setSession(getString(R.string.vpn_kill_switch)).setMtu(1280)
+                    .addAllowedApplication(getPackageName())
+                    .addAddress("10.111.222.1", 32).addAddress("fd6e:7576:696f::1", 128).addRoute("::", 0);
+            for (HomeBypassRoutes.Cidr route : VpnHomeBypass.ipv4Routes(this,
+                    Collections.singletonList("10.111.222.1/32"), Collections.emptyList(), connectedLan))
+                builder.addRoute(HomeBypassRoutes.format(route.network), route.prefix);
+            if (android.os.Build.VERSION.SDK_INT >= 29) builder.setMetered(false);
+            android.os.ParcelFileDescriptor next = builder.establish();
+            if (next == null) { event("vpn_kill_switch_unavailable"); return; }
+            replaceDeadEnd(next);
+            keepsTraffic = true;
+            event("vpn_kill_switch_ready");
+        } catch (Exception failure) {
+            event("vpn_kill_switch_failed: " + failure.getClass().getSimpleName());
+        }
+    }
+    /** The old interface is closed only once the new one holds the routes. */
+    private void replaceDeadEnd(android.os.ParcelFileDescriptor next) {
+        android.os.ParcelFileDescriptor previous;
+        synchronized (this) { previous = deadEnd; deadEnd = next; }
+        closeQuietly(previous);
+    }
+    /**
+     * An OpenVPN engine's new tunnel. Keeping it open here means that it stays, unread, when the engine
+     * dies, so nothing gets out before the failure is noticed.
+     */
+    void keepOpen(android.os.ParcelFileDescriptor tunnel) {
+        if (!keepsTraffic) return;
+        try { replaceDeadEnd(tunnel.dup()); }
+        catch (java.io.IOException failure) { event("vpn_kill_switch_copy_failed"); }
+    }
+    private static void closeQuietly(android.os.ParcelFileDescriptor value) {
+        if (value != null) try { value.close(); } catch (java.io.IOException ignored) { }
+    }
+    private void releaseTraffic() {
+        keepsTraffic = false;
+        retryAsked = false;
+        heldProfile = null;
+        retries = 0;
+        retryAt = 0;
+        replaceDeadEnd(null);
+    }
+    private void planRetry() {
+        if (!keepsTraffic) return;
+        retryAt = SystemClock.elapsedRealtime() + Math.min(60, 5L << Math.min(retries++, 4)) * 1000;
+    }
+    /** Worker only. The failed connection's own interface is gone or going: take its place, then try again. */
+    private void lost(Phase phase, boolean rejected) {
+        String again = profile;
+        boolean hold = scope == ProtectionMode.APP_WIDE && VpnSafety.holdsTraffic(this);
+        if (hold) holdTraffic(again, scope);
+        current = new Snapshot(phase, 0, 0, null, rejected);
+        if (hold && keepsTraffic) {
+            closeEngine();
+            VpnHttpClient.invalidate();
+            planRetry();
+        }
+    }
+    private void reconnectHeld() {
+        if (!keepsTraffic || engine != null || heldProfile == null) return;
+        if (!retryAsked && (retryAt == 0 || SystemClock.elapsedRealtime() < retryAt)) return;
+        String again = heldProfile;
+        try {
+            VpnPreferences value = new AndroidVpnSettings(this).read();
+            if (value.getMode() != ProtectionMode.APP_WIDE || !again.equals(value.getSelectedProfileId())
+                    || !VpnSafety.holdsTraffic(this)) { end(); return; }
+        } catch (Exception unreadable) { planRetry(); return; }
+        retryAt = 0;
+        current = new Snapshot(Phase.CONNECTING, 0, 0);
+        epoch.incrementAndGet();
+        begin(again, ProtectionMode.APP_WIDE, false, generation.get(), connectedLan);
+        retryAsked = false;
+        updateNotification();
     }
     private boolean selectedIsOpenVpn(String id) throws Exception {
         try (com.nuvio.vpn.core.ProfileEnvelope.Opened profile = new AndroidProfileStore(this).open(id)) {
@@ -334,7 +437,14 @@ public final class VpnConnectionService extends android.net.VpnService {
         } catch (Exception failure) { return false; }
     }
     private void poll() {
-        if (destroyed || engine == null) return;
+        if (destroyed) return;
+        if (engine == null) { reconnectHeld(); return; }
+        if (retryAsked && current.phase == Phase.CONNECTED) retryAsked = false;
+        if (retryAsked && keepsTraffic && scope == ProtectionMode.APP_WIDE) {
+            lost(Phase.CONNECTING, false);
+            reconnectHeld();
+            return;
+        }
         long token = generation.get();
         long previousSession = verifiedSession;
         boolean previouslyConnected = current.phase == Phase.CONNECTED;
@@ -351,7 +461,7 @@ public final class VpnConnectionService extends android.net.VpnService {
                         : "The VPN connection dropped or the server stopped answering.")
                         + (detail == null ? "" : " (" + detail + ")"));
                 if (current.phase == Phase.CONNECTED) lostAfterWorking = true;
-                current = new Snapshot(Phase.ERROR, 0, 0, null, engine.authRejected());
+                lost(Phase.ERROR, engine.authRejected());
                 updateNotification();
                 return;
             }
@@ -431,6 +541,7 @@ public final class VpnConnectionService extends android.net.VpnService {
                 VpnPlaybackProtection.connectionRecovered();
             }
             current = new Snapshot(phase, stats.received, stats.sent, verified ? egress : null);
+            if (verified) retries = 0;
             if (verified && scope == ProtectionMode.APP_WIDE
                     && (!previouslyConnected || previousSession != verifiedSession)) {
                 VpnPlaybackProtection.networkRecovered();
@@ -457,7 +568,10 @@ public final class VpnConnectionService extends android.net.VpnService {
         String expected = profile;
         current = new Snapshot(Phase.CONNECTING, 0, 0);
         epoch.incrementAndGet();
+        connectedLan = next;
+        holdTraffic(expected, ProtectionMode.APP_WIDE);
         closeEngine();
+        planRetry();
         VpnHttpClient.invalidate();
         worker.execute(() -> {
             if (!destroyed && token == generation.get() && ownsProfile(expected, ProtectionMode.APP_WIDE))
@@ -528,6 +642,7 @@ public final class VpnConnectionService extends android.net.VpnService {
         requestedProfile = null;
         requestedMode = ProtectionMode.OFF;
         closeEngine();
+        releaseTraffic();
         event("vpn_disconnected");
         stopForeground(true);
         stopSelf();
@@ -567,7 +682,7 @@ public final class VpnConnectionService extends android.net.VpnService {
         requestedMode = ProtectionMode.OFF;
         generation.incrementAndGet();
         if (monitor != null) monitor.cancel(false);
-        worker.execute(this::closeEngine);
+        worker.execute(() -> { closeEngine(); releaseTraffic(); });
         current = new Snapshot(Phase.IDLE, 0, 0);
         super.onDestroy();
     }

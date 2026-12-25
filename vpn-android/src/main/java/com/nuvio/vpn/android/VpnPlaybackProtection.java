@@ -225,7 +225,7 @@ public final class VpnPlaybackProtection {
         catch (IOException unavailable) { return true; }
     }
     /** What a VPN does for traffic that isn't an http stream, such as a torrent's. */
-    public enum PeerCover { COVERED, OFF, STREAMS_ONLY, NOT_CONNECTED }
+    public enum PeerCover { COVERED, OFF, STREAMS_ONLY, NOT_CONNECTED, REPLACES_OTHER_VPN, BLOCKED }
 
     /**
      * Torrent connections never use the stream proxy, so only a connected Full app VPN (or another
@@ -236,6 +236,29 @@ public final class VpnPlaybackProtection {
         ProtectionMode mode;
         try { mode = settings().getMode(); } catch (IOException | RuntimeException unavailable) { mode = VpnConnectionService.snapshot().mode; }
         return peerCover(mode, VpnConnectionService.isRunning(), VpnConnectionService.snapshot(), app != null && VpnIpCheck.onVpn(app));
+    }
+
+    /** [peerCover] for a torrent about to start, which "Streams + torrents" covers by itself. */
+    public static PeerCover beforeTorrentCover() {
+        PeerCover cover = peerCover();
+        Context app = application;
+        if (cover == PeerCover.COVERED || app == null) return cover;
+        if (cover == PeerCover.STREAMS_ONLY && VpnSafety.coversTorrents(app)
+                && cachedSettings != null && cachedSettings.getMode() == ProtectionMode.HTTP_HTTPS)
+            return VpnSafety.otherVpnRunning(app) ? PeerCover.REPLACES_OTHER_VPN : PeerCover.COVERED;
+        return VpnSafety.blocksTorrents(app) ? PeerCover.BLOCKED : cover;
+    }
+
+    /** The kill switch (or a covered torrent) is keeping this app offline until the VPN works. */
+    public static boolean keepsAppOffline() {
+        return VpnConnectionService.keepsTraffic()
+                && VpnConnectionService.snapshot().phase != VpnConnectionService.Phase.CONNECTED;
+    }
+    public static String offlineReason() { return VpnConnectionService.failureReason(); }
+    public static void retryNow() { VpnConnectionService.retry(); }
+    public static void turnOff() {
+        Context app = application;
+        if (app != null) VpnConnectionService.disable(app);
     }
 
     static PeerCover peerCover(ProtectionMode mode, boolean running, VpnConnectionService.Snapshot state, boolean onVpn) {
@@ -565,6 +588,13 @@ public final class VpnPlaybackProtection {
                     request.started = true;
                     return;
                 }
+                if (VpnConnectionService.keepsTraffic()
+                        && VpnConnectionService.ownsProfile(request.profile, request.mode)) {
+                    // Ending the service would let traffic out; it reconnects behind its dead end.
+                    request.started = true;
+                    VpnConnectionService.retry();
+                    return;
+                }
                 VpnConnectionService.disconnect(request.app);
                 worker.schedule(() -> start(request), 250, TimeUnit.MILLISECONDS);
                 return;
@@ -591,7 +621,8 @@ public final class VpnPlaybackProtection {
                 request.result.complete(null);
                 return;
             }
-            if (request.started && VpnConnectionService.snapshot().phase == VpnConnectionService.Phase.ERROR) {
+            if (request.started && VpnConnectionService.snapshot().phase == VpnConnectionService.Phase.ERROR
+                    && !VpnConnectionService.retrying()) {
                 fail(request, VpnConnectionService.snapshot().authRejected ? request.app.getString(R.string.vpn_auth_rejected)
                         : withReason("VPN could not be verified. Playback was not started.")); return;
             }

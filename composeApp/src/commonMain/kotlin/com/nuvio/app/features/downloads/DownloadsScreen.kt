@@ -59,6 +59,7 @@ import nuvio.composeapp.generated.resources.downloads_delete_title
 import nuvio.composeapp.generated.resources.downloads_empty_message
 import nuvio.composeapp.generated.resources.downloads_empty_title
 import nuvio.composeapp.generated.resources.downloads_episodes
+import nuvio.composeapp.generated.resources.downloads_files
 import nuvio.composeapp.generated.resources.downloads_open_directory
 import nuvio.composeapp.generated.resources.downloads_open_directory_failed
 import nuvio.composeapp.generated.resources.downloads_pause_all
@@ -357,6 +358,14 @@ private fun LazyListScope.downloadsRootContent(
         }
     }
 
+    val files = items.filter { it.isFile && it.status == DownloadStatus.Completed }
+    if (filter == DownloadFilter.All && files.isNotEmpty()) {
+        item(key = "files_header") { SectionHeader(title = stringResource(Res.string.downloads_files)) }
+        items(items = files, key = { "file:" + it.id }) { file ->
+            DownloadedFileRow(item = file, onOpen = { onPlay(file) }, onOpenActions = { onOpenActions(file) })
+        }
+    }
+
     if (showVideos && doneVideos.isNotEmpty()) {
         item(key = "videos_header") { SectionHeader(title = stringResource(Res.string.dlp_videos)) }
         items(items = doneVideos, key = { "video:" + it.key }) { video ->
@@ -574,7 +583,7 @@ internal sealed interface DownloadedEntry {
 }
 
 internal fun List<DownloadItem>.downloadedEntries(): List<DownloadedEntry> {
-    val completed = filter { it.status == DownloadStatus.Completed }
+    val completed = filter { it.status == DownloadStatus.Completed && !it.isFile }
     val downloadingByShow = filter { it.isEpisode && it.status != DownloadStatus.Completed }
         .groupingBy { it.parentMetaId }
         .eachCount()

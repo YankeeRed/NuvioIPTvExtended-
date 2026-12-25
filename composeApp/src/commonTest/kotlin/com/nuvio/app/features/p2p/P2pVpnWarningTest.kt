@@ -8,7 +8,7 @@ class P2pVpnWarningTest {
     @Test
     fun aPickedTorrentWarnsUnlessCovered() {
         assertNull(P2pVpnWarning.reason(isAutoPlay = false, P2pVpnCover.COVERED))
-        for (cover in listOf(P2pVpnCover.OFF, P2pVpnCover.STREAMS_ONLY, P2pVpnCover.NOT_CONNECTED)) {
+        for (cover in P2pVpnCover.entries - P2pVpnCover.COVERED) {
             P2pVpnWarning.continued(cover)
             assertEquals(cover, P2pVpnWarning.reason(isAutoPlay = false, cover))
         }

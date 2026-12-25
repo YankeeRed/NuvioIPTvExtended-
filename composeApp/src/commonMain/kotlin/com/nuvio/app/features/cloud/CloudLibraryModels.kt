@@ -31,9 +31,14 @@ data class CloudLibraryItem(
     val sizeBytes: Long? = null,
     val progressFraction: Float? = null,
     val files: List<CloudLibraryFile> = emptyList(),
+    /** The torrent this came from, when the service says. */
+    val infoHash: String? = null,
 ) {
     val stableKey: String
         get() = "$providerId:${type.name}:$id"
+
+    val magnetLink: String?
+        get() = infoHash?.let { com.nuvio.app.features.debrid.DebridMagnetBuilder.fromHash(it, name) }
 
     val playableFiles: List<CloudLibraryFile>
         get() = files.filter { it.playable }
@@ -59,6 +64,10 @@ private const val TorboxCloudLibraryPosterDataUrl =
 
 fun CloudLibraryItem.playbackVideoId(file: CloudLibraryFile): String =
     "$stableKey:${file.stableKey}"
+
+/** Identifies [file] among the downloads of files that aren't videos. */
+fun CloudLibraryItem.stableFileKey(file: CloudLibraryFile): String =
+    "file:$stableKey:${file.stableKey}"
 
 fun CloudLibraryItem.providerPosterUrl(): String? =
     cloudLibraryProviderPosterUrl(providerId)

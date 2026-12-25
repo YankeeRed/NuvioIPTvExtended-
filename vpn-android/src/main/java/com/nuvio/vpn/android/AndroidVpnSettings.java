@@ -29,7 +29,15 @@ final class AndroidVpnSettings {
         legacy = new AtomicFile(new File(context.getNoBackupFilesDir(), "vpn-scope-v1"));
     }
 
+    /** What applies now: the saved choice, or Full app while "Streams + torrents" covers a torrent. */
     VpnPreferences read() throws IOException {
+        VpnPreferences saved = saved();
+        ProtectionMode mode = VpnSafety.inEffect(saved.getMode());
+        return mode == saved.getMode() ? saved : saved.withMode(mode);
+    }
+
+    /** The person's own choice, for showing and changing it. */
+    VpnPreferences saved() throws IOException {
         synchronized (LOCK) { return snapshot().forUser(VpnPlaybackProtection.activeUserProfile()); }
     }
 
@@ -67,13 +75,13 @@ final class AndroidVpnSettings {
     /** False when [mode] wasn't kept because no profile is chosen (the VPN stays off). */
     boolean saveMode(ProtectionMode mode) throws IOException {
         synchronized (LOCK) {
-            save(read().withMode(mode));
-            return read().getMode() == mode;
+            save(saved().withMode(mode));
+            return saved().getMode() == mode;
         }
     }
 
     void selectProfile(String id) throws IOException {
-        synchronized (LOCK) { save(read().withSelectedProfile(id)); }
+        synchronized (LOCK) { save(saved().withSelectedProfile(id)); }
     }
 
     void save(VpnPreferences value) throws IOException {
