@@ -23,6 +23,7 @@ import com.nuvio.app.features.downloads.FileIcon
 import com.nuvio.app.features.downloads.formatBytes
 import com.nuvio.app.features.settings.text
 import com.nuvio.app.features.torrentsearch.TorboxAddResult
+import com.nuvio.app.features.torrentsearch.TorboxReady
 import com.nuvio.app.features.torrentsearch.TorrentHit
 import com.nuvio.app.features.torrentsearch.TorrentSearchClient
 import com.nuvio.app.features.torrentsearch.TorrentSearchException
@@ -157,7 +158,8 @@ private fun TorrentHitDialog(hit: TorrentHit, details: String, onDismiss: () -> 
                 onClick = {
                     run {
                         when (val result = TorrentSearchClient.addToTorbox(torboxKey, TorrentSearchClient.torrentOf(hit))) {
-                            TorboxAddResult.Added -> {
+                            is TorboxAddResult.Added -> {
+                                TorboxReady.add(result, hit.title)
                                 CloudLibraryRepository.refresh()
                                 getString(Res.string.torrent_result_torbox_added) to true
                             }

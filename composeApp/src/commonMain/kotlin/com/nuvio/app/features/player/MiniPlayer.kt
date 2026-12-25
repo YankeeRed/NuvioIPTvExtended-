@@ -314,8 +314,17 @@ private fun FloatingPlayer(
             MiniPlayer.saveTick()
         }
     }
+    LaunchedEffect(session.id) {
+        SleepTimer.stops.collect {
+            session.playing = false
+            session.surface.controller?.pause()
+            showSleepTimerStopped()
+        }
+    }
     LaunchedEffect(snapshot.isEnded) {
-        if (snapshot.isEnded) MiniPlayer.close()
+        if (!snapshot.isEnded) return@LaunchedEffect
+        SleepTimer.onEnded(launch.videoId)
+        MiniPlayer.close()
     }
     if (fullPlayerGone) ManagePlayerPictureInPicture(
         isPlaying = snapshot.isPlaying,

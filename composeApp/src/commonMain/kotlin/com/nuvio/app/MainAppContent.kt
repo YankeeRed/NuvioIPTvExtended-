@@ -876,6 +876,12 @@ internal fun MainAppContent(
                         AppDeepLinkRepository.markConsumed(deepLink)
                     }
 
+                    is AppDeepLink.Torbox -> {
+                        appGateController?.appReady?.first { it }
+                        com.nuvio.app.features.torrentsearch.TorboxReady.open(deepLink.id)
+                        AppDeepLinkRepository.markConsumed(deepLink)
+                    }
+
                     is AppDeepLink.Party -> {
                         appGateController?.appReady?.first { it }
                         navController.navigate(PartyRoute(code = deepLink.code, title = watchPartyTitle)) {
@@ -2731,6 +2737,17 @@ internal fun MainAppContent(
                     profileSwitchLoading = false
                 }
             }
+
+            if (ownsAppRuntime) com.nuvio.app.features.search.TorboxReadyHost(
+                activeProfileId = activeProfileIndex,
+                onCloudFilePlay = { item, file ->
+                    coroutineScope.launch {
+                        if (!launchCloudLibraryFile(item, file)) NuvioToastController.show(cloudLibraryPlayFailedText)
+                    }
+                },
+                onDownloadPlay = ::openDownloadedItem,
+                onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
+            )
 
             if (ownsAppRuntime) com.nuvio.app.features.player.MiniPlayerHost(
                 fullPlayerGone = visiblePlayerEntries == 0 && currentRoute !is PlayerRoute,

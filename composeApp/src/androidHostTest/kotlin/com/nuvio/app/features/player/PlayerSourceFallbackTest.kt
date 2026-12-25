@@ -159,6 +159,19 @@ class PlayerSourceFallbackTest {
         assertFalse(runtime.tryFallbackToNextSourceAfterError("failed"))
     }
 
+    @Test
+    fun askingForTheNextSourceIgnoresTheAutomaticChoices() {
+        val manual = settings().copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL, streamAutoPlaySelectedAddons = setOf("Other"))
+
+        assertNull(nextSourceFallbackCandidate(candidates, manual, emptySet()))
+        assertEquals(candidates[1], nextSourceFallbackCandidate(candidates, manual.forNextSource(), setOfNotNull(candidates[0].playerSourceIdentityKey())))
+    }
+
+    @Test
+    fun theNextSourceCanBeAskedForAfterAPickedOneFailed() {
+        assertTrue(runtime(autoSelected = false).canTryNextSource)
+    }
+
     private fun settings() = PlayerSettingsUiState(
         streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM,
         streamAutoPlayFallbackOnFailure = true,

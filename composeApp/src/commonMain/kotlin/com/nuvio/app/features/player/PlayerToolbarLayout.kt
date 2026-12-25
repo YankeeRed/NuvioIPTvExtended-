@@ -17,6 +17,7 @@ enum class PlayerToolbarButton(val storageId: String) {
     SWITCH_ENGINE("switch_engine"),
     VIDEO_SETTINGS("video_settings"),
     SUBMIT_INTRO("submit_intro"),
+    SLEEP_TIMER("sleep_timer"),
 }
 
 enum class PlayerToolbarPlacement(val storageCode: String) {
@@ -82,4 +83,6 @@ internal data class PlayerExtraControls(
     val onQualityClick: (() -> Unit)? = null,
     val rated: Boolean = false,
     val onRateClick: (() -> Unit)? = null,
+    val sleepTimerOn: Boolean = false,
+    val onSleepTimerClick: (() -> Unit)? = null,
 )

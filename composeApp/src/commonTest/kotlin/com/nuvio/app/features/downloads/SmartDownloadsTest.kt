@@ -5,6 +5,7 @@ import com.nuvio.app.features.streams.STREAM_FILTER_DUAL_AUDIO
 import com.nuvio.app.features.streams.STREAM_FILTER_ENGLISH_DUB
 import com.nuvio.app.features.streams.StreamFilterGroup
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -86,5 +87,43 @@ class SmartDownloadsTest {
         assertEquals(anime, Json.decodeFromString(SmartDownloadSettings.serializer(), text))
         // A group this version doesn't know is left alone.
         assertEquals(emptyMap(), SmartDownloadSettings(prefer = mapOf("LATER" to setOf("x"))).preferredTags)
+    }
+
+    private fun item(show: String, episode: Int?, smart: Boolean = true, status: DownloadStatus = DownloadStatus.Completed) = DownloadItem(
+        id = "$show:$episode", contentType = if (episode == null) "movie" else "series", parentMetaId = show,
+        parentMetaType = if (episode == null) "movie" else "series", videoId = "$show:1:$episode", title = show,
+        seasonNumber = episode?.let { 1 }, episodeNumber = episode, streamTitle = "", providerName = "", sourceUrl = "",
+        fileName = "$show-$episode.mkv", status = status, createdAtEpochMs = 0L, updatedAtEpochMs = 0L, smart = smart,
+    )
+
+    @Test
+    fun `locked shows and episodes stay after watching`() {
+        val items = listOf(item("a", 1), item("a", 2), item("b", 1), item("b", 2, smart = false), item("b", 3, status = DownloadStatus.Downloading))
+        fun removed(settings: SmartDownloadSettings) = settings.removable(items) { true }.map { it.id }
+        val settings = SmartDownloadSettings()
+        assertEquals(listOf("a:1", "a:2", "b:1"), removed(settings))
+        assertEquals(listOf("a:2", "b:1"), removed(settings.lock(items[0], true)))
+        assertEquals(listOf("b:1"), removed(settings.lockShow("a", true)))
+        assertEquals(settings, settings.lockShow("a", true).lockShow("a", false).lock(items[0], true).lock(items[0], false))
+        assertEquals(emptyList(), settings.removable(items) { false })
+        // A film with the id of a locked show isn't that show.
+        assertEquals(false, settings.lockShow("a", true).isLocked(item("a", null)))
+        assertEquals(true, settings.lock(item("a", null), true).isLocked(item("a", null)))
+    }
+
+    private fun watched(percent: Long, type: String = "series", episode: Int? = 1) = WatchProgressEntry(
+        contentType = type, parentMetaId = "a", parentMetaType = type, videoId = "a:1:1", title = "A",
+        seasonNumber = episode?.let { 1 }, episodeNumber = episode, lastPositionMs = percent * 1_000, durationMs = 100_000, lastUpdatedEpochMs = 0,
+    )
+
+    @Test
+    fun `the next episode waits for the percentage picked`() {
+        val half = SmartDownloadSettings(nextAtPercent = 50)
+        assertEquals(listOf(false, true, true), listOf(49L, 50L, 90L).map { half.wantsNextAfter(watched(it)) })
+        assertEquals(false, half.wantsNextAfter(watched(90, "movie", null)))
+        assertEquals(false, SmartDownloadSettings().wantsNextAfter(watched(90)))
+        assertEquals(true, half.isOn)
+        assertEquals(false, half.worksInBackground)
+        assertEquals(true, SmartDownloadSettings(episodes = 1).worksInBackground)
     }
 }

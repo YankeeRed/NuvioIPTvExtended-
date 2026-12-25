@@ -51,7 +51,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The panels the buttons in [PlayerExtraControls] open. One at a time. */
-internal enum class PlayerExtraPanel { QUALITY, RATING, BUTTONS, ANIME }
+internal enum class PlayerExtraPanel { QUALITY, RATING, BUTTONS, ANIME, SLEEP }
 
 internal fun PlayerScreenRuntime.openExtraPanel(panel: PlayerExtraPanel) {
     extraPanel = panel
@@ -82,6 +82,7 @@ internal fun PlayerScreenRuntime.RenderExtraPanels() {
         RatingPanel(media = media, state = state, onFinished = close)
     }
     ExtraPanel(PlayerExtraPanel.ANIME, stringResource(Res.string.anime_enhancement_title), close) { AnimeContent() }
+    ExtraPanel(PlayerExtraPanel.SLEEP, stringResource(Res.string.sleep_timer), close) { SleepTimerContent(close) }
     ExtraPanel(
         panel = PlayerExtraPanel.BUTTONS,
         title = stringResource(Res.string.player_toolbar_title),
@@ -114,6 +115,34 @@ private fun PlayerScreenRuntime.ExtraPanel(
             )
         }
     }
+}
+
+@Composable
+private fun PlayerScreenRuntime.SleepTimerContent(onClose: () -> Unit) {
+    fun choose(choice: SleepTimerChoice?) {
+        SleepTimer.set(choice)
+        // The next episode may be about to start already.
+        if (choice == SleepTimerChoice.EpisodeEnd) cancelNextEpisodeAutoPlay()
+        onClose()
+    }
+    PanelText(stringResource(Res.string.sleep_timer_hint))
+    ChoiceRow(stringResource(Res.string.sleep_timer_off), null, selected = SleepTimer.choice == null, onClick = { choose(null) })
+    SLEEP_TIMER_MINUTES.forEach { minutes ->
+        val choice = SleepTimerChoice.After(minutes)
+        val selected = SleepTimer.choice == choice
+        ChoiceRow(
+            title = stringResource(Res.string.sleep_timer_minutes, minutes),
+            subtitle = if (selected) SleepTimer.minutesLeft()?.let { stringResource(Res.string.sleep_timer_left, it) } else null,
+            selected = selected,
+            onClick = { choose(choice) },
+        )
+    }
+    if (isSeries && !isLiveTv) ChoiceRow(
+        title = stringResource(Res.string.sleep_timer_episode_end),
+        subtitle = null,
+        selected = SleepTimer.choice == SleepTimerChoice.EpisodeEnd,
+        onClick = { choose(SleepTimerChoice.EpisodeEnd) },
+    )
 }
 
 @Composable
@@ -315,4 +344,5 @@ private val PlayerToolbarButton.labelRes: StringResource
         PlayerToolbarButton.SWITCH_ENGINE -> Res.string.cd_switch_player_engine
         PlayerToolbarButton.VIDEO_SETTINGS -> Res.string.player_action_video_settings
         PlayerToolbarButton.SUBMIT_INTRO -> Res.string.submit_intro_action
+        PlayerToolbarButton.SLEEP_TIMER -> Res.string.sleep_timer
     }

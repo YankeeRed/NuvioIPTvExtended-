@@ -55,6 +55,8 @@ internal data class TorboxCloudItemDto(
     @SerialName("download_state") val downloadState: String? = null,
     val progress: Double? = null,
     @SerialName("download_progress") val downloadProgress: Double? = null,
+    @SerialName("download_finished") val downloadFinished: Boolean? = null,
+    @SerialName("download_present") val downloadPresent: Boolean? = null,
     val size: Long? = null,
     @SerialName("total_size") val totalSize: Long? = null,
     val files: List<TorboxCloudFileDto>? = null,

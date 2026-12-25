@@ -3,10 +3,14 @@ package com.nuvio.app.features.player
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
+import com.nuvio.app.features.cloud.cloudLibraryProviderId
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
+import com.nuvio.app.features.streams.StreamAutoPlaySource
+import com.nuvio.app.features.streams.StreamFilters
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.usenet.UsenetPlayback
@@ -14,6 +18,10 @@ import com.nuvio.app.isIos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_try_next_source_none
+import nuvio.composeapp.generated.resources.player_try_next_source_searching
+import org.jetbrains.compose.resources.getString
 
 private const val SOURCE_FALLBACK_POLL_COUNT = 30
 private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
@@ -126,7 +134,64 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
     if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
     val videoId = activeVideoId ?: return false
+    searchNextSource(
+        videoId = videoId,
+        message = message,
+        settings = { playerSettingsUiState },
+        streams = { it },
+        mayTryAnother = { sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources },
+        onTry = { sourceFallbackAttempts++ },
+        onNone = {},
+    )
+    return true
+}
 
+private const val SOURCES_PER_PRESS = 5
+
+/** Whether another source can be looked for when the one the user picked doesn't play. */
+internal val PlayerScreenRuntime.canTryNextSource: Boolean
+    get() = !isLiveTv && !playingSavedPlaylistDocument && !isPartySynced && activeVideoId != null &&
+        cloudLibraryProviderId(parentMetaId).isBlank()
+
+/** How sources are chosen for [tryNextSource]: the first one that can play, from everything that was found. */
+internal fun PlayerSettingsUiState.forNextSource(): PlayerSettingsUiState = copy(
+    streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM,
+    streamAutoPlaySource = StreamAutoPlaySource.ALL_SOURCES,
+    streamAutoPlaySelectedAddons = emptySet(),
+    streamAutoPlaySelectedPlugins = emptySet(),
+    streamAutoPlayRegex = "",
+)
+
+/**
+ * Plays the next source of the list after the user asked for it on the error screen. Sources the
+ * list's filters hide are left out, and so are torrents, which ask about the VPN first.
+ */
+internal fun PlayerScreenRuntime.tryNextSource() {
+    if (!canTryNextSource || sourceFallbackJob?.isActive == true) return
+    val videoId = activeVideoId ?: return
+    var tried = 0
+    searchNextSource(
+        videoId = videoId,
+        message = errorMessage,
+        settings = { playerSettingsUiState.forNextSource() },
+        streams = { StreamFilters.apply(it) },
+        mayTryAnother = { tried < SOURCES_PER_PRESS },
+        onTry = { tried++ },
+        onNone = { NuvioToastController.show(getString(Res.string.player_try_next_source_none)) },
+    )
+    scope.launch { NuvioToastController.show(getString(Res.string.player_try_next_source_searching)) }
+}
+
+private fun PlayerScreenRuntime.searchNextSource(
+    videoId: String,
+    message: String?,
+    settings: () -> PlayerSettingsUiState,
+    streams: (List<StreamItem>) -> List<StreamItem>,
+    mayTryAnother: () -> Boolean,
+    onTry: () -> Unit,
+    onNone: suspend () -> Unit,
+) {
+    val failedUrl = activeSourceUrl
     activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
     val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
     val failedAddonId = activeProviderAddonId
@@ -145,11 +210,11 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 episode = episode,
             )
             var polls = 0
-            while (sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources) {
+            while (mayTryAnother()) {
                 val state = PlayerStreamsRepository.sourceState.value
                 val next = nextSourceFallbackCandidate(
-                    streams = state.groups.flatMap { it.streams },
-                    settings = playerSettingsUiState,
+                    streams = streams(state.groups.flatMap { it.streams }),
+                    settings = settings(),
                     triedKeys = sourceFallbackTriedKeys,
                     failedAddonId = failedAddonId,
                     failedInfoHash = failedInfoHash,
@@ -164,7 +229,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
                 // A Stalker portal copy needs its own sign-in path; it's left for the user to pick.
                 if (next.stalkerStream != null) continue
-                sourceFallbackAttempts++
+                onTry()
 
                 val playable = if (next.needsUsenetPreparation) {
                     try {
@@ -197,8 +262,8 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
         removeFailedStreamFromCache()
         errorMessage = message
         controlsVisible = !playerControlsLocked
+        onNone()
     }
-    return true
 }
 
 /**

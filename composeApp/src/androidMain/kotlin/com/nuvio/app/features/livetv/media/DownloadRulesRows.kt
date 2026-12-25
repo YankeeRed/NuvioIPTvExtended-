@@ -14,6 +14,7 @@ import com.nuvio.app.features.settings.SettingsSwitchRow
 internal fun installDownloadRows(app: Context) {
     com.nuvio.app.features.downloads.installSmartDownloadRules(app)
     com.nuvio.app.features.downloads.SmartDownloadWorker.followSettings(app)
+    com.nuvio.app.features.torrentsearch.TorboxReadyWorker.install(app)
     MediaDownloads.whenRows = { isTablet ->
         val wifi by DownloadRules.wifiOnly.collectAsState()
         val keep by DownloadRules.keepGoing.collectAsState()

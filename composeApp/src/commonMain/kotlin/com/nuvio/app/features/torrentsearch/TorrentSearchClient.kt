@@ -25,7 +25,8 @@ import kotlinx.serialization.json.contentOrNull
 internal class TorrentToAdd(val magnet: String?, val file: ByteArray?)
 
 internal sealed interface TorboxAddResult {
-    data object Added : TorboxAddResult
+    /** What TorBox calls the torrent; it may leave either out. */
+    data class Added(val id: String? = null, val hash: String? = null) : TorboxAddResult
     data class Refused(val reason: String?) : TorboxAddResult
 }
 
@@ -82,7 +83,7 @@ internal object TorrentSearchClient {
 
     suspend fun addToTorbox(apiKey: String, torrent: TorrentToAdd): TorboxAddResult = guarded {
         val response = TorboxApiClient.addTorrent(apiKey, torrent.magnet, torrent.file)
-        if (response.isSuccessful && response.body?.success != false) TorboxAddResult.Added
+        if (response.isSuccessful && response.body?.success != false) response.body?.data.let { TorboxAddResult.Added(it?.resolvedTorrentId()?.toString(), it?.hash) }
         else TorboxAddResult.Refused(response.body?.detail?.trim()?.take(160)?.ifEmpty { null })
     }
 

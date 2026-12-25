@@ -264,4 +264,22 @@
     <string name="update_notice_not_allowed">Allow notifications for Nuvio in your phone&apos;s settings first.</string>
     <string name="release_notes_simple">Simple</string>
     <string name="release_notes_advanced">Advanced</string>
+    <string name="torbox_ready_title">Ready in TorBox</string>
+    <string name="torbox_ready_text">%1$s is ready. Tap to download it.</string>
+    <string name="torbox_ready_message">TorBox has this now. Tap a file to download it, or a video to play it.</string>
+    <string name="torbox_ready_not_found">TorBox doesn&apos;t have that any more, or can&apos;t be reached.</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_hint">Pauses the video by itself, so you can fall asleep to it.</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_minutes">After %1$d minutes</string>
+    <string name="sleep_timer_left">About %1$d min left</string>
+    <string name="sleep_timer_episode_end">At the end of this episode</string>
+    <string name="sleep_timer_stopped">Sleep timer: paused</string>
+    <string name="whats_new_row">What&apos;s new</string>
+    <string name="whats_new_row_description">What changed in the version you have now.</string>
+    <string name="whats_new_title">What&apos;s new in %1$s</string>
+    <string name="whats_new_unavailable">The notes for this version couldn&apos;t be loaded. Check your connection. Notes of builds older than a week may be gone.</string>
+    <string name="player_try_next_source">Try next source</string>
+    <string name="player_try_next_source_searching">Looking for another source…</string>
+    <string name="player_try_next_source_none">No other source was found that can play. Change the filters or pick one from the list.</string>
 </resources>
