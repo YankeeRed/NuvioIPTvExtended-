@@ -37,6 +37,16 @@
     <string name="vpn_test_no_connection_detail">Nothing could be reached through the VPN. Streams it should protect are blocked until it works.</string>
     <string name="vpn_test_not_compared_detail">The VPN carries traffic, but the two addresses could not be compared. Test again.</string>
     <string name="vpn_test_other_vpn">Another VPN app is on, so the normal address shown is that VPN\'s.</string>
+    <string name="vpn_test_other">Covered by another VPN app</string>
+    <string name="vpn_test_other_detail">Nuvio\'s own VPN is off. Its traffic goes through the other VPN app that is on, whose address is shown above.</string>
+    <string name="vpn_scope_torrents">HTTP + HTTPS streams + torrents</string>
+    <string name="vpn_scope_torrents_detail">Also protects P2P sources: a torrent waits for the VPN, and all of Nuvio uses it until the torrent stops. Android allows one such VPN at a time, so another VPN app turns off when a torrent starts.</string>
+    <string name="vpn_kill_switch">Kill switch</string>
+    <string name="vpn_kill_switch_detail">In Full app mode, Nuvio loses all internet when the VPN fails, until it works again. The rest of your device stays online. In the streams modes, streams are always blocked when the VPN fails.</string>
+    <string name="vpn_block_torrents">Block torrents without a VPN</string>
+    <string name="vpn_block_torrents_detail">P2P sources don\'t start, and running ones stop, unless Nuvio\'s VPN or another VPN app covers them.</string>
+    <string name="vpn_torrent_blocked">This torrent was blocked because no VPN covers it.</string>
+    <string name="vpn_other_was_replaced">Torrent finished. Your other VPN app was turned off for it; turn it back on if you need it.</string>
     <string name="vpn_import_title">Import configuration</string>
     <string name="vpn_wireguard_title">WireGuard</string>
     <string name="vpn_wireguard_detail">Import a .conf file</string>

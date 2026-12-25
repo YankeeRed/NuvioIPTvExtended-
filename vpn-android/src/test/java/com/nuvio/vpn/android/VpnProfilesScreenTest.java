@@ -141,6 +141,43 @@ public final class VpnProfilesScreenTest {
         assertTrue(Shadows.shadowOf(dialog).getMessage().toString().contains("Interface"));
     }
 
+    @Test public void coveringTorrentsUsesFullAppOnlyWhileATorrentNeedsIt() throws Exception {
+        VpnProfilesActivity page = open(null);
+        pick(page, configuration(new KeyPair().getPrivateKey().toBase64()));
+        drain(page);
+        click(page, "torrentsId");
+        assertTrue(VpnSafety.coversTorrents(context));
+        assertEquals(ProtectionMode.HTTP_HTTPS, saved().getMode());
+        Field held = VpnSafety.class.getDeclaredField("held");
+        held.setAccessible(true);
+        held.setBoolean(null, true);
+        try {
+            AndroidVpnSettings settings = new AndroidVpnSettings(context);
+            assertEquals(ProtectionMode.APP_WIDE, settings.read().getMode());
+            assertEquals(ProtectionMode.HTTP_HTTPS, settings.saved().getMode());
+            settings.selectProfile(settings.read().getSelectedProfileId());
+            assertEquals("Choosing a profile keeps the person's mode", ProtectionMode.HTTP_HTTPS, settings.saved().getMode());
+        } finally { held.setBoolean(null, false); }
+        page = open(null);
+        assertTrue(option(page, "torrentsId").isChecked());
+        click(page, "httpsId");
+        assertFalse(VpnSafety.coversTorrents(context));
+    }
+
+    @Test public void torrentsWithoutAVpnAreRefusedOnlyWhenChosen() throws Exception {
+        VpnSafety.beforeTorrent(() -> false);
+        VpnProfilesActivity page = open(null);
+        ((android.widget.Switch) field(page, "blockTorrents")).performClick();
+        drain(page);
+        assertTrue(VpnSafety.blocksTorrents(context));
+        assertThrows(java.io.IOException.class, () -> VpnSafety.beforeTorrent(() -> false));
+        assertTrue(VpnSafety.torrentsMustStop());
+        assertEquals(VpnPlaybackProtection.PeerCover.BLOCKED, VpnPlaybackProtection.beforeTorrentCover());
+        ((android.widget.Switch) field(page, "blockTorrents")).performClick();
+        drain(page);
+        assertFalse(VpnSafety.torrentsMustStop());
+    }
+
     @Test public void theTestButtonSaysWhetherTheAddressChanged() throws Exception {
         VpnIpCheck.Seen home = VpnIpCheck.parse("ip=203.0.113.7\nloc=US\n");
         VpnIpCheck.Seen[] tunnel = {VpnIpCheck.parse("ip=198.51.100.9\nloc=NL\n")};

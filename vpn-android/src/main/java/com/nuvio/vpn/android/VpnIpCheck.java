@@ -29,7 +29,7 @@ import okhttp3.Response;
 final class VpnIpCheck {
     private VpnIpCheck() { }
 
-    enum Verdict { OFF, PROTECTED, SAME_ADDRESS, NO_CONNECTION, NOT_COMPARED }
+    enum Verdict { OFF, OTHER_VPN, PROTECTED, SAME_ADDRESS, NO_CONNECTION, NOT_COMPARED }
 
     /** An address as a website sees it, with its two-letter country when the service gave one. */
     static final class Seen {
@@ -48,7 +48,8 @@ final class VpnIpCheck {
         final String reason;
         Result(ProtectionMode mode, Seen normal, Seen vpn, boolean connected, boolean otherVpn, String reason) {
             this.mode = mode; this.normal = normal; this.vpn = vpn; this.otherVpn = otherVpn; this.reason = reason;
-            verdict = verdict(mode, normal, vpn, connected);
+            Verdict own = verdict(mode, normal, vpn, connected);
+            verdict = own == Verdict.OFF && otherVpn ? Verdict.OTHER_VPN : own;
         }
     }
 

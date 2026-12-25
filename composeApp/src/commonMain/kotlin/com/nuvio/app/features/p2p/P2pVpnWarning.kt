@@ -22,16 +22,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.p2p_consent_cancel
+import nuvio.composeapp.generated.resources.p2p_vpn_blocked
 import nuvio.composeapp.generated.resources.p2p_vpn_connecting
 import nuvio.composeapp.generated.resources.p2p_vpn_continue
+import nuvio.composeapp.generated.resources.p2p_vpn_continue_replacing
 import nuvio.composeapp.generated.resources.p2p_vpn_off
+import nuvio.composeapp.generated.resources.p2p_vpn_replaces_other
+import nuvio.composeapp.generated.resources.p2p_vpn_replaces_title
 import nuvio.composeapp.generated.resources.p2p_vpn_settings
 import nuvio.composeapp.generated.resources.p2p_vpn_streams_only
 import nuvio.composeapp.generated.resources.p2p_vpn_title
 import org.jetbrains.compose.resources.stringResource
 
 /** What a VPN does for torrent traffic right now. */
-internal enum class P2pVpnCover { COVERED, OFF, STREAMS_ONLY, NOT_CONNECTED }
+internal enum class P2pVpnCover { COVERED, OFF, STREAMS_ONLY, NOT_CONNECTED, REPLACES_OTHER_VPN, BLOCKED }
 
 /** [P2pVpnCover.COVERED] where the app has no VPN of its own to turn on. */
 internal expect fun p2pVpnCover(): P2pVpnCover
@@ -78,13 +82,17 @@ internal fun P2pVpnWarningDialog(reason: P2pVpnCover, onContinue: () -> Unit, on
     LaunchedEffect(cover) {
         if (cover == P2pVpnCover.COVERED) proceed()
     }
-    DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.p2p_vpn_title)) {
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(
+            if (cover == P2pVpnCover.REPLACES_OTHER_VPN) Res.string.p2p_vpn_replaces_title else Res.string.p2p_vpn_title,
+        )) {
         Text(
             text = stringResource(
                 when (cover) {
                     P2pVpnCover.STREAMS_ONLY -> Res.string.p2p_vpn_streams_only
                     P2pVpnCover.NOT_CONNECTED, P2pVpnCover.COVERED -> Res.string.p2p_vpn_connecting
                     P2pVpnCover.OFF -> Res.string.p2p_vpn_off
+                    P2pVpnCover.REPLACES_OTHER_VPN -> Res.string.p2p_vpn_replaces_other
+                    P2pVpnCover.BLOCKED -> Res.string.p2p_vpn_blocked
                 },
             ),
             style = MaterialTheme.typography.bodyMedium,
@@ -92,13 +100,18 @@ internal fun P2pVpnWarningDialog(reason: P2pVpnCover, onContinue: () -> Unit, on
         )
         DialogButtons {
             DialogButton(text = stringResource(Res.string.p2p_consent_cancel), onClick = onDismiss)
-            DialogButton(
-                text = stringResource(Res.string.p2p_vpn_continue),
-                onClick = {
-                    P2pVpnWarning.continued(cover)
-                    onContinue()
-                },
-            )
+            if (cover != P2pVpnCover.BLOCKED) {
+                DialogButton(
+                    text = stringResource(
+                        if (cover == P2pVpnCover.REPLACES_OTHER_VPN) Res.string.p2p_vpn_continue_replacing
+                        else Res.string.p2p_vpn_continue,
+                    ),
+                    onClick = {
+                        P2pVpnWarning.continued(cover)
+                        onContinue()
+                    },
+                )
+            }
             if (openSettings != null) {
                 DialogButton(
                     text = stringResource(Res.string.p2p_vpn_settings),

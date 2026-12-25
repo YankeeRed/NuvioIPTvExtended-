@@ -90,6 +90,7 @@ final class OpenVpnSession implements OpenVpnEngine {
             if (ipv6) builder.addRoute("::",0);
             ParcelFileDescriptor tun = builder.establish();
             if (tun == null) VpnConnectionService.noteFailure("Android would not set up the VPN connection.");
+            if (tun != null) service.keepOpen(tun);
             return tun == null ? -1 : tun.detachFd();
         } catch (Exception failure) {
             VpnConnectionService.noteFailure("The VPN tunnel could not be set up.");

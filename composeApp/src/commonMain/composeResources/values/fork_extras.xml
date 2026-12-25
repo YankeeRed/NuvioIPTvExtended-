@@ -160,8 +160,16 @@
     <string name="insights_titles_empty">Nothing here yet.</string>
     <string name="p2p_vpn_title">No VPN for this torrent</string>
     <string name="p2p_vpn_off">Your VPN is off. Other people sharing this torrent, and your internet provider, can see your IP address.</string>
-    <string name="p2p_vpn_streams_only">Your VPN is set to protect streams only, which doesn&apos;t cover torrents. Other people sharing this torrent, and your internet provider, can see your IP address. Choose Full app to cover torrents.</string>
+    <string name="p2p_vpn_streams_only">Your VPN is set to protect streams only, which doesn&apos;t cover torrents. Other people sharing this torrent, and your internet provider, can see your IP address. Choose HTTP + HTTPS streams + torrents, or Full app, to cover them.</string>
     <string name="p2p_vpn_connecting">Your VPN isn&apos;t connected yet. This continues by itself once it is. If you continue now, other people sharing this torrent, and your internet provider, may see your IP address.</string>
     <string name="p2p_vpn_continue">Continue anyway</string>
     <string name="p2p_vpn_settings">VPN settings</string>
+    <string name="p2p_vpn_blocked">You chose to block torrents without a VPN, and no VPN covers this one yet. It starts by itself once one does.</string>
+    <string name="p2p_vpn_replaces_title">Your other VPN will turn off</string>
+    <string name="p2p_vpn_replaces_other">Android allows one device VPN at a time. Nuvio&apos;s VPN takes over for this torrent, so your other VPN app stops protecting the rest of this device. Turn it back on when you&apos;re done.</string>
+    <string name="p2p_vpn_continue_replacing">Continue</string>
+    <string name="vpn_offline_title">The VPN isn&apos;t working, so Nuvio is offline</string>
+    <string name="vpn_offline_body">The kill switch is keeping Nuvio off your normal connection. It reconnects by itself.</string>
+    <string name="vpn_offline_retry">Retry now</string>
+    <string name="vpn_offline_turn_off">Turn VPN off</string>
 </resources>

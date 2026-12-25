@@ -58,6 +58,10 @@ public final class VpnProfilesActivity extends Activity {
     private int offId;
     private int httpId;
     private int httpsId;
+    private int torrentsId;
+    private boolean savedTorrents;
+    private Switch killSwitch;
+    private Switch blockTorrents;
     private int appId;
     private int persistentActionCount;
     private LinearLayout profiles;
@@ -213,25 +217,30 @@ public final class VpnProfilesActivity extends Activity {
         offId = option(scope, R.string.vpn_scope_off, R.string.vpn_scope_off_detail);
         httpId = option(scope, R.string.vpn_scope_http, R.string.vpn_scope_http_detail);
         httpsId = option(scope, R.string.vpn_scope_http_https, R.string.vpn_scope_http_https_detail);
+        torrentsId = option(scope, R.string.vpn_scope_torrents, R.string.vpn_scope_torrents_detail);
         appId = option(scope, R.string.vpn_scope_app, R.string.vpn_scope_app_detail);
         scope.setOnCheckedChangeListener((group, checkedId) -> {
             if (busy || checkedId == -1) return;
             ProtectionMode mode = checkedId == appId ? ProtectionMode.APP_WIDE
-                    : checkedId == httpsId ? ProtectionMode.HTTP_HTTPS
+                    : checkedId == httpsId || checkedId == torrentsId ? ProtectionMode.HTTP_HTTPS
                     : checkedId == httpId ? ProtectionMode.HTTP_ONLY : ProtectionMode.OFF;
+            boolean torrents = checkedId == torrentsId;
             if (mode != ProtectionMode.OFF && savedMode != null && selectedProfileId == null) {
+                VpnSafety.setCoversTorrents(this, torrents);
                 needProfileFor(mode);
                 return;
             }
             setBusy(true);
             worker.execute(() -> {
                 try {
+                    if (!VpnSafety.setCoversTorrents(this, torrents)) throw new IOException("Not saved.");
                     boolean kept = settings.saveMode(mode);
                     VpnConnectionService.settingsChanged(this, true);
                     event(kept ? "scope_intent_saved: " + mode.name() : "scope_needs_profile: " + mode.name());
                     ProtectionMode saved = kept ? mode : ProtectionMode.OFF;
                     showResult(() -> {
                         savedMode = saved;
+                        savedTorrents = torrents;
                         if (!kept) scope.check(offId);
                         setBusy(false);
                         say(kept ? R.string.vpn_scope_saved : R.string.vpn_scope_needs_profile);
@@ -268,6 +277,12 @@ public final class VpnProfilesActivity extends Activity {
         });
         actions.add(allowLan);
         scopeCard.addView(allowLan);
+        ui.divider(scopeCard);
+        killSwitch = safetySwitch(R.string.vpn_kill_switch, R.string.vpn_kill_switch_detail, VpnSafety::setKillSwitch);
+        scopeCard.addView(killSwitch);
+        ui.divider(scopeCard);
+        blockTorrents = safetySwitch(R.string.vpn_block_torrents, R.string.vpn_block_torrents_detail, VpnSafety::setBlocksTorrents);
+        scopeCard.addView(blockTorrents);
         content.addView(scopeCard);
         ui.section(content, R.string.vpn_import_title);
         LinearLayout imports = ui.card();
@@ -300,6 +315,24 @@ public final class VpnProfilesActivity extends Activity {
         // A file opened with the app from a file manager is imported once the list has loaded.
         if (state == null) openedFile = getIntent();
         refresh(0);
+    }
+
+    private interface Saver { boolean save(Context context, boolean value); }
+
+    private Switch safetySwitch(int title, int detail, Saver saver) {
+        Switch toggle = ui.toggle(getString(title), getString(detail));
+        toggle.setOnCheckedChangeListener((button, checked) -> {
+            if (busy) return;
+            setBusy(true);
+            worker.execute(() -> {
+                boolean saved = saver.save(this, checked);
+                // A connection that is being held offline looks at the choice again.
+                VpnConnectionService.retry();
+                showResult(() -> refresh(saved ? 0 : R.string.vpn_scope_failed));
+            });
+        });
+        actions.add(toggle);
+        return toggle;
     }
 
     private void choose(int request) {
@@ -412,11 +445,11 @@ public final class VpnProfilesActivity extends Activity {
     /** The first profile, or one imported for a mode the user just picked, is used straight away. Worker thread. */
     private int useImported(String id, ProtectionMode wanted, boolean ready) {
         try {
-            if (wanted == null && settings.read().getSelectedProfileId() != null) return R.string.vpn_profiles_imported;
+            if (wanted == null && settings.saved().getSelectedProfileId() != null) return R.string.vpn_profiles_imported;
             settings.selectProfile(id);
             if (wanted != null) settings.saveMode(wanted);
             VpnConnectionService.settingsChanged(this, ready);
-            boolean on = settings.read().getMode() != ProtectionMode.OFF;
+            boolean on = settings.saved().getMode() != ProtectionMode.OFF;
             return on ? R.string.vpn_profiles_imported_on : R.string.vpn_profiles_imported_selected;
         } catch (IOException e) {
             event("selection_failed: " + e.getClass().getSimpleName());
@@ -568,7 +601,7 @@ public final class VpnProfilesActivity extends Activity {
                                     int message;
                                     try {
                                         VpnBackup.updateCredentials(this,id,revision,user,secret);
-                                        if (id.equals(settings.read().getSelectedProfileId()))
+                                        if (id.equals(settings.saved().getSelectedProfileId()))
                                             VpnPlaybackProtection.requestAutomaticAppWide(true);
                                         message = R.string.vpn_credentials_saved;
                                     }
@@ -603,7 +636,7 @@ public final class VpnProfilesActivity extends Activity {
         worker.execute(() -> {
             try {
                 List<AndroidProfileStore.Entry> entries = store.list();
-                VpnPreferences preferences = settings.read();
+                VpnPreferences preferences = settings.saved();
                 String selected = preferences.getSelectedProfileId();
                 boolean available = selected == null;
                 for (AndroidProfileStore.Entry entry : entries) {
@@ -614,14 +647,19 @@ public final class VpnProfilesActivity extends Activity {
                     settings.selectProfile(null);
                     VpnConnectionService.settingsChanged(this);
                     event("unavailable_selection_cleared; scope_off");
-                    preferences = settings.read();
+                    preferences = settings.saved();
                 }
                 final VpnPreferences snapshot = preferences;
+                final boolean torrents = VpnSafety.coversTorrents(this);
+                final boolean kill = VpnSafety.killSwitch(this), block = VpnSafety.blocksTorrents(this);
                 final boolean lanEnabled = VpnLanAccess.enabled(this);
                 final boolean shared = !settings.snapshot().overrides.containsKey(VpnPlaybackProtection.activeUserProfile());
                 final int message = available ? notice : R.string.vpn_profiles_selection_unavailable;
                 showResult(() -> {
                     savedMode = snapshot.getMode();
+                    savedTorrents = torrents;
+                    killSwitch.setChecked(kill);
+                    blockTorrents.setChecked(block);
                     selectedProfileId = snapshot.getSelectedProfileId();
                     needsCredentials = false;
                     selectedWireGuard = false;
@@ -783,7 +821,7 @@ public final class VpnProfilesActivity extends Activity {
     }
 
     private int idForMode(ProtectionMode mode) {
-        return mode == ProtectionMode.APP_WIDE ? appId : mode == ProtectionMode.HTTP_HTTPS ? httpsId : mode == ProtectionMode.HTTP_ONLY ? httpId : offId;
+        return mode == ProtectionMode.APP_WIDE ? appId : mode == ProtectionMode.HTTP_HTTPS ? (savedTorrents ? torrentsId : httpsId) : mode == ProtectionMode.HTTP_ONLY ? httpId : offId;
     }
 
     private void setBusy(boolean value) {
@@ -840,7 +878,10 @@ public final class VpnProfilesActivity extends Activity {
         long revision = VpnPlaybackProtection.settingsRevision();
         VpnIpCheck.Lookup source = lookup;
         testWorker.execute(() -> {
-            VpnIpCheck.Result result = VpnIpCheck.run(getApplicationContext(), mode, source);
+            ProtectionMode now = mode;
+            // A torrent may have Full app in effect just now.
+            try { now = new AndroidVpnSettings(getApplicationContext()).read().getMode(); } catch (IOException unreadable) { }
+            VpnIpCheck.Result result = VpnIpCheck.run(getApplicationContext(), now, source);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 testing = false;
@@ -865,6 +906,7 @@ public final class VpnProfilesActivity extends Activity {
             case SAME_ADDRESS: title = R.string.vpn_test_unprotected; detail = R.string.vpn_test_same; break;
             case NO_CONNECTION: title = R.string.vpn_test_no_connection; detail = R.string.vpn_test_no_connection_detail; break;
             case NOT_COMPARED: title = R.string.vpn_test_not_compared; detail = R.string.vpn_test_not_compared_detail; break;
+            case OTHER_VPN: title = R.string.vpn_test_other; detail = R.string.vpn_test_other_detail; break;
             default: title = R.string.vpn_test_unprotected; detail = R.string.vpn_test_off; break;
         }
         StringBuilder text = new StringBuilder();
@@ -873,7 +915,7 @@ public final class VpnProfilesActivity extends Activity {
             text.append('\n').append(getString(R.string.vpn_test_vpn_address, describe(result.vpn)));
         text.append("\n\n").append(getString(detail));
         if (result.verdict == VpnIpCheck.Verdict.NO_CONNECTION && result.reason != null) text.append('\n').append(result.reason);
-        if (result.otherVpn) text.append("\n\n").append(getString(R.string.vpn_test_other_vpn));
+        if (result.otherVpn && result.verdict != VpnIpCheck.Verdict.OTHER_VPN) text.append("\n\n").append(getString(R.string.vpn_test_other_vpn));
         showTest(getString(title), text.toString());
     }
 
