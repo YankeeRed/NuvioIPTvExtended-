@@ -224,6 +224,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 contentTitle = title,
                 genres = playerMeta?.genres.orEmpty(),
                 country = playerMeta?.country,
+                animeEnhancementWanted = !isLiveTv &&
+                    (playerSettingsUiState.animeUpscalerEnabled || playerSettingsUiState.animeSharpenerEnabled),
             )
         }
         val resolvedAutoEngine = resolvedAutoEngineState.value
@@ -248,14 +250,33 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 listOfNotNull(activeTorrentFilename ?: activeStreamFilename, activeStreamTitle, activeStreamSubtitle).joinToString("\n"),
             ),
         )
-        if (playerSurfaceSourceUrl != null && trackersPrepared) {
+        // Coming back from the floating player, whose engine is still running.
+        val resumed = remember { resumedFromMiniPlayer }
+        if (playerSurfaceSourceUrl != null && (trackersPrepared || resumed != null)) {
             key(playbackKey, liveGeneration) {
                 val active = remember { mutableStateOf(true) }
                 DisposableEffect(Unit) {
                     onDispose { active.value = false }
                 }
-                CompositionLocalProvider(LocalAnimeEnhancement provides animeEnhancement) {
-                PlatformPlayerSurface(
+                val handedOver = remember { resumedFromMiniPlayer?.takeIf { it.surface.source?.sourceUrl == playerSurfaceSourceUrl } }
+                val shared = remember { handedOver?.surface ?: SharedPlayerSurface(owner = runtime) }
+                surface = shared
+                val firstPositionRequest = remember { initialPositionRequestKey }
+                LaunchedEffect(shared) {
+                    resumedFromMiniPlayer = null
+                    if (handedOver == null) return@LaunchedEffect
+                    handedOver.state.restoreTo(runtime)
+                    shouldPlay = handedOver.playing
+                    initialLoadCompleted = true
+                    initialSeekApplied = true
+                    playerControllerSourceUrl = activeSourceUrl
+                    playerController = shared.controller
+                    // Both in the same frame: the small window lets go as this player takes over.
+                    shared.owner = runtime
+                    MiniPlayer.expanded(handedOver)
+                }
+                // Until another position is asked for, the running engine keeps what it was opened with.
+                val source = handedOver?.source?.takeIf { initialPositionRequestKey == firstPositionRequest } ?: PlayerSurfaceSource(
                     sourceUrl = playerSurfaceSourceUrl,
                     sourceAudioUrl = activeSourceAudioUrl,
                     // YouTube files (a Sports highlight): read in pieces, as for trailers.
@@ -276,14 +297,19 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         channelKey = activeVideoId,
                         registeredChannelKey = com.nuvio.app.features.livetv.player.LiveTvPlayback.bufferChannel(activeSourceUrl)?.key,
                     ),
-                    modifier = videoModifier,
-                    playWhenReady = shouldPlay,
                     initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
                     initialProgressFraction = activeInitialProgressFraction,
                     initialPositionRequestKey = initialPositionRequestKey,
-                    resizeMode = if (partyPanelInset > 0.dp) PlayerResizeMode.Fit else resizeMode,
                     playbackEngine = if (playingSavedPlaylistDocument) AndroidPlaybackEngine.ExoPlayer
                         else playbackEngineOverride ?: resolvedAutoEngine,
+                    animeEnhancement = animeEnhancement,
+                )
+                shared.Content(runtime, PlayerSurfaceView(
+                    source = source,
+                    lifecycleOwner = appLifecycleOwner(),
+                    modifier = videoModifier,
+                    playWhenReady = shouldPlay,
+                    resizeMode = if (partyPanelInset > 0.dp) PlayerResizeMode.Fit else resizeMode,
                     onInitialPositionHandled = { key, handled ->
                         if (active.value && playbackKey == activePlaybackKey && liveGeneration == livePlaybackGeneration && key == currentInitialPositionRequestKey()) {
                             initialSeekApplied = handled
@@ -291,12 +317,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onControllerReady = { controller ->
                         if (active.value && playbackKey == activePlaybackKey && liveGeneration == livePlaybackGeneration) {
+                            shared.controller = controller
                             playerController = controller
                             playerControllerSourceUrl = activeSourceUrl
                         }
                     },
                     onSnapshot = { snapshot ->
-                        if (!active.value || liveGeneration != livePlaybackGeneration || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
+                        if (!active.value || liveGeneration != livePlaybackGeneration || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlayerSurfaceView
                         refreshAudioTracksIfChanged()
                         if (!snapshot.isLoading) initialLoadCompleted = true
                         if (snapshot.isPlaying && !snapshot.isLoading) UsenetPlayback.onFirstFrame(activeSourceUrl)
@@ -310,21 +337,21 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         }
                     },
                     onError = { message ->
-                        if (!active.value || playbackKey != activePlaybackKey || liveGeneration != livePlaybackGeneration) return@PlatformPlayerSurface
+                        if (!active.value || playbackKey != activePlaybackKey || liveGeneration != livePlaybackGeneration) return@PlayerSurfaceView
                         if (message != null) cancelLiveEndReconnect()
                         if (message != null && tryRefreshExpiredLinkAfterError(message)) {
-                            return@PlatformPlayerSurface
+                            return@PlayerSurfaceView
                         }
                         if (message != null && tryNextUsenetReleaseAfterError(message)) {
-                            return@PlatformPlayerSurface
+                            return@PlayerSurfaceView
                         }
                         if (message != null && tryFallbackToNextSourceAfterError(message)) {
-                            return@PlatformPlayerSurface
+                            return@PlayerSurfaceView
                         }
                         // Engine failover is decided here, driven by its own player setting;
                         // the engine's own decoder/MIME retries have already been tried.
                         if (message != null && !playingSavedPlaylistDocument && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
-                            return@PlatformPlayerSurface
+                            return@PlayerSurfaceView
                         }
                         errorMessage = message
                         if (message != null) {
@@ -333,8 +360,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                             removeFailedStreamFromCache()
                         }
                     },
-                )
-                }
+                ))
             }
         }
 
@@ -478,10 +504,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             },
             onMiniPlayerClick = if (canMoveToMiniPlayer(partyActive)) {
                 {
-                    val session = miniPlayerSession()
-                    flushWatchProgress()
-                    MiniPlayer.show(session)
-                    args.onBack()
+                    miniPlayerSession()?.let { session ->
+                        flushWatchProgress()
+                        MiniPlayer.show(session)
+                        args.onBack()
+                    }
                 }
             } else {
                 null

@@ -1,20 +1,25 @@
 package com.nuvio.app.features.player
 
 import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Loudest level the volume swipe reaches: 200% is the phone's full volume plus 6 dB. */
+/**
+ * Loudest level the volume swipe reaches. As in VLC and mpv, loudness follows the cube of the
+ * percentage: 200% is the phone's full volume plus 18 dB.
+ */
 internal const val PlayerMaxVolumeFraction = 2f
-internal const val PlayerMaxVolumeBoostDb = 6
+internal const val PlayerMaxVolumeBoostDb = 18
+private const val VolumeBoostKeyStepDb = 2
 
 /** Volume fraction (1 = the phone's full volume) an amplification of [db] adds up to. */
 internal fun volumeFractionForBoost(db: Int): Float =
-    audioAmplificationGain(db.coerceIn(0, PlayerMaxVolumeBoostDb)).toFloat().coerceIn(1f, PlayerMaxVolumeFraction)
+    if (db >= PlayerMaxVolumeBoostDb) PlayerMaxVolumeFraction else 10f.pow(db.coerceAtLeast(0) / 60f)
 
 /** Whole-decibel amplification closest to a volume [fraction] above 1. */
 internal fun volumeBoostDb(fraction: Float): Int =
     if (fraction <= 1f) 0
-    else (20f * log10(fraction.coerceAtMost(PlayerMaxVolumeFraction))).roundToInt().coerceIn(0, PlayerMaxVolumeBoostDb)
+    else (60f * log10(fraction.coerceAtMost(PlayerMaxVolumeFraction))).roundToInt().coerceIn(0, PlayerMaxVolumeBoostDb)
 
 /**
  * Lets the player's volume go past the phone's maximum, like VLC: up to 100% it is the phone's own
@@ -47,11 +52,11 @@ internal class BoostedVolumeController(
         return full.copy(fraction = volumeFractionForBoost(db))
     }
 
-    /** One key press: a fifteenth of the phone's volume, or one decibel above 100%. */
+    /** One key press: a fifteenth of the phone's volume, or [VolumeBoostKeyStepDb] above 100%. */
     fun step(up: Boolean): PlayerAudioLevel? {
         val current = currentVolume()?.fraction ?: return null
         val boosted = boostSupported() && (current > 1f || (current >= 1f && up))
         if (!boosted) return setVolume((current + if (up) PlayerKeyVolumeStep else -PlayerKeyVolumeStep).coerceIn(0f, 1f))
-        return setVolume(volumeFractionForBoost(volumeBoostDb(current) + if (up) 1 else -1))
+        return setVolume(volumeFractionForBoost(volumeBoostDb(current) + if (up) VolumeBoostKeyStepDb else -VolumeBoostKeyStepDb))
     }
 }

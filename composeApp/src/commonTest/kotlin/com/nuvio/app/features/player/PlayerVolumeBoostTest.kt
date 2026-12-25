@@ -30,6 +30,14 @@ class PlayerVolumeBoostTest {
     }
 
     @Test
+    fun `the percentage follows the cube root of the gain`() {
+        assertEquals(1f, volumeFractionForBoost(0))
+        assertEquals(1.41f, volumeFractionForBoost(9), 0.01f)
+        assertEquals(2f, volumeFractionForBoost(18))
+        (0..18).forEach { assertEquals(it, volumeBoostDb(volumeFractionForBoost(it))) }
+    }
+
+    @Test
     fun `coming back under 100 percent removes the boost`() {
         val phone = Phone(1f)
         val volume = boosted(phone)
@@ -63,7 +71,7 @@ class PlayerVolumeBoostTest {
         val volume = boosted(Phone(1f))
         repeat(10) { volume.step(up = true) }
         assertEquals(PlayerMaxVolumeBoostDb, db)
-        repeat(PlayerMaxVolumeBoostDb) { volume.step(up = false) }
+        repeat(9) { volume.step(up = false) }
         assertEquals(0, db)
         assertEquals(1f, volume.currentVolume()!!.fraction)
     }

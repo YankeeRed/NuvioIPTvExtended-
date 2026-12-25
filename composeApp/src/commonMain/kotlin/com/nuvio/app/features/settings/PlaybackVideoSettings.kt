@@ -114,7 +114,6 @@ internal fun PlaybackVideoSettings(
                         title = stringResource(Res.string.anime_upscaler_title),
                         description = stringResource(Res.string.anime_upscaler_desc),
                         checked = settings.animeUpscalerEnabled,
-                        enabled = libmpvOptionsEnabled,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAnimeUpscalerEnabled,
                     )
@@ -123,7 +122,6 @@ internal fun PlaybackVideoSettings(
                         title = stringResource(Res.string.anime_sharpener_title),
                         description = stringResource(Res.string.anime_sharpener_desc),
                         checked = settings.animeSharpenerEnabled,
-                        enabled = libmpvOptionsEnabled,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAnimeSharpenerEnabled,
                     )

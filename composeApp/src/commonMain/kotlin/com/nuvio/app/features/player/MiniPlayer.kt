@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +42,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -51,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.nuvio
@@ -65,9 +63,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_play
@@ -78,28 +73,34 @@ import nuvio.composeapp.generated.resources.mini_player_failed
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-/** Everything the floating player needs to carry on what the full player was showing. */
-internal data class MiniPlayerSession(
+/** A video in the floating player: its running engine, and what the app knows about it. */
+internal class MiniPlayerSession(
     val id: Long,
     val launch: PlayerLaunch,
     val progress: WatchProgressPlaybackSession,
     val live: Boolean,
-    val movieOrEpisode: Boolean,
-    val engine: AndroidPlaybackEngine?,
-    val clearKeys: String?,
-    val audioTrack: Int,
-    val subtitleTrack: Int,
-    val speed: Float,
-    val amplificationDb: Int,
-    val centerMixDb: Int,
-    val wasPlaying: Boolean,
-)
+    val surface: SharedPlayerSurface,
+    val source: PlayerSurfaceSource,
+    val state: PlayerCarriedState,
+    playing: Boolean,
+) {
+    var playing by mutableStateOf(playing)
+}
 
 /** The video that keeps playing in a small window while the app is used. One at a time. */
 internal object MiniPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val _session = MutableStateFlow<MiniPlayerSession?>(null)
-    val session: StateFlow<MiniPlayerSession?> = _session.asStateFlow()
+
+    /**
+     * Compose state, not a flow: the engine changes hands in one frame, and is released if the
+     * floating player only appears a frame later.
+     */
+    var session: MiniPlayerSession? by mutableStateOf(null)
+        private set
+
+    /** On its way back to the full player, and still shown here until that one is ready for it. */
+    var expanding: MiniPlayerSession? by mutableStateOf(null)
+        private set
 
     private var nextId = 1L
     private var latest: PlayerPlaybackSnapshot? = null
@@ -108,25 +109,27 @@ internal object MiniPlayer {
 
     fun show(session: MiniPlayerSession) {
         latest = null
-        _session.value = session
+        expanding = null
+        this.session = session
+        session.surface.owner = this
     }
 
     fun update(session: MiniPlayerSession, snapshot: PlayerPlaybackSnapshot) {
-        if (_session.value?.id == session.id && snapshot.canSaveProgress()) latest = snapshot
+        if (this.session?.id == session.id && snapshot.canSaveProgress()) latest = snapshot
     }
 
     /** Saves how far it got, without telling the trackers: the video is still being watched. */
     fun saveTick() {
-        val current = _session.value?.takeIf { !it.live } ?: return
+        val current = session?.takeIf { !it.live } ?: return
         val snapshot = latest ?: return
         WatchProgressRepository.upsertPlaybackProgress(current.progress, snapshot, syncRemote = false)
     }
 
     /** Ends the floating player like leaving the full one: progress and trackers are updated. */
     fun close() {
-        val current = _session.value ?: return
+        val current = session ?: return
         val snapshot = latest
-        _session.value = null
+        session = null
         latest = null
         if (current.live || snapshot == null) return
         scope.launch {
@@ -145,12 +148,22 @@ internal object MiniPlayer {
 
     /** Hands the video back: the launch the full player opens with, at the current position. */
     fun takeLaunch(): PlayerLaunch? {
-        val current = _session.value ?: return null
+        val current = session ?: return null
         val snapshot = latest
         if (!current.live && snapshot != null) WatchProgressRepository.flushPlaybackProgress(current.progress, snapshot)
-        _session.value = null
+        session = null
         latest = null
+        expanding = current
         return current.launch.resumedAt(snapshot?.positionMs.takeUnless { current.live })
+    }
+
+    /** The video being handed back, if [args] open it. */
+    fun expandingFor(args: PlayerScreenArgs): MiniPlayerSession? = expanding?.takeIf {
+        it.launch.sourceUrl == args.sourceUrl && it.launch.videoId == args.videoId && it.launch.profileId == args.profileId
+    }
+
+    fun expanded(session: MiniPlayerSession) {
+        if (expanding === session) expanding = null
     }
 }
 
@@ -182,7 +195,9 @@ internal fun PlayerScreenRuntime.canMoveToMiniPlayer(party: Boolean): Boolean =
     )
 
 /** What the full player is showing now, for the floating one. */
-internal fun PlayerScreenRuntime.miniPlayerSession(): MiniPlayerSession {
+internal fun PlayerScreenRuntime.miniPlayerSession(): MiniPlayerSession? {
+    val surface = surface ?: return null
+    val source = surface.source ?: return null
     val live = isContinuousLivePlayback
     val launch = PlayerLaunch(
         profileId = profileId,
@@ -220,47 +235,52 @@ internal fun PlayerScreenRuntime.miniPlayerSession(): MiniPlayerSession {
         launch = launch.resumedAt(playbackSnapshot.positionMs.takeUnless { live }),
         progress = playbackSession,
         live = live,
-        movieOrEpisode = !isLiveTv && (parentMetaType == "movie" || isSeries),
-        engine = playerController?.playbackEngine,
-        clearKeys = activeClearKeys,
-        audioTrack = selectedAudioIndex,
-        subtitleTrack = if (useCustomSubtitles) -1 else selectedSubtitleIndex,
-        speed = playerController?.userPlaybackSpeed(playbackSnapshot.playbackSpeed) ?: playbackSnapshot.playbackSpeed,
-        amplificationDb = audioAmplificationDb,
-        centerMixDb = centerMixLevelDb,
-        wasPlaying = shouldPlay,
+        surface = surface,
+        source = source,
+        state = PlayerCarriedState(this),
+        playing = shouldPlay,
     )
 }
 
 /**
- * The floating player over the app. [enabled] is false while a full player is still on screen, so
- * the two never open the same stream together. In Android's picture-in-picture it fills the window.
+ * The floating player over the app. [fullPlayerGone] is false while a full player is still closing;
+ * the video is already here then, but picture-in-picture still belongs to that player.
+ * In Android's picture-in-picture it fills the window.
  */
 @Composable
 internal fun MiniPlayerHost(
-    enabled: Boolean,
+    fullPlayerGone: Boolean,
     activeProfileId: Int?,
     onExpand: (PlayerLaunch) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val current by MiniPlayer.session.collectAsStateWithLifecycle()
-    val session = current ?: return
+    val session = MiniPlayer.session ?: MiniPlayer.expanding ?: return
     LaunchedEffect(session.id, activeProfileId) {
         if (activeProfileId != null && activeProfileId != session.launch.profileId) MiniPlayer.close()
     }
-    if (enabled) key(session.id) { FloatingPlayer(session, onExpand, modifier) }
+    val expanding = MiniPlayer.expanding === session
+    LaunchedEffect(session.id, expanding) {
+        if (!expanding) return@LaunchedEffect
+        // The full player normally takes it within a few frames.
+        delay(ExpandTimeoutMs)
+        MiniPlayer.expanded(session)
+    }
+    key(session.id) { FloatingPlayer(session, fullPlayerGone, onExpand, modifier) }
 }
 
 @Composable
-private fun FloatingPlayer(session: MiniPlayerSession, onExpand: (PlayerLaunch) -> Unit, modifier: Modifier) {
+private fun FloatingPlayer(
+    session: MiniPlayerSession,
+    fullPlayerGone: Boolean,
+    onExpand: (PlayerLaunch) -> Unit,
+    modifier: Modifier,
+) {
     val launch = session.launch
     val isInPip = rememberIsInPictureInPicture()
     val failedText = stringResource(Res.string.mini_player_failed)
-    var controller by remember { mutableStateOf<PlayerEngineController?>(null) }
     var snapshot by remember { mutableStateOf(PlayerPlaybackSnapshot()) }
-    var shouldPlay by remember { mutableStateOf(session.wasPlaying) }
-    var tracksApplied by remember { mutableStateOf(false) }
     var dragged by remember { mutableStateOf(Offset.Zero) }
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
     var cardSize by remember { mutableStateOf(IntSize.Zero) }
     val currentOnExpand by rememberUpdatedState(onExpand)
 
@@ -274,33 +294,23 @@ private fun FloatingPlayer(session: MiniPlayerSession, onExpand: (PlayerLaunch) 
             MiniPlayer.saveTick()
         }
     }
-    LaunchedEffect(controller) {
-        controller?.setAudioAmplificationDb(session.amplificationDb)
-        controller?.setCenterMixLevelDb(session.centerMixDb)
-    }
-    LaunchedEffect(controller, snapshot.isLoading) {
-        val engine = controller ?: return@LaunchedEffect
-        if (snapshot.isLoading || tracksApplied) return@LaunchedEffect
-        tracksApplied = true
-        if (session.speed != 1f) engine.setPlaybackSpeed(session.speed)
-        if (session.audioTrack >= 0 && engine.getAudioTracks().any { it.index == session.audioTrack && !it.isSelected }) {
-            engine.selectAudioTrack(session.audioTrack)
-        }
-        engine.selectSubtitleTrack(session.subtitleTrack)
-    }
     LaunchedEffect(snapshot.isEnded) {
         if (snapshot.isEnded) MiniPlayer.close()
     }
-    ManagePlayerPictureInPicture(
+    if (fullPlayerGone) ManagePlayerPictureInPicture(
         isPlaying = snapshot.isPlaying,
         videoSize = IntSize(snapshot.videoWidth, snapshot.videoHeight),
     )
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().then(if (isInPip) Modifier.background(Color.Black) else Modifier)) {
+    // No BoxWithConstraints: its content is composed during layout, too late to receive the engine
+    // in the frame the full player lets go of it.
+    Box(
+        modifier = modifier.fillMaxSize()
+            .onSizeChanged { bounds = it }
+            .then(if (isInPip) Modifier.background(Color.Black) else Modifier),
+    ) {
         val density = LocalDensity.current
-        val cardWidth = minOf(maxWidth * 0.56f, MaxCardWidth)
         val margin = 12.dp
-        val bounds = with(density) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) }
         val marginPx = with(density) { margin.roundToPx() }
         val position = clampMiniPlayerOffset(dragged, bounds, cardSize, marginPx)
         val colors = MaterialTheme.nuvio.colors
@@ -311,7 +321,11 @@ private fun FloatingPlayer(session: MiniPlayerSession, onExpand: (PlayerLaunch) 
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
                 .padding(margin)
                 .offset { position }
-                .width(cardWidth)
+                .layout { measurable, constraints ->
+                    val width = minOf((constraints.maxWidth * CardWidthFraction).roundToInt(), MaxCardWidth.roundToPx())
+                    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
                 .onSizeChanged { cardSize = it }
                 .shadow(12.dp, RoundedCornerShape(12.dp))
                 .background(colors.surfaceCard, RoundedCornerShape(12.dp))
@@ -329,25 +343,14 @@ private fun FloatingPlayer(session: MiniPlayerSession, onExpand: (PlayerLaunch) 
                     .background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
-                PlatformPlayerSurface(
-                    sourceUrl = launch.sourceUrl,
-                    sourceAudioUrl = launch.sourceAudioUrl,
-                    sourceHeaders = launch.sourceHeaders,
-                    sourceResponseHeaders = launch.sourceResponseHeaders,
-                    clearKeys = session.clearKeys,
-                    externalSubtitles = launch.externalSubtitles,
-                    streamType = launch.streamType,
-                    continuousLive = session.live,
-                    movieOrEpisode = session.movieOrEpisode,
-                    useYoutubeChunkedPlayback = !launch.sourceAudioUrl.isNullOrBlank() &&
-                        launch.sourceUrl.substringAfter("://").substringBefore('/').endsWith("googlevideo.com", ignoreCase = true),
+                session.surface.Content(MiniPlayer, PlayerSurfaceView(
+                    source = session.source,
+                    lifecycleOwner = appLifecycleOwner(),
                     modifier = Modifier.fillMaxSize(),
-                    playWhenReady = shouldPlay,
-                    initialPositionMs = launch.initialPositionMs.takeIf { it > 0L },
-                    initialPositionRequestKey = "mini:${session.id}",
+                    playWhenReady = session.playing,
                     resizeMode = PlayerResizeMode.Fit,
-                    playbackEngine = session.engine,
-                    onControllerReady = { controller = it },
+                    onInitialPositionHandled = { _, _ -> },
+                    onControllerReady = { session.surface.controller = it },
                     onSnapshot = {
                         snapshot = it
                         MiniPlayer.update(session, it)
@@ -358,7 +361,7 @@ private fun FloatingPlayer(session: MiniPlayerSession, onExpand: (PlayerLaunch) 
                             MiniPlayer.close()
                         }
                     },
-                )
+                ))
                 if (!isInPip) {
                     Box(
                         Modifier.fillMaxSize().clickable(onClickLabel = stringResource(Res.string.mini_player_expand)) {
@@ -370,7 +373,7 @@ private fun FloatingPlayer(session: MiniPlayerSession, onExpand: (PlayerLaunch) 
             }
             if (!isInPip) {
                 // Picture-in-picture and headphone buttons pause the engine directly.
-                val playing = snapshot.isPlaying || (snapshot.isLoading && shouldPlay)
+                val playing = snapshot.isPlaying || (snapshot.isLoading && session.playing)
                 val fraction = if (snapshot.durationMs > 0L && !session.live) {
                     (snapshot.positionMs.toFloat() / snapshot.durationMs).coerceIn(0f, 1f)
                 } else {
@@ -406,8 +409,8 @@ private fun FloatingPlayer(session: MiniPlayerSession, onExpand: (PlayerLaunch) 
                     IconButton(
                         modifier = Modifier.size(40.dp),
                         onClick = {
-                            shouldPlay = !playing
-                            if (shouldPlay) controller?.play() else controller?.pause()
+                            session.playing = !playing
+                            if (session.playing) session.surface.controller?.play() else session.surface.controller?.pause()
                         },
                     ) {
                         Icon(
@@ -440,5 +443,7 @@ internal fun clampMiniPlayerOffset(offset: Offset, bounds: IntSize, card: IntSiz
 
 private fun IntOffset.toOffset() = Offset(x.toFloat(), y.toFloat())
 
+private const val CardWidthFraction = 0.56f
 private val MaxCardWidth = 260.dp
+private const val ExpandTimeoutMs = 5_000L
 private const val ProgressSaveIntervalMs = 10_000L

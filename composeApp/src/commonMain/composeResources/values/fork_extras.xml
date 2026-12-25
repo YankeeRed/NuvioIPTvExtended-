@@ -22,7 +22,7 @@
     <string name="anime_enhancement_title">Anime enhancement</string>
     <string name="anime_enhancement_sharpen">Sharpen</string>
     <string name="anime_upscaler_title">Anime 2x upscaler</string>
-    <string name="anime_upscaler_desc">Doubles the resolution of anime up to 1080p with Anime4K. Works in the libmpv player, which Auto uses for anime. Uses more battery.</string>
+    <string name="anime_upscaler_desc">Doubles the resolution of anime up to 1080p with Anime4K. Anime then plays in the libmpv player. Not for HDR. Uses more battery.</string>
     <string name="anime_sharpener_title">Anime line sharpener</string>
-    <string name="anime_sharpener_desc">Restores and sharpens anime line art with Anime4K. Works in the libmpv player, which Auto uses for anime. Uses more battery.</string>
+    <string name="anime_sharpener_desc">Restores and sharpens anime line art with Anime4K. Anime then plays in the libmpv player. Not for HDR. Uses more battery.</string>
 </resources>

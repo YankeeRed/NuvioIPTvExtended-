@@ -224,6 +224,17 @@ class AutoPlaybackEngineResolverTest {
     }
 
     @Test
+    fun animeEnhancementSendsAnimeToLibmpvFromExoPlayerToo() {
+        fun exo(videoId: String?, filename: String? = null, wanted: Boolean = true) =
+            resolve(setting = AndroidPlaybackEngine.ExoPlayer, videoId = videoId, filename = filename, enhance = wanted)
+        assertEquals(AndroidPlaybackEngine.Libmpv, exo("mal:1"))
+        assertEquals(AndroidPlaybackEngine.ExoPlayer, exo("mal:1", filename = "Show.2160p.HDR.mkv"))
+        assertEquals(AndroidPlaybackEngine.ExoPlayer, exo("tt1234567"))
+        assertEquals(null, exo("mal:1", wanted = false))
+        assertEquals(null, resolve(setting = AndroidPlaybackEngine.Libmpv, videoId = "mal:1", enhance = true))
+    }
+
+    @Test
     fun noSignalsAtAllFallThroughToExoPlayer() {
         assertEquals(AndroidPlaybackEngine.ExoPlayer, resolve())
         assertEquals(AndroidPlaybackEngine.ExoPlayer, resolve(videoId = "", title = ""))
@@ -238,6 +249,7 @@ class AutoPlaybackEngineResolverTest {
         title: String? = null,
         genres: List<String> = emptyList(),
         country: String? = null,
+        enhance: Boolean = false,
     ): AndroidPlaybackEngine? = resolveAutoPlaybackEngine(
         playbackEngineSetting = setting,
         videoId = videoId,
@@ -247,5 +259,6 @@ class AutoPlaybackEngineResolverTest {
         contentTitle = title,
         genres = genres,
         country = country,
+        animeEnhancementWanted = enhance,
     )
 }
