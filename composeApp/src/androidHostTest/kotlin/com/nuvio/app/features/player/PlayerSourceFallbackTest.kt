@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import android.app.Application
 import android.content.Context
 import androidx.compose.ui.Modifier
+import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -170,6 +171,8 @@ class PlayerSourceFallbackTest {
     @Test
     fun theNextSourceCanBeAskedForAfterAPickedOneFailed() {
         assertTrue(runtime(autoSelected = false).canTryNextSource)
+        // A file from the cloud library has no list of sources.
+        assertFalse(runtime(autoSelected = false, type = CloudLibraryContentType).canTryNextSource)
     }
 
     private fun settings() = PlayerSettingsUiState(
@@ -195,7 +198,7 @@ class PlayerSourceFallbackTest {
         activeResolverProviderId = null,
     )
 
-    private fun runtime(autoSelected: Boolean = true, initialPositionMs: Long = 0L) = PlayerScreenRuntime(
+    private fun runtime(autoSelected: Boolean = true, initialPositionMs: Long = 0L, type: String = "movie") = PlayerScreenRuntime(
         PlayerScreenArgs(
             profileId = 1,
             title = "Movie",
@@ -220,10 +223,10 @@ class PlayerSourceFallbackTest {
             episodeNumber = null,
             episodeTitle = null,
             episodeThumbnail = null,
-            contentType = "movie",
+            contentType = type,
             videoId = "tt2026",
             parentMetaId = "tt2026",
-            parentMetaType = "movie",
+            parentMetaType = type,
             providerAddonId = "test",
             torrentInfoHash = null,
             torrentFileIdx = null,

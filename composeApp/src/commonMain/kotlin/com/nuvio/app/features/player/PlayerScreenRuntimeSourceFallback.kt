@@ -3,7 +3,7 @@ package com.nuvio.app.features.player
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
-import com.nuvio.app.features.cloud.cloudLibraryProviderId
+import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
@@ -151,7 +151,8 @@ private const val SOURCES_PER_PRESS = 5
 /** Whether another source can be looked for when the one the user picked doesn't play. */
 internal val PlayerScreenRuntime.canTryNextSource: Boolean
     get() = !isLiveTv && !playingSavedPlaylistDocument && !isPartySynced && activeVideoId != null &&
-        cloudLibraryProviderId(parentMetaId).isBlank()
+        // A file from the cloud library has no list of sources.
+        parentMetaType != CloudLibraryContentType && contentType != CloudLibraryContentType
 
 /** How sources are chosen for [tryNextSource]: the first one that can play, from everything that was found. */
 internal fun PlayerSettingsUiState.forNextSource(): PlayerSettingsUiState = copy(
