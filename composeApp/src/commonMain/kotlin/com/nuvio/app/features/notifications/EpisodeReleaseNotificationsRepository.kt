@@ -6,10 +6,13 @@ import com.nuvio.app.features.calendar.CalendarRepository
 import com.nuvio.app.features.calendar.CalendarSeries
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +51,9 @@ object EpisodeReleaseNotificationsRepository {
     @Volatile
     private var scheduledRequests: List<EpisodeReleaseNotificationRequest>? = null
 
+    @Volatile
+    private var dubJob: Job? = null
+
     init {
         scope.launch {
             _uiState.map { it.isEnabled }.distinctUntilChanged().collectLatest { enabled ->
@@ -78,6 +84,8 @@ object EpisodeReleaseNotificationsRepository {
     fun clearLocalState() {
         hasLoaded = false
         _uiState.value = EpisodeReleaseNotificationsUiState()
+        dubJob?.cancel()
+        DubAlerts.forgetAll()
         scope.launch {
             clearScheduledNotifications()
         }
@@ -241,11 +249,28 @@ object EpisodeReleaseNotificationsRepository {
                 permissionGranted = true,
                 errorMessage = null,
             )
+            startDubAlerts(series)
+        }
+    }
+
+    private fun startDubAlerts(series: List<CalendarSeries>) {
+        val profileId = ProfileRepository.activeProfileId
+        dubJob?.cancel()
+        dubJob = scope.launch {
+            // Opening the app and its home rows come first.
+            delay(20_000)
+            if (profileId != ProfileRepository.activeProfileId || !_uiState.value.isEnabled) return@launch
+            runCatching { DubAlerts.update(profileId, series) }.onFailure {
+                if (it is CancellationException) throw it
+                log.w(it) { "Couldn't look for new dubs" }
+            }
         }
     }
 
     private suspend fun clearScheduledNotifications() {
         scheduledRequests = null
+        dubJob?.cancel()
+        runCatching { EpisodeReleaseNotificationPlatform.setDubChecks(false) }
         runCatching { EpisodeReleaseNotificationPlatform.clearScheduledEpisodeReleaseNotifications() }
             .onFailure { error ->
                 log.w { "Failed to clear scheduled episode release notifications: ${error.message}" }

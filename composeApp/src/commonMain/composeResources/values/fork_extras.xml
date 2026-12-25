@@ -114,4 +114,6 @@
     <string name="player_toolbar_resize">Picture size</string>
     <string name="player_toolbar_move_up">Move up</string>
     <string name="player_toolbar_move_down">Move down</string>
+    <string name="notifications_dub_body">%1$s is out with an English dub.</string>
+    <string name="notifications_dub_body_several">%1$s and %2$d more episodes are out with an English dub.</string>
 </resources>

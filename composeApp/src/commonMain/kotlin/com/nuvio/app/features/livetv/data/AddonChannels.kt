@@ -112,6 +112,10 @@ object AddonChannels {
     /** The same add-on, whether its address was saved with "/manifest.json" or without (the TV app saves it without). */
     fun sameAddon(a: String, b: String): Boolean = split(a) == split(b)
 
+    /** The playlists made from one of an add-on's channel lists: none, or normally one. */
+    fun addedAs(playlists: List<PlaylistSource>, addonUrl: String, type: String, catalogId: String): List<PlaylistSource> =
+        playlists.filter { it.isAddon && it.addonType == type && it.addonCatalog == catalogId && sameAddon(it.url, addonUrl) }
+
     // ------------------------------------------------------------------ finding a list again
 
     /** Where a list is found now, when its saved address or id stopped working. */

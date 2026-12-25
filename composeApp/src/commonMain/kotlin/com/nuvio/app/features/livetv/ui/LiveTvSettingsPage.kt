@@ -1,5 +1,13 @@
 package com.nuvio.app.features.livetv.ui
 
+import nuvio.composeapp.generated.resources.action_done
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import com.nuvio.app.features.livetv.data.AddonChannels
 import com.nuvio.app.features.livetv.model.LiveSubtitleAppearance
 import com.nuvio.app.features.player.liveSubtitleValueLabel
 import nuvio.composeapp.generated.resources.livetv_account_banned
@@ -139,7 +147,6 @@ import nuvio.composeapp.generated.resources.livetv_addon_add
 import nuvio.composeapp.generated.resources.livetv_addon_add_description
 import nuvio.composeapp.generated.resources.livetv_addon_guide_matching_off
 import nuvio.composeapp.generated.resources.livetv_addon_guide_matching_on
-import nuvio.composeapp.generated.resources.livetv_addon_pick_added
 import nuvio.composeapp.generated.resources.livetv_addon_pick_empty
 import nuvio.composeapp.generated.resources.livetv_addon_pick_hint
 import nuvio.composeapp.generated.resources.livetv_addon_pick_title
@@ -2669,29 +2676,65 @@ private fun epgStatus(src: EpgSource): String {
 
 // ---------------------------------------------------------------- dialogs
 
-/** Live TV settings › Add channels from an add-on: the channel lists your installed add-ons offer, one to pick. */
+/** Live TV settings › Add channels from an add-on: the channel lists your installed add-ons offer, ticked when added. */
 @Composable
 private fun AddFromAddonDialog(playlists: List<PlaylistSource>, onDismiss: () -> Unit) {
     val addons by com.nuvio.app.features.addons.AddonRepository.uiState.collectAsStateWithLifecycle()
-    val lists = remember(addons) {
-        com.nuvio.app.features.livetv.data.AddonChannels.channelLists(addons.addons.filter { it.isActive }.distinctBy { it.manifestUrl })
+    val lists = remember(addons) { AddonChannels.channelLists(addons.addons.filter { it.isActive }.distinctBy { it.manifestUrl }) }
+    var removing by remember { mutableStateOf<List<PlaylistSource>>(emptyList()) }
+    if (removing.isNotEmpty()) {
+        ConfirmDialog(
+            title = stringResource(Res.string.livetv_delete_source_title, stringResource(Res.string.action_delete), removing.first().name),
+            message = stringResource(Res.string.livetv_delete_source_message),
+            confirm = stringResource(Res.string.action_delete),
+            destructive = true,
+            onDismiss = { removing = emptyList() },
+        ) { removing.forEach { LiveTvRepository.removePlaylist(it.id) } }
+        return
     }
-    val addedText = stringResource(Res.string.livetv_addon_pick_added)
-    ActionsDialog(
+    DialogSurface(
+        onDismissRequest = onDismiss,
         title = stringResource(Res.string.livetv_addon_pick_title),
-        subtitle = stringResource(if (lists.isEmpty()) Res.string.livetv_addon_pick_empty else Res.string.livetv_addon_pick_hint),
-        actions = lists.map { choice ->
-            val added = playlists.any {
-                it.isAddon && com.nuvio.app.features.livetv.data.AddonChannels.sameAddon(it.url, choice.addon.manifestUrl) &&
-                    it.addonType == choice.catalog.type && it.addonCatalog == choice.catalog.id
+        message = stringResource(if (lists.isEmpty()) Res.string.livetv_addon_pick_empty else Res.string.livetv_addon_pick_hint),
+    ) {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+            modifier = Modifier.weight(1f, fill = false).heightIn(max = 420.dp),
+        ) {
+            items(lists) { choice ->
+                val added = AddonChannels.addedAs(playlists, choice.addon.manifestUrl, choice.catalog.type, choice.catalog.id)
+                AddonListRow(choice.listName, choice.addonName, checked = added.isNotEmpty()) { checked ->
+                    if (checked) LiveTvRepository.addAddonList(choice.listName, choice.addon.manifestUrl, choice.catalog.type, choice.catalog.id)
+                    else removing = added
+                }
             }
-            (choice.listName + "  ·  " + choice.addonName + if (added) "  ·  $addedText" else "") to {
-                if (!added) LiveTvRepository.addAddonList(choice.listName, choice.addon.manifestUrl, choice.catalog.type, choice.catalog.id)
-                onDismiss()
-            }
-        },
-        onDismiss = onDismiss,
-    )
+        }
+        DialogButtons { DialogButton(text = stringResource(Res.string.action_done), style = DialogButtonStyle.Primary, onClick = onDismiss) }
+    }
+}
+
+@Composable
+private fun AddonListRow(name: String, addon: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val tokens = MaterialTheme.nuvio
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(tokens.shapes.compactCard)
+            .background(
+                if (checked) tokens.colors.accent.copy(alpha = tokens.opacity.selected)
+                else tokens.colors.textPrimary.copy(alpha = tokens.opacity.subtle),
+            )
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(horizontal = NuvioTokens.Space.s14, vertical = NuvioTokens.Space.s12),
+        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary)
+            Text(addon, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+        }
+    }
 }
 
 @Composable

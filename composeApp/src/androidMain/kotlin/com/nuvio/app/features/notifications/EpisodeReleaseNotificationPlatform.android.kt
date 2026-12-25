@@ -16,7 +16,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import android.annotation.SuppressLint
+import androidx.work.Constraints
 import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.Operation
@@ -45,6 +50,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
     private const val platformPreferencesName = "nuvio_episode_release_notifications_platform"
     private const val scheduledIdsKey = "scheduled_episode_release_ids"
     private const val workTag = "episode_release_notifications"
+    private const val dubWork = "anime_dub_checks"
     internal const val channelId = "episode_release_notifications"
     internal const val workerRequestIdKey = "request_id"
     internal const val workerTitleKey = "title"
@@ -193,6 +199,29 @@ internal actual object EpisodeReleaseNotificationPlatform {
                 .remove(scopedScheduledIdsKey())
                 .apply()
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    actual suspend fun notifyNow(request: EpisodeReleaseNotificationRequest) {
+        val context = appContext ?: return
+        if (!notificationsAuthorized()) return
+        NotificationManagerCompat.from(context).notify(kotlin.math.abs(request.requestId.hashCode()), buildNotification(context, request))
+    }
+
+    actual suspend fun setDubChecks(on: Boolean) {
+        val workManager = WorkManager.getInstance(appContext ?: return)
+        if (!on) {
+            workManager.cancelUniqueWork(dubWork)
+            return
+        }
+        workManager.enqueueUniquePeriodicWork(
+            dubWork,
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<DubCheckWorker>(6, TimeUnit.HOURS)
+                .setInitialDelay(6, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
+                .build(),
+        )
     }
 
     internal suspend fun buildNotification(

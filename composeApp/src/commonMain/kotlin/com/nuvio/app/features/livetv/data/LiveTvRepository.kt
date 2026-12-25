@@ -331,9 +331,7 @@ internal object LiveTvRepository {
      * add-on). The same list added again is left as it is. Returns the playlist's id.
      */
     fun addAddonList(name: String, addonUrl: String, type: String, catalogId: String): String {
-        prefs.currentPlaylists().firstOrNull {
-            it.isAddon && AddonChannels.sameAddon(it.url, addonUrl) && it.addonType == type && it.addonCatalog == catalogId
-        }?.let { return it.id }
+        AddonChannels.addedAs(prefs.currentPlaylists(), addonUrl, type, catalogId).firstOrNull()?.let { return it.id }
         val id = newId()
         prefs.updatePlaylists {
             it + PlaylistSource(

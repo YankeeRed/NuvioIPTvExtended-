@@ -103,6 +103,15 @@ internal actual object EpisodeReleaseNotificationPlatform {
         NSUserDefaults.standardUserDefaults.removeObjectForKey(ProfileScopedKey.of(scheduledIdsKey))
     }
 
+    actual suspend fun notifyNow(request: EpisodeReleaseNotificationRequest) {
+        UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(
+            UNNotificationRequest.requestWithIdentifier(identifier = request.requestId, content = buildNotificationContent(request), trigger = null),
+        ) { _ -> }
+    }
+
+    /** Only while the app is open here. */
+    actual suspend fun setDubChecks(on: Boolean) = Unit
+
     private fun trackedScheduledIds(): List<String> =
         NSUserDefaults.standardUserDefaults
             .stringForKey(ProfileScopedKey.of(scheduledIdsKey))

@@ -386,6 +386,7 @@ object ProfileRepository {
 
     private suspend fun onProfileRemoved(profileIndex: Int) {
         com.nuvio.app.features.watchstats.WatchStatsRepository.clear(profileIndex)
+        com.nuvio.app.features.notifications.DubAlerts.forget(profileIndex)
         // The profile is gone: it stops matching and its own Live TV choices go with it,
         // the same as deleting a profile on the TV app.
         runCatching { LiveTvPreferences.stopMatching(profileIndex, keepCopy = false) }
