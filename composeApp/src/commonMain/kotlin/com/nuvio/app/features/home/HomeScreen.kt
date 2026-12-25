@@ -64,6 +64,9 @@ import com.nuvio.app.features.home.components.HomeHeroReservedSpace
 import com.nuvio.app.features.home.components.HomeHeroSection
 import com.nuvio.app.features.home.components.HomeSkeletonHero
 import com.nuvio.app.features.home.components.HomeSkeletonRow
+import com.nuvio.app.features.home.components.HomeUpcomingEpisode
+import com.nuvio.app.features.home.components.HomeUpcomingSection
+import com.nuvio.app.features.home.components.homeUpcomingEpisodes
 import com.nuvio.app.features.home.components.HomeContinueWatchingSectionBottomPadding
 import com.nuvio.app.features.home.components.ContinueWatchingLayout
 import com.nuvio.app.features.simkl.SimklSyncRepository
@@ -706,7 +709,7 @@ fun HomeScreen(
     val shuffledContinueWatchingItems = remember(rawShuffledContinueWatchingItems, cwPosterPattern) {
         rawShuffledContinueWatchingItems.withCustomPosterUrls(cwPosterPattern)
     }
-    val (continueWatchingItems, upcomingItems) = remember(
+    val (continueWatchingItems, splitUpcoming) = remember(
         projectedAt,
         shuffledContinueWatchingItems,
         continueWatchingPreferences.sortMode,
@@ -715,6 +718,21 @@ fun HomeScreen(
             items = shuffledContinueWatchingItems,
             mode = continueWatchingPreferences.sortMode,
         )
+    }
+    // Upcoming lists every episode still to come from both calendars. With its switch off, the
+    // sort mode that splits Continue Watching keeps its own row.
+    val showUpcomingEpisodes = calendarSettings.calendarUpcomingRow
+    val upcomingItems = if (showUpcomingEpisodes) emptyList() else splitUpcoming
+    val nuvioCalendar by CalendarRepository.uiState.collectAsStateWithLifecycle()
+    val upcomingEpisodes = remember(showUpcomingEpisodes, projectedAt, nuvioCalendar, calendarState.entries, splitUpcoming) {
+        if (!showUpcomingEpisodes) emptyList()
+        else homeUpcomingEpisodes(nuvioCalendar, calendarState.entries, splitUpcoming, WatchProgressClock.nowEpochMs())
+    }
+    ScreenActivityEffect(activeProfileId, showUpcomingEpisodes) { active ->
+        if (!active || !showUpcomingEpisodes) return@ScreenActivityEffect
+        delay(PREMIERE_REFRESH_DELAY_MS)
+        CalendarRepository.ensureSourcesLoaded()
+        CalendarRepository.refreshOnTargetChanges()
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
 
@@ -1132,6 +1150,11 @@ fun HomeScreen(
         onInitialContentRendered?.invoke()
     }
 
+    val onUpcomingClick: (HomeUpcomingEpisode) -> Unit = { episode ->
+        onPosterClick?.invoke(
+            MetaPreview(id = episode.contentId, type = episode.contentType, name = episode.name, poster = episode.poster),
+        )
+    }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
@@ -1229,6 +1252,8 @@ fun HomeScreen(
                         preferences = continueWatchingPreferences,
                         continueWatchingItems = continueWatchingItems,
                         upcomingItems = upcomingItems,
+                        upcomingEpisodes = upcomingEpisodes,
+                        onUpcomingClick = onUpcomingClick,
                         dataSourceKey = effectiveWatchProgressSource,
                         sectionPadding = homeSectionPadding,
                         layout = continueWatchingLayout,
@@ -1254,6 +1279,8 @@ fun HomeScreen(
                         preferences = continueWatchingPreferences,
                         continueWatchingItems = continueWatchingItems,
                         upcomingItems = upcomingItems,
+                        upcomingEpisodes = upcomingEpisodes,
+                        onUpcomingClick = onUpcomingClick,
                         dataSourceKey = effectiveWatchProgressSource,
                         sectionPadding = homeSectionPadding,
                         layout = continueWatchingLayout,
@@ -1302,6 +1329,7 @@ fun HomeScreen(
 
                 homeUiState.sections.isEmpty() && homeUiState.heroItems.isEmpty() &&
                     (!continueWatchingPreferences.isVisible || !hasContinueWatchingRows) &&
+                    upcomingEpisodes.isEmpty() &&
                     !hasRenderableCollectionRows -> {
                     item(key = "home_empty", contentType = "empty") {
                         val loadFailed = !homeUiState.errorMessage.isNullOrBlank()
@@ -1345,6 +1373,8 @@ fun HomeScreen(
                         preferences = continueWatchingPreferences,
                         continueWatchingItems = continueWatchingItems,
                         upcomingItems = upcomingItems,
+                        upcomingEpisodes = upcomingEpisodes,
+                        onUpcomingClick = onUpcomingClick,
                         dataSourceKey = effectiveWatchProgressSource,
                         sectionPadding = homeSectionPadding,
                         layout = continueWatchingLayout,
@@ -1413,6 +1443,8 @@ private fun LazyListScope.homeContinueWatchingSections(
     preferences: ContinueWatchingPreferencesUiState,
     continueWatchingItems: List<ContinueWatchingItem>,
     upcomingItems: List<ContinueWatchingItem>,
+    upcomingEpisodes: List<HomeUpcomingEpisode>,
+    onUpcomingClick: (HomeUpcomingEpisode) -> Unit,
     dataSourceKey: WatchProgressSource,
     sectionPadding: Dp,
     layout: ContinueWatchingLayout,
@@ -1422,9 +1454,7 @@ private fun LazyListScope.homeContinueWatchingSections(
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
 ) {
-    if (!preferences.isVisible) return
-
-    if (continueWatchingItems.isNotEmpty()) {
+    if (preferences.isVisible && continueWatchingItems.isNotEmpty()) {
         item(key = HOME_CONTINUE_WATCHING_SECTION_KEY, contentType = "continue_watching") {
             HomeContinueWatchingSection(
                 items = continueWatchingItems,
@@ -1443,7 +1473,18 @@ private fun LazyListScope.homeContinueWatchingSections(
         }
     }
 
-    if (upcomingItems.isNotEmpty()) {
+    if (upcomingEpisodes.isNotEmpty()) {
+        item(key = HOME_UPCOMING_SECTION_KEY, contentType = "upcoming_episodes") {
+            HomeUpcomingSection(
+                episodes = upcomingEpisodes,
+                layout = layout,
+                sectionPadding = sectionPadding,
+                listState = upcomingListState,
+                onClick = onUpcomingClick,
+                modifier = Modifier.padding(bottom = HomeContinueWatchingSectionBottomPadding),
+            )
+        }
+    } else if (preferences.isVisible && upcomingItems.isNotEmpty()) {
         item(key = HOME_UPCOMING_SECTION_KEY, contentType = "continue_watching") {
             HomeContinueWatchingSection(
                 items = upcomingItems,

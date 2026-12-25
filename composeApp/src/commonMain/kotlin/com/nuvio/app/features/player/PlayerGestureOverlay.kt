@@ -105,10 +105,14 @@ private fun PlayerGestureFeedback(
                     val description = stringResource(
                         if (isBrightness) Res.string.compose_player_brightness else Res.string.compose_player_volume,
                     )
-                    val level = feedback.level?.coerceIn(0f, 1f) ?: 0f
+                    // Past 100% the bar starts over in the warning color, filling up to 200%.
+                    val rawLevel = feedback.level?.coerceIn(0f, PlayerMaxVolumeFraction) ?: 0f
+                    val boost = (rawLevel - 1f).coerceIn(0f, 1f)
+                    val level = rawLevel.coerceAtMost(1f)
                     val trackHeight = minOf(maxHeight / 4, 104.dp)
                     val animatedLevel by animateFloatAsState(level, tween(80), label = "playerGestureLevel")
-                    val percent = (level * 100f).roundToInt()
+                    val animatedBoost by animateFloatAsState(boost, tween(80), label = "playerGestureBoost")
+                    val percent = (rawLevel * 100f).roundToInt()
                     Column(
                         modifier = Modifier
                             .align(if (isBrightness) Alignment.CenterStart else Alignment.CenterEnd)
@@ -134,7 +138,10 @@ private fun PlayerGestureFeedback(
                             modifier = Modifier
                                 .semantics {
                                     contentDescription = description
-                                    progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f)
+                                    progressBarRangeInfo = ProgressBarRangeInfo(
+                                        rawLevel,
+                                        0f..(if (boost > 0f) PlayerMaxVolumeFraction else 1f),
+                                    )
                                 }
                                 .width(6.dp)
                                 .height(trackHeight)
@@ -147,6 +154,13 @@ private fun PlayerGestureFeedback(
                                     .fillMaxWidth()
                                     .fillMaxHeight(animatedLevel)
                                     .background(MaterialTheme.themePalette.accentBrush()),
+                            )
+                            if (animatedBoost > 0f) Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(animatedBoost)
+                                    .background(PlayerVolumeBoostColor),
                             )
                         }
                     }
@@ -191,3 +205,5 @@ private fun PlayerGestureFeedback(
         }
     }
 }
+
+private val PlayerVolumeBoostColor = Color(0xFFFF9A3D)

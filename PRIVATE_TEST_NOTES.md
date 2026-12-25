@@ -28,3 +28,9 @@ uses the box instead and leaves this file alone.
 - Music add-ons now play on the phone's speaker and Bluetooth instead of falling back to YouTube (bArKEr). A song an add-on doesn't have can take up to 6 seconds to start.
 - Home's Live TV rows have a switch to hide channel numbers (the row's own options).
 - Settings › Downloads has a switch to hide Download in the ⋮ menu on movie and show pages.
+- Volume goes up to 200% in the player: swipe or press volume up past 100%. The part above 100% is orange. To test: with both player engines, and that it's back to normal in the next app you open.
+- A small floating player: tap its button in the player to keep watching while you browse the app, drag it anywhere, tap it to go back. Leaving the app still uses Android's picture-in-picture. Not for torrents, Usenet, portal or server streams.
+- Home's Continue Watching cards show how many episodes are left ("9 EP left").
+- Home's Upcoming row lists every upcoming episode in your calendar, soonest first, instead of one per show. It's shown with every sort option; turn it off in Live TV settings › Calendar.
+- Library has a Downloaded tab: posters with the year, episode count and size, and filters for type, genre, year and watched.
+- After an update the app says whether it installed (Full version only).

@@ -62,6 +62,7 @@ internal fun LibrarySavedControls(
     onWatchedFilterSelected: (LibraryWatchedFilter) -> Unit,
     onSortSelected: (LibrarySortOption) -> Unit,
     modifier: Modifier = Modifier,
+    showLists: Boolean = true,
 ) {
     val sortOptions = availableLibrarySortOptions(sourceMode)
     val allTypesLabel = stringResource(Res.string.library_filter_all_types)
@@ -75,7 +76,7 @@ internal fun LibrarySavedControls(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (layoutMode == LibraryLayoutMode.VERTICAL) {
+            if (layoutMode == LibraryLayoutMode.VERTICAL && showLists) {
                 val selectedSection = verticalProjection.availableSections
                     .firstOrNull { section -> section.type == verticalProjection.selectedSectionKey }
                 NuvioDropdownChip(

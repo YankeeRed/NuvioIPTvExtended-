@@ -7,6 +7,9 @@ import org.jetbrains.compose.resources.getString
 
 actual object AppUpdaterPlatform {
     internal actual val installedCode: Int = 0
+    internal actual fun lastRunCode(): Int? = null
+    internal actual fun installStarted(): Boolean = false
+    internal actual fun saveRun(code: Int) = Unit
     actual val isSupported: Boolean = false
     actual val isDebugBuild: Boolean = false
 

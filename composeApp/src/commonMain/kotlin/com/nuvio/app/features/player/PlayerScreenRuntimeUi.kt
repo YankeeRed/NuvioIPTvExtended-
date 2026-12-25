@@ -465,6 +465,16 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
+            onMiniPlayerClick = if (canMoveToMiniPlayer(partyActive)) {
+                {
+                    val session = miniPlayerSession()
+                    flushWatchProgress()
+                    MiniPlayer.show(session)
+                    args.onBack()
+                }
+            } else {
+                null
+            },
             partyActive = partyActive,
             onTogglePlayback = { togglePlayback() },
             onSeekBack = { seekBy(-10_000L) },

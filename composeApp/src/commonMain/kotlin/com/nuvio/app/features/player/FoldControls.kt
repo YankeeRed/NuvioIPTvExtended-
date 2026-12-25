@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
@@ -114,6 +115,7 @@ internal fun FoldControls(
     onBack: () -> Unit,
     onLockToggle: () -> Unit,
     onPartyClick: (() -> Unit)?,
+    onMiniPlayerClick: (() -> Unit)?,
     partyActive: Boolean,
     onNextEpisodeClick: (() -> Unit)?,
     onTogglePlayback: () -> Unit,
@@ -222,6 +224,13 @@ internal fun FoldControls(
                 description = stringResource(Res.string.compose_player_lock_controls),
                 onClick = onLockToggle,
             )
+            if (onMiniPlayerClick != null) {
+                IconTile(
+                    icon = Icons.Rounded.PictureInPictureAlt,
+                    description = stringResource(Res.string.mini_player_open),
+                    onClick = onMiniPlayerClick,
+                )
+            }
             if (onPartyClick != null) {
                 IconTile(
                     icon = Icons.Rounded.Groups,
@@ -568,7 +577,7 @@ private fun LevelTile(
             modifier = Modifier.fillMaxSize().padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TimeLabel("${(fraction * 100).roundToInt()}")
+            TimeLabel("${((level ?: 0f).coerceAtLeast(0f) * 100).roundToInt()}")
             Spacer(Modifier.weight(1f))
             Icon(icon(fraction), null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))
         }

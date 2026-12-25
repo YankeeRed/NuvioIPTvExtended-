@@ -116,6 +116,8 @@ fun LibraryScreen(
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     onCalendarClick: (() -> Unit)? = null,
+    onDownloadPlay: ((com.nuvio.app.features.downloads.DownloadItem) -> Unit)? = null,
+    onDownloadedShowClick: ((showId: String, title: String) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
     val uiState by remember {
@@ -242,6 +244,7 @@ fun LibraryScreen(
             )
         }
     }
+    val downloadedState = if (sourceMode == LibraryViewMode.Downloaded) rememberLibraryDownloadedState(uiState.sections) else null
     val retryLibraryLoad: () -> Unit = {
         NetworkStatusRepository.requestRefresh(force = true)
         coroutineScope.launch {
@@ -443,6 +446,14 @@ fun LibraryScreen(
                     onBackToItems = { selectedCloudItemKey = null },
                     onRefresh = { CloudLibraryRepository.refresh() },
                     onConnectCloudClick = onConnectCloudClick,
+                )
+            } else if (downloadedState != null) {
+                libraryDownloadedContent(
+                    state = downloadedState,
+                    columns = gridColumns,
+                    onPlay = onDownloadPlay,
+                    onOpenShow = onDownloadedShowClick,
+                    onOpenDetails = onPreviewClick,
                 )
             } else if (sourceMode == LibraryViewMode.Servers) {
                 serverLibraryContent(
@@ -770,13 +781,18 @@ private fun LibrarySourceSwitch(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         LibraryChip(
             label = stringResource(Res.string.library_source_saved),
             selected = selectedMode == LibraryViewMode.Saved,
             onClick = { onModeSelected(LibraryViewMode.Saved) },
+        )
+        LibraryChip(
+            label = stringResource(Res.string.downloads_section_downloaded),
+            selected = selectedMode == LibraryViewMode.Downloaded,
+            onClick = { onModeSelected(LibraryViewMode.Downloaded) },
         )
         LibraryChip(
             label = stringResource(Res.string.library_source_cloud),
@@ -1252,6 +1268,7 @@ private fun CloudLibrarySkeletonRow(
 
 private enum class LibraryViewMode {
     Saved,
+    Downloaded,
     Cloud,
     Servers,
 }

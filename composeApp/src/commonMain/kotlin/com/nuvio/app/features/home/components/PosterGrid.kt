@@ -55,6 +55,8 @@ internal fun PosterGridRow(
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    isWatched: ((MetaPreview) -> Boolean)? = null,
+    secondaryDetail: (@Composable (MetaPreview) -> String?)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
 
@@ -69,7 +71,8 @@ internal fun PosterGridRow(
                 cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                 hideLabels = posterCardStyle.hideLabelsEnabled,
                 modifier = Modifier.weight(1f),
-                isWatched = WatchingState.isPosterWatched(
+                secondaryDetail = secondaryDetail?.invoke(item),
+                isWatched = isWatched?.invoke(item) ?: WatchingState.isPosterWatched(
                     watchedKeys = watchedKeys,
                     item = item,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -113,6 +116,7 @@ private fun PosterGridTile(
     hideLabels: Boolean,
     modifier: Modifier = Modifier,
     isWatched: Boolean = false,
+    secondaryDetail: String? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -181,8 +185,17 @@ private fun PosterGridTile(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            } else {
+            } else if (secondaryDetail.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
+            }
+            if (!secondaryDetail.isNullOrBlank()) {
+                Text(
+                    text = secondaryDetail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

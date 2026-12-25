@@ -94,6 +94,7 @@ fun AppUpdaterHost(
 
     LaunchedEffect(controller) {
         controller.ensureAutoCheckStarted()
+        UpdateVerification.check()
     }
     LaunchedEffect(state.update?.tag) {
         showReleaseNotes = false
