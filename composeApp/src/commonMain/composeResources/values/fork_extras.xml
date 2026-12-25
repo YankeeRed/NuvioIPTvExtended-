@@ -95,4 +95,23 @@
     <string name="past_watches_whole_show">Whole show</string>
     <string name="past_watches_seasons">Seasons</string>
     <string name="past_watches_season">Season %1$d · %2$d of %3$d</string>
+    <string name="player_cast">Cast</string>
+    <string name="player_cast_casting_to">Casting to %1$s</string>
+    <string name="player_cast_stream_unsupported">This stream can&apos;t be cast, so it keeps playing on this device.</string>
+    <string name="player_cast_playback_failed">The Cast device couldn&apos;t play this stream. It carries on here.</string>
+    <string name="player_cast_vpn">A Cast device opens the stream without your VPN. Turn VPN protection off in Settings to cast.</string>
+    <string name="player_rotate_portrait">Watch in portrait</string>
+    <string name="player_rotate_landscape">Watch in landscape</string>
+    <string name="player_quality">Quality</string>
+    <string name="player_quality_auto">Automatic</string>
+    <string name="player_quality_single">This stream has one quality. Another source may have a better or lighter one.</string>
+    <string name="player_anime_needs_libmpv">These need the libmpv player. ExoPlayer is playing now.</string>
+    <string name="player_toolbar_title">Player buttons</string>
+    <string name="player_toolbar_hint">Choose which buttons are always there, which are behind the arrow, and their order. Buttons a video has no use for are left out.</string>
+    <string name="player_toolbar_bar">Always</string>
+    <string name="player_toolbar_arrow">Behind arrow</string>
+    <string name="player_toolbar_off">Off</string>
+    <string name="player_toolbar_resize">Picture size</string>
+    <string name="player_toolbar_move_up">Move up</string>
+    <string name="player_toolbar_move_down">Move down</string>
 </resources>

@@ -155,6 +155,11 @@ actual fun PlatformPlayerSurface(
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
 ) {
+    // The engine outlives the player showing it, so it always reports to the one there now.
+    val currentOnSnapshot by rememberUpdatedState(onSnapshot)
+    val currentOnError by rememberUpdatedState(onError)
+    val currentOnControllerReady by rememberUpdatedState(onControllerReady)
+    val currentOnInitialPositionHandled by rememberUpdatedState(onInitialPositionHandled)
     val playerSettings = remember {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState.value
@@ -205,6 +210,24 @@ actual fun PlatformPlayerSurface(
         vpnRevision = VpnPlaybackProtection.settingsRevision()
         onDispose { subscription.close() }
     }
+    val castBridge = rememberPlayerCastBridge(
+        enabled = LocalPlayerCasting.current && recordingDocument == null && stalkerMediaPolicy == null &&
+            clearKeys == null && !continuousLive && !useYoutubeChunkedPlayback,
+    )
+    if (castBridge != null) SideEffect {
+        castBridge.bind(
+            source = PlayerCastSource(
+                url = sourceUrl,
+                audioUrl = sourceAudioUrl,
+                responseHeaders = sourceResponseHeaders,
+                streamType = streamType,
+                initialPositionMs = initialPositionMs,
+            ),
+            vpnRevision = vpnRevision,
+            snapshotSink = { currentOnSnapshot(it) },
+            controllerSink = { currentOnControllerReady(it) },
+        )
+    }
     val documentOnly = recordingDocument != null && sourceAudioUrl.isNullOrBlank() && externalSubtitles.isEmpty()
     val surfaceRevision = if (documentOnly) 0L else vpnRevision
     val vpnPlaybackPosition = remember(playerSourceKey, activeEngine, stalkerMediaPolicy, continuousLive) {
@@ -218,11 +241,17 @@ actual fun PlatformPlayerSurface(
     fun publishSnapshot(snapshot: PlayerPlaybackSnapshot) {
         if (!isCurrentVpnSurface()) return
         if (!continuousLive) vpnPlaybackPosition.record(surfaceRevision, snapshot)
-        onSnapshot(snapshot)
+        if (castBridge != null) castBridge.onLocalSnapshot(snapshot) else currentOnSnapshot(snapshot)
     }
     fun publishError(message: String?) {
-        if (isCurrentVpnSurface()) onError(message)
+        // While casting, the phone's own player is only waiting.
+        if (isCurrentVpnSurface() && (message == null || castBridge?.isCasting != true)) currentOnError(message)
     }
+    fun publishController(controller: PlayerEngineController) {
+        if (!isCurrentVpnSurface()) return
+        if (castBridge != null) castBridge.onLocalControllerReady(controller) else currentOnControllerReady(controller)
+    }
+    val playsHere = playWhenReady && castBridge?.isCasting != true
     var vpnReady by remember(sourceUrl, sourceAudioUrl, activeEngine, surfaceRevision) { mutableStateOf(false) }
     var nativeVpnProxy by remember(sourceUrl, sourceAudioUrl, activeEngine, surfaceRevision) {
         mutableStateOf<VpnPlaybackProtection.NativeProxy?>(null)
@@ -256,6 +285,8 @@ actual fun PlatformPlayerSurface(
         return
     }
 
+    // Lambdas, not ::publishSnapshot: references to a local function compare equal whatever they
+    // captured, so the engine would keep the first one when the video changes players.
     when (activeEngine) {
         ResolvedAndroidPlaybackEngine.ExoPlayer -> ExoPlayerSurface(
             recordingDocument = recordingDocument,
@@ -272,25 +303,25 @@ actual fun PlatformPlayerSurface(
             correctIptvPixelAspect = correctIptvPixelAspect,
             useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
             modifier = modifier,
-            playWhenReady = playWhenReady,
+            playWhenReady = playsHere,
             initialPositionMs = vpnResumeMs ?: initialPositionMs,
             initialProgressFraction = if (vpnResumeMs != null) null else initialProgressFraction,
             initialPositionRequestKey = initialPositionRequestKey,
             resizeMode = resizeMode,
             useNativeController = useNativeController,
             onInitialPositionHandled = { key, handled ->
-                if (isCurrentVpnSurface()) onInitialPositionHandled(key, handled || vpnResumeMs != null)
+                if (isCurrentVpnSurface()) currentOnInitialPositionHandled(key, handled || vpnResumeMs != null)
             },
-            onControllerReady = { if (isCurrentVpnSurface()) onControllerReady(it) },
-            onSnapshot = ::publishSnapshot,
-            onError = ::publishError,
+            onControllerReady = { publishController(it) },
+            onSnapshot = { publishSnapshot(it) },
+            onError = { publishError(it) },
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
             val libmpvStartFraction = initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
             LaunchedEffect(initialPositionRequestKey) {
                 initialPositionRequestKey?.let { key ->
-                    if (isCurrentVpnSurface()) onInitialPositionHandled(
+                    if (isCurrentVpnSurface()) currentOnInitialPositionHandled(
                         key,
                         vpnResumeMs != null || libmpvStartPositionMs > 0L || libmpvStartFraction != null,
                     )
@@ -304,7 +335,7 @@ actual fun PlatformPlayerSurface(
                 clearKeys = clearKeys,
                 externalSubtitles = externalSubtitles,
                 modifier = modifier,
-                playWhenReady = playWhenReady,
+                playWhenReady = playsHere,
                 vpnResumeMs = vpnResumeMs,
                 resizeMode = resizeMode,
                 videoOutput = playerSettings.androidLibmpvVideoOutput,
@@ -313,12 +344,13 @@ actual fun PlatformPlayerSurface(
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 startPositionMs = libmpvStartPositionMs,
                 startFraction = libmpvStartFraction,
-                onControllerReady = { if (isCurrentVpnSurface()) onControllerReady(it) },
-                onSnapshot = ::publishSnapshot,
-                onError = ::publishError,
+                onControllerReady = { publishController(it) },
+                onSnapshot = { publishSnapshot(it) },
+                onError = { publishError(it) },
             )
         }
     }
+    if (castBridge != null) PlayerCastOverlay(castBridge, modifier)
 }
 
 private enum class ResolvedAndroidPlaybackEngine {
@@ -1403,6 +1435,10 @@ private fun ExoPlayerSurface(
                         bitDepth = video?.exoBitDepth(),
                     )
                 }
+
+                override suspend fun getVideoQualities(): PlayerVideoQualities = exoPlayer.videoQualities()
+
+                override fun selectVideoQuality(id: String?) = exoPlayer.selectVideoQuality(id)
 
                 override fun getSubtitleTracks(): List<SubtitleTrack> {
                     val tracks = exoPlayer.extractSubtitleTracks(context)
@@ -2654,6 +2690,30 @@ private class NuvioLibmpvView(
         }
     }
 
+    /** An HLS stream's qualities are video tracks here; libmpv opens the best and stays on it. */
+    private suspend fun videoQualities(): PlayerVideoQualities {
+        if (released.get()) return PlayerVideoQualities()
+        return withContext(mpvDispatcher) {
+            if (released.get()) return@withContext PlayerVideoQualities()
+            runCatching {
+                val tracks = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
+                    .filter { it.nodeString("type") == "video" && it.nodeBoolean("albumart") != true && it.nodeBoolean("image") != true }
+                PlayerVideoQualities(
+                    qualities = tracks.mapNotNull { track ->
+                        PlayerVideoQuality(
+                            id = (track.nodeInt("id") ?: return@mapNotNull null).toString(),
+                            width = track.nodeInt("demux-w") ?: 0,
+                            height = track.nodeInt("demux-h") ?: 0,
+                            bitrate = track.nodeInt("hls-bitrate") ?: 0,
+                        )
+                    }.bestFirst(),
+                    chosenId = tracks.firstOrNull { it.nodeBoolean("selected") == true }?.nodeInt("id")?.toString(),
+                    automatic = false,
+                )
+            }.getOrDefault(PlayerVideoQualities())
+        }
+    }
+
     private fun readSnapshotNow(): PlayerPlaybackSnapshot {
         val paused = mpv.getPropertyBoolean("pause") ?: true
         val pausedForCache = mpv.getPropertyBoolean("paused-for-cache") ?: false
@@ -2758,6 +2818,13 @@ private class NuvioLibmpvView(
             }
 
             override suspend fun getMediaInfo(): PlayerMediaInfo = mediaInfo()
+
+            override suspend fun getVideoQualities(): PlayerVideoQualities = videoQualities()
+
+            override fun selectVideoQuality(id: String?) {
+                val track = id?.toIntOrNull() ?: return
+                executeMpv { mpv.setPropertyInt("vid", track) }
+            }
 
             override fun setPlaybackSpeed(speed: Float) {
                 executeMpv {
@@ -3758,6 +3825,36 @@ private fun Format.subtitleFormatBadge(): SubtitleFormatBadge? {
         MimeTypes.APPLICATION_DVBSUBS in mimeTypes -> SubtitleFormatBadge.DVB
         else -> null
     }
+}
+
+private fun ExoPlayer.videoQualities(): PlayerVideoQualities {
+    val groups = currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+    val override = trackSelectionParameters.overrides.values.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
+    var chosen: String? = null
+    val qualities = groups.flatMapIndexed { groupIndex, group ->
+        (0 until group.length).filter(group::isTrackSupported).map { index ->
+            val format = group.getTrackFormat(index)
+            val id = "$groupIndex/$index"
+            if (override?.mediaTrackGroup == group.mediaTrackGroup && override.trackIndices.singleOrNull() == index) chosen = id
+            PlayerVideoQuality(
+                id = id,
+                width = format.width.coerceAtLeast(0),
+                height = format.height.coerceAtLeast(0),
+                bitrate = format.bitrate.coerceAtLeast(0),
+            )
+        }
+    }
+    return PlayerVideoQualities(qualities.bestFirst(), chosen)
+}
+
+private fun ExoPlayer.selectVideoQuality(id: String?) {
+    val builder = trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+    val (groupIndex, index) = id?.split('/')?.mapNotNull(String::toIntOrNull)?.takeIf { it.size == 2 } ?: listOf(-1, -1)
+    val group = currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.getOrNull(groupIndex)
+    if (group != null && index in 0 until group.length) {
+        builder.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(index)))
+    }
+    trackSelectionParameters = builder.build()
 }
 
 private fun ExoPlayer.selectTrackByIndex(trackType: Int, targetIndex: Int): Boolean {

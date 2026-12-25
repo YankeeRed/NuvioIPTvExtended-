@@ -21,15 +21,23 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Toc
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.StayCurrentLandscape
+import androidx.compose.material.icons.rounded.StayCurrentPortrait
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,23 +76,23 @@ internal fun PlayerToolbar(
     modifier: Modifier = Modifier,
     onPartyClick: (() -> Unit)? = null,
     partyActive: Boolean = false,
-    onSwitchEngineClick: (() -> Unit)? = null,
     onMiniPlayerClick: (() -> Unit)? = null,
+    extras: PlayerExtraControls = PlayerExtraControls(),
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
-        if (onSwitchEngineClick != null) {
-            PlayerAction(
-                description = stringResource(Res.string.cd_switch_player_engine),
-                icon = Icons.Rounded.SwapHoriz,
-                onClick = onSwitchEngineClick,
-            )
-        }
         if (onMiniPlayerClick != null) {
             PlayerAction(
                 description = stringResource(Res.string.mini_player_open),
                 icon = Icons.Rounded.PictureInPictureAlt,
                 onClick = onMiniPlayerClick,
+            )
+        }
+        if (extras.onRotateClick != null) {
+            PlayerAction(
+                description = extras.rotateLabel(),
+                icon = extras.rotateIcon,
+                onClick = extras.onRotateClick,
             )
         }
         if (onPartyClick != null) {
@@ -93,6 +101,21 @@ internal fun PlayerToolbar(
                 icon = Icons.Rounded.Groups,
                 onClick = onPartyClick,
                 tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
+            )
+        }
+        if (extras.onCastClick != null) {
+            PlayerAction(
+                description = stringResource(Res.string.player_cast),
+                icon = extras.castIcon,
+                onClick = extras.onCastClick,
+                tint = if (extras.casting) MaterialTheme.colorScheme.primary else Color.White,
+            )
+        }
+        if (extras.onCustomizeClick != null) {
+            PlayerAction(
+                description = stringResource(Res.string.player_toolbar_title),
+                icon = Icons.Rounded.Build,
+                onClick = extras.onCustomizeClick,
             )
         }
         PlayerAction(
@@ -135,8 +158,10 @@ internal fun PlayerControlActions(
     onStreamInfoClick: () -> Unit,
     onSubmitIntroClick: (() -> Unit)?,
     onInteraction: () -> Unit,
+    onSwitchEngineClick: (() -> Unit)? = null,
+    extras: PlayerExtraControls = PlayerExtraControls(),
 ) {
-    val actions = playerControlActions(
+    val available = playerControlActions(
         playbackSnapshot = playbackSnapshot,
         resizeMode = resizeMode,
         onSubtitleClick = onSubtitleClick,
@@ -152,11 +177,15 @@ internal fun PlayerControlActions(
         onOpenInExternalPlayer = onOpenInExternalPlayer,
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
+        onSwitchEngineClick = onSwitchEngineClick,
+        extras = extras,
     )
-    val hasOverflow = actions.size > 5
+    val bar = available.placedIn(extras.layout, PlayerToolbarPlacement.BAR)
+    val overflow = available.placedIn(extras.layout, PlayerToolbarPlacement.OVERFLOW)
+    val hasOverflow = overflow.isNotEmpty()
     var expanded by remember(hasOverflow) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
-    val startOffset = if (onNextEpisodeClick != null) (-13).dp else (-12).dp
+    val startOffset = if (bar.firstOrNull()?.button == PlayerToolbarButton.NEXT_EPISODE) (-13).dp else (-12).dp
     LaunchedEffect(expanded, scrollState.maxValue) {
         if (expanded) scrollState.animateScrollTo(scrollState.maxValue) else scrollState.scrollTo(0)
     }
@@ -170,7 +199,7 @@ internal fun PlayerControlActions(
                 modifier = Modifier.weight(1f).offset(x = startOffset).horizontalScroll(scrollState),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                actions.take(if (expanded) actions.size else 5).forEach { action ->
+                (if (expanded) bar + overflow else bar).forEach { action ->
                     PlayerAction(
                         description = action.description,
                         onClick = {
@@ -180,6 +209,7 @@ internal fun PlayerControlActions(
                         icon = action.icon,
                         painter = action.painter,
                         iconSize = action.iconSize,
+                        tint = if (action.active) MaterialTheme.colorScheme.primary else Color.White,
                         onLongClick = action.onLongClick?.let { longClick ->
                             {
                                 onInteraction()
@@ -288,78 +318,130 @@ internal fun playerControlActions(
     onStreamInfoClick: () -> Unit,
     onSubmitIntroClick: (() -> Unit)?,
     onSubtitleLongClick: (() -> Unit)? = null,
+    onSwitchEngineClick: (() -> Unit)? = null,
+    extras: PlayerExtraControls = PlayerExtraControls(),
 ): List<PlayerControlAction> =
     listOfNotNull(
         onNextEpisodeClick?.let {
             PlayerControlAction(
+                PlayerToolbarButton.NEXT_EPISODE,
                 stringResource(Res.string.player_next_episode), it,
                 icon = Icons.Rounded.SkipNext, iconSize = 40.dp,
             )
         },
         PlayerControlAction(
+            PlayerToolbarButton.SUBTITLES,
             stringResource(Res.string.compose_player_subtitles), onSubtitleClick,
             painter = appIconPainter(AppIconResource.PlayerSubtitles),
             onLongClick = onSubtitleLongClick,
         ),
         PlayerControlAction(
+            PlayerToolbarButton.AUDIO,
             stringResource(Res.string.compose_player_audio), onAudioClick,
             painter = appIconPainter(AppIconResource.PlayerAudioFilled),
         ),
         onChaptersClick?.let {
             PlayerControlAction(
+                PlayerToolbarButton.CHAPTERS,
                 stringResource(Res.string.compose_player_chapters), it,
                 icon = Icons.AutoMirrored.Rounded.Toc,
             )
         },
         onSourcesClick?.let {
             PlayerControlAction(
+                PlayerToolbarButton.SOURCES,
                 stringResource(Res.string.compose_player_sources), it,
                 painter = appIconPainter(AppIconResource.PlayerSource),
             )
         },
         onEpisodesClick?.let {
             PlayerControlAction(
+                PlayerToolbarButton.EPISODES,
                 stringResource(Res.string.compose_player_episodes), it,
                 painter = appIconPainter(AppIconResource.PlayerEpisodes),
             )
         },
         PlayerControlAction(
+            PlayerToolbarButton.SPEED,
             "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
             onSpeedClick, icon = Icons.Rounded.Speed,
         ),
         PlayerControlAction(
+            PlayerToolbarButton.RESIZE,
             stringResource(resizeMode.labelRes), onResizeModeClick,
             painter = appIconPainter(AppIconResource.PlayerAspectRatio),
         ),
         onOpenInExternalPlayer?.let {
             PlayerControlAction(
+                PlayerToolbarButton.EXTERNAL_PLAYER,
                 stringResource(Res.string.streams_open_external_player), it,
                 icon = Icons.AutoMirrored.Rounded.OpenInNew,
             )
         },
         PlayerControlAction(
+            PlayerToolbarButton.PLAYBACK_INFO,
             stringResource(Res.string.cd_stream_info), onStreamInfoClick,
             icon = Icons.Rounded.Info,
         ),
         onVideoSettingsClick?.let {
             PlayerControlAction(
+                PlayerToolbarButton.VIDEO_SETTINGS,
                 stringResource(Res.string.player_action_video_settings), it,
-                icon = Icons.Rounded.Build,
+                icon = Icons.Rounded.Tune,
+            )
+        },
+        extras.onQualityClick?.let {
+            PlayerControlAction(
+                PlayerToolbarButton.QUALITY,
+                stringResource(Res.string.player_quality), it,
+                icon = Icons.Rounded.HighQuality,
+            )
+        },
+        extras.onRateClick?.let {
+            PlayerControlAction(
+                PlayerToolbarButton.RATE,
+                stringResource(Res.string.rating_your_rating), it,
+                icon = if (extras.rated) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                active = extras.rated,
+            )
+        },
+        onSwitchEngineClick?.let {
+            PlayerControlAction(
+                PlayerToolbarButton.SWITCH_ENGINE,
+                stringResource(Res.string.cd_switch_player_engine), it,
+                icon = Icons.Rounded.SwapHoriz,
             )
         },
         onSubmitIntroClick?.let {
             PlayerControlAction(
+                PlayerToolbarButton.SUBMIT_INTRO,
                 stringResource(Res.string.submit_intro_action), it,
                 icon = Icons.Rounded.Flag,
             )
         },
     )
 
+/** The actions this video has out of those the layout puts in [placement], in the layout's order. */
+internal fun List<PlayerControlAction>.placedIn(layout: PlayerToolbarLayout, placement: PlayerToolbarPlacement) =
+    layout.buttons(placement).mapNotNull { button -> firstOrNull { it.button == button } }
+
+internal val PlayerExtraControls.rotateIcon: ImageVector
+    get() = if (portrait) Icons.Rounded.StayCurrentLandscape else Icons.Rounded.StayCurrentPortrait
+
+@Composable
+internal fun PlayerExtraControls.rotateLabel(): String =
+    stringResource(if (portrait) Res.string.player_rotate_landscape else Res.string.player_rotate_portrait)
+
+internal val PlayerExtraControls.castIcon: ImageVector
+    get() = if (casting) Icons.Rounded.CastConnected else Icons.Rounded.Cast
+
 internal data class PlayerControlAction(
+    val button: PlayerToolbarButton,
     val description: String,
     val onClick: () -> Unit,
     val icon: ImageVector? = null,
     val painter: Painter? = null,
     val iconSize: Dp = 24.dp,
     val onLongClick: (() -> Unit)? = null,
+    val active: Boolean = false,
 )

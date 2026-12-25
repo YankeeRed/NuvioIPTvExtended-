@@ -11,6 +11,8 @@ android-targetSdk = "36"
 androidx-activity = "1.12.2"
 androidx-navigation3 = "1.2.0"
 androidx-appcompat = "1.7.1"
+androidx-mediarouter = "1.7.0"
+play-services-cast-framework = "22.1.0"
 androidx-core = "1.17.0"
 androidx-core-splashscreen = "1.0.1"
 androidx-espresso = "3.7.0"
@@ -53,6 +55,8 @@ androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", versi
 androidx-testExt-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-testExt" }
 androidx-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "androidx-espresso" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
+androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "androidx-mediarouter" }
+play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "play-services-cast-framework" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 androidx-navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "androidx-navigation3" }
 compose-uiTooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "composeMultiplatform" }

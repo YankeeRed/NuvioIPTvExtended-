@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -37,7 +38,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -137,6 +137,7 @@ internal fun FoldControls(
     onStreamInfoClick: () -> Unit,
     onSubmitIntroClick: (() -> Unit)?,
     onSwitchEngineClick: (() -> Unit)?,
+    extras: PlayerExtraControls,
     gestureController: PlayerGestureController?,
     dimmed: Boolean,
     onWake: () -> Unit,
@@ -165,14 +166,12 @@ internal fun FoldControls(
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
         onSubtitleLongClick = onSubtitleLongClick,
-    ) + listOfNotNull(
-        onSwitchEngineClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.cd_switch_player_engine), it,
-                icon = Icons.Rounded.SwapHoriz,
-            )
-        },
-    )
+        onSwitchEngineClick = onSwitchEngineClick,
+        extras = extras,
+    ).let { available ->
+        available.placedIn(extras.layout, PlayerToolbarPlacement.BAR) +
+            available.placedIn(extras.layout, PlayerToolbarPlacement.OVERFLOW)
+    }
     val interact: (() -> Unit) -> () -> Unit = { action ->
         {
             onInteraction()
@@ -229,6 +228,28 @@ internal fun FoldControls(
                     icon = Icons.Rounded.PictureInPictureAlt,
                     description = stringResource(Res.string.mini_player_open),
                     onClick = onMiniPlayerClick,
+                )
+            }
+            if (extras.onRotateClick != null) {
+                IconTile(
+                    icon = extras.rotateIcon,
+                    description = extras.rotateLabel(),
+                    onClick = extras.onRotateClick,
+                )
+            }
+            if (extras.onCastClick != null) {
+                IconTile(
+                    icon = extras.castIcon,
+                    description = stringResource(Res.string.player_cast),
+                    onClick = interact(extras.onCastClick),
+                    tint = if (extras.casting) MaterialTheme.colorScheme.primary else Color.White,
+                )
+            }
+            if (extras.onCustomizeClick != null) {
+                IconTile(
+                    icon = Icons.Rounded.Build,
+                    description = stringResource(Res.string.player_toolbar_title),
+                    onClick = interact(extras.onCustomizeClick),
                 )
             }
             if (onPartyClick != null) {
@@ -432,12 +453,13 @@ private fun NowPlayingTile(
 
 @Composable
 private fun ActionTile(action: PlayerControlAction, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+    val tint = if (action.active) MaterialTheme.colorScheme.primary else Color.White
     Tile(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.width(92.dp).height(76.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (action.painter != null) {
-                Icon(action.painter, null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))
+                Icon(action.painter, null, tint = tint, modifier = Modifier.size(NuvioTokens.Icon.md))
             } else if (action.icon != null) {
-                Icon(action.icon, null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))
+                Icon(action.icon, null, tint = tint, modifier = Modifier.size(NuvioTokens.Icon.md))
             }
             Spacer(Modifier.height(6.dp))
             Text(

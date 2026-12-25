@@ -319,6 +319,10 @@ data class PlayerPlaybackSnapshot(
     val videoWidth: Int = 0,
     val videoHeight: Int = 0,
     val isSeekable: Boolean = false,
+    /** A Cast device is in reach, or already playing this video. */
+    val castAvailable: Boolean = false,
+    /** The Cast device this app is connected to. */
+    val castDeviceName: String? = null,
 )
 
 data class PlayerNowPlayingInfo(

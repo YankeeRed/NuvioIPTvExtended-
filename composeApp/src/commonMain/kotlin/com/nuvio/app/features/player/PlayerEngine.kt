@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 
 /** Available only while the Android built-in Live TV engine owns a local, usable buffer. */
@@ -65,9 +66,17 @@ interface PlayerEngineController {
     fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {}
     fun clearNowPlayingInfo() {}
     suspend fun getMediaInfo(): PlayerMediaInfo = PlayerMediaInfo()
+    suspend fun getVideoQualities(): PlayerVideoQualities = PlayerVideoQualities()
+    /** Plays the listed quality with this [id], or with null leaves the choice to the engine again. */
+    fun selectVideoQuality(id: String?) {}
+    /** Asks which Cast device to play on, or shows the one playing now. */
+    fun showCastDialog() {}
     /** The loaded file's chapters, unsorted; empty when the engine cannot read them. */
     suspend fun getChapters(): List<PlayerChapter> = emptyList()
 }
+
+/** Whether the video may be sent to a Cast device. Trailers and previews may not. */
+internal val LocalPlayerCasting = staticCompositionLocalOf { false }
 
 internal fun sanitizePlaybackHeaders(headers: Map<String, String>?): Map<String, String> {
     val rawHeaders = headers ?: return emptyMap()

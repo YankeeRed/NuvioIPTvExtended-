@@ -29,6 +29,9 @@ private const val unlockPlayerOrientationNotification = "NuvioPlayerUnlockOrient
 private var playerLandscapeLockCount = 0
 
 @Composable
+internal actual fun canRotatePlayer(): Boolean = false
+
+@Composable
 actual fun LockPlayerToLandscape() {
     DisposableEffect(Unit) {
         playerLandscapeLockCount += 1
