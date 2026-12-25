@@ -49,6 +49,7 @@ uses the box instead and leaves this file alone.
 - English texts no longer show stray backslashes.
 - Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
 - P2P sources: a warning shows before a torrent plays or downloads when no VPN covers it (only Full app covers torrents).
+- A notification says when a new version is ready, also while the app is closed. Turn it off in About › Notify about updates.
 - The app always opens on Home when it was closed, not on Downloads or the last page. A download notification still opens Downloads.
 - Torrent site search: Settings › Connected services › Torrent site search takes the address and API key of Prowlarr, Jackett or a Torznab feed; results show in Search all with Copy magnet link and Add to TorBox.
 - Copy magnet link: long-press a torrent source, or a TorBox torrent file in Search all.

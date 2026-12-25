@@ -8,6 +8,9 @@ expect object AppUpdaterPlatform {
     internal fun installStarted(): Boolean
     /** Remembers this run's build and forgets a started installation. */
     internal fun saveRun(code: Int)
+    /** Whether a new version is announced with a notification, also while the app is closed. */
+    internal fun updateNotices(): Boolean
+    internal fun setUpdateNotices(on: Boolean)
     val isSupported: Boolean
     val isDebugBuild: Boolean
 

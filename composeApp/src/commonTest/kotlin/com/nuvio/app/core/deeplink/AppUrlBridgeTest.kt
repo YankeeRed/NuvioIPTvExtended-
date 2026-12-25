@@ -18,6 +18,11 @@ class AppUrlBridgeTest {
     }
 
     @Test
+    fun `the update notification opens the update`() {
+        assertEquals(AppDeepLink.Update, parseAppDeepLink(UPDATE_DEEP_LINK_URL))
+    }
+
+    @Test
     fun `parses existing notification meta deeplink`() {
         assertEquals(
             AppDeepLink.Meta(type = "series", id = "tt0944947"),

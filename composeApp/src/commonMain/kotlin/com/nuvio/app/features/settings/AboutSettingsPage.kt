@@ -87,6 +87,8 @@ internal fun LazyListScope.aboutSettingsContent(
                         isTablet = isTablet,
                         onClick = onCheckForUpdatesClick,
                     )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    UpdateNoticesSettingsRow(isTablet = isTablet)
                 }
                 if (onTestUpdateBannerClick != null) {
                     SettingsGroupDivider(isTablet = isTablet)

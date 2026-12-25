@@ -23,6 +23,8 @@ internal sealed interface AppDeepLink {
 
     data object Downloads : AppDeepLink
 
+    data object Update : AppDeepLink
+
     data class Party(
         val code: String,
     ) : AppDeepLink
@@ -66,6 +68,8 @@ fun buildMetaDeepLinkUrl(
     append(id.trim().encodeURLParameter())
 }
 
+internal const val UPDATE_DEEP_LINK_URL = "nuvio://update"
+
 fun buildDownloadsDeepLinkUrl(): String = "nuvio://downloads"
 
 internal fun parseAppDeepLink(url: String): AppDeepLink? {
@@ -102,6 +106,8 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
         "imdb", "tmdb" -> parseProviderMetaDeepLink(host, pathSegments, parsedUrl)
 
         "downloads" -> AppDeepLink.Downloads
+
+        "update" -> AppDeepLink.Update
 
         "party" -> partyDeepLink(pathSegments.firstOrNull() ?: firstParameter(parsedUrl, "code"))
 

@@ -7,6 +7,8 @@ actual object AppUpdaterPlatform {
     internal actual fun lastRunCode(): Int? = AndroidAppUpdaterPlatform.lastRunCode()
     internal actual fun installStarted(): Boolean = AndroidAppUpdaterPlatform.installStarted()
     internal actual fun saveRun(code: Int) = AndroidAppUpdaterPlatform.saveRun(code)
+    internal actual fun updateNotices(): Boolean = AndroidAppUpdaterPlatform.updateNotices()
+    internal actual fun setUpdateNotices(on: Boolean) = AndroidAppUpdaterPlatform.setUpdateNotices(on)
     actual val isSupported: Boolean = true
     actual val isDebugBuild: Boolean
         get() = AndroidAppUpdaterPlatform.isDebugBuild()
