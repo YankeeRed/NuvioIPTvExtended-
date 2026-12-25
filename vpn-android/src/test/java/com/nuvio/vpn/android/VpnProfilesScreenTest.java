@@ -7,6 +7,8 @@ import android.app.AlertDialog;
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Looper;
@@ -59,6 +61,13 @@ public final class VpnProfilesScreenTest {
         for (AndroidProfileStore.Entry entry : new AndroidProfileStore(context).list()) new AndroidProfileStore(context).delete(entry.id);
         ShadowVpnService.setPrepareResult(null);
         ShadowAlertDialog.reset();
+        // Android's own file picker, which the import buttons look for.
+        ResolveInfo picker = new ResolveInfo();
+        picker.activityInfo = new ActivityInfo();
+        picker.activityInfo.packageName = "com.android.documentsui";
+        picker.activityInfo.name = "com.android.documentsui.PickActivity";
+        Shadows.shadowOf(context.getPackageManager()).addResolveInfoForIntent(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), picker);
     }
 
     @After public void tearDown() throws Exception {
@@ -76,6 +85,7 @@ public final class VpnProfilesScreenTest {
         assertNotNull("Says that a profile is needed", dialog);
         assertTrue(dialog.isShowing());
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        drain(page);
 
         pick(page, configuration(new KeyPair().getPrivateKey().toBase64()));
         drain(page);
