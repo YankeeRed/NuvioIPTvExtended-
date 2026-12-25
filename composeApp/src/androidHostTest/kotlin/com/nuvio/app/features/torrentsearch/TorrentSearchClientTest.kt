@@ -29,7 +29,7 @@ class TorrentSearchClientTest {
     private val torrent = "d8:announce13:udp://tracker4:info${info}e".toByteArray()
     private val privateTorrent = "d8:announce13:udp://tracker4:infod4:name1:x6:pieces1:y7:privatei1eee".toByteArray()
 
-    private val server = MockWebServer().apply {
+    private val server: MockWebServer = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
@@ -60,9 +60,9 @@ class TorrentSearchClientTest {
         }
         start()
     }
-    private val base = server.url("/").toString().trimEnd('/')
+    private val base: String = server.url("/").toString().trimEnd('/')
 
-    private fun prowlarr() = """[
+    private fun prowlarr(): String = """[
         {"title":"The Hunger Games epub","indexer":"Site A","protocol":"torrent","size":2048,"seeders":3,"categories":[{"id":7020},{"id":100007}],
          "downloadUrl":"$base/hop","guid":"https://site/1"},
         {"title":"The Hunger Games 1080p","indexer":"Site B","protocol":"torrent","size":4096,"seeders":90,"categories":[{"id":2040}],
@@ -71,7 +71,7 @@ class TorrentSearchClientTest {
         {"title":"Hunger adult","indexer":"Site B","protocol":"torrent","size":1,"categories":[{"id":6000}],"downloadUrl":"$base/file"}
     ]"""
 
-    private fun jackett() = """<?xml version="1.0" encoding="UTF-8"?>
+    private fun jackett(): String = """<?xml version="1.0" encoding="UTF-8"?>
         <rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>
         <item><title>Hunger &amp; Thirst FLAC</title><jackettindexer id="x">Site X</jackettindexer><size>10</size>
         <link>$base/file?apikey=key&amp;file=1</link><category>3040</category><torznab:attr name="seeders" value="7" /></item>
