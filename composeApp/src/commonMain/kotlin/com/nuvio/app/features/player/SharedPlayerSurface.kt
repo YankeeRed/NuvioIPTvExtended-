@@ -90,6 +90,7 @@ private fun DefaultPlayerSurface(view: PlayerSurfaceView) {
     CompositionLocalProvider(
         LocalLifecycleOwner provides view.lifecycleOwner,
         LocalAnimeEnhancement provides source.animeEnhancement,
+        LocalPlayerCasting provides true,
     ) {
         PlatformPlayerSurface(
             sourceUrl = source.sourceUrl,

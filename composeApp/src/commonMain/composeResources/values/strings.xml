@@ -1052,7 +1052,7 @@
     <string name="settings_meta_trailers">Trailers</string>
     <string name="settings_meta_trailers_description">Trailer rail and playback shortcuts.</string>
     <string name="settings_notifications_episode_release_alerts">Episode release alerts</string>
-    <string name="settings_notifications_episode_release_alerts_description">Schedule local notifications when a new episode for a saved show becomes available.</string>
+    <string name="settings_notifications_episode_release_alerts_description">Schedule local notifications when a new episode for a saved show becomes available, and again when an anime episode&apos;s English dub is out.</string>
     <string name="settings_notifications_permission_disabled">System notifications are disabled for Nuvio. Enable them to receive alerts and test notifications.</string>
     <string name="settings_notifications_section_alerts">ALERTS</string>
     <string name="community_section_title">Community</string>

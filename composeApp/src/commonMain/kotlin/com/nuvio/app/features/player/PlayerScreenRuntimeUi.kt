@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.core.ui.LocalFold
@@ -60,6 +61,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 ) {
     val runtime = this
     val isInPip = rememberIsInPictureInPicture()
+    val partyActive = PartyRepository.state.collectAsStateWithLifecycle().value.party != null
+    // First, so that an open panel still gets the back button before this does.
+    PlatformBackHandler(enabled = goesToMiniPlayerOnBack(partyActive)) { leavePlayer(partyActive) }
     val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
     val currentGestureFeedback = liveGestureFeedback ?: gestureFeedback
@@ -271,12 +275,17 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     initialSeekApplied = true
                     playerControllerSourceUrl = activeSourceUrl
                     playerController = shared.controller
+                    playbackSnapshot = handedOver.snapshot
+                    playbackSnapshotKey = playbackKey
                     // Both in the same frame: the small window lets go as this player takes over.
                     shared.owner = runtime
                     MiniPlayer.expanded(handedOver)
                 }
                 // Until another position is asked for, the running engine keeps what it was opened with.
-                val source = handedOver?.source?.takeIf { initialPositionRequestKey == firstPositionRequest } ?: PlayerSurfaceSource(
+                val source = handedOver?.source?.takeIf { initialPositionRequestKey == firstPositionRequest }
+                    // Whether it is anime may only be known once the details have loaded.
+                    ?.let { if (playerMeta == null) it else it.copy(animeEnhancement = animeEnhancement) }
+                    ?: PlayerSurfaceSource(
                     sourceUrl = playerSurfaceSourceUrl,
                     sourceAudioUrl = activeSourceAudioUrl,
                     // YouTube files (a Sports highlight): read in pieces, as for trailers.
@@ -453,6 +462,20 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val partyState by PartyRepository.state.collectAsStateWithLifecycle()
     val partyActive = partyState.party != null
     val playerBadges = rememberPlayerBadges()
+    val portrait by PlayerOrientation.portrait.collectAsStateWithLifecycle()
+    val (_, rating) = rememberPlayerRating()
+    val isAnime = !isLiveTv && isAnimeContent(activeVideoId, playerMeta?.genres.orEmpty(), playerMeta?.country)
+    val extras = PlayerExtraControls(
+        layout = playerSettingsUiState.toolbarLayout,
+        portrait = portrait,
+        onRotateClick = if (canRotatePlayer()) PlayerOrientation::toggle else null,
+        casting = playbackSnapshot.castDeviceName != null,
+        onCastClick = if (playbackSnapshot.castAvailable) ({ playerController?.showCastDialog() }) else null,
+        onCustomizeClick = { openExtraPanel(PlayerExtraPanel.BUTTONS) },
+        onQualityClick = if (isIos || isLiveTv) null else ({ openExtraPanel(PlayerExtraPanel.QUALITY) }),
+        rated = rating.rating != null,
+        onRateClick = if (!isLiveTv && rating.isAvailable) ({ openExtraPanel(PlayerExtraPanel.RATING) }) else null,
+    )
     LaunchedEffect(folded) {
         if (folded) {
             controlsVisible = true
@@ -493,10 +516,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onLockToggle = {
                 if (playerControlsLocked) unlockPlayerControls() else lockPlayerControls()
             },
-            onBack = {
-                flushWatchProgress()
-                args.onBack()
-            },
+            onBack = { leavePlayer(partyActive) },
             onPartyClick = if (PartyRepository.available.collectAsStateWithLifecycle().value) {
                 { openPartyPanel() }
             } else {
@@ -533,6 +553,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     showVideoSettingsModal = true
                     controlsVisible = true
                 }
+            } else if (isAnime) {
+                { openExtraPanel(PlayerExtraPanel.ANIME) }
             } else {
                 null
             },
@@ -590,6 +612,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
+            extras = extras,
             onStreamInfoClick = { openStreamInfo() },
             parentalWarnings = parentalWarnings,
             showParentalGuide = showParentalGuide,
@@ -728,6 +751,7 @@ private fun BoxScope.RenderPlaybackOverlays(
 
 @Composable
 private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
+    RenderExtraPanels()
     PlayerChaptersPanel(
         visible = showChaptersPanel && chapters.isNotEmpty(),
         chapters = chapters,
@@ -742,10 +766,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
     PlayerScreenModalHosts(
         pendingP2pSwitch = pendingP2pSwitch,
         onPendingP2pSwitchChanged = { pendingP2pSwitch = it },
-        onP2pEpisodeStreamSelected = { stream, episode, isAutoPlay ->
-            switchToP2pEpisodeStream(stream, episode, isAutoPlay)
+        onP2pEpisodeStreamSelected = { stream, episode, isAutoPlay, vpnChecked ->
+            switchToP2pEpisodeStream(stream, episode, isAutoPlay, vpnChecked)
         },
-        onP2pSourceStreamSelected = { stream -> switchToP2pSourceStream(stream) },
+        onP2pSourceStreamSelected = { stream, vpnChecked -> switchToP2pSourceStream(stream, vpnChecked) },
         onNextEpisodeAutoPlaySearchingChanged = { nextEpisodeAutoPlaySearching = it },
         onNextEpisodeAutoPlayCountdownChanged = { nextEpisodeAutoPlayCountdown = it },
         onNextEpisodeAutoPlaySourceNameChanged = { nextEpisodeAutoPlaySourceName = it },

@@ -5,7 +5,7 @@
     <string name="livetv_addon_pick_title">Choose a channel list</string>
     <string name="livetv_addon_pick_loading">Looking at your add-ons…</string>
     <string name="livetv_addon_pick_empty">None of your installed add-ons has a channel list. Install one (like Pengu Play) in Add-ons first.</string>
-    <string name="livetv_addon_pick_hint">Each list is added as its own playlist.</string>
+    <string name="livetv_addon_pick_hint">Tick a list to add it to Live TV as its own playlist. Untick it to remove it.</string>
     <string name="livetv_addon_pick_added">Added</string>
     <string name="livetv_addon_guide_matching_on">Guide matching: On</string>
     <string name="livetv_addon_guide_matching_off">Guide matching: Off</string>

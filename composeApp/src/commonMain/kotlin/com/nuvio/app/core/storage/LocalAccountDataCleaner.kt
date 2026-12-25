@@ -52,6 +52,7 @@ internal object LocalAccountDataCleaner {
         ContinueWatchingEnrichmentCache.clearLocalState()
         WatchProgressRepository.clearLocalState()
         com.nuvio.app.features.watchstats.WatchStatsRepository.clearAccountData()
+        com.nuvio.app.features.insights.WatchHistoryRepository.forgetAll()
         WatchedRepository.clearLocalState()
         LibraryRepository.runAccountStorageWipe {
             wipePlatformStorage()

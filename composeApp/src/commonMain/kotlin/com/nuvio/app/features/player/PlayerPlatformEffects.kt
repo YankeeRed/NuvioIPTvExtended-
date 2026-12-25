@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 interface PlayerGestureController {
     fun currentBrightness(): Float?
@@ -17,8 +20,26 @@ data class PlayerAudioLevel(
     val isMuted: Boolean,
 )
 
+/** The rotate button of the player: upright instead of sideways, until the player closes. */
+internal object PlayerOrientation {
+    private val _portrait = MutableStateFlow(false)
+    val portrait: StateFlow<Boolean> = _portrait.asStateFlow()
+
+    fun toggle() {
+        _portrait.value = !_portrait.value
+    }
+
+    fun reset() {
+        _portrait.value = false
+    }
+}
+
 @Composable
 expect fun LockPlayerToLandscape()
+
+/** Whether the app may turn the screen for the player: not in split screen. */
+@Composable
+internal expect fun canRotatePlayer(): Boolean
 
 @Composable
 expect fun FullscreenPlayerDialog(

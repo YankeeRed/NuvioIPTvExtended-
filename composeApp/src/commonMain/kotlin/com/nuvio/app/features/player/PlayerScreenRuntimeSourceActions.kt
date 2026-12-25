@@ -10,6 +10,7 @@ import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
+import com.nuvio.app.features.p2p.P2pVpnWarning
 import com.nuvio.app.features.p2p.P2pStreamingEngine
 import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
@@ -266,11 +267,16 @@ internal fun PlayerScreenRuntime.saveP2pStreamForReuse(
     )
 }
 
-internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
+internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem, vpnChecked: Boolean = false) {
     val infoHash = stream.p2pInfoHash ?: return
     if (!P2pSettingsRepository.isVisible) return
     if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
         pendingP2pSwitch = PendingPlayerP2pSwitch(stream = stream, episode = null, isAutoPlay = false)
+        return
+    }
+    val vpnWarning = if (vpnChecked) null else P2pVpnWarning.reason(isAutoPlay = false)
+    if (vpnWarning != null) {
+        pendingP2pSwitch = PendingPlayerP2pSwitch(stream, episode = null, isAutoPlay = false, vpnWarning = vpnWarning)
         return
     }
     val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
@@ -317,11 +323,17 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
     stream: StreamItem,
     episode: MetaVideo,
     isAutoPlay: Boolean = false,
+    vpnChecked: Boolean = false,
 ) {
     val infoHash = stream.p2pInfoHash ?: return
     if (!P2pSettingsRepository.isVisible) return
     if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
         pendingP2pSwitch = PendingPlayerP2pSwitch(stream = stream, episode = episode, isAutoPlay = isAutoPlay)
+        return
+    }
+    val vpnWarning = if (vpnChecked) null else P2pVpnWarning.reason(isAutoPlay)
+    if (vpnWarning != null) {
+        pendingP2pSwitch = PendingPlayerP2pSwitch(stream, episode, isAutoPlay, vpnWarning)
         return
     }
     countEpisodeSwitch(isAutoPlay)

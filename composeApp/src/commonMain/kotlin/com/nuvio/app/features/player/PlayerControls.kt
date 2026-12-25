@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.rounded.Build
@@ -128,6 +133,7 @@ internal fun PlayerControlsShell(
     onOpenInExternalPlayer: (() -> Unit)? = null,
     onSubmitIntroClick: (() -> Unit)? = null,
     onSwitchEngineClick: (() -> Unit)? = null,
+    extras: PlayerExtraControls = PlayerExtraControls(),
     onStreamInfoClick: () -> Unit = {},
     parentalWarnings: List<ParentalWarning> = emptyList(),
     showParentalGuide: Boolean = false,
@@ -178,6 +184,7 @@ internal fun PlayerControlsShell(
             onStreamInfoClick = onStreamInfoClick,
             onSubmitIntroClick = onSubmitIntroClick,
             onSwitchEngineClick = onSwitchEngineClick,
+            extras = extras,
             gestureController = gestureController,
             dimmed = !showPlaybackControls,
             onWake = onWake,
@@ -250,6 +257,7 @@ internal fun PlayerControlsShell(
                     onPartyClick = onPartyClick,
                     onMiniPlayerClick = onMiniPlayerClick,
                     partyActive = partyActive,
+                    extras = extras,
                     onBack = onBack,
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -270,7 +278,7 @@ internal fun PlayerControlsShell(
                         onPartyClick = onPartyClick,
                         onMiniPlayerClick = onMiniPlayerClick,
                         partyActive = partyActive,
-                        onSwitchEngineClick = onSwitchEngineClick,
+                        extras = extras,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
@@ -329,6 +337,8 @@ internal fun PlayerControlsShell(
                     onEpisodesClick = onEpisodesClick,
                     chapters = chapters,
                     onChaptersClick = onChaptersClick,
+                    onSwitchEngineClick = onSwitchEngineClick,
+                    extras = extras,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -388,6 +398,8 @@ internal fun PlayerControlsShell(
                         onStreamInfoClick = onStreamInfoClick,
                         onSubmitIntroClick = onSubmitIntroClick,
                         onInteraction = onInteraction,
+                        onSwitchEngineClick = onSwitchEngineClick,
+                        extras = extras,
                     )
                 }
             }
@@ -416,6 +428,7 @@ private fun PlayerHeader(
     onPartyClick: (() -> Unit)?,
     onMiniPlayerClick: (() -> Unit)?,
     partyActive: Boolean,
+    extras: PlayerExtraControls,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -538,6 +551,25 @@ private fun PlayerHeader(
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
                             onClick = onMiniPlayerClick,
+                        )
+                    }
+                    if (extras.onRotateClick != null) {
+                        PlayerHeaderIconButton(
+                            icon = extras.rotateIcon,
+                            contentDescription = extras.rotateLabel(),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = extras.onRotateClick,
+                        )
+                    }
+                    if (extras.onCastClick != null) {
+                        PlayerHeaderIconButton(
+                            icon = extras.castIcon,
+                            contentDescription = stringResource(Res.string.player_cast),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = extras.onCastClick,
+                            tint = if (extras.casting) MaterialTheme.colorScheme.primary else Color.White,
                         )
                     }
                     if (onPartyClick != null) {
@@ -722,6 +754,8 @@ private fun ProgressControls(
     onEpisodesClick: (() -> Unit)? = null,
     chapters: List<PlayerChapter> = emptyList(),
     onChaptersClick: (() -> Unit)? = null,
+    onSwitchEngineClick: (() -> Unit)? = null,
+    extras: PlayerExtraControls = PlayerExtraControls(),
     modifier: Modifier = Modifier,
 ) {
     val aspectRatioPainter = appIconPainter(AppIconResource.PlayerAspectRatio)
@@ -758,7 +792,9 @@ private fun ProgressControls(
                 ),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -802,6 +838,27 @@ private fun ProgressControls(
                             label = stringResource(Res.string.compose_player_episodes),
                             painter = episodesPainter,
                             onClick = onEpisodesClick,
+                        )
+                    }
+                    if (extras.onQualityClick != null) {
+                        PlayerActionPillButton(
+                            label = stringResource(Res.string.player_quality),
+                            icon = Icons.Rounded.HighQuality,
+                            onClick = extras.onQualityClick,
+                        )
+                    }
+                    if (extras.onRateClick != null) {
+                        PlayerActionPillButton(
+                            label = stringResource(Res.string.rating_your_rating),
+                            icon = if (extras.rated) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            onClick = extras.onRateClick,
+                        )
+                    }
+                    if (onSwitchEngineClick != null) {
+                        PlayerActionPillButton(
+                            label = stringResource(Res.string.cd_switch_player_engine),
+                            icon = Icons.Filled.SwapHoriz,
+                            onClick = onSwitchEngineClick,
                         )
                     }
                 }

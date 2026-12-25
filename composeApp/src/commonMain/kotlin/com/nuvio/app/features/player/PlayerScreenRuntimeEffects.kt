@@ -165,6 +165,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         showSourcesPanel = false
         showEpisodesPanel = false
         showChaptersPanel = false
+        if (extraPanel != PlayerExtraPanel.BUTTONS) extraPanel = null
         chapters = emptyList()
         chaptersLoadedForSourceUrl = null
         clearChapterSkipState()

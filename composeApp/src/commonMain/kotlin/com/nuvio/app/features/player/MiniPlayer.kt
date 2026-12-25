@@ -83,8 +83,12 @@ internal class MiniPlayerSession(
     val source: PlayerSurfaceSource,
     val state: PlayerCarriedState,
     playing: Boolean,
+    snapshot: PlayerPlaybackSnapshot,
 ) {
     var playing by mutableStateOf(playing)
+
+    /** The engine's last word, so the player taking the video over starts from it and not from "loading". */
+    var snapshot by mutableStateOf(snapshot)
 }
 
 /** The video that keeps playing in a small window while the app is used. One at a time. */
@@ -108,13 +112,14 @@ internal object MiniPlayer {
     fun nextSessionId(): Long = nextId++
 
     fun show(session: MiniPlayerSession) {
-        latest = null
+        latest = session.snapshot.takeIf { it.canSaveProgress() }
         expanding = null
         this.session = session
         session.surface.owner = this
     }
 
     fun update(session: MiniPlayerSession, snapshot: PlayerPlaybackSnapshot) {
+        session.snapshot = snapshot
         if (this.session?.id == session.id && snapshot.canSaveProgress()) latest = snapshot
     }
 
@@ -194,6 +199,20 @@ internal fun PlayerScreenRuntime.canMoveToMiniPlayer(party: Boolean): Boolean =
         party = party,
     )
 
+/** Playing, or on its way to: pausing from a headset or the notification counts as paused. */
+internal fun isPlayingForBack(snapshot: PlayerPlaybackSnapshot, shouldPlay: Boolean): Boolean =
+    !snapshot.isEnded && (snapshot.isPlaying || (snapshot.isLoading && shouldPlay))
+
+/** Back leaves a video that is playing in the small window; a paused one is closed. */
+internal fun PlayerScreenRuntime.goesToMiniPlayerOnBack(party: Boolean): Boolean =
+    isPlayingForBack(playbackSnapshot, shouldPlay) && canMoveToMiniPlayer(party)
+
+internal fun PlayerScreenRuntime.leavePlayer(party: Boolean) {
+    flushWatchProgress()
+    if (goesToMiniPlayerOnBack(party)) miniPlayerSession()?.let(MiniPlayer::show)
+    args.onBack()
+}
+
 /** What the full player is showing now, for the floating one. */
 internal fun PlayerScreenRuntime.miniPlayerSession(): MiniPlayerSession? {
     val surface = surface ?: return null
@@ -239,6 +258,7 @@ internal fun PlayerScreenRuntime.miniPlayerSession(): MiniPlayerSession? {
         source = source,
         state = PlayerCarriedState(this),
         playing = shouldPlay,
+        snapshot = playbackSnapshot,
     )
 }
 
@@ -278,7 +298,7 @@ private fun FloatingPlayer(
     val launch = session.launch
     val isInPip = rememberIsInPictureInPicture()
     val failedText = stringResource(Res.string.mini_player_failed)
-    var snapshot by remember { mutableStateOf(PlayerPlaybackSnapshot()) }
+    val snapshot = session.snapshot
     var dragged by remember { mutableStateOf(Offset.Zero) }
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     var cardSize by remember { mutableStateOf(IntSize.Zero) }
@@ -351,10 +371,7 @@ private fun FloatingPlayer(
                     resizeMode = PlayerResizeMode.Fit,
                     onInitialPositionHandled = { _, _ -> },
                     onControllerReady = { session.surface.controller = it },
-                    onSnapshot = {
-                        snapshot = it
-                        MiniPlayer.update(session, it)
-                    },
+                    onSnapshot = { MiniPlayer.update(session, it) },
                     onError = { message ->
                         if (message != null) {
                             NuvioToastController.show(failedText)

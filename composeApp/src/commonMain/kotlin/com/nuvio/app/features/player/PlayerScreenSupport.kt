@@ -88,4 +88,6 @@ internal data class PendingPlayerP2pSwitch(
     val stream: StreamItem,
     val episode: MetaVideo?,
     val isAutoPlay: Boolean,
+    /** P2P is on and this is why the VPN warning shows; null while P2P itself has to be turned on. */
+    val vpnWarning: com.nuvio.app.features.p2p.P2pVpnCover? = null,
 )

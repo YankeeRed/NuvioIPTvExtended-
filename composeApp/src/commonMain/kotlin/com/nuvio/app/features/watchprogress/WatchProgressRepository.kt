@@ -1442,6 +1442,7 @@ object WatchProgressRepository {
             isCompleted = isCompleted,
             completionFraction = completionFraction?.toFloat(),
         ).normalizedCompletion()
+        com.nuvio.app.features.insights.WatchHistoryRepository.record(targetProfileId, candidateEntry)
 
         if (targetProfileId != currentProfileId || ProfileRepository.activeProfileId != targetProfileId) {
             val resolvedEntry = resolveStoredProfileProgressIdentity(

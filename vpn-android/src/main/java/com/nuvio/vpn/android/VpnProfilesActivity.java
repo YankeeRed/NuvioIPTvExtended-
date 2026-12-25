@@ -79,6 +79,14 @@ public final class VpnProfilesActivity extends Activity {
     private TextView connectionDetail;
     private TextView connectionTraffic;
     private Button connectionAction;
+    private Button testAction;
+    private TextView testTitle;
+    private TextView testDetail;
+    private boolean testing;
+    /** The settings the shown result was measured with, or -1. */
+    private long testRevision = -1;
+    private final ExecutorService testWorker = Executors.newSingleThreadExecutor();
+    static VpnIpCheck.Lookup lookup = VpnIpCheck.NETWORK;
     private final android.os.Handler connectionHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable connectionRefresh = new Runnable() {
         @Override public void run() {
@@ -165,6 +173,16 @@ public final class VpnProfilesActivity extends Activity {
         notice.addView(connectionDetail);
         notice.addView(connectionTraffic);
         notice.addView(connectionAction);
+        ui.divider(notice);
+        testAction = ui.action(getString(R.string.vpn_test), getString(R.string.vpn_test_detail));
+        testAction.setOnClickListener(view -> testVpn());
+        notice.addView(testAction);
+        testTitle = ui.title("");
+        testDetail = ui.paragraph("");
+        testDetail.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        notice.addView(testTitle);
+        notice.addView(testDetail);
+        clearTest();
         content.addView(notice);
         ui.section(content, R.string.vpn_apply_title);
         LinearLayout audienceCard = ui.card();
@@ -798,8 +816,76 @@ public final class VpnProfilesActivity extends Activity {
         else scope.check(offId);
     }
 
+    private void clearTest() {
+        testRevision = -1;
+        testTitle.setVisibility(View.GONE);
+        testDetail.setVisibility(View.GONE);
+    }
+
+    private void showTest(String title, String detail) {
+        testTitle.setText(title);
+        testDetail.setText(detail);
+        testTitle.setVisibility(View.VISIBLE);
+        testDetail.setVisibility(View.VISIBLE);
+    }
+
+    private void testVpn() {
+        if (testing || busy || savedMode == null) return;
+        testing = true;
+        testRevision = -1;
+        testAction.setEnabled(false);
+        testAction.setAlpha(.4f);
+        showTest(getString(R.string.vpn_test_running), getString(R.string.vpn_test_running_detail));
+        ProtectionMode mode = savedMode;
+        long revision = VpnPlaybackProtection.settingsRevision();
+        VpnIpCheck.Lookup source = lookup;
+        testWorker.execute(() -> {
+            VpnIpCheck.Result result = VpnIpCheck.run(getApplicationContext(), mode, source);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                testing = false;
+                testAction.setEnabled(true);
+                testAction.setAlpha(1f);
+                event("vpn_test: " + result.verdict.name());
+                if (revision != VpnPlaybackProtection.settingsRevision())
+                    showTest(getString(R.string.vpn_test_changed), getString(R.string.vpn_test_changed_detail));
+                else { showVerdict(result); testRevision = revision; }
+            });
+        });
+    }
+
+    private void showVerdict(VpnIpCheck.Result result) {
+        int title, detail;
+        switch (result.verdict) {
+            case PROTECTED:
+                title = R.string.vpn_test_protected;
+                detail = result.mode == ProtectionMode.APP_WIDE ? R.string.vpn_test_protected_app
+                        : result.mode == ProtectionMode.HTTP_HTTPS ? R.string.vpn_test_protected_web : R.string.vpn_test_protected_http;
+                break;
+            case SAME_ADDRESS: title = R.string.vpn_test_unprotected; detail = R.string.vpn_test_same; break;
+            case NO_CONNECTION: title = R.string.vpn_test_no_connection; detail = R.string.vpn_test_no_connection_detail; break;
+            case NOT_COMPARED: title = R.string.vpn_test_not_compared; detail = R.string.vpn_test_not_compared_detail; break;
+            default: title = R.string.vpn_test_unprotected; detail = R.string.vpn_test_off; break;
+        }
+        StringBuilder text = new StringBuilder();
+        text.append(getString(R.string.vpn_test_normal_address, describe(result.normal)));
+        if (result.mode != ProtectionMode.OFF)
+            text.append('\n').append(getString(R.string.vpn_test_vpn_address, describe(result.vpn)));
+        text.append("\n\n").append(getString(detail));
+        if (result.verdict == VpnIpCheck.Verdict.NO_CONNECTION && result.reason != null) text.append('\n').append(result.reason);
+        if (result.otherVpn) text.append("\n\n").append(getString(R.string.vpn_test_other_vpn));
+        showTest(getString(title), text.toString());
+    }
+
+    private String describe(VpnIpCheck.Seen seen) {
+        if (seen == null) return getString(R.string.vpn_test_unknown);
+        String country = seen.countryName();
+        return seen.ip.getHostAddress() + (country == null || country.isEmpty() ? "" : " · " + country);
+    }
+
     private void renderConnection() {
         if (connectionTitle == null) return;
+        if (testRevision >= 0 && testRevision != VpnPlaybackProtection.settingsRevision()) clearTest();
         VpnConnectionService.Snapshot state = VpnConnectionService.snapshot();
         boolean active = VpnConnectionService.isRunning();
         boolean verifying = active && state.phase != VpnConnectionService.Phase.STANDBY;
@@ -860,6 +946,7 @@ public final class VpnProfilesActivity extends Activity {
     @Override protected void onDestroy() {
         connectionHandler.removeCallbacks(connectionRefresh);
         worker.shutdown();
+        testWorker.shutdownNow();
         super.onDestroy();
     }
 }

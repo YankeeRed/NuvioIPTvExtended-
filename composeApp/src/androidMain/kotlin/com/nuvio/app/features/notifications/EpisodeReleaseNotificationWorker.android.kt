@@ -14,6 +14,8 @@ class EpisodeReleaseNotificationWorker(
 ) : CoroutineWorker(appContext, workerParameters) {
 
     override suspend fun doWork(): Result {
+        // The app is usually closed when an episode comes out, so nothing else has done this yet.
+        EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         if (!EpisodeReleaseNotificationPlatform.notificationsAuthorized()) {
             return Result.success()
         }

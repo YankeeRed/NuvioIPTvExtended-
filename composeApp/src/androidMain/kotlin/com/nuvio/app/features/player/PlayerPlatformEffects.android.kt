@@ -13,6 +13,7 @@ import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,15 +36,28 @@ actual fun LockPlayerToLandscape() {
     val activity = LocalContext.current.findActivity() ?: return
     if (!activity.shouldForceLandscapePlayer()) return
 
+    val portrait by PlayerOrientation.portrait.collectAsState()
+
     DisposableEffect(activity) {
         val previousOrientation = activity.requestedOrientation
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-
         onDispose {
             activity.requestedOrientation = previousOrientation
+            PlayerOrientation.reset()
         }
     }
+    DisposableEffect(activity, portrait) {
+        activity.requestedOrientation = if (portrait) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        onDispose {}
+    }
 }
+
+@Composable
+internal actual fun canRotatePlayer(): Boolean =
+    LocalContext.current.findActivity()?.shouldForceLandscapePlayer() == true
 
 @Composable
 actual fun FullscreenPlayerDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {

@@ -224,6 +224,26 @@ public final class VpnPlaybackProtection {
         try { return settings().getMode() != ProtectionMode.OFF; }
         catch (IOException unavailable) { return true; }
     }
+    /** What a VPN does for traffic that isn't an http stream, such as a torrent's. */
+    public enum PeerCover { COVERED, OFF, STREAMS_ONLY, NOT_CONNECTED }
+
+    /**
+     * Torrent connections never use the stream proxy, so only a connected Full app VPN (or another
+     * app's VPN) hides this device from peers. Reads the saved mode from disk.
+     */
+    public static PeerCover peerCover() {
+        Context app = application;
+        ProtectionMode mode;
+        try { mode = settings().getMode(); } catch (IOException | RuntimeException unavailable) { mode = VpnConnectionService.snapshot().mode; }
+        return peerCover(mode, VpnConnectionService.isRunning(), VpnConnectionService.snapshot(), app != null && VpnIpCheck.onVpn(app));
+    }
+
+    static PeerCover peerCover(ProtectionMode mode, boolean running, VpnConnectionService.Snapshot state, boolean onVpn) {
+        boolean ours = running && state.mode == ProtectionMode.APP_WIDE;
+        if (ours ? state.phase == VpnConnectionService.Phase.CONNECTED : onVpn) return PeerCover.COVERED;
+        if (mode == ProtectionMode.OFF) return PeerCover.OFF;
+        return mode.isPlaybackScoped() ? PeerCover.STREAMS_ONLY : PeerCover.NOT_CONNECTED;
+    }
     /**
      * Session-based portals need one network identity for their control and media requests.
      * The returned value is an in-memory cache key, not evidence that a tunnel is connected;
