@@ -21,6 +21,8 @@ class CloudTitlesTest {
         check("Show.Name.2021.S02.1080p.WEBRip", "Show Name", year = 2021, season = 2, series = true)
         check("www.site.org - Charlottes.Web.2006.DVDRip.avi", "Charlottes Web", year = 2006)
         check("folder/Show 3x07 Title.mp4", "Show", season = 3, episode = 7, series = true)
+        check("[Group] Show Name 2nd Season - 05 [1080p]", "Show Name", season = 2, episode = 5, series = true)
+        check("[Group][Show Name][01][1080p]", "Show Name", episode = 1, series = true)
         assertNull(ReleaseName.parse("..."))
     }
 

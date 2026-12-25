@@ -23,6 +23,36 @@ internal object TitleLookup {
 
     /** Shows only ([series] true), films only (false) or both (null): the add-ons' search, then TMDB. */
     suspend fun find(query: String, series: Boolean?): Result {
+        val addons = addons(query, series)
+        if (addons.titles.isNotEmpty()) return addons
+        val tmdb = tmdb(query, series)
+        return Result(tmdb, answered = addons.answered || tmdb.isNotEmpty())
+    }
+
+    /** What [names] (the same title written in different ways) clearly is, and whether anybody answered. */
+    suspend fun identify(names: List<String>, series: Boolean, year: Int?): Pair<MetaPreview?, Boolean> {
+        var answered = false
+        val queries = names.flatMap(::queries).distinct()
+        for (askTmdb in listOf(false, true)) {
+            for (query in queries) {
+                val result = if (askTmdb) Result(tmdb(query, series), answered = false) else addons(query, series)
+                answered = answered || result.answered || result.titles.isNotEmpty()
+                names.firstNotNullOfOrNull { clearMatch(result.titles, it, year, series) }?.let { return it to true }
+            }
+        }
+        return null to answered
+    }
+
+    /** Many searches find nothing for a long name in full, so its beginning is tried as well. */
+    internal fun queries(name: String): List<String> {
+        val words = name.replace('\u2019', '\'').split(' ').filter { word -> word.any(Char::isLetterOrDigit) }
+        val full = words.joinToString(" ")
+        if (words.size < 4) return listOf(full)
+        val first = words.first().trim { !it.isLetterOrDigit() }
+        return listOfNotNull(full, words.take(3).joinToString(" "), first.takeIf { it.length >= 5 }).distinct()
+    }
+
+    private suspend fun addons(query: String, series: Boolean?): Result {
         AddonRepository.initialize()
         val catalogs = AddonRepository.uiState.value.addons.enabledAddons().flatMap { addon ->
             addon.manifest?.catalogs.orEmpty()
@@ -47,8 +77,11 @@ internal object TitleLookup {
             }.awaitAll()
         }
         val found = pages.filterNotNull().flatten().distinctBy { it.type to it.id }
-        if (found.isNotEmpty()) return Result(found, answered = true)
-        val tmdb = TitleMatchFixes.search(query, series, null).map {
+        return Result(found, answered = pages.any { it != null })
+    }
+
+    private suspend fun tmdb(query: String, series: Boolean?): List<MetaPreview> =
+        TitleMatchFixes.search(query, series, null).map {
             MetaPreview(
                 id = "tmdb:${it.tmdbId}",
                 type = if (it.series) "series" else "movie",
@@ -58,15 +91,37 @@ internal object TitleLookup {
                 releaseInfo = it.year?.toString(),
             )
         }
-        return Result(tmdb, answered = tmdb.isNotEmpty() || pages.any { it != null })
+
+    /**
+     * The one of [titles] that [name] (and [year], when known) clearly is: the very name first, then the
+     * name without its subtitle ("Bofuri" for "Bofuri: I Don't Want…"), then a long name spelled a little differently.
+     */
+    fun clearMatch(titles: List<MetaPreview>, name: String, year: Int?, series: Boolean = false): MetaPreview? {
+        val wanted = plain(name).ifEmpty { return null }
+        // A season's release carries that season's year, which can be long after the show began.
+        fun fits(title: MetaPreview): Boolean {
+            val began = YEAR.find(title.releaseInfo.orEmpty())?.value?.toInt()
+            return year == null || began == null || (if (series) year >= began - 1 else kotlin.math.abs(began - year) <= 1)
+        }
+        val possible = titles.filter(::fits)
+        val same = possible.filter { plain(it.name) == wanted }
+        if (same.isNotEmpty()) return if (year == null) same.first() else same.minBy { yearsApart(it, year) ?: 1 }
+        // Several titles sharing the beginning ("Star Trek: …") leave it open which one is meant.
+        fun onlyOne(found: List<MetaPreview>) = found.firstOrNull()?.takeIf { found.distinctBy { title -> plain(title.name) }.size == 1 }
+        if (wanted.length >= 5) {
+            onlyOne(possible.filter { ':' in it.name && plain(it.name.substringBefore(':')) == wanted })?.let { return it }
+        }
+        val words = wordsOf(name)
+        if (words.size < 5) return null
+        return onlyOne(possible.filter { alike(words, wordsOf(it.name)) })
     }
 
-    /** The one of [titles] that [name] (and [year], when known) clearly is. */
-    fun clearMatch(titles: List<MetaPreview>, name: String, year: Int?): MetaPreview? {
-        val wanted = plain(name).ifEmpty { return null }
-        val same = titles.filter { plain(it.name) == wanted }
-        if (year == null) return same.firstOrNull()
-        return same.minByOrNull { yearsApart(it, year) ?: 1 }?.takeIf { (yearsApart(it, year) ?: 0) <= 1 }
+    private fun wordsOf(name: String): Set<String> =
+        name.replace("'", "").replace("\u2019", "").split(Regex("""[\s:;,.!?/_-]+""")).map(::plain).filter(String::isNotEmpty).toSet()
+
+    private fun alike(one: Set<String>, other: Set<String>): Boolean {
+        fun numbers(words: Set<String>) = words.filter { word -> word.all(Char::isDigit) }
+        return numbers(one) == numbers(other) && 2.0 * one.intersect(other).size / (one.size + other.size) >= 0.8
     }
 
     private fun yearsApart(title: MetaPreview, year: Int): Int? =
