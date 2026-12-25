@@ -202,4 +202,6 @@
     <string name="everything_vpn_covers">All of Nuvio uses your VPN while it downloads.</string>
     <string name="everything_vpn_replaces">All of Nuvio uses its own VPN while it downloads. Android allows one device VPN at a time, so your other VPN app turns off for it. Turn it back on afterwards.</string>
     <string name="everything_vpn_off">Nuvio&apos;s VPN is off, so nothing covers this download.</string>
+    <string name="magnet_copy">Copy magnet link</string>
+    <string name="magnet_copied">Magnet link copied</string>
 </resources>

@@ -30,11 +30,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.catalog.CatalogTarget
@@ -94,6 +99,8 @@ import nuvio.composeapp.generated.resources.everything_source_live
 import nuvio.composeapp.generated.resources.everything_vpn_covers
 import nuvio.composeapp.generated.resources.everything_vpn_off
 import nuvio.composeapp.generated.resources.everything_vpn_replaces
+import nuvio.composeapp.generated.resources.magnet_copied
+import nuvio.composeapp.generated.resources.magnet_copy
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -388,10 +395,11 @@ private fun CloudFileRow(
     onDownloadsClick: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val magnet = hit.item.magnetLink
     var asking by remember { mutableStateOf(false) }
     var preparing by remember { mutableStateOf(false) }
     val cover by produceState<P2pVpnCover?>(null, asking) {
-        value = if (asking) withContext(Dispatchers.Default) { fileVpnCover() } else null
+        value = if (asking && !hit.file.playable) withContext(Dispatchers.Default) { fileVpnCover() } else null
     }
     val coverText = when (cover) {
         null -> null
@@ -431,47 +439,62 @@ private fun CloudFileRow(
                 else -> asking = true
             }
         },
-        onLongClick = null,
+        onLongClick = if (magnet != null) { { asking = true } } else null,
     )
-    NuvioStatusModal(
+    if (!asking) return
+    val clipboard = LocalClipboardManager.current
+    val copied = stringResource(Res.string.magnet_copied)
+    DialogSurface(
+        onDismissRequest = { asking = false },
         title = hit.file.name,
-        message = stringResource(
+        message = if (hit.file.playable) null else stringResource(
             Res.string.everything_download_message,
             hit.file.sizeBytes?.let(::formatBytes) ?: hit.item.providerName,
         ) + coverText?.let { "\n\n$it" }.orEmpty(),
-        isVisible = asking,
-        isBusy = preparing,
-        confirmText = stringResource(Res.string.everything_download),
-        dismissText = stringResource(Res.string.action_cancel),
-        onConfirm = {
-            if (!preparing) {
-                preparing = true
-                scope.launch {
-                    val link = CloudLibraryRepository.resolveDownload(hit.item, hit.file)
-                    val message = if (link is CloudLibraryPlaybackResult.Success) {
-                        val result = DownloadsRepository.enqueueFile(
-                            key = hit.key,
-                            name = hit.file.name,
-                            url = link.url,
-                            providerName = hit.item.providerName,
-                            providerId = "cloud:${hit.item.providerId}",
-                        )
-                        if (result == DownloadEnqueueResult.Started || result == DownloadEnqueueResult.Replaced) {
-                            getString(Res.string.everything_download_started)
-                        } else {
-                            result.toastMessage()
-                        }
-                    } else {
-                        getString(Res.string.everything_download_failed)
-                    }
-                    NuvioToastController.show(message)
-                    preparing = false
+    ) {
+        DialogButtons {
+            DialogButton(text = stringResource(Res.string.action_cancel), onClick = { asking = false })
+            if (magnet != null) DialogButton(
+                text = stringResource(Res.string.magnet_copy),
+                onClick = {
+                    clipboard.setText(AnnotatedString(magnet))
+                    NuvioToastController.show(copied)
                     asking = false
-                }
-            }
-        },
-        onDismiss = { asking = false },
-    )
+                },
+            )
+            if (!hit.file.playable) DialogButton(
+                text = stringResource(Res.string.everything_download),
+                style = DialogButtonStyle.Primary,
+                enabled = !preparing,
+                loading = preparing,
+                onClick = {
+                    preparing = true
+                    scope.launch {
+                        val link = CloudLibraryRepository.resolveDownload(hit.item, hit.file)
+                        val message = if (link is CloudLibraryPlaybackResult.Success) {
+                            val result = DownloadsRepository.enqueueFile(
+                                key = hit.key,
+                                name = hit.file.name,
+                                url = link.url,
+                                providerName = hit.item.providerName,
+                                providerId = "cloud:${hit.item.providerId}",
+                            )
+                            if (result == DownloadEnqueueResult.Started || result == DownloadEnqueueResult.Replaced) {
+                                getString(Res.string.everything_download_started)
+                            } else {
+                                result.toastMessage()
+                            }
+                        } else {
+                            getString(Res.string.everything_download_failed)
+                        }
+                        NuvioToastController.show(message)
+                        preparing = false
+                        asking = false
+                    }
+                },
+            )
+        }
+    }
 }
 
 private val EverythingKind.label: StringResource

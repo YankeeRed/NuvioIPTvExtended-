@@ -154,6 +154,21 @@ class CloudLibraryStoreTest {
     }
 
     @Test
+    fun `a cloud torrent and a resolving add-on link give a magnet link`() {
+        val hash = "2c229180e129280a36ba7f3a22e2f5135a02a766"
+        val torrent = com.nuvio.app.features.debrid.TorboxCloudItemDto(hash = hash, name = "Dune Books")
+        val magnet = "magnet:?xt=urn:btih:$hash&dn=Dune%20Books"
+        assertEquals(magnet, torrent.toCloudLibraryItem("torbox", "TorBox", CloudLibraryItemType.Torrent)?.magnetLink)
+        assertEquals(null, torrent.toCloudLibraryItem("torbox", "TorBox", CloudLibraryItemType.Usenet)?.magnetLink)
+
+        fun share(url: String) = com.nuvio.app.features.debrid.DebridMagnetBuilder.forSharing(
+            com.nuvio.app.features.streams.StreamItem(url = url, addonName = "Add-on", addonId = "addon"),
+        )
+        assertEquals("magnet:?xt=urn:btih:$hash", share("https://addon.example/resolve/torbox/key/$hash/null/0/Dune.mkv"))
+        assertEquals(null, share("https://files.example/$hash/Dune.mkv"))
+    }
+
+    @Test
     fun `a file that is not a video can be downloaded but not played`() = runBlocking {
         val provider = cloudProvider(id = "torbox", name = "TorBox")
         val api = FakeCloudProviderApi(provider = provider, items = emptyList())
