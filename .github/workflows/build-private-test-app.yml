@@ -1,8 +1,8 @@
 name: Build Private Test App
 
 # Run it by hand from the Actions tab. Builds the private "Nuvio + IPTV Test" app and sends the APK to
-# the private test repo (homelessbrian/Nuvio_Testing), as before.
-# Nothing is published on this repo and public users never see it. Kept separate so private test
+# the private test repo (homelessbrian/Nuvio_Testing). On a fork, without TEST_BUILDS_PUBLISH_TOKEN, it's
+# published on the fork itself or kept as a download on the run: see test-app-steps.yml. Kept separate so private test
 # builds keep working beside Release Beta to Users.
 on:
   workflow_dispatch:
@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   build:
-    uses: homelessbrian/NuvioPlusIPTV-Mobile/.github/workflows/test-app-steps.yml@dev
+    uses: ./.github/workflows/test-app-steps.yml
     with:
       branch: ${{ inputs.branch }}
       notes: ${{ inputs.notes }}
