@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Replay10
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.Icon
@@ -109,6 +110,7 @@ internal fun PlayerControlsShell(
     onLockToggle: () -> Unit,
     onBack: () -> Unit,
     onPartyClick: (() -> Unit)? = null,
+    onMiniPlayerClick: (() -> Unit)? = null,
     partyActive: Boolean = false,
     onTogglePlayback: () -> Unit,
     onSeekBack: () -> Unit,
@@ -154,6 +156,7 @@ internal fun PlayerControlsShell(
             onBack = onBack,
             onLockToggle = onLockToggle,
             onPartyClick = onPartyClick,
+            onMiniPlayerClick = onMiniPlayerClick,
             partyActive = partyActive,
             onNextEpisodeClick = onNextEpisodeClick,
             onTogglePlayback = onTogglePlayback,
@@ -245,6 +248,7 @@ internal fun PlayerControlsShell(
                     onVideoSettingsClick = onVideoSettingsClick,
                     onOpenInExternalPlayer = onOpenInExternalPlayer,
                     onPartyClick = onPartyClick,
+                    onMiniPlayerClick = onMiniPlayerClick,
                     partyActive = partyActive,
                     onBack = onBack,
                     modifier = Modifier
@@ -264,6 +268,7 @@ internal fun PlayerControlsShell(
                         onLockToggle = onLockToggle,
                         onBack = onBack,
                         onPartyClick = onPartyClick,
+                        onMiniPlayerClick = onMiniPlayerClick,
                         partyActive = partyActive,
                         onSwitchEngineClick = onSwitchEngineClick,
                         modifier = Modifier
@@ -409,6 +414,7 @@ private fun PlayerHeader(
     onVideoSettingsClick: (() -> Unit)?,
     onOpenInExternalPlayer: (() -> Unit)?,
     onPartyClick: (() -> Unit)?,
+    onMiniPlayerClick: (() -> Unit)?,
     partyActive: Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -461,6 +467,12 @@ private fun PlayerHeader(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    AnimeEnhancementLine(
+                        style = typeScale.labelSm.copy(
+                            fontSize = metrics.metadataSize,
+                            lineHeight = metrics.metadataSize * 1.25f,
+                        ),
+                    )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -517,6 +529,15 @@ private fun PlayerHeader(
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
                             onClick = onOpenInExternalPlayer,
+                        )
+                    }
+                    if (onMiniPlayerClick != null) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.PictureInPictureAlt,
+                            contentDescription = stringResource(Res.string.mini_player_open),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onMiniPlayerClick,
                         )
                     }
                     if (onPartyClick != null) {

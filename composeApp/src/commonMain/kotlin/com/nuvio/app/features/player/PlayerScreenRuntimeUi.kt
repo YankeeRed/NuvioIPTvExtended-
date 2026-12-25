@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -239,12 +240,21 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             trackersPrepared = true
         }
 
+        val animeEnhancement = animeEnhancementFor(
+            upscalerEnabled = playerSettingsUiState.animeUpscalerEnabled,
+            sharpenerEnabled = playerSettingsUiState.animeSharpenerEnabled,
+            isAnime = !isLiveTv && isAnimeContent(activeVideoId, playerMeta?.genres.orEmpty(), playerMeta?.country),
+            isHdr = isHdrStreamText(
+                listOfNotNull(activeTorrentFilename ?: activeStreamFilename, activeStreamTitle, activeStreamSubtitle).joinToString("\n"),
+            ),
+        )
         if (playerSurfaceSourceUrl != null && trackersPrepared) {
             key(playbackKey, liveGeneration) {
                 val active = remember { mutableStateOf(true) }
                 DisposableEffect(Unit) {
                     onDispose { active.value = false }
                 }
+                CompositionLocalProvider(LocalAnimeEnhancement provides animeEnhancement) {
                 PlatformPlayerSurface(
                     sourceUrl = playerSurfaceSourceUrl,
                     sourceAudioUrl = activeSourceAudioUrl,
@@ -324,6 +334,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         }
                     },
                 )
+                }
             }
         }
 
@@ -462,6 +473,16 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             },
             onPartyClick = if (PartyRepository.available.collectAsStateWithLifecycle().value) {
                 { openPartyPanel() }
+            } else {
+                null
+            },
+            onMiniPlayerClick = if (canMoveToMiniPlayer(partyActive)) {
+                {
+                    val session = miniPlayerSession()
+                    flushWatchProgress()
+                    MiniPlayer.show(session)
+                    args.onBack()
+                }
             } else {
                 null
             },

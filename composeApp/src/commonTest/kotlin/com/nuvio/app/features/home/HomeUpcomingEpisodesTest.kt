@@ -1,0 +1,63 @@
+package com.nuvio.app.features.home
+
+import com.nuvio.app.features.calendar.CalendarDay
+import com.nuvio.app.features.calendar.CalendarEntry
+import com.nuvio.app.features.calendar.CalendarEpisode
+import com.nuvio.app.features.calendar.CalendarUiState
+import com.nuvio.app.features.home.components.homeUpcomingEpisodes
+import com.nuvio.app.features.livetv.calendar.CalendarKind
+import com.nuvio.app.features.livetv.calendar.CalendarReason
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class HomeUpcomingEpisodesTest {
+    private val now = 1_000_000L
+
+    private fun own(id: String, name: String, episode: Int, at: Long) = CalendarEntry(
+        key = "$id|$episode", contentId = id, contentType = "series", name = name, poster = null, background = null,
+        episode = CalendarEpisode(videoId = "$id:1:$episode", season = 1, episode = episode, released = "2030-01-01"),
+        releasedAt = at,
+    )
+
+    private fun live(id: String, name: String, episode: Int, at: Long, followed: Boolean = true, kind: CalendarKind = CalendarKind.EPISODE) =
+        com.nuvio.app.features.livetv.calendar.CalendarEntry(
+            key = "live|$id|$episode", kind = kind, contentId = id, type = "series", title = name, poster = null,
+            background = null, season = 1, episode = episode, airMs = at, dayMs = at,
+            reasons = if (followed) setOf(CalendarReason.BELL) else emptySet(),
+        )
+
+    private fun state(vararg entries: CalendarEntry) = CalendarUiState(days = listOf(CalendarDay(1L, entries.toList())))
+
+    @Test
+    fun `every future episode is listed soonest first`() {
+        val result = homeUpcomingEpisodes(
+            calendar = state(own("tt1", "A", 3, now + 300), own("tt1", "A", 2, now + 100), own("tt1", "A", 1, now - 1)),
+            followed = listOf(live("tt2", "B", 1, now + 200)),
+            continueWatching = emptyList(),
+            nowMs = now,
+        )
+        assertEquals(listOf("tt1|1|2", "tt2|1|1", "tt1|1|3"), result.map { it.key })
+    }
+
+    @Test
+    fun `an episode in both calendars is listed once even under another id`() {
+        val result = homeUpcomingEpisodes(
+            calendar = state(own("tmdb:9", "Show", 4, now + 100)),
+            followed = listOf(live("tt9", "show ", 4, now + 150)),
+            continueWatching = emptyList(),
+            nowMs = now,
+        )
+        assertEquals(listOf("tmdb:9|1|4"), result.map { it.key })
+    }
+
+    @Test
+    fun `only followed shows come from the live tv calendar`() {
+        val result = homeUpcomingEpisodes(
+            calendar = CalendarUiState(),
+            followed = listOf(live("tt1", "A", 1, now + 1, followed = false), live("calendar:5", "C", 1, now + 1)),
+            continueWatching = emptyList(),
+            nowMs = now,
+        )
+        assertEquals(emptyList(), result)
+    }
+}

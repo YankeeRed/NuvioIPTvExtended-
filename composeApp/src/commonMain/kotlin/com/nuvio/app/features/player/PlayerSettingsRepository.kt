@@ -63,6 +63,8 @@ data class PlayerSettingsUiState(
     val androidLibmpvVideoOutput: AndroidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext,
     val androidLibmpvHardwareDecodingEnabled: Boolean = true,
     val androidLibmpvYuv420pEnabled: Boolean = false,
+    val animeUpscalerEnabled: Boolean = false,
+    val animeSharpenerEnabled: Boolean = false,
     val androidExoChaptersEnabled: Boolean = false,
     val chapterTitleEnabled: Boolean = true,
     val rememberAudioDelayPerDevice: Boolean = true,
@@ -184,6 +186,8 @@ object PlayerSettingsRepository {
     private var androidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext
     private var androidLibmpvHardwareDecodingEnabled = true
     private var androidLibmpvYuv420pEnabled = false
+    private var animeUpscalerEnabled = false
+    private var animeSharpenerEnabled = false
     private var androidExoChaptersEnabled = false
     private var chapterTitleEnabled = true
     private var rememberAudioDelayPerDevice = true
@@ -292,6 +296,8 @@ object PlayerSettingsRepository {
         androidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext
         androidLibmpvHardwareDecodingEnabled = true
         androidLibmpvYuv420pEnabled = false
+        animeUpscalerEnabled = false
+        animeSharpenerEnabled = false
         androidExoChaptersEnabled = false
         chapterTitleEnabled = true
         rememberAudioDelayPerDevice = true
@@ -439,6 +445,8 @@ object PlayerSettingsRepository {
             ?: AndroidLibmpvVideoOutput.GpuNext
         androidLibmpvHardwareDecodingEnabled = PlayerSettingsStorage.loadAndroidLibmpvHardwareDecodingEnabled() ?: true
         androidLibmpvYuv420pEnabled = PlayerSettingsStorage.loadAndroidLibmpvYuv420pEnabled() ?: false
+        animeUpscalerEnabled = PlayerSettingsStorage.loadAnimeUpscalerEnabled() ?: false
+        animeSharpenerEnabled = PlayerSettingsStorage.loadAnimeSharpenerEnabled() ?: false
         androidExoChaptersEnabled = PlayerSettingsStorage.loadAndroidExoChaptersEnabled() ?: false
         chapterTitleEnabled = PlayerSettingsStorage.loadChapterTitleEnabled() ?: true
         rememberAudioDelayPerDevice = PlayerSettingsStorage.loadRememberAudioDelayPerDevice() ?: true
@@ -853,6 +861,22 @@ object PlayerSettingsRepository {
         androidLibmpvYuv420pEnabled = enabled
         publish()
         PlayerSettingsStorage.saveAndroidLibmpvYuv420pEnabled(enabled)
+    }
+
+    fun setAnimeUpscalerEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (animeUpscalerEnabled == enabled) return
+        animeUpscalerEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveAnimeUpscalerEnabled(enabled)
+    }
+
+    fun setAnimeSharpenerEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (animeSharpenerEnabled == enabled) return
+        animeSharpenerEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveAnimeSharpenerEnabled(enabled)
     }
 
     fun setAndroidExoChaptersEnabled(enabled: Boolean) {
@@ -1505,6 +1529,8 @@ object PlayerSettingsRepository {
             androidLibmpvVideoOutput = androidLibmpvVideoOutput,
             androidLibmpvHardwareDecodingEnabled = androidLibmpvHardwareDecodingEnabled,
             androidLibmpvYuv420pEnabled = androidLibmpvYuv420pEnabled,
+            animeUpscalerEnabled = animeUpscalerEnabled,
+            animeSharpenerEnabled = animeSharpenerEnabled,
             androidExoChaptersEnabled = androidExoChaptersEnabled,
             chapterTitleEnabled = chapterTitleEnabled,
             rememberAudioDelayPerDevice = rememberAudioDelayPerDevice,

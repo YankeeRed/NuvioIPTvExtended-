@@ -2,6 +2,12 @@ package com.nuvio.app.features.updater
 
 expect object AppUpdaterPlatform {
     internal val installedCode: Int
+    /** Build that ran last time; null when nothing is known about an earlier run. */
+    internal fun lastRunCode(): Int?
+    /** Whether an update was handed to the system installer since [saveRun]. */
+    internal fun installStarted(): Boolean
+    /** Remembers this run's build and forgets a started installation. */
+    internal fun saveRun(code: Int)
     val isSupported: Boolean
     val isDebugBuild: Boolean
 

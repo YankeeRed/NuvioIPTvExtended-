@@ -70,6 +70,8 @@ import com.nuvio.app.features.watchprogress.WatchProgressCompletionPercentThresh
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
+import com.nuvio.app.features.watchprogress.rememberEpisodesLeft
+import nuvio.composeapp.generated.resources.cw_episodes_left
 import com.nuvio.app.features.watchprogress.computePremiereBadgeText
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
@@ -767,6 +769,11 @@ private fun ContinueWatchingCard(
             )
         }
         if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
+        else EpisodesLeftBadge(
+            item = item,
+            textSize = cardMetrics.badgeTextSize,
+            modifier = Modifier.align(Alignment.TopStart).padding(cardMetrics.badgeInset),
+        )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -924,14 +931,21 @@ private fun ContinueWatchingWideCard(
             useEpisodeThumbnails = useEpisodeThumbnails,
             artworkUrl = artworkUrl,
         )
-        ArtworkPanel(
-            imageUrl = artworkUrl,
-            width = layout.widePosterStripWidth,
-            blurred = shouldBlurArtwork,
-            fallbackUrl = item.fallbackUrlForArtwork(artworkUrl),
-            contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
-            modifier = Modifier.fillMaxHeight(),
-        )
+        Box {
+            ArtworkPanel(
+                imageUrl = artworkUrl,
+                width = layout.widePosterStripWidth,
+                blurred = shouldBlurArtwork,
+                fallbackUrl = item.fallbackUrlForArtwork(artworkUrl),
+                contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
+                modifier = Modifier.fillMaxHeight(),
+            )
+            if (!item.shufflePlayback) EpisodesLeftBadge(
+                item = item,
+                textSize = layout.posterBadgeTextSize,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -1082,6 +1096,14 @@ private fun ContinueWatchingPosterCard(
                 )
             }
             if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
+            // "Up next" sits at the top end of a narrow poster, so the count goes under it.
+            else EpisodesLeftBadge(
+                item = item,
+                textSize = layout.posterBadgeTextSize,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 8.dp, top = if (item.progressFraction > 0f) 8.dp else 32.dp),
+            )
             if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
                 Box(
                     modifier = Modifier
@@ -1206,6 +1228,26 @@ private fun continueWatchingBadgeBackground(item: ContinueWatchingItem): Color =
     item.isNewSeasonRelease -> ContinueWatchingNewSeasonBadgeColor
     item.isReleaseAlert -> ContinueWatchingNewEpisodeBadgeColor
     else -> MaterialTheme.colorScheme.background.copy(alpha = 0.80f)
+}
+
+/** "9 EP left": how many episodes that are out come after the one on the card. */
+@Composable
+private fun EpisodesLeftBadge(
+    item: ContinueWatchingItem,
+    textSize: androidx.compose.ui.unit.TextUnit,
+    modifier: Modifier = Modifier,
+) {
+    val left = rememberEpisodesLeft(item) ?: return
+    Text(
+        text = stringResource(Res.string.cw_episodes_left, left),
+        modifier = modifier
+            .clip(ContinueWatchingStatusBadgeShape)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.80f))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = textSize, fontWeight = FontWeight.SemiBold),
+        color = Color.White,
+        maxLines = 1,
+    )
 }
 
 @Composable

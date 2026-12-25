@@ -136,8 +136,10 @@ class PlaylistStreamFormatRepositoryTest {
 
     @Test fun oneProvidersChoiceLeavesTheOthersAlone() {
         val picked = providers[1]
-        changeAndRetire("ts", onlyId = picked.id)
-        assertEquals(providers.map { if (it.id == picked.id) it.copy(streamFormat = "ts") else it } + missingAddon, saved)
+        // Checked before the refresh, which records its own time and errors on the playlists.
+        changeAndRetire("ts", onlyId = picked.id) {
+            assertEquals(providers.map { if (it.id == picked.id) it.copy(streamFormat = "ts") else it } + missingAddon, saved)
+        }
         assertEquals(listOf(picked.id), providerRequests.map { it.id })
     }
 

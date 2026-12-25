@@ -32,6 +32,9 @@ object AndroidAppUpdaterPlatform {
     // Never copied by setup sync. A restored channel cannot enroll a new phone.
     private const val betaConfirmedKey = "beta_test_builds_confirmed"
 
+    private const val lastRunCodeKey = "last_run_code"
+    private const val installStartedKey = "install_started"
+
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(60, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -51,6 +54,21 @@ object AndroidAppUpdaterPlatform {
     internal fun installedCode(): Int {
         val context = appContext ?: return 0
         return context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+    }
+
+    /** Versions before this check saved nothing: Android's own record tells an update from a new install. */
+    internal fun lastRunCode(): Int? {
+        val prefs = preferences()
+        if (prefs.contains(lastRunCodeKey)) return prefs.getInt(lastRunCodeKey, 0)
+        val context = requireContext()
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        return if (info.lastUpdateTime > info.firstInstallTime) 0 else null
+    }
+
+    internal fun installStarted(): Boolean = preferences().getBoolean(installStartedKey, false)
+
+    internal fun saveRun(code: Int) {
+        preferences().edit().putInt(lastRunCodeKey, code).remove(installStartedKey).apply()
     }
 
     fun getSupportedAbis(): List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
@@ -189,6 +207,9 @@ object AndroidAppUpdaterPlatform {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         context.startActivity(intent)
+        // Written at once: Android stops the app as soon as the installation begins.
+        preferences().edit().putBoolean(installStartedKey, true).commit()
+        Unit
     }
 
     private fun preferences() = requireContext().getSharedPreferences(preferencesName, Context.MODE_PRIVATE)

@@ -126,10 +126,20 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
 
         runtime.scope = rememberCoroutineScope()
         runtime.hapticFeedback = LocalHapticFeedback.current
-        runtime.gestureController = rememberPlayerGestureController(
+        val phoneGestureController = rememberPlayerGestureController(
             touchGesturesEnabled = playerSettingsUiState.touchGesturesEnabled,
             rememberBrightness = playerSettingsUiState.rememberBrightness,
         )
+        runtime.gestureController = remember(phoneGestureController, runtime) {
+            phoneGestureController?.let { phone ->
+                BoostedVolumeController(
+                    base = phone,
+                    boostSupported = { runtime.playerController?.supportsAudioAmplification == true },
+                    boostDb = { runtime.audioAmplificationDb },
+                    setBoostDb = { runtime.setAudioAmplification(it) },
+                )
+            }
+        }
         runtime.playerSettingsUiState = playerSettingsUiState
         runtime.p2pSettingsUiState = p2pSettingsUiState
         runtime.p2pStreamingState = p2pStreamingState

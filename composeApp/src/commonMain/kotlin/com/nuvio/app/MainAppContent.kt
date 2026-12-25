@@ -300,6 +300,10 @@ internal fun MainAppContent(
                     if (route is PlayerRoute || route is StreamRoute || route is PartyRoute || route is LiveTvMultiviewRoute) {
                         pendingLiveTvLaunch.cancel()
                     }
+                    // Another video, a watch party or multiview takes over from the floating player.
+                    if (route is PlayerRoute || route is PartyRoute || route is LiveTvMultiviewRoute) {
+                        com.nuvio.app.features.player.MiniPlayer.close()
+                    }
                 },
             )
         }
@@ -1920,6 +1924,8 @@ internal fun MainAppContent(
                                 },
                                 onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
+                                onDownloadPlay = ::openDownloadedItem,
+                                onDownloadedShowClick = { showId, title -> navController.navigate(DownloadShowRoute(showId, title)) },
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onSwitchProfile = onSwitchProfile,
@@ -2732,6 +2738,17 @@ internal fun MainAppContent(
                     profileSwitchLoading = false
                 }
             }
+
+            if (ownsAppRuntime) com.nuvio.app.features.player.MiniPlayerHost(
+                enabled = visiblePlayerEntries == 0 && currentRoute !is PlayerRoute,
+                activeProfileId = activeProfileIndex,
+                onExpand = { launch ->
+                    navController.navigate(
+                        PlayerRoute(launchId = com.nuvio.app.features.player.PlayerLaunchStore.put(launch), title = launch.title),
+                    )
+                },
+                modifier = Modifier.zIndex(12f),
+            )
 
             NuvioFloatingPrompt(
                 visible = resumePromptItem != null,
