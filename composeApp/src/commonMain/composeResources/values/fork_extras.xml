@@ -228,4 +228,11 @@
     <string name="torrent_result_connect_torbox">Connect TorBox in Settings to add torrents to it from here.</string>
     <string name="torrent_result_no_magnet">This torrent has no magnet link that works. Add it to TorBox instead.</string>
     <string name="torrent_result_failed">The torrent couldn&apos;t be fetched. %1$s</string>
+    <string name="update_notice_channel">App updates</string>
+    <string name="update_notice_text">Version %1$s is ready. Tap to update.</string>
+    <string name="update_notice_setting">Notify about updates</string>
+    <string name="update_notice_setting_description">Checks every few hours, also while Nuvio is closed.</string>
+    <string name="update_notice_not_allowed">Allow notifications for Nuvio in your phone&apos;s settings first.</string>
+    <string name="release_notes_simple">Simple</string>
+    <string name="release_notes_advanced">Advanced</string>
 </resources>

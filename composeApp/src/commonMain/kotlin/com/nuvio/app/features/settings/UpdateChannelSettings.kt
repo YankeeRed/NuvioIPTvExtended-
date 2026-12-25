@@ -16,9 +16,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,10 +32,15 @@ import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.notifications.EpisodeReleaseNotificationPlatform
+import com.nuvio.app.features.updater.AppUpdaterPlatform
 import com.nuvio.app.features.updater.UpdateChannel
 import com.nuvio.app.features.updater.UpdatePreferences
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,6 +141,29 @@ internal fun UpdateChannelSettingsRow(isTablet: Boolean) {
             }
         }
     }
+}
+
+/** On only counts when the system lets the app show notifications. */
+@Composable
+internal fun UpdateNoticesSettingsRow(isTablet: Boolean) {
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(AppUpdaterPlatform.updateNotices()) }
+    var allowed by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { allowed = EpisodeReleaseNotificationPlatform.notificationsAuthorized() }
+    SettingsSwitchRow(
+        title = stringResource(Res.string.update_notice_setting),
+        description = stringResource(Res.string.update_notice_setting_description),
+        checked = on && allowed,
+        isTablet = isTablet,
+        onCheckedChange = { wanted ->
+            on = wanted
+            AppUpdaterPlatform.setUpdateNotices(wanted)
+            if (wanted) scope.launch {
+                allowed = EpisodeReleaseNotificationPlatform.requestAuthorization()
+                if (!allowed) NuvioToastController.show(getString(Res.string.update_notice_not_allowed))
+            }
+        },
+    )
 }
 
 @Composable

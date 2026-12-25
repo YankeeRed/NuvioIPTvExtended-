@@ -33,6 +33,8 @@ object AndroidAppUpdaterPlatform {
     private const val betaConfirmedKey = "beta_test_builds_confirmed"
 
     private const val lastRunCodeKey = "last_run_code"
+    private const val updateNoticesKey = "update_notices"
+    private const val announcedTagKey = "announced_release_tag"
     private const val installStartedKey = "install_started"
 
     private val httpClient = OkHttpClient.Builder()
@@ -48,6 +50,27 @@ object AndroidAppUpdaterPlatform {
     fun initialize(context: Context) {
         appContext = context.applicationContext
     }
+
+    /** The app shows a new version by itself now, and looks for the next one while it is closed. */
+    fun onAppOpened() {
+        val context = appContext ?: return
+        runCatching {
+            AppUpdateNotices.dismiss(context)
+            AppUpdateNotices.schedule(context, updateNotices() && !isDebugBuild())
+        }
+    }
+
+    internal fun updateNotices(): Boolean = preferences().getBoolean(updateNoticesKey, true)
+
+    internal fun setUpdateNotices(on: Boolean) {
+        preferences().edit().putBoolean(updateNoticesKey, on).apply()
+        onAppOpened()
+    }
+
+    /** The version last announced: each one is announced once. */
+    internal fun announcedTag(): String? = preferences().getString(announcedTagKey, null)
+
+    internal fun saveAnnouncedTag(tag: String) = preferences().edit().putString(announcedTagKey, tag).apply()
 
     // A re-signed Stable APK still has its original AppVersionConfig constants.
     @Suppress("DEPRECATION")

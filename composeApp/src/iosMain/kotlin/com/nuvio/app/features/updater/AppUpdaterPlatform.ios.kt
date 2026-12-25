@@ -10,6 +10,8 @@ actual object AppUpdaterPlatform {
     internal actual fun lastRunCode(): Int? = null
     internal actual fun installStarted(): Boolean = false
     internal actual fun saveRun(code: Int) = Unit
+    internal actual fun updateNotices(): Boolean = false
+    internal actual fun setUpdateNotices(on: Boolean) = Unit
     actual val isSupported: Boolean = false
     actual val isDebugBuild: Boolean = false
 

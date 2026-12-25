@@ -188,7 +188,7 @@ jobs:
       # Takes the lines this build used out of PRIVATE_TEST_NOTES.md on the branch it was built from, so
       # the next test build only lists what's new since. Anything added while this build ran stays.
       - name: Clear the used test notes
-        if: env.HAS_TOKEN == 'true' && hashFiles('out/used-test-notes') != ''
+        if: env.CAN_PUBLISH == 'true' && hashFiles('out/used-test-notes') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           NAME: ${{ steps.ver.outputs.name }}

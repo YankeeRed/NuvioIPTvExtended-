@@ -71,11 +71,18 @@ internal object AppUpdaterRepository {
             requestRelease("releases?per_page=100", repo),
             repo,
             AppUpdaterPlatform.getSupportedAbis(),
+            AppUpdaterPlatform.installedCode.toLong(),
         ) ?: throw NoChannelReleaseException()
     }
 
-    internal fun selectForkTestUpdate(responseBody: String, repo: String, supportedAbis: List<String>): AppUpdate? =
-        json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
+    /** With [installedBuild], the notes also cover the builds between that one and the newest. */
+    internal fun selectForkTestUpdate(
+        responseBody: String,
+        repo: String,
+        supportedAbis: List<String>,
+        installedBuild: Long = 0L,
+    ): AppUpdate? {
+        val releases = json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
             .filterNot(GitHubReleaseDto::draft)
             .mapNotNull { release ->
                 val build = release.tagName?.takeIf { it.startsWith(FORK_TEST_TAG) }
@@ -83,7 +90,8 @@ internal object AppUpdaterRepository {
                 build?.let { it to release }
             }
             .sortedByDescending { (build, _) -> build }
-            .firstNotNullOfOrNull { (_, release) ->
+        return releases
+            .firstNotNullOfOrNull { (build, release) ->
                 // The release is titled "Mobile <version name>".
                 val version = release.name.orEmpty().removePrefix("Mobile ").trim()
                     .takeIf { VersionUtils.parse(it) != null } ?: return@firstNotNullOfOrNull null
@@ -95,7 +103,7 @@ internal object AppUpdaterRepository {
                 AppUpdate(
                     tag = version,
                     title = version,
-                    notes = release.body.orEmpty(),
+                    notes = notesSince(installedBuild, releases.filter { it.first <= build }),
                     releaseUrl = release.htmlUrl,
                     assetName = asset.name,
                     assetUrl = asset.browserDownloadUrl,
@@ -103,6 +111,14 @@ internal object AppUpdaterRepository {
                     sha256 = UpdateChecksum.fromDigest(asset.digest),
                 )
             }
+    }
+
+    /** Newest first. Each build's notes only list what that build changed, so skipped ones are added. */
+    private fun notesSince(installedBuild: Long, releases: List<Pair<Long, GitHubReleaseDto>>): String {
+        val missed = if (installedBuild <= 0) releases.take(1) else releases.filter { it.first > installedBuild }
+        return missed.singleOrNull()?.second?.body
+            ?: missed.joinToString("\n\n") { (build, release) -> "# Build $build\n${release.body.orEmpty()}" }
+    }
 
     /** The test app asks the private test service (tester key) instead of GitHub. */
     private suspend fun getLatestTestUpdate(): Result<AppUpdate> = runCatching {
