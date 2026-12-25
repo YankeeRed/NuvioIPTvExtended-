@@ -208,11 +208,6 @@ fun StreamsScreen(
         seasonNumber = seasonNumber,
         episodeNumber = episodeNumber,
     )
-    val storedProgress = if (startFromBeginning) {
-        null
-    } else {
-        episodeProgress
-    }
     val resumeState = resolveStreamResumeState(
         progress = episodeProgress,
         initialPositionMs = resumePositionMs,
