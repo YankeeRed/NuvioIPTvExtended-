@@ -42,3 +42,8 @@ uses the box instead and leaves this file alone.
 - Downloading a show: pick a source for each episode, see what you picked, then tap Download all.
 - Source lists have a Filters button: quality, language, release type, video type, audio, codec and size. Filters stay on until cleared or the app closes.
 - Hold a poster in Library › Downloaded to delete that film, or all downloaded episodes of that show.
+- Library › Cloud shows posters: files are matched to their film or show, episodes of a show are grouped, and finishing one marks it watched. A button switches back to the list.
+- Library has an Insights page per profile: watching, saved, upcoming, estimated watch time and favourite genres.
+- Insights › Add past watches: mark films, whole shows or seasons you saw before Nuvio.
+- Sports: with a VPN that ESPN refuses, scores come from a shared copy (up to a few hours old).
+- English texts no longer show stray backslashes.

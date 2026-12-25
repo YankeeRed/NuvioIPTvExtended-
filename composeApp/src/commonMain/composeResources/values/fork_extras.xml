@@ -11,7 +11,7 @@
     <string name="library_downloaded_empty_message">Films and episodes you download show up here as posters, and play without internet.</string>
     <string name="smart_downloads_title">Smart downloads</string>
     <string name="smart_downloads_episodes">Download next episodes</string>
-    <string name="smart_downloads_episodes_desc">Saves the next episodes of the 5 shows you watched last. Starts on Wi-Fi only, while Home is open. An episode you delete isn\'t downloaded again.</string>
+    <string name="smart_downloads_episodes_desc">Saves the next episodes of the 5 shows you watched last. Starts on Wi-Fi only, while Home is open. An episode you delete isn't downloaded again.</string>
     <string name="smart_downloads_off">Off</string>
     <string name="smart_downloads_size">Biggest file</string>
     <string name="smart_downloads_size_desc">Bigger sources are skipped. The source is the one auto-play would pick.</string>
@@ -51,4 +51,36 @@
         <item quantity="other">%1$d episodes of %2$s (%3$s) will be removed from this phone.</item>
     </plurals>
     <string name="library_downloaded_delete_failed">Some files couldn&apos;t be deleted. Reconnect the drive they are on and try again.</string>
+    <string name="iptv_sports_espn_blocked">ESPN turns away this internet address, as it does with many VPN servers. Try another VPN server, or let Nuvio bypass the VPN</string>
+    <string name="cloud_library_show_posters">Show posters</string>
+    <string name="cloud_library_show_list">Show as a list</string>
+    <string name="cloud_library_open_title">Open details</string>
+    <string name="insights_title">Insights</string>
+    <string name="insights_title_for">%1$s&apos;s insights</string>
+    <string name="insights_watching">Watching</string>
+    <string name="insights_saved">Saved</string>
+    <string name="insights_upcoming">Upcoming</string>
+    <string name="insights_loading">Loading title details · %1$d of %2$d</string>
+    <string name="insights_unavailable">No details found for %1$d of %2$d titles, so they aren&apos;t counted below.</string>
+    <string name="insights_watch_time">Watch time</string>
+    <string name="insights_watch_time_desc">Estimated from the length of everything marked watched.</string>
+    <string name="insights_days">~%1$dd %2$dh</string>
+    <string name="insights_hours">~%1$dh %2$dm</string>
+    <string name="insights_films_episodes">%1$d films · %2$d episodes</string>
+    <string name="insights_taste">Taste DNA: %1$s</string>
+    <string name="insights_taste_desc">Based on the genres of what this profile has watched.</string>
+    <string name="insights_others">Others</string>
+    <string name="insights_percent">%1$d%</string>
+    <string name="insights_anime">Anime</string>
+    <string name="insights_empty">Nothing is marked watched on this profile yet.</string>
+    <string name="insights_add_past">Add past watches</string>
+    <string name="past_watches_hint">Search for a film or show you have seen</string>
+    <string name="past_watches_intro">Mark what you watched before Nuvio. It counts in Insights, and goes to your connected trackers with today&apos;s date.</string>
+    <string name="past_watches_none">Nothing found.</string>
+    <string name="past_watches_failed">Couldn&apos;t load the details. Try again.</string>
+    <string name="past_watches_add">Watched</string>
+    <string name="past_watches_remove">Remove</string>
+    <string name="past_watches_whole_show">Whole show</string>
+    <string name="past_watches_seasons">Seasons</string>
+    <string name="past_watches_season">Season %1$d · %2$d of %3$d</string>
 </resources>

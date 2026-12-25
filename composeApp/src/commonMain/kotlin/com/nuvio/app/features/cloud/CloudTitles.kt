@@ -1,0 +1,171 @@
+package com.nuvio.app.features.cloud
+
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.livetv.data.LiveTvDirs
+import com.nuvio.app.features.livetv.data.LiveTvFiles
+import com.nuvio.app.features.livetv.model.LiveTvClock
+import com.nuvio.app.features.search.TitleLookup
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** The film or show a cloud file turned out to be. */
+@Serializable
+internal data class CloudTitle(
+    val id: String,
+    val type: String,
+    val name: String,
+    val poster: String? = null,
+    val year: String? = null,
+) {
+    val isSeries: Boolean get() = type != "movie"
+
+    fun toPreview() = MetaPreview(id = id, type = type, name = name, poster = poster, releaseInfo = year)
+}
+
+/** One poster in Library › Cloud: a film or show with every cloud item of it, or a single item nothing was found for. */
+internal data class CloudTitleGroup(val title: CloudTitle?, val items: List<CloudLibraryItem>) {
+    val key: String get() = title?.let { "title:${it.type}:${it.id}" } ?: items.first().stableKey
+
+    /** Every playable file, in episode order for a show. */
+    val files: List<Pair<CloudLibraryItem, CloudLibraryFile>>
+        get() {
+            val all = items.flatMap { item -> item.playableFiles.map { item to it } }
+            if (title?.isSeries != true) return all
+            return all.sortedWith(
+                compareBy({ (item, file) -> episodeOf(item, file).first ?: Int.MAX_VALUE }, { (item, file) -> episodeOf(item, file).second ?: Int.MAX_VALUE }),
+            )
+        }
+}
+
+/** Season and episode of [file], the season from the item's own name when the file doesn't say. */
+internal fun episodeOf(item: CloudLibraryItem, file: CloudLibraryFile): Pair<Int?, Int?> {
+    val name = ReleaseName.parse(file.name)
+    return (name?.season ?: ReleaseName.parse(item.name)?.season) to name?.episode
+}
+
+internal fun groupCloudItems(items: List<CloudLibraryItem>, titleOf: (CloudLibraryItem) -> CloudTitle?): List<CloudTitleGroup> {
+    val groups = LinkedHashMap<String, CloudTitleGroup>()
+    items.forEach { item ->
+        val group = CloudTitleGroup(titleOf(item), listOf(item))
+        val before = groups[group.key]
+        groups[group.key] = before?.copy(items = before.items + item) ?: group
+    }
+    return groups.values.toList()
+}
+
+/** Finds the film or show behind each cloud item by its name, and remembers it on this device. */
+internal object CloudTitles {
+    @Serializable
+    private data class Answer(val title: CloudTitle? = null, val askedAt: Long = 0L)
+
+    private const val FILE = "cloud_titles.json"
+    private const val ASK_AGAIN_MS = 3 * 24 * 3_600_000L
+    private const val SAVE_EVERY = 12
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Mutex()
+    private var loaded = false
+    private val answers = MutableStateFlow<Map<String, Answer>>(emptyMap())
+    private val _titles = MutableStateFlow<Map<String, CloudTitle>>(emptyMap())
+
+    /** By [CloudLibraryItem.stableKey]. */
+    val titles: StateFlow<Map<String, CloudTitle>> = _titles.asStateFlow()
+
+    /** The name to look [item] up by: its own, or its biggest video's when that says nothing ("Downloads"). */
+    private fun nameOf(item: CloudLibraryItem): ReleaseName? {
+        val own = ReleaseName.parse(item.name)
+        if (own != null && (own.isSeries || own.year != null)) return own
+        val file = item.playableFiles.maxByOrNull { it.sizeBytes ?: 0L }?.let { ReleaseName.parse(it.name) }
+        return file?.takeIf { own == null || it.isSeries || it.year != null } ?: own
+    }
+
+    private fun ReleaseName.lookupKey() = "${title.lowercase()}|${if (isSeries) "" else year ?: ""}|$isSeries"
+
+    suspend fun identify(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
+        lock.withLock {
+            if (!loaded) {
+                answers.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, FILE)
+                    ?.let { runCatching { json.decodeFromString<Map<String, Answer>>(it) }.getOrNull() }.orEmpty()
+                loaded = true
+            }
+            val names = items.mapNotNull { item -> nameOf(item)?.let { item.stableKey to it } }
+            fun publish() {
+                val known = names.mapNotNull { (key, name) -> answers.value[name.lookupKey()]?.title?.let { key to it } }
+                _titles.update { it + known }
+            }
+            publish()
+            val now = LiveTvClock.nowMs()
+            val wanted = names.map { it.second }.distinctBy { it.lookupKey() }.filter { name ->
+                val answer = answers.value[name.lookupKey()]
+                answer == null || (answer.title == null && now - answer.askedAt > ASK_AGAIN_MS)
+            }
+            val gate = Semaphore(3)
+            wanted.chunked(SAVE_EVERY).forEach { batch ->
+                coroutineScope {
+                    batch.map { name ->
+                        async {
+                            gate.withPermit {
+                                look(name)?.let { answer -> answers.update { it + (name.lookupKey() to answer) } }
+                            }
+                        }
+                    }.awaitAll()
+                }
+                publish()
+                runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(answers.value)) }
+            }
+        }
+    }
+
+    /** Null when nobody answered: asked again next time. */
+    private suspend fun look(name: ReleaseName): Answer? {
+        val kinds = if (name.isSeries) listOf(true) else listOf(false, true)
+        var answered = false
+        for (series in kinds) {
+            // Without a year or an episode a name could be anything: only a film is guessed at.
+            if (series && !name.isSeries && name.year == null) continue
+            val result = try {
+                TitleLookup.find(name.title, series)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                continue
+            }
+            answered = answered || result.answered
+            val match = TitleLookup.clearMatch(result.titles, name.title, name.year) ?: continue
+            return Answer(CloudTitle(match.id, match.type, match.name, match.poster, match.releaseInfo), LiveTvClock.nowMs())
+        }
+        return if (answered) Answer(null, LiveTvClock.nowMs()) else null
+    }
+
+    /** [entry] (a finished cloud file) as the film or episode it is, so it counts as watched there. Null when unknown. */
+    fun asWatchedTitle(entry: WatchProgressEntry): WatchProgressEntry? = asWatchedTitle(
+        entry,
+        CloudLibraryRepository.uiState.value.items.firstOrNull { it.stableKey == entry.parentMetaId },
+        titles.value[entry.parentMetaId],
+    )
+
+    internal fun asWatchedTitle(entry: WatchProgressEntry, item: CloudLibraryItem?, title: CloudTitle?): WatchProgressEntry? {
+        if (title == null || item == null) return null
+        val file = item.files.firstOrNull { item.playbackVideoId(it) == entry.videoId } ?: return null
+        val linked = entry.copy(contentType = title.type, parentMetaId = title.id, parentMetaType = title.type, title = title.name, poster = title.poster)
+        if (!title.isSeries) return linked.copy(seasonNumber = null, episodeNumber = null)
+        val (season, episode) = episodeOf(item, file)
+        if (season == null || episode == null) return null
+        return linked.copy(seasonNumber = season, episodeNumber = episode)
+    }
+}
