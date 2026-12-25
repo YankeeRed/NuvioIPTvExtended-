@@ -1,15 +1,21 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.features.updater.UpdateConfig
+import com.nuvio.app.features.updater.WhatsNewDialog
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -30,6 +36,8 @@ import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_
 import nuvio.composeapp.generated.resources.compose_settings_root_privacy_policy_description
 import nuvio.composeapp.generated.resources.updates_debug_test_description
 import nuvio.composeapp.generated.resources.updates_debug_test_title
+import nuvio.composeapp.generated.resources.whats_new_row
+import nuvio.composeapp.generated.resources.whats_new_row_description
 import org.jetbrains.compose.resources.stringResource
 
 private const val PRIVACY_POLICY_URL = "https://nuvio.tv/privacy-policy"
@@ -89,6 +97,16 @@ internal fun LazyListScope.aboutSettingsContent(
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     UpdateNoticesSettingsRow(isTablet = isTablet)
+                    SettingsGroupDivider(isTablet = isTablet)
+                    var showNotes by remember { mutableStateOf(false) }
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.whats_new_row),
+                        description = stringResource(Res.string.whats_new_row_description),
+                        icon = Icons.Rounded.NewReleases,
+                        isTablet = isTablet,
+                        onClick = { showNotes = true },
+                    )
+                    if (showNotes) WhatsNewDialog { showNotes = false }
                 }
                 if (onTestUpdateBannerClick != null) {
                     SettingsGroupDivider(isTablet = isTablet)

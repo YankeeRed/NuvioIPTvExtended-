@@ -881,6 +881,8 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         } else null
     }
 
+    SleepTimerEffects()
+
     // A highlight from Sports that played to its end: back to the game page.
     LaunchedEffect(playbackSnapshot.isEnded) {
         if (playbackSnapshot.isEnded && isLiveTv && LiveTvPlayback.isSportsClip(activeSourceUrl)) {
@@ -926,6 +928,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             when {
                 // Only the party host advances episodes, so guests get neither autoplay nor the prompt.
                 isPartyControlLocked -> Unit
+                SleepTimer.blocksNextEpisode(activeVideoId) -> Unit
                 shouldEnterStillWatchingPrompt(
                     stillWatchingEnabled = playerSettingsUiState.stillWatchingEnabled,
                     autoPlayNextEpisodeEnabled = autoPlayNextEpisode,

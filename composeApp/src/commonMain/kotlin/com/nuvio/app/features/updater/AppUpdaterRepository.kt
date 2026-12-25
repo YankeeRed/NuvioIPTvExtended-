@@ -120,6 +120,17 @@ internal object AppUpdaterRepository {
             ?: missed.joinToString("\n\n") { (build, release) -> "# Build $build\n${release.body.orEmpty()}" }
     }
 
+    /** What the release this app was installed from says about itself. */
+    suspend fun installedNotes(): String {
+        val (path, repo) = when {
+            !UpdateConfig.IS_TEST_BUILD -> "releases/tags/${AppVersionConfig.VERSION_NAME}" to PUBLIC_REPO
+            UpdateConfig.TEST_UPDATE_REPO.isNotEmpty() ->
+                "releases/tags/$FORK_TEST_TAG${AppUpdaterPlatform.installedCode}" to UpdateConfig.TEST_UPDATE_REPO
+            else -> throw NoChannelReleaseException()
+        }
+        return json.decodeFromString<GitHubReleaseDto>(requestRelease(path, repo)).body.orEmpty()
+    }
+
     /** The test app asks the private test service (tester key) instead of GitHub. */
     private suspend fun getLatestTestUpdate(): Result<AppUpdate> = runCatching {
         val response = httpRequestRaw(

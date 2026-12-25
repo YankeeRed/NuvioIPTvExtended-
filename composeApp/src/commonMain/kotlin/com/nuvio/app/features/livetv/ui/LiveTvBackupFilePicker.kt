@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
 import androidx.compose.runtime.Composable
+import com.nuvio.app.features.livetv.data.LIVE_TV_BACKUP_FILE_NAME
 
 /** Picking backup files isn't possible on this platform (iOS for now). */
 internal class BackupFilePickerUnavailable : Exception("Backup files aren't available on this device")
@@ -22,4 +23,8 @@ internal expect fun rememberLiveTvBackupImporter(onResult: (Result<String?>) -> 
  * [onResult] gets `true` when written, `false` when they cancelled, or the error.
  */
 @Composable
-internal expect fun rememberLiveTvBackupExporter(text: () -> String, onResult: (Result<Boolean>) -> Unit): () -> Unit
+internal expect fun rememberLiveTvBackupExporter(
+    fileName: String = LIVE_TV_BACKUP_FILE_NAME,
+    text: () -> String,
+    onResult: (Result<Boolean>) -> Unit,
+): () -> Unit

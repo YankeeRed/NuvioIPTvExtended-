@@ -113,6 +113,15 @@ internal object EverythingSearch {
         return (named + inside).distinctBy { it.key }
     }
 
+    /** What is worth downloading from [item], the biggest first. */
+    fun filesOf(item: CloudLibraryItem): List<CloudFileHit> {
+        val files = item.files.filterNot { it.id.isNullOrBlank() && it.playbackUrl.isNullOrBlank() }
+        return files.filterNot { extensionOf(it.name) in extras }.ifEmpty { files }
+            .sortedByDescending { it.sizeBytes ?: 0L }
+            .map { CloudFileHit(item, it, kindOfFile(it, item.name)) }
+            .distinctBy { it.key }
+    }
+
     private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
 
     private fun words(text: String): List<String> =

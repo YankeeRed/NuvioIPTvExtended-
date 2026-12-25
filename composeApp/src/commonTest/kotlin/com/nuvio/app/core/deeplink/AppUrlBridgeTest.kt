@@ -79,4 +79,10 @@ class AppUrlBridgeTest {
     fun `does not treat non-host stremio link as addon install`() {
         assertNull(parseAppDeepLink("stremio://detail/series/tt0944947"))
     }
+
+    @Test
+    fun `the TorBox notification's link names its torrent`() {
+        assertEquals(AppDeepLink.Torbox("a b"), parseAppDeepLink(buildTorboxDeepLinkUrl("a b")))
+        assertNull(parseAppDeepLink(buildTorboxDeepLinkUrl("")))
+    }
 }

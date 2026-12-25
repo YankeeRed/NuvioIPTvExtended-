@@ -15,6 +15,8 @@ import androidx.annotation.RequiresApi
 import androidx.media3.exoplayer.MediaExtractorCompat
 import androidx.media3.common.MimeTypes
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -62,16 +64,17 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val previous = store.get(item.fileName)
         val transfer = store.begin(item)
         val existing = previous?.generation == transfer.generation
+        val background = item.smart && !appOnScreen()
         if (existing && Build.VERSION.SDK_INT >= 34) return transfer
         try {
             if (Build.VERSION.SDK_INT >= 34) {
-                if (jobScheduler().schedule(buildJob(transfer)) != JobScheduler.RESULT_SUCCESS) throw DownloadStartException()
+                if (jobScheduler().schedule(buildJob(transfer, background)) != JobScheduler.RESULT_SUCCESS) throw DownloadStartException()
             } else {
                 val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
                     .setInputData(workDataOf(FILE_NAME to item.fileName, GENERATION to transfer.generation))
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(
                         // Settings › Downloads › Only on Wi-Fi: waits for Wi-Fi, then carries on.
-                        if (wifiOnly()) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
+                        if (needsWifi(item)) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                     .build()
                 val operation = WorkManager.getInstance(context).enqueueUniqueWork(
@@ -92,16 +95,28 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return store.get(item.fileName) ?: transfer
     }
 
+    private fun appOnScreen(): Boolean =
+        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    /** Smart downloads have their own choice, and never use mobile data without it. */
+    private fun needsWifi(item: DownloadItem): Boolean =
+        wifiOnly() || (item.smart && !DownloadsRepository.smartSettings.value.mobileData)
+
     private fun wifiOnly(): Boolean {
         DownloadRules.load(context)
         return DownloadRules.wifiOnly.value
     }
 
+    /**
+     * Android takes a transfer started by a person only while the app is on screen. One that Smart downloads
+     * starts by itself with the app closed ([background]) is ordinary work: Android may stop it
+     * after some minutes, and it goes on from there the next time.
+     */
     @RequiresApi(34)
-    internal fun buildJob(transfer: AndroidDownloadTransfer): JobInfo =
+    internal fun buildJob(transfer: AndroidDownloadTransfer, background: Boolean = false): JobInfo =
         JobInfo.Builder(transfer.jobId, ComponentName(context, DownloadsTransferJobService::class.java))
-            .setUserInitiated(true)
-            .setRequiredNetworkType(if (wifiOnly()) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
+            .setUserInitiated(!background)
+            .setRequiredNetworkType(if (needsWifi(transfer.item)) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
             .setPersisted(true)
             .setEstimatedNetworkBytes(transfer.item.totalBytes ?: JobInfo.NETWORK_BYTES_UNKNOWN.toLong(), 0L)
             .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)

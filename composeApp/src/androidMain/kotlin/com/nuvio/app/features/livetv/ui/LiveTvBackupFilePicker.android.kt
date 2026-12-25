@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
-import com.nuvio.app.features.livetv.data.LIVE_TV_BACKUP_FILE_NAME
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,7 +45,7 @@ internal actual fun rememberLiveTvBackupImporter(onResult: (Result<String?>) -> 
 }
 
 @Composable
-internal actual fun rememberLiveTvBackupExporter(text: () -> String, onResult: (Result<Boolean>) -> Unit): () -> Unit {
+internal actual fun rememberLiveTvBackupExporter(fileName: String, text: () -> String, onResult: (Result<Boolean>) -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latestText = rememberUpdatedState(text)
@@ -68,5 +67,5 @@ internal actual fun rememberLiveTvBackupExporter(text: () -> String, onResult: (
             latestResult.value(result)
         }
     }
-    return { launcher.launch(LIVE_TV_BACKUP_FILE_NAME) }
+    return { launcher.launch(fileName) }
 }

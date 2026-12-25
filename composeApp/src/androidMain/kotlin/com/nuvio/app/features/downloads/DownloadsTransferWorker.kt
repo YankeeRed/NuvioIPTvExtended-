@@ -19,11 +19,17 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
         DownloadsLiveStatusPlatform.initialize(applicationContext)
         try {
             if (AppFeaturePolicy.downloadForegroundServiceEnabled) {
-                setForeground(ForegroundInfo(
-                    DownloadsLiveStatusPlatform.notificationId(transfer.item.id),
-                    DownloadsLiveStatusPlatform.buildNotification(applicationContext, transfer.item),
-                    if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-                ))
+                try {
+                    setForeground(ForegroundInfo(
+                        DownloadsLiveStatusPlatform.notificationId(transfer.item.id),
+                        DownloadsLiveStatusPlatform.buildNotification(applicationContext, transfer.item),
+                        if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+                    ))
+                } catch (refused: IllegalStateException) {
+                    // Android 12 and later refuse this with the app closed. A smart download then runs as
+                    // ordinary work: stopped after some minutes, it goes on from there the next time.
+                    if (refused is CancellationException || !transfer.item.smart) throw refused
+                }
             }
             val retry = scheduler.execute(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
             scheduler.notifyCurrent(fileName)

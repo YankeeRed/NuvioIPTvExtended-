@@ -9,12 +9,14 @@ import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import com.nuvio.app.features.watchstats.watchStatsLocalDay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -66,6 +68,22 @@ internal object WatchHistoryRepository {
     fun removeTitle(profileId: Int, key: String) = removeWhere(profileId) { it.title == key }
 
     fun removePlay(profileId: Int, play: WatchPlay) = removeWhere(profileId) { it == play }
+
+    /** Everything saved for the profile, once what is being written now is done. */
+    suspend fun snapshot(profileId: Int): WatchHistory = withContext(scope.coroutineContext.minusKey(Job)) { read(profileId) }
+
+    /** Adds what a backup has and this device doesn't. Returns how many plays were added. */
+    suspend fun merge(profileId: Int, months: Map<String, HistoryMonth>): Int = withContext(scope.coroutineContext.minusKey(Job)) {
+        var added = 0
+        months.forEach { (name, saved) ->
+            val own = read(profileId).months[name] ?: HistoryMonth()
+            val merged = mergedMonth(own, saved)
+            if (merged.plays.size == own.plays.size) return@forEach
+            added += merged.plays.size - own.plays.size
+            save(profileId, name, merged)
+        }
+        added
+    }
 
     fun forget(profileId: Int) = run {
         files(profileId).forEach { LiveTvFiles.delete(LiveTvDirs.STATE, it) }

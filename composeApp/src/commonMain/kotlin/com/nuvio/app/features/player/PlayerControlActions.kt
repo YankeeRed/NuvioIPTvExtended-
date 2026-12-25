@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Toc
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
@@ -417,6 +418,14 @@ internal fun playerControlActions(
                 PlayerToolbarButton.SUBMIT_INTRO,
                 stringResource(Res.string.submit_intro_action), it,
                 icon = Icons.Rounded.Flag,
+            )
+        },
+        extras.onSleepTimerClick?.let {
+            PlayerControlAction(
+                PlayerToolbarButton.SLEEP_TIMER,
+                stringResource(Res.string.sleep_timer), it,
+                icon = Icons.Rounded.Bedtime,
+                active = extras.sleepTimerOn,
             )
         },
     )

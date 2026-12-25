@@ -475,6 +475,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         onQualityClick = if (isIos || isLiveTv) null else ({ openExtraPanel(PlayerExtraPanel.QUALITY) }),
         rated = rating.rating != null,
         onRateClick = if (!isLiveTv && rating.isAvailable) ({ openExtraPanel(PlayerExtraPanel.RATING) }) else null,
+        sleepTimerOn = SleepTimer.choice != null,
+        onSleepTimerClick = { openExtraPanel(PlayerExtraPanel.SLEEP) },
     )
     LaunchedEffect(folded) {
         if (folded) {
@@ -745,6 +747,7 @@ private fun BoxScope.RenderPlaybackOverlays(
                 flushWatchProgress()
                 args.onBack()
             },
+            onTryNextSource = if (canTryNextSource) ({ tryNextSource() }) else null,
         )
     }
 }

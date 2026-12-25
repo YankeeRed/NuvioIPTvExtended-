@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +62,10 @@ import nuvio.composeapp.generated.resources.downloads_empty_message
 import nuvio.composeapp.generated.resources.downloads_empty_title
 import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.downloads_files
+import nuvio.composeapp.generated.resources.downloads_lock_show
+import nuvio.composeapp.generated.resources.downloads_unlock_show
+import nuvio.composeapp.generated.resources.downloads_show_locked
+import nuvio.composeapp.generated.resources.downloads_show_unlocked
 import nuvio.composeapp.generated.resources.downloads_open_directory
 import nuvio.composeapp.generated.resources.downloads_open_directory_failed
 import nuvio.composeapp.generated.resources.downloads_pause_all
@@ -114,6 +120,7 @@ fun DownloadsScreen(
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    val smartSettings by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
     val speeds = rememberDownloadSpeeds(uiState.items)
     val watchStatusOf = remember(watchProgressState, watchedState) {
         { item: DownloadItem -> item.watchStatus(watchProgressState) }
@@ -148,6 +155,21 @@ fun DownloadsScreen(
                     }
                 },
                 actions = {
+                    selectedShowId?.let { showId ->
+                        val locked = smartSettings.isShowLocked(showId)
+                        val message = stringResource(if (locked) Res.string.downloads_show_unlocked else Res.string.downloads_show_locked)
+                        IconButton(
+                            onClick = {
+                                DownloadsRepository.updateSmartSettings { it.lockShow(showId, !locked) }
+                                NuvioToastController.show(message)
+                            },
+                        ) {
+                            Icon(
+                                imageVector = if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                contentDescription = stringResource(if (locked) Res.string.downloads_unlock_show else Res.string.downloads_lock_show),
+                            )
+                        }
+                    }
                     if (onOpenSettings != null && selectedShowId == null) IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
@@ -179,6 +201,7 @@ fun DownloadsScreen(
                 filter = filter,
                 onFilter = { filter = it },
                 speeds = speeds,
+                smart = smartSettings,
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
                 onOpenShow = { item ->
@@ -192,6 +215,7 @@ fun DownloadsScreen(
                     .filter { it.isEpisode && it.parentMetaId == showId }
                     .sortedForSeriesDownloads(),
                 speeds = speeds,
+                smart = smartSettings,
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
                 onOpenActions = onOpenActions,
@@ -208,6 +232,9 @@ fun DownloadsScreen(
         onToggleTransfer = { actionsItem?.toggleTransfer() },
         onOpenDetails = { actionsItem?.let(onOpenDetails) },
         onDelete = { deleteItemId = actionsItem?.id },
+        locked = actionsItem?.let(smartSettings::isLocked) == true,
+        showLocked = actionsItem?.let { it.isEpisode && smartSettings.isShowLocked(it.parentMetaId) } == true,
+        onLock = { on -> actionsItem?.let { item -> DownloadsRepository.updateSmartSettings { it.lock(item, on) } } },
     )
     media?.Host()
 
@@ -234,6 +261,7 @@ private fun LazyListScope.downloadsRootContent(
     filter: DownloadFilter,
     onFilter: (DownloadFilter) -> Unit,
     speeds: Map<String, Long>,
+    smart: SmartDownloadSettings,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
     onPlay: (DownloadItem) -> Unit,
     onOpenShow: (DownloadItem) -> Unit,
@@ -346,6 +374,7 @@ private fun LazyListScope.downloadsRootContent(
                     watchStatus = watchStatusOf(entry.item),
                     onPlay = { onPlay(entry.item) },
                     onOpenActions = { onOpenActions(entry.item) },
+                    locked = smart.isLocked(entry.item),
                 )
                 is DownloadedEntry.Show -> DownloadedShowRow(
                     cover = entry.episodes.first(),
@@ -353,6 +382,7 @@ private fun LazyListScope.downloadsRootContent(
                     sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
                     downloadingCount = entry.downloadingCount,
                     onOpen = { onOpenShow(entry.episodes.first()) },
+                    locked = smart.isShowLocked(entry.episodes.first().parentMetaId),
                 )
             }
         }
@@ -399,6 +429,7 @@ private fun LazyListScope.downloadsRootContent(
 private fun LazyListScope.downloadsShowContent(
     episodes: List<DownloadItem>,
     speeds: Map<String, Long>,
+    smart: SmartDownloadSettings,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
     onPlay: (DownloadItem) -> Unit,
     onOpenActions: (DownloadItem) -> Unit,
@@ -446,6 +477,7 @@ private fun LazyListScope.downloadsShowContent(
                         watchStatus = watchStatusOf(item),
                         onPlay = { onPlay(item) },
                         onOpenActions = { onOpenActions(item) },
+                        locked = smart.isLocked(item),
                     )
                 } else {
                     ActiveDownloadRow(

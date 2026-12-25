@@ -89,6 +89,7 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var backingUp by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val watching = remember(progress.entries) { watchingCount(progress.entries) }
@@ -151,6 +152,9 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
         if (tab == 2) {
             if (days.isEmpty()) item { NuvioSurfaceCard { Note(stringResource(Res.string.insights_activity_start)) } }
             historyDays(days, history.titles, onOpen = { openKey = it }, onRemove = { WatchHistoryRepository.removePlay(profileId, it) })
+            item {
+                OutlinedButton(onClick = { backingUp = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.history_backup_title)) }
+            }
             if (days.isNotEmpty()) item {
                 OutlinedButton(onClick = { clearing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.insights_clear)) }
             }
@@ -198,6 +202,7 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
             NuvioPrimaryButton(text = stringResource(Res.string.insights_add_past), onClick = onAddPastWatches)
         }
     }
+    if (backingUp) HistoryBackupDialog(onDismiss = { backingUp = false })
     NuvioStatusModal(
         title = stringResource(Res.string.insights_clear),
         message = stringResource(Res.string.insights_clear_message),

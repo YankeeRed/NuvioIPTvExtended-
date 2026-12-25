@@ -144,8 +144,20 @@ internal object TorboxApiClient {
             apiKey = apiKey,
         )
 
-    suspend fun listCloudTorrents(apiKey: String): DebridApiResponse<TorboxEnvelopeDto<List<TorboxCloudItemDto>>> =
-        listCloudItems(apiKey, "torrents")
+    /** TorBox keeps its list for a while; [fresh] asks for how things are now. */
+    suspend fun listCloudTorrents(
+        apiKey: String,
+        fresh: Boolean = false,
+    ): DebridApiResponse<TorboxEnvelopeDto<List<TorboxCloudItemDto>>> =
+        listCloudItems(apiKey, "torrents", fresh)
+
+    /** One torrent as it is now. */
+    suspend fun cloudTorrent(apiKey: String, id: String): DebridApiResponse<TorboxEnvelopeDto<TorboxCloudItemDto>> =
+        request(
+            method = "GET",
+            url = "$BASE_URL/v1/api/torrents/mylist?${queryString("id" to id, "bypass_cache" to "true")}",
+            apiKey = apiKey,
+        )
 
     suspend fun listCloudUsenet(apiKey: String): DebridApiResponse<TorboxEnvelopeDto<List<TorboxCloudItemDto>>> =
         listCloudItems(apiKey, "usenet")
@@ -156,11 +168,12 @@ internal object TorboxApiClient {
     private suspend fun listCloudItems(
         apiKey: String,
         kind: String,
+        fresh: Boolean = false,
     ): DebridApiResponse<TorboxEnvelopeDto<List<TorboxCloudItemDto>>> =
         fetchTorboxCloudPages { offset, limit ->
             request(
                 method = "GET",
-                url = "$BASE_URL/v1/api/$kind/mylist?offset=$offset&limit=$limit",
+                url = "$BASE_URL/v1/api/$kind/mylist?offset=$offset&limit=$limit" + if (fresh) "&bypass_cache=true" else "",
                 apiKey = apiKey,
                 maxResponseBodyBytes = cloudListResponseMaxBytes,
             )

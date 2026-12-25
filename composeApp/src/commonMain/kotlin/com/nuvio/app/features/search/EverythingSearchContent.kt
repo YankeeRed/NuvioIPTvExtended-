@@ -430,7 +430,7 @@ private fun Note(text: String, modifier: Modifier = Modifier) {
 
 /** A video plays. Anything else is downloaded once and then opens in another app. */
 @Composable
-private fun CloudFileRow(
+internal fun CloudFileRow(
     hit: CloudFileHit,
     download: DownloadItem?,
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)?,

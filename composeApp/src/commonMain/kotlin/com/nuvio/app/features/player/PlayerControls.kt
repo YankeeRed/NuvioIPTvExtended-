@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -852,6 +853,13 @@ private fun ProgressControls(
                             label = stringResource(Res.string.rating_your_rating),
                             icon = if (extras.rated) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             onClick = extras.onRateClick,
+                        )
+                    }
+                    if (extras.onSleepTimerClick != null) {
+                        PlayerActionPillButton(
+                            label = stringResource(Res.string.sleep_timer),
+                            icon = Icons.Rounded.Bedtime,
+                            onClick = extras.onSleepTimerClick,
                         )
                     }
                     if (onSwitchEngineClick != null) {

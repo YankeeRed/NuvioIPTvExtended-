@@ -9,6 +9,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -37,7 +39,10 @@ import nuvio.composeapp.generated.resources.action_resume
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_action_pause
 import nuvio.composeapp.generated.resources.cw_action_go_to_details
+import nuvio.composeapp.generated.resources.downloads_lock
+import nuvio.composeapp.generated.resources.downloads_locked_with_show
 import nuvio.composeapp.generated.resources.downloads_open_file
+import nuvio.composeapp.generated.resources.downloads_unlock
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +55,9 @@ internal fun DownloadActionSheet(
     onToggleTransfer: () -> Unit,
     onOpenDetails: () -> Unit,
     onDelete: () -> Unit,
+    locked: Boolean = false,
+    showLocked: Boolean = false,
+    onLock: (Boolean) -> Unit = {},
 ) {
     if (item == null) return
     val tokens = MaterialTheme.nuvio
@@ -110,6 +118,18 @@ internal fun DownloadActionSheet(
                 icon = Icons.Rounded.Info,
                 title = stringResource(Res.string.cw_action_go_to_details),
                 onClick = { dismissAfter(onOpenDetails) },
+            )
+            // A locked show keeps all its episodes; it is unlocked on the show's page.
+            if (!item.isFile) NuvioBottomSheetActionRow(
+                icon = if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                title = stringResource(
+                    when {
+                        showLocked -> Res.string.downloads_locked_with_show
+                        locked -> Res.string.downloads_unlock
+                        else -> Res.string.downloads_lock
+                    },
+                ),
+                onClick = { if (!showLocked) dismissAfter { onLock(!locked) } },
             )
             NuvioBottomSheetActionRow(
                 icon = Icons.Rounded.DeleteOutline,

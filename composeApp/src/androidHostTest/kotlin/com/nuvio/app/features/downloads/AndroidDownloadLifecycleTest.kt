@@ -42,6 +42,18 @@ class AndroidDownloadLifecycleTest {
     }
 
     @Test
+    fun aDownloadStartedWithTheAppClosedIsOrdinaryWorkOnWifi() {
+        val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
+        val transfer = AndroidDownloadStore(temporary.newFolder()).begin(downloadItem().copy(smart = true))
+
+        val job = scheduler.buildJob(transfer, background = true)
+
+        assertFalse(job.isUserInitiated)
+        assertTrue(job.isPersisted)
+        assertTrue(assertNotNull(job.requiredNetwork).hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+    }
+
+    @Test
     fun transferStateAndCredentialsSurviveProcessRecreation() {
         val directory = temporary.newFolder()
         val store = AndroidDownloadStore(directory)

@@ -25,6 +25,11 @@ internal sealed interface AppDeepLink {
 
     data object Update : AppDeepLink
 
+    /** A torrent TorBox has fetched. */
+    data class Torbox(
+        val id: String,
+    ) : AppDeepLink
+
     data class Party(
         val code: String,
     ) : AppDeepLink
@@ -70,6 +75,8 @@ fun buildMetaDeepLinkUrl(
 
 internal const val UPDATE_DEEP_LINK_URL = "nuvio://update"
 
+internal fun buildTorboxDeepLinkUrl(id: String): String = "nuvio://torbox?id=${id.encodeURLParameter()}"
+
 fun buildDownloadsDeepLinkUrl(): String = "nuvio://downloads"
 
 internal fun parseAppDeepLink(url: String): AppDeepLink? {
@@ -108,6 +115,8 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
         "downloads" -> AppDeepLink.Downloads
 
         "update" -> AppDeepLink.Update
+
+        "torbox" -> firstParameter(parsedUrl, "id")?.let(AppDeepLink::Torbox)
 
         "party" -> partyDeepLink(pathSegments.firstOrNull() ?: firstParameter(parsedUrl, "code"))
 

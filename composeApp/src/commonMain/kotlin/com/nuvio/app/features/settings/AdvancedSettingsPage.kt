@@ -22,10 +22,15 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.calendar.CalendarRepository
+import com.nuvio.app.features.insights.HistoryBackupDialog
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.history_backup_row_desc
+import nuvio.composeapp.generated.resources.history_backup_section
+import nuvio.composeapp.generated.resources.history_backup_title
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache
@@ -109,6 +114,20 @@ internal fun LazyListScope.advancedSettingsContent(
                 )
             }
         }
+    }
+    if (!isIos) item {
+        var backingUp by rememberSaveable { mutableStateOf(false) }
+        SettingsSection(title = stringResource(Res.string.history_backup_section), isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.history_backup_title),
+                    description = stringResource(Res.string.history_backup_row_desc),
+                    isTablet = isTablet,
+                    onClick = { backingUp = true },
+                )
+            }
+        }
+        if (backingUp) HistoryBackupDialog(onDismiss = { backingUp = false })
     }
     item {
         SettingsSection(

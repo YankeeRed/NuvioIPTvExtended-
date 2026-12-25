@@ -234,6 +234,7 @@ class AppUpdaterController internal constructor(
             currentCoroutineContext().ensureActive()
             if (channel != preferences.channel.value) return@launch
             result.onSuccess { path ->
+                WhatsNew.remember(update.tag, update.notes)
                 _uiState.update { state ->
                     state.copy(
                         isDownloading = false,
