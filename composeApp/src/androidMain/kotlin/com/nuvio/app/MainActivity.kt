@@ -171,7 +171,10 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
-        handleIncomingAppIntent(intent)
+        // Coming back to the app gives the link it was once opened with again, as from a download's notification.
+        val linkIsNew = savedInstanceState == null &&
+            (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        if (linkIsNew) handleIncomingAppIntent(intent)
 
         var loadingAnimation = false
         val launchIcon = AppIconOption.fromPlatformName(intent?.component?.className?.substringAfterLast('.'))

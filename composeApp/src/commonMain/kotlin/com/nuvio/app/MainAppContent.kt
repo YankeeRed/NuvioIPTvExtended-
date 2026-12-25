@@ -48,7 +48,6 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
@@ -272,7 +271,8 @@ internal fun MainAppContent(
     onRootContentReady: ((Boolean) -> Unit)? = null,
     onSwitchProfile: () -> Unit = {},
 ) {
-        val navBackStack = rememberNavBackStack(navigationSavedStateConfiguration, initialRoute)
+        val freshLaunch = remember { ownsAppRuntime && AppLaunch.takeFirst() }
+        val navBackStack = rememberLaunchBackStack(freshLaunch, initialRoute)
         val coroutineScope = rememberCoroutineScope()
         val pendingLiveTvLaunch = remember(coroutineScope) { PendingLiveTvLaunch(coroutineScope) }
         val pendingRecordingLaunch = remember(coroutineScope) {
@@ -327,6 +327,7 @@ internal fun MainAppContent(
         val focusManager = LocalFocusManager.current
         val uriHandler = LocalUriHandler.current
         var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
+        remember { if (freshLaunch) selectedTab = initialTab }
         var searchFocusRequestCount by remember { mutableStateOf(0) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -417,10 +418,7 @@ internal fun MainAppContent(
         WatchedRepository.uiState
     }.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
-    val completedDownloads by remember {
-        DownloadsRepository.ensureLoaded()
-        DownloadsRepository.shownState
-    }.collectMappedAsState { it.completedItems }
+    remember { DownloadsRepository.ensureLoaded() }
     val networkCondition by NetworkStatusRepository.uiState.collectMappedAsState { it.condition }
     val playbackAvailability = rememberPlaybackAvailability()
     val playbackUnavailableMessage = stringResource(Res.string.playback_unavailable_message)
@@ -477,7 +475,6 @@ internal fun MainAppContent(
     var initialHomeReady by rememberSaveable(ownsAppRuntime, appContentGeneration) {
         mutableStateOf(!ownsAppRuntime)
     }
-    var offlineLaunchRouteHandled by rememberSaveable { mutableStateOf(false) }
     var networkToastBaselineReady by rememberSaveable { mutableStateOf(false) }
     var lastNetworkToastCondition by rememberSaveable { mutableStateOf(NetworkCondition.Unknown.name) }
     var watchSourceReconnectPending by remember { mutableStateOf(false) }
@@ -711,41 +708,6 @@ internal fun MainAppContent(
             NetworkCondition.Unknown,
             NetworkCondition.Checking,
             -> Unit
-        }
-    }
-
-    LaunchedEffect(
-        initialHomeReady,
-        offlineLaunchRouteHandled,
-        networkCondition,
-        completedDownloads,
-    ) {
-        if (!ownsAppRuntime) return@LaunchedEffect
-        if (!initialHomeReady || offlineLaunchRouteHandled) return@LaunchedEffect
-
-        when (networkCondition) {
-            NetworkCondition.Unknown,
-            NetworkCondition.Checking,
-            -> return@LaunchedEffect
-
-            NetworkCondition.Online -> {
-                offlineLaunchRouteHandled = true
-            }
-
-            NetworkCondition.NoInternet,
-            NetworkCondition.ServersUnreachable,
-            -> {
-                offlineLaunchRouteHandled = true
-                val hasOfflineLibrary = completedDownloads.any {
-                    it.folder != null || DownloadsRepository.playableLocalFileUri(it) != null
-                }
-                if (hasOfflineLibrary) {
-                    activateTab(AppScreenTab.Library)
-                    navController.navigate(DownloadsRoute(downloadsTitle)) {
-                        launchSingleTop = true
-                    }
-                }
-            }
         }
     }
 
