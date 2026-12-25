@@ -32,6 +32,8 @@ import com.nuvio.app.features.settings.SettingsGroupDivider
 import com.nuvio.app.features.settings.SettingsNavigationRow
 import com.nuvio.app.features.settings.SettingsSection
 import com.nuvio.app.features.settings.SettingsSwitchRow
+import com.nuvio.app.features.streams.StreamPreferenceSheet
+import com.nuvio.app.features.streams.streamFilterLabel
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
@@ -50,6 +52,13 @@ import nuvio.composeapp.generated.resources.smart_downloads_episodes_desc
 import nuvio.composeapp.generated.resources.smart_downloads_gb
 import nuvio.composeapp.generated.resources.smart_downloads_no_limit
 import nuvio.composeapp.generated.resources.smart_downloads_off
+import nuvio.composeapp.generated.resources.smart_downloads_prefer
+import nuvio.composeapp.generated.resources.smart_downloads_prefer_any
+import nuvio.composeapp.generated.resources.smart_downloads_prefer_anime
+import nuvio.composeapp.generated.resources.smart_downloads_prefer_anime_desc
+import nuvio.composeapp.generated.resources.smart_downloads_prefer_desc
+import nuvio.composeapp.generated.resources.smart_downloads_prefer_only
+import nuvio.composeapp.generated.resources.smart_downloads_prefer_only_desc
 import nuvio.composeapp.generated.resources.smart_downloads_remove
 import nuvio.composeapp.generated.resources.smart_downloads_remove_desc
 import nuvio.composeapp.generated.resources.smart_downloads_size
@@ -131,6 +140,8 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
                         onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(maxGb = SmartSizeChoices[index]) } },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
+                    SmartPreferenceRows(smart, isTablet)
+                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.smart_downloads_remove),
                         description = stringResource(Res.string.smart_downloads_remove_desc),
@@ -163,6 +174,47 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
             }
         }
     }
+}
+
+/** Which sources Smart downloads tries first: the options of a source list's Filters, kept for next time. */
+@Composable
+private fun SmartPreferenceRows(smart: SmartDownloadSettings, isTablet: Boolean) {
+    var choosing by remember { mutableStateOf(false) }
+    val preferred = smart.preferredTags
+    val names = preferred.flatMap { (group, options) -> options.map { streamFilterLabel(group, it) } }
+    SettingsNavigationRow(
+        title = stringResource(Res.string.smart_downloads_prefer),
+        description = if (names.isEmpty()) stringResource(Res.string.smart_downloads_prefer_desc) else names.joinToString(" · "),
+        isTablet = isTablet,
+        trailingContent = {
+            DownloadSettingValue(if (names.isEmpty()) stringResource(Res.string.smart_downloads_prefer_any) else names.size.toString())
+        },
+        onClick = { choosing = true },
+    )
+    if (names.isNotEmpty()) {
+        SettingsGroupDivider(isTablet = isTablet)
+        SettingsSwitchRow(
+            title = stringResource(Res.string.smart_downloads_prefer_anime),
+            description = stringResource(Res.string.smart_downloads_prefer_anime_desc),
+            checked = smart.preferForAnimeOnly,
+            isTablet = isTablet,
+            onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(preferForAnimeOnly = on) } },
+        )
+        SettingsGroupDivider(isTablet = isTablet)
+        SettingsSwitchRow(
+            title = stringResource(Res.string.smart_downloads_prefer_only),
+            description = stringResource(Res.string.smart_downloads_prefer_only_desc),
+            checked = smart.onlyPreferred,
+            isTablet = isTablet,
+            onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(onlyPreferred = on) } },
+        )
+    }
+    if (choosing) StreamPreferenceSheet(
+        picked = preferred,
+        onToggle = { group, option -> DownloadsRepository.updateSmartSettings { it.togglePreferred(group, option) } },
+        onClear = { DownloadsRepository.updateSmartSettings { it.copy(prefer = emptyMap()) } },
+        onDismiss = { choosing = false },
+    )
 }
 
 private val SmartEpisodeChoices = listOf(0, 1, 2, 3, 5)

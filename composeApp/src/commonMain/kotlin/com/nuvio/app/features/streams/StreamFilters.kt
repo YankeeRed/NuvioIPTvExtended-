@@ -15,10 +15,15 @@ import com.nuvio.app.features.debrid.DebridStreamVisualTag
 import com.nuvio.app.features.downloads.smartDownloadSizeBytes
 
 /** What the source list can be narrowed down by, in the order the sheet shows it. */
-internal enum class StreamFilterGroup { RESOLUTION, LANGUAGE, SOURCE, VIDEO, AUDIO, CODEC, SIZE }
+internal enum class StreamFilterGroup { RESOLUTION, DUB, LANGUAGE, SOURCE, VIDEO, AUDIO, CODEC, SIZE }
 
 /** An option for sources whose name doesn't say, so they can be kept as well as hidden. */
 internal const val STREAM_FILTER_UNKNOWN = "?"
+
+/** What a source says about its voices. Mostly for anime, where "English" alone can mean the subtitles. */
+internal const val STREAM_FILTER_ENGLISH_DUB = "English dub"
+internal const val STREAM_FILTER_DUAL_AUDIO = "Dual audio"
+internal const val STREAM_FILTER_SUBBED = "Subbed"
 
 /** Size options, by their lower limit in GB. */
 internal val STREAM_FILTER_SIZES_GB = listOf(0, 2, 5, 10, 20)
@@ -45,15 +50,24 @@ internal fun streamFilterTags(stream: StreamItem): StreamTags {
         facts.audioTags.filter { it != DebridStreamAudioTag.UNKNOWN }.map { it.label } +
             facts.audioChannels.filter { it != DebridStreamAudioChannel.UNKNOWN }.map { it.label }
         ).toSet()
-    val languages = facts.languages.filter { it != DebridStreamLanguage.UNKNOWN }.map { it.label }.toSet()
+    val text = streamFilterText(stream)
+    val flags = LANGUAGE_FLAGS.filterKeys { it in text }.values
+    val spoken = (facts.languages.filter { it != DebridStreamLanguage.UNKNOWN } + flags).toSet()
+    val languages = spoken.map { it.label }.toSet()
+    val codec = facts.encode.takeIf { it != DebridStreamEncode.UNKNOWN } ?: when {
+        dottedHevc.containsMatchIn(text) -> DebridStreamEncode.HEVC
+        dottedAvc.containsMatchIn(text) -> DebridStreamEncode.AVC
+        else -> null
+    }
     val bytes = facts.size ?: smartDownloadSizeBytes(null, listOf(stream.name, stream.title, stream.description))
     return mapOf(
         StreamFilterGroup.RESOLUTION to setOf(facts.resolution.label.takeIf { facts.resolution != DebridStreamResolution.UNKNOWN } ?: STREAM_FILTER_UNKNOWN),
+        StreamFilterGroup.DUB to setOf(streamDub(text, spoken) ?: STREAM_FILTER_UNKNOWN),
         StreamFilterGroup.LANGUAGE to languages.ifEmpty { UNKNOWN_ONLY },
         StreamFilterGroup.SOURCE to setOf(facts.quality.label.takeIf { facts.quality != DebridStreamQuality.UNKNOWN } ?: STREAM_FILTER_UNKNOWN),
         StreamFilterGroup.VIDEO to video,
         StreamFilterGroup.AUDIO to audio.ifEmpty { UNKNOWN_ONLY },
-        StreamFilterGroup.CODEC to setOf(facts.encode.label.takeIf { facts.encode != DebridStreamEncode.UNKNOWN } ?: STREAM_FILTER_UNKNOWN),
+        StreamFilterGroup.CODEC to setOf(codec?.label ?: STREAM_FILTER_UNKNOWN),
         StreamFilterGroup.SIZE to setOf(
             if (bytes == null || bytes <= 0L) STREAM_FILTER_UNKNOWN
             else STREAM_FILTER_SIZES_GB.last { bytes >= it * BYTES_PER_GB }.toString(),
@@ -61,9 +75,32 @@ internal fun streamFilterTags(stream: StreamItem): StreamTags {
     )
 }
 
+private fun streamFilterText(stream: StreamItem): String {
+    val resolve = stream.clientResolve
+    return listOfNotNull(
+        stream.name, stream.title, stream.description, stream.behaviorHints.filename, stream.debridCacheStatus?.cachedName,
+        resolve?.torrentName, resolve?.filename, resolve?.stream?.raw?.torrentName, resolve?.stream?.raw?.filename,
+    ).joinToString(" ")
+}
+
+/** A dub of another language ("Hindi Dubbed") isn't an English one; one that names no language is taken as English. */
+private fun streamDub(text: String, languages: Set<DebridStreamLanguage>): String? = when {
+    dualAudio.containsMatchIn(text) || dualWord.containsMatchIn(text) -> STREAM_FILTER_DUAL_AUDIO
+    englishDub.containsMatchIn(text) -> STREAM_FILTER_ENGLISH_DUB
+    dubbed.containsMatchIn(text) ->
+        STREAM_FILTER_ENGLISH_DUB.takeIf { DebridStreamLanguage.EN in languages || languages.all { it in NOT_A_DUB_LANGUAGE } }
+    subbed.containsMatchIn(text) -> STREAM_FILTER_SUBBED
+    else -> null
+}
+
 /** Any of the options picked in a group, and every group with a pick. */
 internal fun StreamTags.passes(picked: StreamTags): Boolean =
     picked.all { (group, options) -> options.isEmpty() || this[group].orEmpty().any { it in options } }
+
+/** Every option of the groups Smart downloads can prefer. Size has its own setting there. */
+internal fun streamPreferenceOptions(): Map<StreamFilterGroup, List<String>> =
+    OPTION_ORDER.filterKeys { it != StreamFilterGroup.SIZE }
+        .mapValues { (_, options) -> options.filter { it != DebridStreamEncode.UNKNOWN.label } }
 
 /** The options worth showing: those [tags] have, plus the ones picked. A group with one option does nothing. */
 internal fun streamFilterOptions(tags: List<StreamTags>, picked: StreamTags): Map<StreamFilterGroup, List<String>> =
@@ -118,8 +155,28 @@ private val OTHER_VIDEO = listOf(
     DebridStreamVisualTag.HDR10_PLUS, DebridStreamVisualTag.TEN_BIT, DebridStreamVisualTag.IMAX,
     DebridStreamVisualTag.THREE_D, DebridStreamVisualTag.AI,
 )
+private const val WORD_START = "(?:^|[^A-Za-z0-9])"
+private const val WORD_END = "(?=$|[^A-Za-z0-9])"
+private val dualAudio = Regex("$WORD_START(?:dual|multi)[ ._-]*audios?$WORD_END", RegexOption.IGNORE_CASE)
+/** On its own only in capitals, as releases write it, so a title with the word isn't read as one. */
+private val dualWord = Regex("${WORD_START}DUAL$WORD_END")
+private val englishDub = Regex("$WORD_START(?:eng?|english)[ ._-]*(?:dub|dubs|dubbed)$WORD_END", RegexOption.IGNORE_CASE)
+private val dubbed = Regex("$WORD_START(?:dub|dubs|dubbed)$WORD_END", RegexOption.IGNORE_CASE)
+private val subbed = Regex("$WORD_START(?:(?:eng?|english)[ ._-]*subs?|sub|subbed|softsubs?|hardsubs?)$WORD_END", RegexOption.IGNORE_CASE)
+private val dottedHevc = Regex("${WORD_START}[hx][. ]?265$WORD_END", RegexOption.IGNORE_CASE)
+private val dottedAvc = Regex("${WORD_START}[hx][. ]?264$WORD_END", RegexOption.IGNORE_CASE)
+private val NOT_A_DUB_LANGUAGE = setOf(DebridStreamLanguage.JA, DebridStreamLanguage.MULTI)
+/** Addons such as Torrentio name the languages by flag only. */
+private val LANGUAGE_FLAGS = mapOf(
+    "🇬🇧" to DebridStreamLanguage.EN, "🇺🇸" to DebridStreamLanguage.EN, "🇯🇵" to DebridStreamLanguage.JA,
+    "🇮🇳" to DebridStreamLanguage.HI, "🇮🇹" to DebridStreamLanguage.IT, "🇪🇸" to DebridStreamLanguage.ES,
+    "🇫🇷" to DebridStreamLanguage.FR, "🇩🇪" to DebridStreamLanguage.DE, "🇵🇹" to DebridStreamLanguage.PT,
+    "🇧🇷" to DebridStreamLanguage.PT, "🇵🇱" to DebridStreamLanguage.PL, "🇨🇿" to DebridStreamLanguage.CS,
+    "🇲🇽" to DebridStreamLanguage.LA, "🇰🇷" to DebridStreamLanguage.KO, "🇨🇳" to DebridStreamLanguage.ZH,
+)
 private val OPTION_ORDER: Map<StreamFilterGroup, List<String>> = mapOf(
     StreamFilterGroup.RESOLUTION to DebridStreamResolution.defaultOrder.map { it.label },
+    StreamFilterGroup.DUB to listOf(STREAM_FILTER_ENGLISH_DUB, STREAM_FILTER_DUAL_AUDIO, STREAM_FILTER_SUBBED),
     StreamFilterGroup.LANGUAGE to DebridStreamLanguage.entries.map { it.label },
     StreamFilterGroup.SOURCE to DebridStreamQuality.defaultOrder.map { it.label },
     StreamFilterGroup.VIDEO to listOf(DOLBY_VISION, DebridStreamVisualTag.HDR.label) + OTHER_VIDEO.map { it.label } + DebridStreamVisualTag.SDR.label,

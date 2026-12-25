@@ -13,19 +13,25 @@ import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.livetv.ondemand.OnDemandStreams
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerStreamsRepository
+import com.nuvio.app.features.player.isAnimeContent
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
+import com.nuvio.app.features.streams.StreamFilterGroup
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamTags
+import com.nuvio.app.features.streams.streamFilterTags
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 
@@ -37,9 +43,44 @@ data class SmartDownloadSettings(
     /** The biggest file it may pick, in GB; 0 is no limit. */
     val maxGb: Int = 4,
     val removeWatched: Boolean = false,
+    /** Sources to try first: options by the name of their [StreamFilterGroup], so an unknown one can't spoil the file. */
+    val prefer: Map<String, Set<String>> = emptyMap(),
+    val preferForAnimeOnly: Boolean = false,
+    /** Leaves an episode alone while no source has everything in [prefer]. */
+    val onlyPreferred: Boolean = false,
     /** Episodes it already saved once. A deleted one isn't downloaded again. */
     val handled: List<String> = emptyList(),
 )
+
+internal val SmartDownloadSettings.preferredTags: StreamTags
+    get() = StreamFilterGroup.entries.associateWith { prefer[it.name].orEmpty() }.filterValues { it.isNotEmpty() }
+
+internal fun SmartDownloadSettings.togglePreferred(group: StreamFilterGroup, option: String): SmartDownloadSettings {
+    val options = prefer[group.name].orEmpty()
+    val changed = if (option in options) options - option else options + option
+    return copy(prefer = if (changed.isEmpty()) prefer - group.name else prefer + (group.name to changed))
+}
+
+/**
+ * [streams] in the order to try them, the best matches first; sources in one list are equally good.
+ * With [onlyPreferred] just those that match in every group picked.
+ */
+internal fun smartDownloadTiers(
+    streams: List<StreamItem>,
+    preferred: StreamTags,
+    onlyPreferred: Boolean,
+): List<List<StreamItem>> {
+    if (preferred.isEmpty()) return listOf(streams)
+    val scored = streams.map { stream ->
+        val own = streamFilterTags(stream)
+        stream to preferred.filter { (group, options) -> own[group].orEmpty().any { it in options } }.keys
+    }
+    if (onlyPreferred) return listOf(scored.filter { it.second.size == preferred.size }.map { it.first })
+    // Being able to follow the voices matters more than the picture.
+    fun score(matched: Set<StreamFilterGroup>) =
+        matched.size + (if (StreamFilterGroup.DUB in matched) 200 else 0) + (if (StreamFilterGroup.LANGUAGE in matched) 100 else 0)
+    return scored.groupBy({ score(it.second) }, { it.first }).entries.sortedByDescending { it.key }.map { it.value }
+}
 
 /** The next [count] unwatched episodes that are out, from (or after) [season] × [episode]. */
 internal fun smartDownloadWindow(
@@ -90,6 +131,7 @@ internal object SmartDownloads {
 
     private val log = Logger.withTag("SmartDownloads")
     private val triedAt = mutableMapOf<String, Long>()
+    private var triedWith: SmartDownloadSettings? = null
 
     /** Set by Android: true on Wi-Fi or another connection that isn't paid for by the megabyte. */
     var isUnmetered: () -> Boolean = { true }
@@ -100,6 +142,10 @@ internal object SmartDownloads {
         val settings = DownloadsRepository.smartSettings.value
         if (settings.episodes <= 0) return
         if (settings.removeWatched) removeWatched()
+        // Other choices can find a source where there was none.
+        val choices = settings.copy(handled = emptyList())
+        if (choices != triedWith) triedAt.clear()
+        triedWith = choices
         val series = shows.filter {
             it.parentMetaType.isSeriesTypeForContinueWatching() && it.seasonNumber != null && it.episodeNumber != null
         }.distinctBy { it.parentMetaId }.take(MAX_SHOWS)
@@ -171,10 +217,13 @@ internal object SmartDownloads {
         } finally {
             PlayerStreamsRepository.clearDownloadStreams()
         }
-        var streams = candidates(found.groups.flatMap { it.streams }, show.parentMetaId, settings.maxGb)
+        val streams = candidates(found.groups.flatMap { it.streams }, show.parentMetaId, settings.maxGb)
+        val preferred = if (settings.preferForAnimeOnly && !isAnimeContent(show.parentMetaId, meta.genres, meta.country)) emptyMap() else settings.preferredTags
+        // Reading what hundreds of source names say takes a moment, so not on the screen's thread.
+        var tiers = withContext(Dispatchers.Default) { smartDownloadTiers(streams, preferred, settings.onlyPreferred) }
         repeat(MAX_SOURCES_TRIED) {
-            val stream = select(streams) ?: return false
-            streams = streams - stream
+            val stream = tiers.firstNotNullOfOrNull(::select) ?: return false
+            tiers = tiers.map { it - stream }
             if (!isUnmetered() || ProfileRepository.activeProfileId != profile) return false
             val playable = playable(stream, video) ?: return@repeat
             val result = DownloadsRepository.enqueueFromStream(

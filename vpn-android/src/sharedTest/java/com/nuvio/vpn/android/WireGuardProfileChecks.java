@@ -53,6 +53,9 @@ public final class WireGuardProfileChecks {
         check(WireGuardProfiles.forAppWide(included, "com.example.nuvio").getInterface().getIncludedApplications()
                 .equals(Collections.singleton("com.example.nuvio")));
         rejects(SAMPLE.replace("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "private-key-must-not-be-logged"));
+        checkMissingKey();
+        try { parse(SAMPLE.replace("MTU = 1280", "MTU = big")); throw new AssertionError("Bad MTU accepted."); }
+        catch (IOException expected) { check(expected.getMessage().contains("MTU") && !expected.getMessage().contains("big")); }
         rejects(SAMPLE.replace("Address = 10.0.0.2/32\n", ""));
         rejects(SAMPLE.replace("DNS = 10.0.0.1\n", ""));
         rejects(SAMPLE.replace("Endpoint = 192.0.2.1:51820\n", ""));
@@ -100,6 +103,31 @@ public final class WireGuardProfileChecks {
         try { WireGuardProfiles.forAppWide(original, ""); throw new AssertionError("Invalid package accepted."); }
         catch (IOException expected) { checks++; }
         System.out.println("WireGuard profiles: " + checks + " checks passed.");
+    }
+
+    /** Files handed out without the private key, as Surfshark does, can be completed with it. */
+    private static void checkMissingKey() throws Exception {
+        String key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        check(!lacks(SAMPLE));
+        check(!lacks(SAMPLE.replace(key, key + " # mine")));
+        check(!lacks("not a configuration"));
+        for (String without : new String[] {
+                SAMPLE.replace(key, "<insert_your_private_key_here>"),
+                SAMPLE.replace(key, ""),
+                SAMPLE.replace("PrivateKey = " + key + "\n", ""),
+                "\uFEFF" + SAMPLE.replace(key, "<insert_your_private_key_here>").replace("\n", "\r\n")}) {
+            check(lacks(without));
+            byte[] complete = WireGuardProfiles.withPrivateKey(without.getBytes(StandardCharsets.UTF_8), key);
+            Config config = parse(new String(complete, StandardCharsets.UTF_8));
+            check(config.getInterface().getKeyPair().getPrivateKey().toBase64().equals(key));
+            check(config.getPeers().equals(parse(SAMPLE).getPeers()));
+        }
+        byte[] big = new byte[ProfileImport.MAX_BYTES + 9000];
+        check(WireGuardProfiles.readText(new ByteArrayInputStream(big)).length > ProfileImport.MAX_BYTES);
+    }
+
+    private static boolean lacks(String text) {
+        return WireGuardProfiles.lacksPrivateKey(text.getBytes(StandardCharsets.UTF_8));
     }
 
     private static Config parse(String text) throws Exception {

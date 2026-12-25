@@ -24,22 +24,26 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 import com.nuvio.vpn.core.ProfileImport;
 import com.nuvio.vpn.core.OpenVpnDocument;
 import com.nuvio.vpn.core.ProfileEnvelope;
 import com.nuvio.vpn.core.ProtectionMode;
 import com.nuvio.vpn.core.VpnPreferences;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Module-owned screen: importing a profile does not enable protection or start a tunnel. */
+/** Module-owned screen. Importing a profile alone never turns protection on; only a mode the user picked does. */
 public final class VpnProfilesActivity extends Activity {
     private static final int IMPORT_OPENVPN = 201;
     private static final int IMPORT_WIREGUARD = 202;
+    private static final String STATE_USER = "vpn_user", STATE_WANTED = "vpn_wanted_mode";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ArrayList<Button> actions = new ArrayList<>();
     private AndroidProfileStore store;
@@ -61,6 +65,12 @@ public final class VpnProfilesActivity extends Activity {
     private boolean busy;
     private volatile String importReason;
     private Intent openedFile;
+    /** A picked file that came back while the page was still loading (it was rebuilt behind the picker). */
+    private Runnable queuedImport;
+    /** A mode picked before there was a profile to use; saved together with the profile. */
+    private ProtectionMode wantedMode;
+    private boolean picking;
+    private final ArrayList<AndroidProfileStore.Entry> usable = new ArrayList<>();
     private VpnAppearance appearance;
     private VpnSettingsViews ui;
     private View previousFocus;
@@ -97,6 +107,12 @@ public final class VpnProfilesActivity extends Activity {
         getWindow().setNavigationBarColor(appearance.color(0));
         getWindow().getDecorView().setSystemUiVisibility(0);
         event("screen_opened");
+        if (state != null) {
+            // Android may have closed the app behind the file picker; this page then opens on its own.
+            VpnPlaybackProtection.initializeActiveUserProfile(state.getInt(STATE_USER));
+            String wanted = state.getString(STATE_WANTED);
+            if (wanted != null) wantedMode = ProtectionMode.valueOf(wanted);
+        }
         store = new AndroidProfileStore(getApplicationContext());
         settings = new AndroidVpnSettings(getApplicationContext(), VpnPlaybackProtection.activeUserProfile());
         ScrollView scroll = new ScrollView(this);
@@ -185,6 +201,10 @@ public final class VpnProfilesActivity extends Activity {
             ProtectionMode mode = checkedId == appId ? ProtectionMode.APP_WIDE
                     : checkedId == httpsId ? ProtectionMode.HTTP_HTTPS
                     : checkedId == httpId ? ProtectionMode.HTTP_ONLY : ProtectionMode.OFF;
+            if (mode != ProtectionMode.OFF && savedMode != null && selectedProfileId == null) {
+                needProfileFor(mode);
+                return;
+            }
             setBusy(true);
             worker.execute(() -> {
                 try {
@@ -196,14 +216,14 @@ public final class VpnProfilesActivity extends Activity {
                         savedMode = saved;
                         if (!kept) scope.check(offId);
                         setBusy(false);
-                        status.setText(kept ? R.string.vpn_scope_saved : R.string.vpn_scope_needs_profile);
+                        say(kept ? R.string.vpn_scope_saved : R.string.vpn_scope_needs_profile);
                     });
                 } catch (Exception e) {
                     event("scope_save_failed: " + e.getClass().getSimpleName());
                     showResult(() -> {
                         if (savedMode == null) scope.clearCheck(); else scope.check(idForMode(savedMode));
                         setBusy(false);
-                        status.setText(R.string.vpn_scope_failed);
+                        say(R.string.vpn_scope_failed);
                     });
                 }
             });
@@ -234,6 +254,8 @@ public final class VpnProfilesActivity extends Activity {
         ui.section(content, R.string.vpn_import_title);
         LinearLayout imports = ui.card();
         imports.addView(button(R.string.vpn_wireguard_title, R.string.vpn_wireguard_detail, () -> choose(IMPORT_WIREGUARD)));
+        ui.divider(imports);
+        imports.addView(button(R.string.vpn_paste_title, R.string.vpn_paste_detail, this::pasteWireGuard));
         ui.divider(imports);
         imports.addView(button(R.string.vpn_openvpn_title, R.string.vpn_openvpn_detail, () -> choose(IMPORT_OPENVPN)));
         content.addView(imports);
@@ -268,23 +290,27 @@ public final class VpnProfilesActivity extends Activity {
         Intent intent = DocumentPicker.intent(this);
         if (intent == null) {
             event("document_picker_unavailable");
-            status.setText(R.string.vpn_profiles_no_picker);
+            wantedMode = null;
+            say(R.string.vpn_profiles_no_picker);
             return;
         }
         try {
             startActivityForResult(intent, request);
+            picking = true;
             event("picker_opened: " + (request == IMPORT_OPENVPN ? "OPENVPN" : "WIREGUARD"));
         }
         catch (ActivityNotFoundException | SecurityException e) {
             event("document_picker_unavailable");
-            status.setText(R.string.vpn_profiles_no_picker);
+            wantedMode = null;
+            say(R.string.vpn_profiles_no_picker);
         }
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
         if (request != IMPORT_OPENVPN && request != IMPORT_WIREGUARD) return;
+        picking = false;
+        if (result != RESULT_OK || data == null || data.getData() == null) { wantedMode = null; return; }
         importFrom(data.getData(), request == IMPORT_OPENVPN
                 ? ProfileImport.Protocol.OPENVPN : ProfileImport.Protocol.WIREGUARD);
     }
@@ -297,41 +323,198 @@ public final class VpnProfilesActivity extends Activity {
         importFrom(intent.getData(), openVpn ? ProfileImport.Protocol.OPENVPN : ProfileImport.Protocol.WIREGUARD);
     }
 
+    private interface Source { InputStream open() throws IOException; }
+
     private void importFrom(Uri uri, ProfileImport.Protocol protocol) {
-        if (busy) return;
+        if (busy) { queuedImport = () -> importFrom(uri, protocol); return; }
         if (uri == null || !"content".equalsIgnoreCase(uri.getScheme())) {
-            status.setText(R.string.vpn_profiles_import_failed);
+            wantedMode = null;
+            say(R.string.vpn_profiles_import_failed);
             return;
         }
+        importConfiguration(protocol, uri, null, () -> getContentResolver().openInputStream(uri));
+    }
+
+    /** [name] is used when it is known already; otherwise the file's own name. */
+    private void importConfiguration(ProfileImport.Protocol protocol, Uri uri, String name, Source source) {
+        if (busy) { queuedImport = () -> importConfiguration(protocol, uri, name, source); return; }
         setBusy(true);
         status.setText(R.string.vpn_profiles_importing);
+        final ProtectionMode wanted = wantedMode;
+        wantedMode = null;
         worker.execute(() -> {
             int message = R.string.vpn_profiles_imported;
             String needsCredentials = null;
-            try (InputStream input = getContentResolver().openInputStream(uri)) {
+            byte[] raw = null;
+            try (InputStream input = source.open()) {
                 if (input == null) throw new IOException("Configuration is unavailable.");
-                try (ProfileImport.Candidate candidate = OpenVpnDocument.read(input, protocol)) {
+                String label = name != null ? name : displayName(uri, protocol);
+                InputStream content = input;
+                if (protocol == ProfileImport.Protocol.WIREGUARD) {
+                    raw = WireGuardProfiles.readText(input);
+                    if (WireGuardProfiles.lacksPrivateKey(raw)) {
+                        // Some providers (Surfshark) leave the key out of the file they hand out.
+                        byte[] incomplete = raw;
+                        raw = null; // The dialog wipes it.
+                        event("import_needs_key");
+                        showResult(() -> {
+                            setBusy(false);
+                            status.setText("");
+                            askPrivateKey(incomplete, label, wanted);
+                        });
+                        return;
+                    }
+                    content = new ByteArrayInputStream(raw);
+                }
+                String id = java.util.UUID.randomUUID().toString();
+                try (ProfileImport.Candidate candidate = OpenVpnDocument.read(content, protocol)) {
                     if (protocol == ProfileImport.Protocol.WIREGUARD) WireGuardProfiles.parse(candidate);
-                    String id = java.util.UUID.randomUUID().toString();
                     if (protocol == ProfileImport.Protocol.OPENVPN && OpenVpnSession.evaluate(candidate.copyContents()) == 2)
                         needsCredentials = id;
-                    store.save(id, displayName(uri, protocol), candidate);
+                    store.save(id, label, candidate);
                     event("import_saved: " + protocol.name());
                 }
+                message = useImported(id, wanted, needsCredentials == null);
                 // Keep no URI grant, plaintext copy, or persisted document reference.
             } catch (Exception | LinkageError e) {
                 event("import_failed: " + protocol.name() + "; " + e.getClass().getSimpleName());
                 message = R.string.vpn_profiles_import_failed;
                 importReason = importFailureReason(e);
-            }
+            } finally { if (raw != null) Arrays.fill(raw, (byte) 0); }
             final int notice = message;
             final String prompt = needsCredentials;
             showResult(() -> {
                 setBusy(false);
                 refresh(notice);
-                if (notice == R.string.vpn_profiles_imported && prompt != null) editCredentials(prompt);
+                if (notice != R.string.vpn_profiles_import_failed && prompt != null) editCredentials(prompt);
             });
         });
+    }
+
+    /** The first profile, or one imported for a mode the user just picked, is used straight away. Worker thread. */
+    private int useImported(String id, ProtectionMode wanted, boolean ready) {
+        try {
+            if (wanted == null && settings.read().getSelectedProfileId() != null) return R.string.vpn_profiles_imported;
+            settings.selectProfile(id);
+            if (wanted != null) settings.saveMode(wanted);
+            VpnConnectionService.settingsChanged(this, ready);
+            boolean on = settings.read().getMode() != ProtectionMode.OFF;
+            return on ? R.string.vpn_profiles_imported_on : R.string.vpn_profiles_imported_selected;
+        } catch (IOException e) {
+            event("selection_failed: " + e.getClass().getSimpleName());
+            return R.string.vpn_profiles_selection_failed;
+        }
+    }
+
+    /** A protection mode was picked with no profile chosen: use the saved one, ask which, or import one. */
+    private void needProfileFor(ProtectionMode mode) {
+        // Shows the saved mode again once the click is over; busy keeps this from counting as a choice.
+        scope.post(() -> {
+            boolean was = busy;
+            busy = true;
+            scope.check(idForMode(savedMode == null ? ProtectionMode.OFF : savedMode));
+            busy = was;
+            if (was) return;
+            wantedMode = mode;
+            if (usable.size() == 1) { selectProfile(usable.get(0)); return; }
+            AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                    .setCustomTitle(ui.title(getString(usable.isEmpty() ? R.string.vpn_need_profile_title : R.string.vpn_pick_profile_title)))
+                    .setOnCancelListener(cancelled -> wantedMode = null);
+            if (usable.isEmpty()) {
+                builder.setMessage(R.string.vpn_need_profile_detail)
+                        .setPositiveButton(R.string.vpn_import_wireguard, (dialog, which) -> choose(IMPORT_WIREGUARD))
+                        .setNeutralButton(R.string.vpn_import_openvpn, (dialog, which) -> choose(IMPORT_OPENVPN))
+                        .setNegativeButton(android.R.string.cancel, (dialog, which) -> wantedMode = null);
+            } else {
+                ArrayList<AndroidProfileStore.Entry> choices = new ArrayList<>(usable);
+                String[] names = new String[choices.size()];
+                for (int i = 0; i < names.length; i++) names[i] = choices.get(i).name;
+                builder.setItems(names, (dialog, which) -> selectProfile(choices.get(which)))
+                        .setNegativeButton(android.R.string.cancel, (dialog, which) -> wantedMode = null);
+            }
+            show(builder.create());
+        });
+    }
+
+    private void pasteWireGuard() {
+        EditText text = field(R.string.vpn_paste_hint);
+        text.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        text.setMinLines(6); text.setMaxLines(10); text.setGravity(Gravity.TOP);
+        AlertDialog dialog = new AlertDialog.Builder(this).setCustomTitle(ui.title(getString(R.string.vpn_paste_title)))
+                .setView(padded(text)).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.vpn_paste_import, (ignored, which) -> {
+                    byte[] pasted = text.getText().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    importConfiguration(ProfileImport.Protocol.WIREGUARD, null, "WireGuard", () -> new ByteArrayInputStream(pasted));
+                }).create();
+        dialog.setOnDismissListener(ignored -> text.getText().clear());
+        show(dialog);
+    }
+
+    private void askPrivateKey(byte[] configuration, String name, ProtectionMode wanted) {
+        EditText key = field(R.string.vpn_private_key);
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        AlertDialog dialog = new AlertDialog.Builder(this).setCustomTitle(ui.title(getString(R.string.vpn_private_key_title)))
+                .setMessage(R.string.vpn_private_key_detail).setView(padded(key))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.vpn_paste_import, (ignored, which) -> {
+                    byte[] complete = WireGuardProfiles.withPrivateKey(configuration, key.getText().toString().trim());
+                    wantedMode = wanted;
+                    importConfiguration(ProfileImport.Protocol.WIREGUARD, null, name, () -> new ByteArrayInputStream(complete));
+                }).create();
+        dialog.setOnDismissListener(ignored -> { key.getText().clear(); Arrays.fill(configuration, (byte) 0); });
+        show(dialog);
+    }
+
+    private EditText field(int hint) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setSaveEnabled(false);
+        field.setTextColor(appearance.color(3));
+        field.setHintTextColor(appearance.color(4));
+        return field;
+    }
+
+    private View padded(View view) {
+        LinearLayout box = ui.column();
+        box.setPadding(dp(16), dp(8), dp(16), 0);
+        box.addView(view);
+        return box;
+    }
+
+    /** Shows [dialog] in this page's colours. */
+    private void show(AlertDialog dialog) {
+        dialog.setOnShowListener(ignored -> {
+            if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawable(
+                    ui.shape(appearance.color(1), appearance.color(2), appearance.cardRadius(), .5f));
+            TextView message = dialog.findViewById(android.R.id.message);
+            if (message != null) { message.setTextColor(appearance.color(4)); message.setTypeface(ui.font); }
+            for (int which : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE}) {
+                Button button = dialog.getButton(which);
+                if (button != null) button.setTextColor(appearance.color(3));
+            }
+        });
+        if (dialog.getWindow() != null) dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+    }
+
+    private void say(int message) { say(message, message == 0 ? "" : getString(message)); }
+
+    /** The page is longer than the screen, so a result is also shown where it can't be missed. */
+    private void say(int message, String text) {
+        status.setText(text);
+        if (message == 0 || text.isEmpty()) return;
+        if (failure(message)) show(new AlertDialog.Builder(this).setCustomTitle(ui.title(getString(R.string.vpn_profiles_title)))
+                .setMessage(text).setPositiveButton(android.R.string.ok, null).create());
+        else Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+    }
+
+    private static boolean failure(int message) {
+        return message == R.string.vpn_profiles_import_failed || message == R.string.vpn_profiles_no_picker
+                || message == R.string.vpn_scope_failed || message == R.string.vpn_scope_needs_profile
+                || message == R.string.vpn_profiles_selection_failed || message == R.string.vpn_profiles_selection_unavailable
+                || message == R.string.vpn_profiles_storage_failed || message == R.string.vpn_profiles_remove_failed
+                || message == R.string.vpn_credentials_failed || message == R.string.vpn_allow_lan_failed;
     }
 
     /** Plain reason for a failed import. Only fixed app messages are shown, never file contents. */
@@ -380,7 +563,7 @@ public final class VpnProfilesActivity extends Activity {
                     dialog.setOnDismissListener(ignored -> { username.getText().clear(); password.getText().clear(); });
                     dialog.show();
                 });
-            } catch (Exception changed) { showResult(() -> status.setText(R.string.vpn_credentials_failed)); }
+            } catch (Exception changed) { showResult(() -> say(R.string.vpn_credentials_failed)); }
         });
     }
 
@@ -424,6 +607,8 @@ public final class VpnProfilesActivity extends Activity {
                     selectedProfileId = snapshot.getSelectedProfileId();
                     needsCredentials = false;
                     selectedWireGuard = false;
+                    usable.clear();
+                    for (AndroidProfileStore.Entry entry : entries) if (entry.readable) usable.add(entry);
                     for (AndroidProfileStore.Entry entry : entries) if (entry.id.equals(selectedProfileId)) {
                         needsCredentials = entry.login == OpenVpnCredentials.Login.REQUIRED;
                         selectedWireGuard = entry.protocol == ProfileImport.Protocol.WIREGUARD;
@@ -477,10 +662,10 @@ public final class VpnProfilesActivity extends Activity {
                         profiles.addView(row);
                         ui.gap(profiles, 10);
                     }
-                    setBusy(false);
                     String reason = importReason;
                     importReason = null;
-                    status.setText(message == 0 ? "" : getString(message)
+                    setBusy(false);
+                    say(message, message == 0 ? "" : getString(message)
                             + (message == R.string.vpn_profiles_import_failed && reason != null
                             ? "\n\n" + getString(R.string.vpn_profiles_import_reason, reason) : ""));
                     if (getCurrentFocus() == null) actions.get(0).requestFocus();
@@ -490,16 +675,18 @@ public final class VpnProfilesActivity extends Activity {
                 });
             } catch (Exception e) {
                 event("storage_read_failed: " + e.getClass().getSimpleName());
-                showResult(() -> { setBusy(false); status.setText(R.string.vpn_profiles_storage_failed); });
+                showResult(() -> { setBusy(false); say(R.string.vpn_profiles_storage_failed); });
             }
         });
     }
 
     private void selectProfile(AndroidProfileStore.Entry entry) {
         if (busy) return;
+        final ProtectionMode wanted = entry == null ? null : wantedMode;
+        wantedMode = null;
         setBusy(true);
         worker.execute(() -> {
-            int message = R.string.vpn_profiles_selection_saved;
+            int message = wanted == null ? R.string.vpn_profiles_selection_saved : R.string.vpn_scope_saved;
             try {
                 if (entry == null) settings.selectProfile(null);
                 else {
@@ -507,6 +694,7 @@ public final class VpnProfilesActivity extends Activity {
                     try (ProfileEnvelope.Opened opened = store.open(entry.id)) {
                         if (opened.getProtocol() != entry.protocol) throw new IOException("Profile changed.");
                         settings.selectProfile(entry.id);
+                        if (wanted != null) settings.saveMode(wanted);
                     }
                 }
                 VpnConnectionService.settingsChanged(this, true);
@@ -593,6 +781,11 @@ public final class VpnProfilesActivity extends Activity {
         else if (!value && appearance.television() && previousFocusTag != null) {
             for (Button button : actions) if (previousFocusTag.equals(button.getTag())) { button.requestFocus(); break; }
         }
+        if (!value && queuedImport != null) {
+            Runnable next = queuedImport;
+            queuedImport = null;
+            connectionHandler.post(() -> { if (!isFinishing() && !isDestroyed()) next.run(); });
+        }
     }
 
     private void showResult(Runnable action) {
@@ -640,6 +833,12 @@ public final class VpnProfilesActivity extends Activity {
             connectionTraffic.setText(state.egress == null ? traffic : traffic + "\n"
                     + getString(R.string.vpn_egress_address, state.egress));
         }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt(STATE_USER, VpnPlaybackProtection.activeUserProfile());
+        if (picking && wantedMode != null) state.putString(STATE_WANTED, wantedMode.name());
     }
 
     @Override protected void onResume() {

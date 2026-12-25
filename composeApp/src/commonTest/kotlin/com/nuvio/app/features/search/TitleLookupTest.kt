@@ -17,4 +17,30 @@ class TitleLookupTest {
         assertNull(TitleLookup.clearMatch(titles, "Hallo", null))
         assertEquals("p", TitleLookup.clearMatch(listOf(title("p", "Pokémon & Friends", null)), "Pokemon and Friends", 2020)?.id)
     }
+
+    private val bofuri = title("b", "BOFURI: I Don\u2019t Want to Get Hurt, so I\u2019ll Max Out My Defense.", "2020-")
+
+    @Test
+    fun aLaterSeasonAndOtherSpellingsAreStillTheShow() {
+        fun match(name: String, year: Int? = null, series: Boolean = true) = TitleLookup.clearMatch(listOf(bofuri) + titles, name, year, series)?.id
+        assertEquals("b", match("BOFURI I Don't Want to Get Hurt So I'll Max Out My Defense", 2023))
+        assertEquals("b", match("Bofuri"))
+        assertEquals("b", match("Bofuri I Dont Want to Get Hurt so Ill Max Out My Defence"))
+        assertNull(match("Bofuri", 2015))
+        assertNull(match("I Want to Get Out"))
+    }
+
+    @Test
+    fun aSharedBeginningIsNotEnough() {
+        val trek = listOf(title("1", "Star Trek: Discovery", "2017"), title("2", "Star Trek: Picard", "2020"))
+        assertNull(TitleLookup.clearMatch(trek, "Star Trek", null, series = true))
+        val parts = listOf(title("1", "The Long Name of the Film Part 1", null))
+        assertNull(TitleLookup.clearMatch(parts, "The Long Name of the Film Part 2", null))
+    }
+
+    @Test
+    fun longNamesAreAlsoSearchedByTheirBeginning() {
+        assertEquals(listOf("Bofuri I Don't Want", "Bofuri I Don't", "Bofuri"), TitleLookup.queries("Bofuri I Don\u2019t Want"))
+        assertEquals(listOf("The Film"), TitleLookup.queries("The Film"))
+    }
 }

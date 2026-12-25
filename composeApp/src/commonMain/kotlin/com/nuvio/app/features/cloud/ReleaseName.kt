@@ -14,7 +14,7 @@ internal data class ReleaseName(
         private val LEADING_GROUP = Regex("""^\s*(?:\[[^\]]*]\s*)+""")
         private val SEASON_EPISODE = Regex("""(?i)\bs(\d{1,2})\s*[ex](\d{1,4})""")
         private val CROSS = Regex("""(?i)\b(\d{1,2})x(\d{2,3})\b""")
-        private val SEASON = Regex("""(?i)\bs(\d{1,2})(?:\s*-\s*s?\d{1,2})?\b|\b(?:complete\s+)?seasons?\s*(\d{1,2})""")
+        private val SEASON = Regex("""(?i)\bs(\d{1,2})(?:\s*-\s*s?\d{1,2})?\b|\b(?:complete\s+)?seasons?\s*(\d{1,2})|\b(\d{1,2})(?:st|nd|rd|th)\s+season\b""")
         private val COMPLETE = Regex("""(?i)\b(?:the\s+)?complete\s+(?:tv\s+)?series\b""")
         private val DASH_EPISODE = Regex("""\s-\s(\d{1,4})(?:v\d)?(?=\s|$|[\[(])""")
         private val YEAR = Regex("""(?<!\d)(?:19|20)\d{2}(?![\dp])""")
@@ -23,11 +23,18 @@ internal data class ReleaseName(
                 """x26[45]|h ?26[45]|hevc|av1|xvid|10bit|hdr(?:10)?|proper|repack|extended|unrated|remastered|dual audio)\b""",
         )
 
+        /** "[Group] Show - 01" without the group; in "[Group][Show][01]" everything after it is in brackets too. */
+        private fun withoutGroup(text: String): String {
+            val rest = text.replace(LEADING_GROUP, "")
+            if (rest.any(Char::isLetterOrDigit)) return rest
+            return text.trim().removePrefix("[").removeSuffix("]").split(Regex("""]\s*\[""")).drop(1).joinToString(" - ")
+        }
+
         fun parse(raw: String): ReleaseName? {
             val text = raw.substringAfterLast('/')
                 .replace(EXTENSION, "")
                 .replace(SITE, "")
-                .replace(LEADING_GROUP, "")
+                .let(::withoutGroup)
                 .replace(Regex("""[._]+"""), " ")
                 .replace(Regex("""\s+"""), " ")
                 .trim()
@@ -36,7 +43,8 @@ internal data class ReleaseName(
             val episode = SEASON_EPISODE.find(text) ?: CROSS.find(text)
             val season = if (episode == null) SEASON.find(text) else null
             val complete = COMPLETE.find(text)
-            val dash = if (episode == null && season == null) DASH_EPISODE.find(text) else null
+            // "S2 - 05" is an episode, "Season 1 - 2" isn't.
+            val dash = if (episode == null) DASH_EPISODE.find(text)?.takeIf { season == null || it.groupValues[1].length > 1 } else null
             val details = DETAILS.find(text)?.range?.first ?: text.length
             // A year may be the title itself ("1917 2019", "2012"): the last one before the details, not the first word.
             val year = YEAR.findAll(text).lastOrNull { it.range.first in 1..details }

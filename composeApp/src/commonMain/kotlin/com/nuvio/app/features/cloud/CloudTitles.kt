@@ -74,7 +74,7 @@ internal object CloudTitles {
     @Serializable
     private data class Answer(val title: CloudTitle? = null, val askedAt: Long = 0L)
 
-    private const val FILE = "cloud_titles.json"
+    private const val FILE = "cloud_titles_2.json"
     private const val ASK_AGAIN_MS = 3 * 24 * 3_600_000L
     private const val SAVE_EVERY = 12
     private val json = Json { ignoreUnknownKeys = true }
@@ -94,7 +94,22 @@ internal object CloudTitles {
         return file?.takeIf { own == null || it.isSeries || it.year != null } ?: own
     }
 
-    private fun ReleaseName.lookupKey() = "${title.lowercase()}|${if (isSeries) "" else year ?: ""}|$isSeries"
+    private data class Lookup(val name: ReleaseName, val titles: List<String>) {
+        val key: String get() = name.lookupKey() + titles.drop(1).joinToString("") { "|${plain(it)}" }
+    }
+
+    /** With the other ways the title is written: around a "/" ("中文名 / English name"), and in its files. */
+    private fun lookupOf(item: CloudLibraryItem): Lookup? {
+        val name = nameOf(item) ?: return null
+        val parts = item.name.split('/', '|').takeIf { it.size > 1 }.orEmpty().mapNotNull { ReleaseName.parse(it)?.title }
+        val file = item.playableFiles.maxByOrNull { it.sizeBytes ?: 0L }?.let { ReleaseName.parse(it.name) }?.takeIf { it.isSeries }?.title
+        val others = (parts + listOfNotNull(file)).filter { title -> title.count(Char::isLetter) >= 3 }
+        return Lookup(name, (listOf(name.title) + others).distinctBy(::plain).take(3))
+    }
+
+    private fun plain(title: String) = title.lowercase().filter(Char::isLetterOrDigit)
+
+    private fun ReleaseName.lookupKey() = "${plain(title)}|${if (isSeries) "" else year ?: ""}|$isSeries"
 
     suspend fun identify(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
         lock.withLock {
@@ -103,50 +118,54 @@ internal object CloudTitles {
                     ?.let { runCatching { json.decodeFromString<Map<String, Answer>>(it) }.getOrNull() }.orEmpty()
                 loaded = true
             }
-            val names = items.mapNotNull { item -> nameOf(item)?.let { item.stableKey to it } }
+            val names = items.mapNotNull { item -> lookupOf(item)?.let { item.stableKey to it } }
             fun publish() {
-                val known = names.mapNotNull { (key, name) -> answers.value[name.lookupKey()]?.title?.let { key to it } }
+                val known = names.mapNotNull { (key, name) -> answers.value[name.key]?.title?.let { key to it } }
                 _titles.update { it + known }
             }
             publish()
             val now = LiveTvClock.nowMs()
-            val wanted = names.map { it.second }.distinctBy { it.lookupKey() }.filter { name ->
-                val answer = answers.value[name.lookupKey()]
+            val wanted = names.map { it.second }.distinctBy { it.key }.filter { name ->
+                val answer = answers.value[name.key]
                 answer == null || (answer.title == null && now - answer.askedAt > ASK_AGAIN_MS)
             }
-            val gate = Semaphore(3)
+            val gate = Semaphore(5)
             wanted.chunked(SAVE_EVERY).forEach { batch ->
                 coroutineScope {
                     batch.map { name ->
                         async {
                             gate.withPermit {
-                                look(name)?.let { answer -> answers.update { it + (name.lookupKey() to answer) } }
+                                look(name)?.let { answer ->
+                                    answers.update { it + (name.key to answer) }
+                                    // Each poster shows as soon as it is found, not after the slowest of the batch.
+                                    publish()
+                                }
                             }
                         }
                     }.awaitAll()
                 }
-                publish()
                 runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(answers.value)) }
             }
         }
     }
 
     /** Null when nobody answered: asked again next time. */
-    private suspend fun look(name: ReleaseName): Answer? {
+    private suspend fun look(lookup: Lookup): Answer? {
+        val name = lookup.name
         val kinds = if (name.isSeries) listOf(true) else listOf(false, true)
         var answered = false
         for (series in kinds) {
             // Without a year or an episode a name could be anything: only a film is guessed at.
             if (series && !name.isSeries && name.year == null) continue
             val result = try {
-                TitleLookup.find(name.title, series)
+                TitleLookup.identify(lookup.titles, series, name.year)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 continue
             }
-            answered = answered || result.answered
-            val match = TitleLookup.clearMatch(result.titles, name.title, name.year) ?: continue
+            answered = answered || result.second
+            val match = result.first ?: continue
             return Answer(CloudTitle(match.id, match.type, match.name, match.poster, match.releaseInfo), LiveTvClock.nowMs())
         }
         return if (answered) Answer(null, LiveTvClock.nowMs()) else null
