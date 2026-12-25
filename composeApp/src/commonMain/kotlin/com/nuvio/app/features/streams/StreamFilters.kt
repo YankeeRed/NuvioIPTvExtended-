@@ -1,8 +1,6 @@
 package com.nuvio.app.features.streams
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateMapOf
 import com.nuvio.app.features.debrid.DebridStreamAudioChannel
 import com.nuvio.app.features.debrid.DebridStreamAudioTag
 import com.nuvio.app.features.debrid.DebridStreamEncode
@@ -13,6 +11,12 @@ import com.nuvio.app.features.debrid.DebridStreamQuality
 import com.nuvio.app.features.debrid.DebridStreamResolution
 import com.nuvio.app.features.debrid.DebridStreamVisualTag
 import com.nuvio.app.features.downloads.smartDownloadSizeBytes
+import com.nuvio.app.features.livetv.data.LiveTvDirs
+import com.nuvio.app.features.livetv.data.LiveTvFiles
+import com.nuvio.app.features.profiles.ProfileRepository
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /** What the source list can be narrowed down by, in the order the sheet shows it. */
 internal enum class StreamFilterGroup { RESOLUTION, DUB, LANGUAGE, SOURCE, VIDEO, AUDIO, CODEC, SIZE }
@@ -111,13 +115,49 @@ internal fun streamFilterOptions(tags: List<StreamTags>, picked: StreamTags): Ma
         else options.sortedBy { option -> OPTION_ORDER.getValue(group).indexOf(option).let { if (it < 0) Int.MAX_VALUE else it } }
     }.filterValues { it.isNotEmpty() }
 
+@Serializable
+internal data class SavedStreamFilters(
+    val picked: Map<StreamFilterGroup, Set<String>> = emptyMap(),
+    /** The one add-on whose sources are shown; null for all of them. */
+    val provider: String? = null,
+)
+
 /**
- * The filters picked in a source list. They stay while the app is open, so picking sources for
- * several episodes doesn't mean setting them again. Automatic playback doesn't look at them.
+ * The filters picked in a source list. Each profile's stay as they are, also after the app was
+ * closed, until they are changed or cleared by hand. Automatic playback doesn't look at them.
  */
 internal object StreamFilters {
-    var picked: StreamTags by mutableStateOf(emptyMap())
-        private set
+    private val json = Json { ignoreUnknownKeys = true }
+    private val byProfile = mutableStateMapOf<Int, SavedStreamFilters>()
+
+    private var saved: SavedStreamFilters
+        get() {
+            val profile = ProfileRepository.activeProfileId
+            return byProfile[profile] ?: load(profile).also { byProfile[profile] = it }
+        }
+        set(value) {
+            val profile = ProfileRepository.activeProfileId
+            byProfile[profile] = value
+            runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, file(profile), json.encodeToString(value)) }
+        }
+
+    val picked: StreamTags get() = saved.picked
+
+    /** Picked in the row of add-ons. An episode this add-on has nothing for shows all of them. */
+    var provider: String?
+        get() = saved.provider
+        set(value) {
+            if (value != saved.provider) saved = saved.copy(provider = value)
+        }
+
+    private fun file(profile: Int) = "stream_filters_$profile.json"
+
+    private fun load(profile: Int): SavedStreamFilters = runCatching {
+        LiveTvFiles.readSmall(LiveTvDirs.STATE, file(profile))?.let { json.decodeFromString<SavedStreamFilters>(it) }
+    }.getOrNull() ?: SavedStreamFilters()
+
+    /** Drops what is in memory, as closing the app does. */
+    internal fun reload() = byProfile.clear()
 
     val count: Int get() = picked.values.sumOf { it.size }
 
@@ -132,11 +172,11 @@ internal object StreamFilters {
     fun toggle(group: StreamFilterGroup, option: String) {
         val options = picked[group].orEmpty()
         val changed = if (option in options) options - option else options + option
-        picked = if (changed.isEmpty()) picked - group else picked + (group to changed)
+        saved = saved.copy(picked = if (changed.isEmpty()) picked - group else picked + (group to changed))
     }
 
     fun clear() {
-        picked = emptyMap()
+        saved = saved.copy(picked = emptyMap())
     }
 
     fun apply(streams: List<StreamItem>, picked: StreamTags = this.picked): List<StreamItem> =

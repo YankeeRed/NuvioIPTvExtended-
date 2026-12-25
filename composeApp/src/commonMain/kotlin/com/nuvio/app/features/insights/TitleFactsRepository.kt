@@ -1,5 +1,6 @@
 package com.nuvio.app.features.insights
 
+import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.livetv.data.LiveTvDirs
 import com.nuvio.app.features.livetv.data.LiveTvFiles
@@ -38,7 +39,8 @@ internal object TitleFactsRepository {
                     ?.let { runCatching { json.decodeFromString<Map<String, TitleFacts>>(it) }.getOrNull() }.orEmpty()
                 loaded = true
             }
-            val missing = titles.filterNot { it.key in _facts.value }
+            val now = EpisodeReleaseDatePlatform.nowEpochMs()
+            val missing = titles.filter { title -> _facts.value[title.key]?.isOld(title.isShow, now) != false }
             var done = titles.size - missing.size
             onProgress(done)
             missing.chunked(AT_ONCE).forEach { batch ->
@@ -56,7 +58,7 @@ internal object TitleFactsRepository {
 
     private suspend fun fetch(title: WatchedTitle): TitleFacts? = try {
         MetaDetailsRepository.fetch(type = title.type, id = title.id, cacheResult = false)?.let { meta ->
-            factsOf(meta, meta.releasedMainSeasonEpisodes(CurrentDateProvider.todayIsoDate()).size)
+            factsOf(meta, meta.releasedMainSeasonEpisodes(CurrentDateProvider.todayIsoDate()), EpisodeReleaseDatePlatform.nowEpochMs())
         }
     } catch (cancelled: CancellationException) {
         throw cancelled

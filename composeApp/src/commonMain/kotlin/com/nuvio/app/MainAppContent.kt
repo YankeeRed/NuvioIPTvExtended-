@@ -2259,6 +2259,7 @@ internal fun MainAppContent(
                     com.nuvio.app.features.insights.InsightsScreen(
                         onBack = rememberGuardedPopBackStack(navController, route),
                         onAddPastWatches = { navController.navigate(PastWatchesRoute()) },
+                        onOpenTitle = { navController.navigate(DetailRoute(type = it.type, id = it.id, title = it.name)) },
                     )
                 }
                 entry<PastWatchesRoute> { route ->

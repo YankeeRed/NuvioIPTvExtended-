@@ -42,7 +42,7 @@ class InsightsTest {
     @Test
     fun japaneseAnimationIsAnime() {
         val meta = MetaDetails(id = "tt1", type = "series", name = "x", genres = listOf("Animation", "Action"), country = "Japan", runtime = "24 min")
-        assertEquals(TitleFacts(24, listOf("Anime", "Action"), 12), factsOf(meta, 12))
-        assertEquals(listOf("Animation", "Action"), factsOf(meta.copy(country = "United States"), 1).genres)
+        assertEquals(TitleFacts(24, listOf("Anime", "Action"), ended = true), factsOf(meta, emptyList()))
+        assertEquals(listOf("Animation", "Action"), factsOf(meta.copy(country = "United States"), emptyList()).genres)
     }
 }

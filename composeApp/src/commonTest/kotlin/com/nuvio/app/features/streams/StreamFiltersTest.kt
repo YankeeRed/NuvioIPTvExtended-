@@ -92,4 +92,18 @@ class StreamFiltersTest {
         assertTrue("AV1" in options.getValue(StreamFilterGroup.CODEC))
         assertTrue(options.values.none { "Unknown" in it })
     }
+
+    @Test
+    fun `filters are still there after the app was closed`() {
+        StreamFilters.toggle(StreamFilterGroup.RESOLUTION, "1080p")
+        StreamFilters.provider = "addon:one"
+        StreamFilters.reload()
+        assertEquals(mapOf(StreamFilterGroup.RESOLUTION to setOf("1080p")), StreamFilters.picked)
+        assertEquals("addon:one", StreamFilters.provider)
+        StreamFilters.clear()
+        StreamFilters.provider = null
+        StreamFilters.reload()
+        assertEquals(0, StreamFilters.count)
+        assertEquals(null, StreamFilters.provider)
+    }
 }

@@ -56,3 +56,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
 - VPN profiles: the first file you import is selected for you, choosing a protection without a profile leads to the import, problems are shown in a message, and a configuration can be pasted. A WireGuard file without its private key (Surfshark) asks for it.
 - Library › Cloud finds many more posters: long names, later seasons and names in two languages.
+- Player: new buttons for portrait, Cast, picture quality, rating and choosing which buttons show and where (the wrench). Anime sharpening is under the sliders button.
+- Coming back from the small window to full screen no longer leaves a loading circle.
+- Back while a video plays moves it to the small window; back while paused closes it.
+- Anime: besides a new episode, you're told when its English dub is out. New-episode alerts now also show while the app is closed.
+- Live TV › Add channels from an add-on: lists have a tick box. Ticked ones are added; untick one to remove it.
+- Insights keeps its own history of what you watch: when, how long, finished or not, episodes watched and left for every show.
+- Source filters, and the add-on picked above the list, stay until you change or clear them, also after closing the app.

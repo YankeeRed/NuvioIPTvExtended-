@@ -77,8 +77,15 @@ internal fun ProviderFilterRow(
     },
 ) {
     val addonGroups = groups.filter { it.streams.isNotEmpty() || it.isLoading }
-    LaunchedEffect(addonGroups, selectedFilter) {
-        if (selectedFilter != null && addonGroups.none { it.addonId == selectedFilter }) {
+    val remembered = StreamFilters.provider
+    fun pick(addonId: String?) {
+        StreamFilters.provider = addonId
+        onFilterSelected(addonId)
+    }
+    LaunchedEffect(addonGroups, selectedFilter, remembered) {
+        if (selectedFilter == null && remembered != null && addonGroups.any { it.addonId == remembered }) {
+            onFilterSelected(remembered)
+        } else if (selectedFilter != null && addonGroups.none { it.addonId == selectedFilter }) {
             onFilterSelected(null)
         }
     }
@@ -107,9 +114,9 @@ internal fun ProviderFilterRow(
                 else stringResource(Res.string.stream_filter_button)
             optionsChip(label, picked > 0) { optionsOpen = true }
         }
-        filterChip(null, selectedFilter == null) { onFilterSelected(null) }
+        filterChip(null, selectedFilter == null) { pick(null) }
         addonGroups.forEach { group ->
-            filterChip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
+            filterChip(group, selectedFilter == group.addonId) { pick(group.addonId) }
         }
     }
 }

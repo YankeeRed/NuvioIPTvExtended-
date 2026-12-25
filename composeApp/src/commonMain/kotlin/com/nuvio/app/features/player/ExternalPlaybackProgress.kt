@@ -12,6 +12,7 @@ import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import com.nuvio.app.features.tracking.buildTrackingMediaReference
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
+import com.nuvio.app.features.insights.WatchHistoryRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 
 internal fun PlayerLaunch.externalPlaybackSession(): WatchProgressPlaybackSession = WatchProgressPlaybackSession(
@@ -63,6 +64,8 @@ internal suspend fun recordExternalPlaybackProgress(
         ),
         contentEndPercent = contentEndPercent,
     )
+    val watchedTo = if (result.endedByUser) result.positionMs else maxOf(result.positionMs, durationMs ?: 0L)
+    WatchHistoryRepository.addTime(session, watchedTo - startPositionMs)
     if (durationMs != null && durationMs > 0L) {
         AddonEventDispatcher.player(
             target = AddonPlayerEventTarget(type = session.contentType, videoId = session.videoId),

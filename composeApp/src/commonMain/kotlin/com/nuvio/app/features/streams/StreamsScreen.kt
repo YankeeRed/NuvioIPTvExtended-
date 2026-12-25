@@ -236,15 +236,6 @@ fun StreamsScreen(
         if (downloadMode) StreamsRepository.selectFilter(null)
     }
 
-    LaunchedEffect(uiState.groups, storedProgress?.providerAddonId, preferredFilterApplied, downloadMode) {
-        if (downloadMode || preferredFilterApplied) return@LaunchedEffect
-        val preferredAddonId = storedProgress?.providerAddonId ?: return@LaunchedEffect
-        if (uiState.groups.any { it.addonId == preferredAddonId }) {
-            StreamsRepository.selectFilter(preferredAddonId)
-            preferredFilterApplied = true
-        }
-    }
-
     val heroArtwork = episodeThumbnail?.takeIf { isEpisode && it.isNotBlank() }
         ?: background?.takeIf { it.isNotBlank() }
         ?: poster?.takeIf { it.isNotBlank() }
