@@ -1,5 +1,14 @@
 package com.nuvio.app.features.library
 
+import nuvio.composeapp.generated.resources.library_downloaded_delete_title
+import nuvio.composeapp.generated.resources.library_downloaded_delete_message
+import nuvio.composeapp.generated.resources.library_downloaded_delete_failed
+import nuvio.composeapp.generated.resources.library_downloaded_delete_all_title
+import nuvio.composeapp.generated.resources.library_downloaded_delete_all_message
+import nuvio.composeapp.generated.resources.action_delete
+import nuvio.composeapp.generated.resources.action_cancel
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.NuvioStatusModal
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -22,7 +31,6 @@ import com.nuvio.app.features.downloads.downloadedEntries
 import com.nuvio.app.features.downloads.formatBytes
 import com.nuvio.app.features.downloads.sizeOnDiskBytes
 import com.nuvio.app.features.downloads.watchStatus
-import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.watched.WatchedRepository
@@ -165,7 +173,7 @@ internal fun LazyListScope.libraryDownloadedContent(
     columns: Int,
     onPlay: ((DownloadItem) -> Unit)?,
     onOpenShow: ((showId: String, title: String) -> Unit)?,
-    onOpenDetails: ((MetaPreview) -> Unit)?,
+    onDelete: (DownloadedTitle) -> Unit,
 ) {
     if (state.titles.isEmpty()) {
         item(key = "library-downloaded-empty") {
@@ -212,10 +220,34 @@ internal fun LazyListScope.libraryDownloadedContent(
                         else onPlay?.invoke(title.downloads.first())
                     }
                 },
-                onPosterLongClick = onOpenDetails,
+                onPosterLongClick = { preview -> byKey[preview.type to preview.id]?.let(onDelete) },
             )
         }
     }
+}
+
+/** Asks before removing the film, or every downloaded episode of the show, from the phone. */
+@Composable
+internal fun DeleteDownloadedTitleDialog(title: DownloadedTitle, onDismiss: () -> Unit) {
+    val reconnectMessage = stringResource(Res.string.library_downloaded_delete_failed)
+    NuvioStatusModal(
+        title = if (title.isShow) stringResource(Res.string.library_downloaded_delete_all_title) else stringResource(Res.string.library_downloaded_delete_title),
+        message = if (title.isShow) {
+            pluralStringResource(Res.plurals.library_downloaded_delete_all_message, title.downloads.size, title.downloads.size, title.item.name, formatBytes(title.sizeBytes))
+        } else {
+            stringResource(Res.string.library_downloaded_delete_message, title.item.name, formatBytes(title.sizeBytes))
+        },
+        isVisible = true,
+        destructive = true,
+        confirmText = stringResource(Res.string.action_delete),
+        dismissText = stringResource(Res.string.action_cancel),
+        onConfirm = {
+            val failed = title.downloads.count { !DownloadsRepository.cancelDownload(it.id) }
+            if (failed > 0) NuvioToastController.show(reconnectMessage)
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 /** "4 episodes · 2 watched · 3.1 GB". */

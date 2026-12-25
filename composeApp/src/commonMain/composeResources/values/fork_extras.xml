@@ -25,4 +25,30 @@
     <string name="anime_upscaler_desc">Doubles the resolution of anime up to 1080p with Anime4K. Anime then plays in the libmpv player. Not for HDR. Uses more battery.</string>
     <string name="anime_sharpener_title">Anime line sharpener</string>
     <string name="anime_sharpener_desc">Restores and sharpens anime line art with Anime4K. Anime then plays in the libmpv player. Not for HDR. Uses more battery.</string>
+    <string name="stream_filter_button">Filters</string>
+    <string name="stream_filter_button_count">Filters (%1$d)</string>
+    <string name="stream_filter_title">Filter sources</string>
+    <string name="stream_filter_shown">Showing %1$d of %2$d</string>
+    <string name="stream_filter_none">These sources have nothing to filter by.</string>
+    <string name="stream_filter_hides_all">No source matches your filters.</string>
+    <string name="stream_filter_clear">Clear filters</string>
+    <string name="stream_filter_resolution">Quality</string>
+    <string name="stream_filter_language">Language</string>
+    <string name="stream_filter_source">Release type</string>
+    <string name="stream_filter_video">Video type</string>
+    <string name="stream_filter_audio">Audio</string>
+    <string name="stream_filter_codec">Codec</string>
+    <string name="stream_filter_size">Size</string>
+    <string name="stream_filter_not_stated">Not stated</string>
+    <string name="stream_filter_size_under">Under %1$d GB</string>
+    <string name="stream_filter_size_range">%1$d–%2$d GB</string>
+    <string name="stream_filter_size_over">%1$d GB or more</string>
+    <string name="library_downloaded_delete_title">Delete download?</string>
+    <string name="library_downloaded_delete_message">%1$s (%2$s) will be removed from this phone.</string>
+    <string name="library_downloaded_delete_all_title">Delete all downloaded episodes?</string>
+    <plurals name="library_downloaded_delete_all_message">
+        <item quantity="one">%1$d episode of %2$s (%3$s) will be removed from this phone.</item>
+        <item quantity="other">%1$d episodes of %2$s (%3$s) will be removed from this phone.</item>
+    </plurals>
+    <string name="library_downloaded_delete_failed">Some files couldn&apos;t be deleted. Reconnect the drive they are on and try again.</string>
 </resources>

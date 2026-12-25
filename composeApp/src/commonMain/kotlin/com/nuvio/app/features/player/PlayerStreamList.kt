@@ -29,6 +29,8 @@ import com.nuvio.app.features.streams.LocalStreamSizeLabelFormat
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamCard
 import com.nuvio.app.features.streams.StreamCardSkeleton
+import com.nuvio.app.features.streams.StreamFilters
+import com.nuvio.app.features.streams.StreamFiltersHideAll
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.isSelectableForPlayback
@@ -59,7 +61,9 @@ internal fun PlayerStreamList(
         StreamBadgeSettingsRepository.ensureLoaded()
         StreamBadgeSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val streams = streamsUiState.allStreams
+    val found = streamsUiState.allStreams
+    val filters = StreamFilters.picked
+    val streams = remember(found, filters) { StreamFilters.apply(found, filters) }
     val visibleGroups = streamsUiState.filteredGroups
     val listState = rememberLazyListState()
     var userScrolledList by remember { mutableStateOf(false) }
@@ -89,6 +93,8 @@ internal fun PlayerStreamList(
                 }
             }
         }
+
+        streams.isEmpty() && found.isNotEmpty() -> StreamFiltersHideAll(Modifier.padding(contentPadding))
 
         streams.isEmpty() -> {
             val error = visibleGroups.firstOrNull { it.error != null }?.error

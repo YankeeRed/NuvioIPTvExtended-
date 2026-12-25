@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -224,6 +225,9 @@ internal fun PlayerProviderFilterRow(
                 icon = Icons.Rounded.Refresh,
                 iconModifier = Modifier.graphicsLayer { rotationZ = rotation.value },
             )
+        },
+        optionsChip = { label, isActive, onClick ->
+            AddonFilterChip(label = label, isSelected = isActive, onClick = onClick, icon = Icons.Rounded.Tune)
         },
     ) { group, isSelected, onClick ->
         AddonFilterChip(

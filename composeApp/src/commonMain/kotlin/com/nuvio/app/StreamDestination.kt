@@ -23,6 +23,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.downloads.DownloadPick
+import com.nuvio.app.features.downloads.DownloadPicks
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
@@ -194,6 +196,12 @@ internal fun StreamDestination(
                 episodeTitle = launch.episodeTitle,
                 episodeThumbnail = launch.episodeThumbnail,
                 downloadMode = true,
+                onDownloadSourcePicked = if (!launch.pickForLater) null else {
+                    { stream ->
+                        DownloadPicks.put(DownloadPick(launch, effectiveVideoId, stream))
+                        onBack()
+                    }
+                },
                 onBack = onBack,
             )
         } else {
