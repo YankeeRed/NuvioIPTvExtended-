@@ -46,7 +46,7 @@
     <string name="vpn_block_torrents">Block torrents without a VPN</string>
     <string name="vpn_block_torrents_detail">P2P sources don\'t start, and running ones stop, unless Nuvio\'s VPN or another VPN app covers them.</string>
     <string name="vpn_torrent_blocked">This torrent was blocked because no VPN covers it.</string>
-    <string name="vpn_other_was_replaced">Torrent finished. Your other VPN app was turned off for it; turn it back on if you need it.</string>
+    <string name="vpn_other_was_replaced">Nuvio no longer needs its VPN. Your other VPN app was turned off for it; turn it back on if you need it.</string>
     <string name="vpn_import_title">Import configuration</string>
     <string name="vpn_wireguard_title">WireGuard</string>
     <string name="vpn_wireguard_detail">Import a .conf file</string>
@@ -133,4 +133,5 @@
     <string name="vpn_import_openvpn">OpenVPN file</string>
     <string name="vpn_profiles_imported_selected">Imported and selected. Now choose what it protects under Automatic protection.</string>
     <string name="vpn_profiles_imported_on">Imported, selected and turned on.</string>
+    <string name="vpn_file_not_covered">The VPN isn\'t covering Nuvio yet, so the download didn\'t start.</string>
 </resources>

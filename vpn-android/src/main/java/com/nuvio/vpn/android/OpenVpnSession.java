@@ -73,6 +73,8 @@ final class OpenVpnSession implements OpenVpnEngine {
                 return result;
             }
             VpnService.Builder builder = service.new Builder().setSession("OpenVPN").setMtu(mtu);
+            // Otherwise Android counts it as mobile data, which "Only on Wi-Fi" downloads wait out.
+            if (android.os.Build.VERSION.SDK_INT >= 29) builder.setMetered(false);
             builder.addAllowedApplication(service.getPackageName());
             boolean ipv4 = false, ipv6 = false;
             for (String cidr : addresses) {

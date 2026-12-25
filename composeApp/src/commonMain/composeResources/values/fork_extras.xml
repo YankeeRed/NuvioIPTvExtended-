@@ -199,4 +199,7 @@
     <string name="everything_download_failed">The cloud didn&apos;t give a link for this file. Try again later.</string>
     <string name="everything_downloaded">Downloaded</string>
     <string name="everything_downloading">In Downloads</string>
+    <string name="everything_vpn_covers">All of Nuvio uses your VPN while it downloads.</string>
+    <string name="everything_vpn_replaces">All of Nuvio uses its own VPN while it downloads. Android allows one device VPN at a time, so your other VPN app turns off for it. Turn it back on afterwards.</string>
+    <string name="everything_vpn_off">Nuvio&apos;s VPN is off, so nothing covers this download.</string>
 </resources>

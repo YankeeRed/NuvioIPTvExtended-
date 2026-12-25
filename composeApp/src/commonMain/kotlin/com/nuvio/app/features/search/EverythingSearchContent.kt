@@ -59,6 +59,8 @@ import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.livetv.model.LiveTvSettings
 import com.nuvio.app.features.livetv.ui.liveTvSearchSections
+import com.nuvio.app.features.p2p.P2pVpnCover
+import com.nuvio.app.features.p2p.fileVpnCover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -89,6 +91,9 @@ import nuvio.composeapp.generated.resources.everything_show_more
 import nuvio.composeapp.generated.resources.everything_source_downloads
 import nuvio.composeapp.generated.resources.everything_source_library
 import nuvio.composeapp.generated.resources.everything_source_live
+import nuvio.composeapp.generated.resources.everything_vpn_covers
+import nuvio.composeapp.generated.resources.everything_vpn_off
+import nuvio.composeapp.generated.resources.everything_vpn_replaces
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -385,6 +390,15 @@ private fun CloudFileRow(
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
     var preparing by remember { mutableStateOf(false) }
+    val cover by produceState<P2pVpnCover?>(null, asking) {
+        value = if (asking) withContext(Dispatchers.Default) { fileVpnCover() } else null
+    }
+    val coverText = when (cover) {
+        null -> null
+        P2pVpnCover.OFF -> Res.string.everything_vpn_off
+        P2pVpnCover.REPLACES_OTHER_VPN -> Res.string.everything_vpn_replaces
+        else -> Res.string.everything_vpn_covers
+    }?.let { stringResource(it) }
     val state = when (download?.status) {
         null -> null
         DownloadStatus.Completed -> stringResource(Res.string.everything_downloaded)
@@ -424,7 +438,7 @@ private fun CloudFileRow(
         message = stringResource(
             Res.string.everything_download_message,
             hit.file.sizeBytes?.let(::formatBytes) ?: hit.item.providerName,
-        ),
+        ) + coverText?.let { "\n\n$it" }.orEmpty(),
         isVisible = asking,
         isBusy = preparing,
         confirmText = stringResource(Res.string.everything_download),

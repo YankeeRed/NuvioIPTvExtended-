@@ -40,6 +40,9 @@ internal enum class P2pVpnCover { COVERED, OFF, STREAMS_ONLY, NOT_CONNECTED, REP
 /** [P2pVpnCover.COVERED] where the app has no VPN of its own to turn on. */
 internal expect fun p2pVpnCover(): P2pVpnCover
 
+/** The same for a file about to download, which puts the whole app on the VPN; null without a VPN in the app. */
+internal expect fun fileVpnCover(): P2pVpnCover?
+
 @Composable
 internal expect fun rememberOpenVpnSettings(): (() -> Unit)?
 

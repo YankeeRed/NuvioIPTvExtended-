@@ -35,6 +35,8 @@ final class OpenVpnTun {
             }
             if (proxy != null) return proxy.attachOpenVpn(addresses, dns, mtu);
             VpnService.Builder builder = service.new Builder().setSession("OpenVPN").setMtu(mtu);
+            // Otherwise Android counts it as mobile data, which "Only on Wi-Fi" downloads wait out.
+            if (android.os.Build.VERSION.SDK_INT >= 29) builder.setMetered(false);
             builder.addAllowedApplication(service.getPackageName());
             for (String cidr : addresses) {
                 int slash = cidr.lastIndexOf('/');

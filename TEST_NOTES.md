@@ -55,7 +55,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - English texts no longer show stray backslashes.
 - Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
 - P2P sources: a warning shows before a torrent plays or downloads when no VPN covers it (only Full app covers torrents).
-- Search › Search all (next to Movies & series): add-ons, cloud files of every kind, Live TV, library and downloads; files that are not videos download and open in another app.
+- Search › Search all (next to Movies & series): add-ons, cloud files of every kind, Live TV, library and downloads; files that are not videos download with all of Nuvio on its VPN (unless VPN protection is off) and open in another app.
 - VPN: a streams + torrents mode, a kill switch for Full app mode, and a switch that blocks torrents without a VPN.
 - VPN profiles: Test VPN shows your normal IP, the VPN's IP and country, and says Protected or Not protected.
 - VPN profiles: the first file you import is selected for you, choosing a protection without a profile leads to the import, problems are shown in a message, and a configuration can be pasted. A WireGuard file without its private key (Surfshark) asks for it.

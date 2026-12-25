@@ -351,6 +351,7 @@ public final class VpnConnectionService extends android.net.VpnService {
             for (HomeBypassRoutes.Cidr route : VpnHomeBypass.ipv4Routes(this,
                     Collections.singletonList("10.111.222.1/32"), Collections.emptyList(), connectedLan))
                 builder.addRoute(HomeBypassRoutes.format(route.network), route.prefix);
+            if (android.os.Build.VERSION.SDK_INT >= 29) builder.setMetered(false);
             android.os.ParcelFileDescriptor next = builder.establish();
             if (next == null) { event("vpn_kill_switch_unavailable"); return; }
             replaceDeadEnd(next);

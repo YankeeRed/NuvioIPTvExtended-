@@ -42,12 +42,15 @@ import okhttp3.OkHttpClient
 import com.nuvio.app.features.livetv.ondemand.PlaylistDownloadUnavailableException
 import com.nuvio.app.features.livetv.ondemand.playlistDownloadSourceAllowed
 import com.nuvio.app.features.livetv.record.LiveTvRecorder
+import com.nuvio.vpn.android.VpnSafety
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.playlist_download_could_not_start
 import nuvio.composeapp.generated.resources.playlist_download_folder_unavailable
 import nuvio.composeapp.generated.resources.playlist_download_name_conflict
 import nuvio.composeapp.generated.resources.playlist_download_no_video
 import org.jetbrains.compose.resources.getString
+
+private const val VPN_RELEASE_SECONDS = 15
 
 internal class AndroidDownloadScheduler(val context: Context) {
     val store = AndroidDownloadStore(File(context.filesDir, "download-transfers"))
@@ -168,7 +171,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
     ): Boolean = lock(transfer.item.fileName).withLock {
         val fileName = transfer.item.fileName
         if (!isActive(transfer)) return@withLock false
-        val client = if (network != null) {
+        if (transfer.item.isFile) releaseVpnWhenDone()
+        // Bound to the network the job began on, a file would go around the VPN that has to cover it.
+        val client = if (network != null && !transfer.item.isFile) {
             downloadHttpClient.newBuilder()
                 .socketFactory(network.socketFactory)
                 .dns { network.getAllByName(it).toList() }
@@ -243,7 +248,24 @@ internal class AndroidDownloadScheduler(val context: Context) {
             else fail(transfer, error)
             retry
         } finally {
-            if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
+            if (client !== downloadHttpClient) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
+        }
+    }
+
+    private var vpnRelease: kotlinx.coroutines.Job? = null
+
+    /** The VPN covers the whole app until no file download is going, one that waits to go on included. */
+    @Synchronized
+    private fun releaseVpnWhenDone() {
+        if (vpnRelease?.isActive == true) return
+        vpnRelease = cleanupScope.launch {
+            var idle = 0
+            while (idle < VPN_RELEASE_SECONDS) {
+                kotlinx.coroutines.delay(1_000)
+                val going = store.transfers.value.values.any { it.item.isFile && it.item.status == DownloadStatus.Downloading }
+                idle = if (going) 0 else idle + 1
+            }
+            VpnSafety.filesStopped()
         }
     }
 

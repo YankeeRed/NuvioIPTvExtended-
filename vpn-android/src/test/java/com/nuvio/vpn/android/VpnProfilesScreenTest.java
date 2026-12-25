@@ -148,7 +148,7 @@ public final class VpnProfilesScreenTest {
         click(page, "torrentsId");
         assertTrue(VpnSafety.coversTorrents(context));
         assertEquals(ProtectionMode.HTTP_HTTPS, saved().getMode());
-        Field held = VpnSafety.class.getDeclaredField("held");
+        Field held = VpnSafety.class.getDeclaredField("torrents");
         held.setAccessible(true);
         held.setBoolean(null, true);
         try {
@@ -162,6 +162,26 @@ public final class VpnProfilesScreenTest {
         assertTrue(option(page, "torrentsId").isChecked());
         click(page, "httpsId");
         assertFalse(VpnSafety.coversTorrents(context));
+    }
+
+    @Test public void fileDownloadsBorrowFullAppAndGiveItBack() throws Exception {
+        VpnSafety.beforeFile(() -> false); // VPN off: nothing to wait for
+        VpnProfilesActivity page = open(null);
+        pick(page, configuration(new KeyPair().getPrivateKey().toBase64()));
+        drain(page);
+        click(page, "httpsId");
+        Field files = VpnSafety.class.getDeclaredField("files");
+        files.setAccessible(true);
+        files.setBoolean(null, true);
+        try {
+            assertEquals(ProtectionMode.APP_WIDE, new AndroidVpnSettings(context).read().getMode());
+            assertFalse("A file download is no torrent", VpnSafety.torrentsHeld());
+            VpnSafety.torrentsStopped();
+            assertEquals("Torrents ending leaves it", ProtectionMode.APP_WIDE, new AndroidVpnSettings(context).read().getMode());
+            VpnSafety.filesStopped();
+            drain(page);
+            assertEquals(ProtectionMode.HTTP_HTTPS, new AndroidVpnSettings(context).read().getMode());
+        } finally { files.setBoolean(null, false); }
     }
 
     @Test public void torrentsWithoutAVpnAreRefusedOnlyWhenChosen() throws Exception {

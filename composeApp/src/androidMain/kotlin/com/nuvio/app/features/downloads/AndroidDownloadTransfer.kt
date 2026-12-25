@@ -8,7 +8,9 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -64,7 +66,11 @@ internal suspend fun transferDownloadBytes(
             val sourceHeaders = target?.headers ?: item.sourceHeaders
             val http: Call.Factory = target?.calls ?: if (item.folder != null) {
                 com.nuvio.vpn.android.VpnHttpClient.wrap(playlistDownloadClient(client, item))
-            } else if (item.isFile) com.nuvio.vpn.android.VpnHttpClient.wrap(client) else client
+            } else if (item.isFile) {
+                val job = currentCoroutineContext()
+                com.nuvio.vpn.android.VpnSafety.beforeFile { !job.isActive }
+                com.nuvio.vpn.android.VpnHttpClient.wrap(client)
+            } else client
             var offset = if (item.folder != null && validator == null) 0L else existingBytes
             var restarted = false
 
