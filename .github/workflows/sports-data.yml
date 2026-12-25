@@ -1,0 +1,52 @@
+name: Sports scores copy
+
+# Keeps a copy of ESPN's public scoreboards on the "sports-data" branch, for phones ESPN turns away
+# (many VPN addresses get HTTP 403). The app reads it from raw.githubusercontent.com.
+# The branch only ever holds one commit, so the repository doesn't grow.
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+  # A change to this is tried out on its own branch; only main publishes.
+  push:
+    paths: [".github/workflows/sports-data.yml", ".github/scripts/*sports_data.py"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sports-data-${{ github.ref }}
+
+jobs:
+  scores:
+    if: github.repository_owner != 'homelessbrian'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the script
+        run: python3 .github/scripts/test_sports_data.py
+      - name: Get the last copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone -q --depth 1 -b sports-data "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data \
+            || mkdir -p data
+          rm -rf data/.git
+      - name: Ask ESPN
+        run: |
+          python3 .github/scripts/sports_data.py \
+            --catalog composeApp/src/commonMain/kotlin/com/nuvio/app/features/livetv/sports/SportsCatalog.kt --out data
+          du -sh data
+          ls -lS data/espn | head -5
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd data
+          git init -q -b sports-data
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Scores as of $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" sports-data
