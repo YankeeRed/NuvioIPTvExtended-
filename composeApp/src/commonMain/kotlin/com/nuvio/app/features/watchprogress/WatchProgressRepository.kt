@@ -1443,6 +1443,7 @@ object WatchProgressRepository {
             completionFraction = completionFraction?.toFloat(),
         ).normalizedCompletion()
         com.nuvio.app.features.insights.WatchHistoryRepository.record(targetProfileId, candidateEntry)
+        if (targetProfileId == ProfileRepository.activeProfileId) com.nuvio.app.features.downloads.SmartDownloads.onProgress(candidateEntry)
 
         if (targetProfileId != currentProfileId || ProfileRepository.activeProfileId != targetProfileId) {
             val resolvedEntry = resolveStoredProfileProgressIdentity(

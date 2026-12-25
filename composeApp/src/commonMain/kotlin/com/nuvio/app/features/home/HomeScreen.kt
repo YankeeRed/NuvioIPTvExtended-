@@ -57,6 +57,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.SeriesPrimaryAction
 import com.nuvio.app.features.details.seriesPrimaryAction
+import com.nuvio.app.features.downloads.isOn
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -735,9 +736,9 @@ fun HomeScreen(
         CalendarRepository.refreshOnTargetChanges()
     }
     val smartDownloads by com.nuvio.app.features.downloads.DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
-    ScreenActivityEffect(activeProfileId, continueWatchingItems, smartDownloads.episodes, smartDownloads.maxGb) { active ->
+    ScreenActivityEffect(activeProfileId, continueWatchingItems, smartDownloads.episodes, smartDownloads.maxGb, smartDownloads.removeWatched) { active ->
         // Not while something plays: the search and the download would compete with it.
-        if (!active || smartDownloads.episodes <= 0 || com.nuvio.app.features.player.MiniPlayer.session != null) return@ScreenActivityEffect
+        if (!active || !smartDownloads.isOn || com.nuvio.app.features.player.MiniPlayer.session != null) return@ScreenActivityEffect
         delay(SMART_DOWNLOADS_DELAY_MS)
         com.nuvio.app.features.downloads.SmartDownloads.run(continueWatchingItems)
     }

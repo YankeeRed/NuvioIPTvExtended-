@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Refresh
@@ -45,6 +46,7 @@ import nuvio.composeapp.generated.resources.compose_action_pause
 import nuvio.composeapp.generated.resources.details_actions_menu_label
 import nuvio.composeapp.generated.resources.downloads_downloading_count
 import nuvio.composeapp.generated.resources.downloads_episodes
+import nuvio.composeapp.generated.resources.downloads_locked
 import nuvio.composeapp.generated.resources.downloads_speed
 import nuvio.composeapp.generated.resources.downloads_status_downloading
 import nuvio.composeapp.generated.resources.downloads_status_failed
@@ -110,6 +112,7 @@ internal fun DownloadedMovieRow(
     watchStatus: DownloadWatchStatus,
     onPlay: () -> Unit,
     onOpenActions: () -> Unit,
+    locked: Boolean = false,
 ) {
     DownloadRow(
         artwork = {
@@ -126,6 +129,7 @@ internal fun DownloadedMovieRow(
             watchStatusText(watchStatus)?.let { StatusText(text = it) }
         },
         trailing = {
+            if (locked) LockedIcon()
             MoreActionsButton(onClick = onOpenActions)
         },
     )
@@ -160,6 +164,7 @@ internal fun DownloadedShowRow(
     sizeBytes: Long,
     downloadingCount: Int,
     onOpen: () -> Unit,
+    locked: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
     DownloadRow(
@@ -180,6 +185,7 @@ internal fun DownloadedShowRow(
             }
         },
         trailing = {
+            if (locked) LockedIcon()
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
@@ -196,6 +202,7 @@ internal fun DownloadedEpisodeRow(
     watchStatus: DownloadWatchStatus,
     onPlay: () -> Unit,
     onOpenActions: () -> Unit,
+    locked: Boolean = false,
 ) {
     DownloadRow(
         artwork = {
@@ -214,6 +221,7 @@ internal fun DownloadedEpisodeRow(
         onClick = onPlay,
         onLongClick = onOpenActions,
         trailing = {
+            if (locked) LockedIcon()
             MoreActionsButton(onClick = onOpenActions)
         },
     )
@@ -333,6 +341,17 @@ private fun TransferButton(
             }
         }
     }
+}
+
+/** Stays on the phone after watching. */
+@Composable
+private fun LockedIcon() {
+    Icon(
+        imageVector = Icons.Rounded.Lock,
+        contentDescription = stringResource(Res.string.downloads_locked),
+        tint = MaterialTheme.nuvio.colors.textMuted,
+        modifier = Modifier.size(NuvioTokens.Icon.sm),
+    )
 }
 
 @Composable

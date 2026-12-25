@@ -10,6 +10,8 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.livetv.data.LiveTvDirs
+import com.nuvio.app.features.livetv.data.LiveTvFiles
 import com.nuvio.app.features.livetv.ondemand.OnDemandStreams
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerStreamsRepository
@@ -26,14 +28,24 @@ import com.nuvio.app.features.streams.streamFilterTags
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /** Settings › Downloads › Smart downloads. Kept with the downloads, so per phone and not synced. */
 @Serializable
@@ -50,7 +62,71 @@ data class SmartDownloadSettings(
     val onlyPreferred: Boolean = false,
     /** Episodes it already saved once. A deleted one isn't downloaded again. */
     val handled: List<String> = emptyList(),
+    /** Also look for episodes while the app is closed. */
+    val inBackground: Boolean = true,
+    /** Searches and downloads over mobile data too, not only on Wi-Fi. */
+    val mobileData: Boolean = false,
+    /** How much of an episode, in percent, has to be watched for the next one to download; 0 is off. */
+    val nextAtPercent: Int = 0,
+    /** Shows, episodes and films that stay after watching, see [isLocked]. */
+    val locked: Set<String> = emptySet(),
 )
+
+internal val SmartDownloadSettings.isOn: Boolean get() = episodes > 0 || nextAtPercent > 0
+
+/** Whether [entry] has got far enough for the next episode to download. */
+internal fun SmartDownloadSettings.wantsNextAfter(entry: WatchProgressEntry): Boolean =
+    nextAtPercent > 0 && entry.durationMs > 0L && entry.seasonNumber != null && entry.episodeNumber != null &&
+        entry.parentMetaType.isSeriesTypeForContinueWatching() &&
+        entry.lastPositionMs * 100 >= entry.durationMs * nextAtPercent
+
+internal val SmartDownloadSettings.worksInBackground: Boolean get() = episodes > 0 && inBackground
+
+private fun showLock(showId: String) = "show:${showId.trim()}"
+
+internal fun SmartDownloadSettings.isShowLocked(showId: String): Boolean = showLock(showId) in locked
+
+/** Locked by itself, or with its whole show. */
+internal fun SmartDownloadSettings.isLocked(item: DownloadItem): Boolean =
+    item.logicalContentKey in locked || (item.isEpisode && isShowLocked(item.parentMetaId))
+
+internal fun SmartDownloadSettings.lock(item: DownloadItem, on: Boolean): SmartDownloadSettings =
+    copy(locked = if (on) locked + item.logicalContentKey else locked - item.logicalContentKey)
+
+internal fun SmartDownloadSettings.lockShow(showId: String, on: Boolean): SmartDownloadSettings =
+    copy(locked = if (on) locked + showLock(showId) else locked - showLock(showId))
+
+/** What Remove after watching takes away. */
+internal fun SmartDownloadSettings.removable(items: List<DownloadItem>, isWatched: (DownloadItem) -> Boolean): List<DownloadItem> =
+    items.filter { it.smart && it.status == DownloadStatus.Completed && !isLocked(it) && isWatched(it) }
+
+/** A show in Continue Watching, as kept for the searches done while the app is closed. */
+@Serializable
+internal data class SmartShow(
+    val id: String,
+    val type: String,
+    val title: String,
+    val season: Int,
+    val episode: Int,
+    val isNextUp: Boolean,
+    val logo: String? = null,
+    val poster: String? = null,
+    val background: String? = null,
+)
+
+/** The first [count] shows of Continue Watching. */
+internal fun smartShows(items: List<ContinueWatchingItem>, count: Int): List<SmartShow> = items.asSequence()
+    .filter { it.parentMetaType.isSeriesTypeForContinueWatching() }
+    .distinctBy { it.parentMetaId }
+    .mapNotNull {
+        SmartShow(
+            id = it.parentMetaId, type = it.parentMetaType, title = it.title,
+            season = it.seasonNumber ?: return@mapNotNull null, episode = it.episodeNumber ?: return@mapNotNull null,
+            isNextUp = it.isNextUp, logo = it.logo, poster = it.poster, background = it.background,
+        )
+    }
+    .take(count)
+    .toList()
 
 internal val SmartDownloadSettings.preferredTags: StreamTags
     get() = StreamFilterGroup.entries.associateWith { prefer[it.name].orEmpty() }.filterValues { it.isNotEmpty() }
@@ -118,8 +194,10 @@ internal fun smartDownloadSizeBytes(known: Long?, texts: List<String?>): Long? {
 
 /**
  * Saves the next episodes of the shows in Continue Watching. It works while Home is on screen: the
- * searches stop when a title or the player opens, and carry on with the next visit. The downloads
- * themselves are ordinary ones and keep going.
+ * searches stop when a title or the player opens, and carry on with the next visit. It also
+ * works from the player once enough of an episode was watched ([onProgress]), and on Android a few
+ * times a day while the app is closed. The downloads themselves are ordinary ones and
+ * keep going.
  */
 internal object SmartDownloads {
     private const val MAX_SHOWS = 5
@@ -133,41 +211,88 @@ internal object SmartDownloads {
     private val triedAt = mutableMapOf<String, Long>()
     private var triedWith: SmartDownloadSettings? = null
 
-    /** Set by Android: true on Wi-Fi or another connection that isn't paid for by the megabyte. */
-    var isUnmetered: () -> Boolean = { true }
+    /** Set by Android: whether the connection may be used, with mobile data allowed or not. */
+    var networkAllowed: (mobileData: Boolean) -> Boolean = { true }
+
+    /** Room left on the phone; null when unknown. */
+    var freeBytes: () -> Long? = { null }
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private fun showsFile(profile: Int) = "smart_shows_$profile.json"
 
     /** [shows] as Continue Watching orders them; the first few get their next episodes. */
     suspend fun run(shows: List<ContinueWatchingItem>) {
+        val series = smartShows(shows, MAX_SHOWS)
+        val profile = ProfileRepository.activeProfileId
+        runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, showsFile(profile), json.encodeToString(series)) }
+        run(series, background = false)
+    }
+
+    /** With the app closed: the shows Continue Watching had when Home was last open. */
+    suspend fun runInBackground() {
+        val shows = runCatching {
+            LiveTvFiles.readSmall(LiveTvDirs.STATE, showsFile(ProfileRepository.activeProfileId))
+                ?.let { json.decodeFromString<List<SmartShow>>(it) }
+        }.getOrNull() ?: return
+        run(shows, background = true)
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var nextEpisode: Job? = null
+    /** One search at a time: they share the list of sources being looked up. */
+    private val searching = Mutex()
+
+    /** Told once a minute where the player is with an episode. */
+    fun onProgress(entry: WatchProgressEntry) {
+        if (!DownloadsRepository.smartSettings.value.wantsNextAfter(entry)) return
+        val show = SmartShow(
+            id = entry.parentMetaId, type = entry.parentMetaType, title = entry.title,
+            season = entry.seasonNumber ?: return, episode = entry.episodeNumber ?: return,
+            isNextUp = false, logo = entry.logo, poster = entry.poster, background = entry.background,
+        )
+        scope.launch {
+            if (nextEpisode?.isActive == true) return@launch
+            nextEpisode = launch {
+                runCatching { run(listOf(show), background = false, afterWatching = true) }
+                    .onFailure { if (it is CancellationException) throw it else log.w(it) { "No next episode" } }
+            }
+        }
+    }
+
+    private suspend fun run(shows: List<SmartShow>, background: Boolean, afterWatching: Boolean = false) =
+        searching.withLock { search(shows, background, afterWatching) }
+
+    private suspend fun search(shows: List<SmartShow>, background: Boolean, afterWatching: Boolean) {
         DownloadsRepository.ensureLoaded()
         val settings = DownloadsRepository.smartSettings.value
-        if (settings.episodes <= 0) return
-        if (settings.removeWatched) removeWatched()
+        if (!settings.isOn) return
+        // Not while the player has one of them open.
+        if (settings.removeWatched && !afterWatching) removeWatched()
+        val count = if (afterWatching) settings.episodes.coerceAtLeast(1) else settings.episodes
+        if (count <= 0) return
         // Other choices can find a source where there was none.
         val choices = settings.copy(handled = emptyList())
         if (choices != triedWith) triedAt.clear()
         triedWith = choices
-        val series = shows.filter {
-            it.parentMetaType.isSeriesTypeForContinueWatching() && it.seasonNumber != null && it.episodeNumber != null
-        }.distinctBy { it.parentMetaId }.take(MAX_SHOWS)
-        for (show in series) {
-            val meta = MetaDetailsRepository.fetch(show.parentMetaType, show.parentMetaId) ?: continue
+        for (show in shows) {
+            val meta = MetaDetailsRepository.fetch(show.type, show.id) ?: continue
             val window = smartDownloadWindow(
                 videos = meta.videos,
-                season = show.seasonNumber ?: continue,
-                episode = show.episodeNumber ?: continue,
+                season = show.season,
+                episode = show.episode,
                 includeCurrent = show.isNextUp,
-                count = settings.episodes,
+                count = count,
                 nowMs = DownloadsClock.nowEpochMs(),
-                isWatched = { WatchedRepository.isWatched(show.parentMetaId, show.parentMetaType, it.season, it.episode) },
+                isWatched = { WatchedRepository.isWatched(show.id, show.type, it.season, it.episode) },
             )
             for (video in window) {
                 if (!canStartAnother(settings)) return
-                val key = smartKey(show.parentMetaId, video)
-                if (key in DownloadsRepository.smartSettings.value.handled || isSaved(show.parentMetaId, video)) continue
+                val key = smartKey(show.id, video)
+                if (key in DownloadsRepository.smartSettings.value.handled || isSaved(show.id, video)) continue
                 val now = DownloadsClock.nowEpochMs()
                 if (now - (triedAt[key] ?: 0L) < RETRY_AFTER_MS) continue
                 val profile = ProfileRepository.activeProfileId
-                val saved = download(show, meta, video, settings, profile)
+                val saved = download(show, meta, video, settings, profile, background)
                 // Marked only once the search ran to its end: leaving Home in the middle tries again.
                 triedAt[key] = now
                 if (saved) DownloadsRepository.updateSmartSettings { it.copy(handled = (it.handled + key).takeLast(MAX_HANDLED)) }
@@ -176,10 +301,10 @@ internal object SmartDownloads {
     }
 
     private fun canStartAnother(settings: SmartDownloadSettings): Boolean {
-        if (!isUnmetered()) return false
+        if (!networkAllowed(settings.mobileData)) return false
         val items = DownloadsRepository.uiState.value.items
         if (items.count { it.smart && it.status == DownloadStatus.Downloading } >= MAX_ACTIVE) return false
-        val free = MediaDownloads.source?.freeBytes() ?: return true
+        val free = freeBytes() ?: return true
         return free > SPARE_BYTES + (settings.maxGb.takeIf { it > 0 } ?: UNLIMITED_GUESS_GB) * GB
     }
 
@@ -189,25 +314,26 @@ internal object SmartDownloads {
 
     private fun removeWatched() {
         val progress = WatchProgressRepository.uiState.value
-        DownloadsRepository.uiState.value.items
-            .filter { it.smart && it.status == DownloadStatus.Completed && it.watchStatus(progress).isWatched }
+        DownloadsRepository.smartSettings.value
+            .removable(DownloadsRepository.uiState.value.items) { it.watchStatus(progress).isWatched }
             .forEach { DownloadsRepository.cancelDownload(it.id) }
     }
 
     private suspend fun download(
-        show: ContinueWatchingItem,
+        show: SmartShow,
         meta: MetaDetails,
         video: MetaVideo,
         settings: SmartDownloadSettings,
         profile: Int,
+        background: Boolean,
     ): Boolean {
         val found = try {
             PlayerStreamsRepository.loadDownloadStreams(
-                type = show.parentMetaType,
+                type = show.type,
                 videoId = video.id,
                 season = video.season,
                 episode = video.episode,
-                parentMetaId = show.parentMetaId,
+                parentMetaId = show.id,
             )
             withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
                 PlayerStreamsRepository.downloadStreamsState.first { state ->
@@ -217,20 +343,22 @@ internal object SmartDownloads {
         } finally {
             PlayerStreamsRepository.clearDownloadStreams()
         }
-        val streams = candidates(found.groups.flatMap { it.streams }, show.parentMetaId, settings.maxGb)
-        val preferred = if (settings.preferForAnimeOnly && !isAnimeContent(show.parentMetaId, meta.genres, meta.country)) emptyMap() else settings.preferredTags
+        val streams = candidates(found.groups.flatMap { it.streams }, show.id, settings.maxGb)
+        val preferred = if (settings.preferForAnimeOnly && !isAnimeContent(show.id, meta.genres, meta.country)) emptyMap() else settings.preferredTags
         // Reading what hundreds of source names say takes a moment, so not on the screen's thread.
         var tiers = withContext(Dispatchers.Default) { smartDownloadTiers(streams, preferred, settings.onlyPreferred) }
         repeat(MAX_SOURCES_TRIED) {
             val stream = tiers.firstNotNullOfOrNull(::select) ?: return false
             tiers = tiers.map { it - stream }
-            if (!isUnmetered() || ProfileRepository.activeProfileId != profile) return false
+            if (!networkAllowed(settings.mobileData) || ProfileRepository.activeProfileId != profile) return false
             val playable = playable(stream, video) ?: return@repeat
+            // A torrent may need the VPN, which only the open app can start.
+            if (background && playable.playableDirectUrl == null) return@repeat
             val result = DownloadsRepository.enqueueFromStream(
-                contentType = show.parentMetaType,
+                contentType = show.type,
                 videoId = video.id,
-                parentMetaId = show.parentMetaId,
-                parentMetaType = show.parentMetaType,
+                parentMetaId = show.id,
+                parentMetaType = show.type,
                 title = meta.name.ifBlank { show.title },
                 logo = meta.logo ?: show.logo,
                 poster = meta.poster ?: show.poster,

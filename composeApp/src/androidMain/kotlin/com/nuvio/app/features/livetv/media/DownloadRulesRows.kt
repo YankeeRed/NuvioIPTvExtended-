@@ -12,8 +12,8 @@ import com.nuvio.app.features.settings.SettingsSwitchRow
 
 /** Settings › Downloads › When: Only on Wi-Fi, Keep going with the app closed (every kind of download). */
 internal fun installDownloadRows(app: Context) {
-    DownloadRules.load(app)
-    com.nuvio.app.features.downloads.SmartDownloads.isUnmetered = { DownloadRules.isUnmetered(app) }
+    com.nuvio.app.features.downloads.installSmartDownloadRules(app)
+    com.nuvio.app.features.downloads.SmartDownloadWorker.followSettings(app)
     MediaDownloads.whenRows = { isTablet ->
         val wifi by DownloadRules.wifiOnly.collectAsState()
         val keep by DownloadRules.keepGoing.collectAsState()

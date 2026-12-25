@@ -34,6 +34,7 @@ import com.nuvio.app.features.settings.SettingsSection
 import com.nuvio.app.features.settings.SettingsSwitchRow
 import com.nuvio.app.features.streams.StreamPreferenceSheet
 import com.nuvio.app.features.streams.streamFilterLabel
+import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
@@ -47,6 +48,15 @@ import nuvio.composeapp.generated.resources.dlp_when
 import nuvio.composeapp.generated.resources.dlp_where
 import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.playlist_download_choose
+import nuvio.composeapp.generated.resources.smart_downloads_background
+import nuvio.composeapp.generated.resources.smart_downloads_background_desc
+import nuvio.composeapp.generated.resources.smart_downloads_next_at
+import nuvio.composeapp.generated.resources.smart_downloads_next_at_desc
+import nuvio.composeapp.generated.resources.smart_downloads_next_at_percent
+import nuvio.composeapp.generated.resources.smart_downloads_network
+import nuvio.composeapp.generated.resources.smart_downloads_network_desc
+import nuvio.composeapp.generated.resources.smart_downloads_network_mobile
+import nuvio.composeapp.generated.resources.smart_downloads_network_wifi
 import nuvio.composeapp.generated.resources.smart_downloads_episodes
 import nuvio.composeapp.generated.resources.smart_downloads_episodes_desc
 import nuvio.composeapp.generated.resources.smart_downloads_gb
@@ -126,7 +136,19 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
                     isTablet = isTablet,
                     onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(episodes = SmartEpisodeChoices[index]) } },
                 )
-                if (smart.episodes > 0) {
+                SettingsGroupDivider(isTablet = isTablet)
+                DownloadChoiceRow(
+                    title = stringResource(Res.string.smart_downloads_next_at),
+                    description = stringResource(Res.string.smart_downloads_next_at_desc),
+                    choices = SmartPercentChoices.map { percent ->
+                        if (percent == 0) stringResource(Res.string.smart_downloads_off)
+                        else stringResource(Res.string.smart_downloads_next_at_percent, "$percent%")
+                    },
+                    selected = SmartPercentChoices.indexOf(smart.nextAtPercent),
+                    isTablet = isTablet,
+                    onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(nextAtPercent = SmartPercentChoices[index]) } },
+                )
+                if (smart.isOn) {
                     SettingsGroupDivider(isTablet = isTablet)
                     DownloadChoiceRow(
                         title = stringResource(Res.string.smart_downloads_size),
@@ -140,8 +162,32 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
                         onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(maxGb = SmartSizeChoices[index]) } },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
+                    if (!isIos) {
+                        DownloadChoiceRow(
+                            title = stringResource(Res.string.smart_downloads_network),
+                            description = stringResource(Res.string.smart_downloads_network_desc),
+                            choices = listOf(
+                                stringResource(Res.string.smart_downloads_network_wifi),
+                                stringResource(Res.string.smart_downloads_network_mobile),
+                            ),
+                            selected = if (smart.mobileData) 1 else 0,
+                            isTablet = isTablet,
+                            onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(mobileData = index == 1) } },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                    }
                     SmartPreferenceRows(smart, isTablet)
                     SettingsGroupDivider(isTablet = isTablet)
+                    if (!isIos && smart.episodes > 0) {
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.smart_downloads_background),
+                            description = stringResource(Res.string.smart_downloads_background_desc),
+                            checked = smart.inBackground,
+                            isTablet = isTablet,
+                            onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(inBackground = on) } },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                    }
                     SettingsSwitchRow(
                         title = stringResource(Res.string.smart_downloads_remove),
                         description = stringResource(Res.string.smart_downloads_remove_desc),
@@ -218,6 +264,7 @@ private fun SmartPreferenceRows(smart: SmartDownloadSettings, isTablet: Boolean)
 }
 
 private val SmartEpisodeChoices = listOf(0, 1, 2, 3, 5)
+private val SmartPercentChoices = listOf(0, 10, 25, 50, 75, 90)
 private val SmartSizeChoices = listOf(1, 2, 4, 8, 15, 0)
 
 /** Settings › Downloads on its own, from the ⚙ on the Downloads page. */

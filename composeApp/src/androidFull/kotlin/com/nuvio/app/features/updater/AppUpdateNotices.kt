@@ -20,14 +20,10 @@ import androidx.work.WorkerParameters
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.deeplink.UPDATE_DEEP_LINK_URL
+import com.nuvio.app.core.network.backgroundWorkWaitsForVpn
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationPlatform
-import com.nuvio.app.features.profiles.ProfileStorage
 import com.nuvio.app.features.settings.AppIconPlatform
-import com.nuvio.vpn.android.VpnHomeBypass
-import com.nuvio.vpn.android.VpnPlaybackProtection
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.update_notice_channel
 import nuvio.composeapp.generated.resources.update_notice_text
@@ -105,15 +101,7 @@ internal object AppUpdateNotices {
 
 class AppUpdateCheckWorker(appContext: Context, parameters: WorkerParameters) : CoroutineWorker(appContext, parameters) {
     override suspend fun doWork(): Result {
-        // With the whole app on its VPN, nothing goes out before the VPN is connected.
-        val waitsForVpn = withContext(Dispatchers.IO) {
-            runCatching {
-                VpnPlaybackProtection.initializeActiveUserProfile(ProfileStorage.savedActiveProfileForBackground(applicationContext))
-                VpnHomeBypass.fullAppOn(applicationContext) &&
-                    VpnPlaybackProtection.peerCover() != VpnPlaybackProtection.PeerCover.COVERED
-            }.getOrDefault(true)
-        }
-        if (!waitsForVpn) AppUpdateNotices.check(applicationContext)
+        if (!backgroundWorkWaitsForVpn(applicationContext)) AppUpdateNotices.check(applicationContext)
         return Result.success()
     }
 }

@@ -12,7 +12,7 @@ internal actual fun rememberLiveTvBackupImporter(onResult: (Result<String?>) -> 
 }
 
 @Composable
-internal actual fun rememberLiveTvBackupExporter(text: () -> String, onResult: (Result<Boolean>) -> Unit): () -> Unit {
+internal actual fun rememberLiveTvBackupExporter(fileName: String, text: () -> String, onResult: (Result<Boolean>) -> Unit): () -> Unit {
     val latestResult = rememberUpdatedState(onResult)
     return { latestResult.value(Result.failure(BackupFilePickerUnavailable())) }
 }
