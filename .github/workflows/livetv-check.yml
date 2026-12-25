@@ -84,6 +84,21 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ github.run_id }}
 
+      - name: Print why tests failed
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          shown = 0
+          for path in glob.glob('*/build/test-results/**/*.xml', recursive=True):
+              for case in ET.parse(path).iter('testcase'):
+                  for failure in case.findall('failure'):
+                      if shown < 5:
+                          print('##', case.get('classname'), case.get('name'), '\n' + (failure.text or '')[:12000])
+                      shown += 1
+          print(shown, 'failed')
+          PY
+
       - name: List compile tasks (on failure)
         if: failure()
         run: ./gradlew :composeApp:tasks --all -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore | grep -iE "compile|test" || true
