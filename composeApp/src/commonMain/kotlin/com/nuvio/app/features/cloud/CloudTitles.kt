@@ -95,7 +95,7 @@ internal object CloudTitles {
     }
 
     private data class Lookup(val name: ReleaseName, val titles: List<String>) {
-        val key: String get() = name.lookupKey() + titles.drop(1).joinToString("") { "|${it.lowercase()}" }
+        val key: String get() = name.lookupKey() + titles.drop(1).joinToString("") { "|${plain(it)}" }
     }
 
     /** With the other ways the title is written: around a "/" ("中文名 / English name"), and in its files. */
@@ -104,10 +104,12 @@ internal object CloudTitles {
         val parts = item.name.split('/', '|').takeIf { it.size > 1 }.orEmpty().mapNotNull { ReleaseName.parse(it)?.title }
         val file = item.playableFiles.maxByOrNull { it.sizeBytes ?: 0L }?.let { ReleaseName.parse(it.name) }?.takeIf { it.isSeries }?.title
         val others = (parts + listOfNotNull(file)).filter { title -> title.count(Char::isLetter) >= 3 }
-        return Lookup(name, (listOf(name.title) + others).distinctBy(String::lowercase).take(3))
+        return Lookup(name, (listOf(name.title) + others).distinctBy(::plain).take(3))
     }
 
-    private fun ReleaseName.lookupKey() = "${title.lowercase()}|${if (isSeries) "" else year ?: ""}|$isSeries"
+    private fun plain(title: String) = title.lowercase().filter(Char::isLetterOrDigit)
+
+    private fun ReleaseName.lookupKey() = "${plain(title)}|${if (isSeries) "" else year ?: ""}|$isSeries"
 
     suspend fun identify(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
         lock.withLock {
@@ -127,18 +129,21 @@ internal object CloudTitles {
                 val answer = answers.value[name.key]
                 answer == null || (answer.title == null && now - answer.askedAt > ASK_AGAIN_MS)
             }
-            val gate = Semaphore(3)
+            val gate = Semaphore(5)
             wanted.chunked(SAVE_EVERY).forEach { batch ->
                 coroutineScope {
                     batch.map { name ->
                         async {
                             gate.withPermit {
-                                look(name)?.let { answer -> answers.update { it + (name.key to answer) } }
+                                look(name)?.let { answer ->
+                                    answers.update { it + (name.key to answer) }
+                                    // Each poster shows as soon as it is found, not after the slowest of the batch.
+                                    publish()
+                                }
                             }
                         }
                     }.awaitAll()
                 }
-                publish()
                 runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(answers.value)) }
             }
         }
