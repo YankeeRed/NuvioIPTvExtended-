@@ -20,6 +20,8 @@ data class StreamLaunch(
     val manualSelection: Boolean = false,
     val startFromBeginning: Boolean = false,
     val downloadMode: Boolean = false,
+    /** With [downloadMode]: the source picked is kept for Download all instead of starting. */
+    val pickForLater: Boolean = false,
 )
 
 object StreamLaunchStore {

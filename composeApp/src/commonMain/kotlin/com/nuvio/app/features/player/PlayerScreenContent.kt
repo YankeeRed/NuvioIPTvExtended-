@@ -78,7 +78,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
     val addonSubtitles by SubtitleRepository.addonSubtitles.collectAsStateWithLifecycle()
     val isLoadingAddonSubtitles by SubtitleRepository.isLoading.collectAsStateWithLifecycle()
 
-    val runtime = remember { PlayerScreenRuntime(args) }
+    val runtime = remember { PlayerScreenRuntime(args).also { it.resumedFromMiniPlayer = MiniPlayer.expandingFor(args) } }
     runtime.args = args
     runtime.liveSubtitleAppearance = if (runtime.usesLiveSubtitleAppearance) {
         LiveTvPreferences.subtitleAppearance.collectAsStateWithLifecycle(

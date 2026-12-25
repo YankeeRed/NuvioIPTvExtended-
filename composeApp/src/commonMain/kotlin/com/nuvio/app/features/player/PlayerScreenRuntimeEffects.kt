@@ -491,7 +491,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                 // re-reads its launch from the store).
                 PlayerLaunchStore.markExited(launchId)
             }
-            playerController?.clearNowPlayingInfo()
+            // The floating player keeps the engine, and its media notification with it.
+            if (surface?.owner.let { it == null || it === this@BindPlayerRuntimeEffects }) playerController?.clearNowPlayingInfo()
             P2pStreamingEngine.shutdown()
             cancelNextEpisodePreload()
             PlayerStreamsRepository.clearAll()

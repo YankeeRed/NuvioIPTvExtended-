@@ -180,6 +180,10 @@ internal class PlayerScreenRuntime(
     var playbackSnapshotKey by mutableStateOf<PlaybackKey?>(null)
     var playerController by mutableStateOf<PlayerEngineController?>(null)
     var playerControllerSourceUrl by mutableStateOf<String?>(null)
+    /** The engine on screen, which the floating player can take over. */
+    var surface: SharedPlayerSurface? = null
+    /** Set while the floating player hands its running engine back. */
+    var resumedFromMiniPlayer: MiniPlayerSession? = null
     var livePlaybackGeneration by mutableStateOf(0)
     val liveEndRecovery = LiveTvEndRecovery()
     var liveEndReconnectJob: Job? = null

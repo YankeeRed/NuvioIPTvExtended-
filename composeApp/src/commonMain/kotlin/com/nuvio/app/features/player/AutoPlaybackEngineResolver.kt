@@ -13,8 +13,11 @@ internal fun resolveAutoPlaybackEngine(
     contentTitle: String?,
     genres: List<String>,
     country: String?,
+    animeEnhancementWanted: Boolean = false,
 ): AndroidPlaybackEngine? {
-    if (playbackEngineSetting != AndroidPlaybackEngine.Auto) return null
+    // Anime4K only runs in libmpv, so asking for it also sends anime there from ExoPlayer.
+    val enhanceFromExoPlayer = animeEnhancementWanted && playbackEngineSetting == AndroidPlaybackEngine.ExoPlayer
+    if (playbackEngineSetting != AndroidPlaybackEngine.Auto && !enhanceFromExoPlayer) return null
 
     val streamMetadataText = buildString {
         streamFilename?.let { appendLine(it) }

@@ -36,3 +36,9 @@ uses the box instead and leaves this file alone.
 - After an update the app says whether it installed (Full version only).
 - Smart downloads (Settings › Downloads, off by default): saves the next 1 to 5 episodes of the shows you watched last, on Wi-Fi only, up to a file size you choose, and can remove them once watched. To test: turn it on, leave Home open for a minute and check Library › Downloaded.
 - Anime enhancement (Settings › Playback › Video, off by default): a 2x upscaler and a line sharpener (Anime4K) for anime in the libmpv player. The line under the title in the player says what's on. To test: an anime episode with each switch, and whether playback stays smooth.
+- The floating player takes over the running video instead of opening it again, both ways. To test: open and close it a few times in a film and on a live channel.
+- 200% volume is much louder (+18 dB, was +6), with a limiter against crackling.
+- The Anime enhancement switches can be turned on with any player engine; anime then plays in libmpv (not HDR).
+- Downloading a show: pick a source for each episode, see what you picked, then tap Download all.
+- Source lists have a Filters button: quality, language, release type, video type, audio, codec and size. Filters stay on until cleared or the app closes.
+- Hold a poster in Library › Downloaded to delete that film, or all downloaded episodes of that show.

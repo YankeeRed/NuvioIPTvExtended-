@@ -71,8 +71,10 @@ import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
+import com.nuvio.app.features.downloads.DownloadSource
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.downloads.isSupportedDownloadUrl
+import com.nuvio.app.features.downloads.resolveDownloadSource
 import com.nuvio.app.features.livetv.ondemand.OnDemandStreams
 import com.nuvio.app.features.livetv.ondemand.rememberPlaylistDownloadAction
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
@@ -90,14 +92,11 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.servers.ServerStreams
-import com.nuvio.app.features.servers.serverDownloadMessage
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watched.watchedItemKeys
 import com.nuvio.app.navigation.LocalUseNativeNavigation
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
@@ -137,6 +136,7 @@ fun StreamsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     downloadMode: Boolean = false,
+    onDownloadSourcePicked: ((StreamItem) -> Unit)? = null,
 ) {
     val useNativeNavigation = LocalUseNativeNavigation.current
     val repositoryState by StreamsRepository.uiState.collectAsStateWithLifecycle()
@@ -297,36 +297,22 @@ fun StreamsScreen(
             val uid = stream.playlistDownloadUid
             if (uid == null) NuvioToastController.show(playlistDownloadUnavailable)
             else playlistDownload(uid, stream.playlistDownloadEpisodeId)
-        } else if (stream.needsServerPreparation) {
-            downloadScope.launch {
-                val prepared = try {
-                    ServerStreams.prepareDownload(stream)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Throwable) {
-                    NuvioToastController.show(error.serverDownloadMessage())
-                    return@launch
-                }
-                enqueueDownload(prepared)
-            }
-        } else if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
-            downloadScope.launch {
-                when (val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
-                    stream = stream,
-                    season = seasonNumber,
-                    episode = episodeNumber,
-                )) {
-                    is DirectDebridPlayableResult.Success -> enqueueDownload(resolved.stream)
-                    else -> resolved.toastMessage()?.let { NuvioToastController.show(it) }
-                }
-            }
         } else {
-            enqueueDownload(stream)
+            downloadScope.launch {
+                when (val source = resolveDownloadSource(stream, seasonNumber, episodeNumber)) {
+                    is DownloadSource.Ready -> enqueueDownload(source.stream)
+                    is DownloadSource.Failed -> source.message?.let { NuvioToastController.show(it) }
+                }
+            }
         }
     }
 
     val selectStream: (StreamItem, Long?, Float?) -> Unit = if (downloadMode) {
-        { stream, _, _ -> downloadStream(stream) }
+        { stream, _, _ ->
+            // A playlist's file asks for a folder first, so it can't wait in the list of picks.
+            if (onDownloadSourcePicked == null || OnDemandStreams.isOnDemandGroup(stream.addonId)) downloadStream(stream)
+            else onDownloadSourcePicked(stream)
+        }
     } else {
         onStreamSelected
     }
@@ -759,7 +745,9 @@ internal fun StreamList(
     // sources, or within the source picked).
     val qualityState by com.nuvio.app.features.streams.quality.QualitySettings.state.collectAsStateWithLifecycle()
     val bestFirstLabel = stringResource(Res.string.stream_sort_best_first)
-    val sourceGroups = uiState.filteredGroups
+    val filters = StreamFilters.picked
+    val foundGroups = uiState.filteredGroups
+    val sourceGroups = remember(foundGroups, filters) { StreamFilters.applyToGroups(foundGroups, filters) }
     val filteredGroups = remember(sourceGroups, qualityState, uiState.selectedFilter) {
         if (qualityState.listSort != com.nuvio.app.features.streams.quality.StreamListSort.BEST_QUALITY_FIRST) sourceGroups
         else com.nuvio.app.features.streams.quality.StreamQualityRank.sortGroups(sourceGroups, combined = uiState.selectedFilter == null, label = bestFirstLabel, settings = qualityState)
@@ -785,6 +773,12 @@ internal fun StreamList(
     LaunchedEffect(uiState.selectedFilter) {
         if (uiState.selectedFilter == shownFilter) return@LaunchedEffect
         shownFilter = uiState.selectedFilter
+        listState.scrollToItem(0)
+    }
+    var shownWith by remember { mutableStateOf(filters) }
+    LaunchedEffect(filters) {
+        if (filters == shownWith) return@LaunchedEffect
+        shownWith = filters
         listState.scrollToItem(0)
     }
 
@@ -825,6 +819,10 @@ internal fun StreamList(
                 item {
                     LoadingStateBlock(findingStreamsText = findingStreamsText)
                 }
+            }
+
+            !hasAnyStreams && foundGroups.any { it.streams.isNotEmpty() } -> {
+                item(key = "filters-hide-all") { StreamFiltersHideAll() }
             }
 
             !hasAnyStreams && !uiState.isAnyLoading -> {
@@ -1185,6 +1183,26 @@ private fun LoadingStateBlock(
         )
         repeat(4) {
             StreamCardSkeleton()
+        }
+    }
+}
+
+/** Sources were found, but none fits the filters. */
+@Composable
+internal fun StreamFiltersHideAll(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.stream_filter_hides_all),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        androidx.compose.material3.TextButton(onClick = StreamFilters::clear) {
+            Text(stringResource(Res.string.stream_filter_clear))
         }
     }
 }

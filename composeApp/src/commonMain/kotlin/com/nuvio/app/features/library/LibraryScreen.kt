@@ -245,6 +245,10 @@ fun LibraryScreen(
         }
     }
     val downloadedState = if (sourceMode == LibraryViewMode.Downloaded) rememberLibraryDownloadedState(uiState.sections) else null
+    var deletingDownloads by remember { mutableStateOf<DownloadedTitle?>(null) }
+    deletingDownloads?.let { title ->
+        DeleteDownloadedTitleDialog(title = title, onDismiss = { deletingDownloads = null })
+    }
     val retryLibraryLoad: () -> Unit = {
         NetworkStatusRepository.requestRefresh(force = true)
         coroutineScope.launch {
@@ -453,7 +457,7 @@ fun LibraryScreen(
                     columns = gridColumns,
                     onPlay = onDownloadPlay,
                     onOpenShow = onDownloadedShowClick,
-                    onOpenDetails = onPreviewClick,
+                    onDelete = { deletingDownloads = it },
                 )
             } else if (sourceMode == LibraryViewMode.Servers) {
                 serverLibraryContent(

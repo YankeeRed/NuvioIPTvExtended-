@@ -737,7 +737,7 @@ fun HomeScreen(
     val smartDownloads by com.nuvio.app.features.downloads.DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
     ScreenActivityEffect(activeProfileId, continueWatchingItems, smartDownloads.episodes, smartDownloads.maxGb) { active ->
         // Not while something plays: the search and the download would compete with it.
-        if (!active || smartDownloads.episodes <= 0 || com.nuvio.app.features.player.MiniPlayer.session.value != null) return@ScreenActivityEffect
+        if (!active || smartDownloads.episodes <= 0 || com.nuvio.app.features.player.MiniPlayer.session != null) return@ScreenActivityEffect
         delay(SMART_DOWNLOADS_DELAY_MS)
         com.nuvio.app.features.downloads.SmartDownloads.run(continueWatchingItems)
     }

@@ -3,4 +3,12 @@
     <string name="download_picker_choose_episode">Choose an episode to download</string>
     <string name="download_picker_episode_load_failed">Couldn’t load episodes.</string>
     <string name="download_picker_no_episodes">No episodes available to download.</string>
+    <string name="download_picker_choose_source">Choose a source</string>
+    <string name="download_picker_download_all">Download all (%1$d)</string>
+    <string name="download_picker_starting">Starting…</string>
+    <string name="download_picker_failed">Couldn’t start. Tap to pick another source.</string>
+    <string name="download_picker_saved">Downloaded</string>
+    <string name="download_picker_in_downloads">In Downloads</string>
+    <string name="download_picker_started">Downloads started: %1$d</string>
+    <string name="download_picker_started_some">Downloads started: %1$d of %2$d. The others need another source.</string>
 </resources>

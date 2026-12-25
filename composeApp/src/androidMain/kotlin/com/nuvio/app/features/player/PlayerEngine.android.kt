@@ -2392,7 +2392,7 @@ private class NuvioLibmpvView(
         mpv.setOptionString("tls-ca-file", "${context.filesDir.path}/cacert.pem")
         mpv.setOptionString("demuxer-max-bytes", "${libmpvCacheBytes()}").logIfMpvError("demuxer-max-bytes")
         mpv.setOptionString("demuxer-max-back-bytes", "${libmpvCacheBytes()}").logIfMpvError("demuxer-max-back-bytes")
-        // Room above 100% for the player's amplification (+10 dB is about 316%).
+        // Room above 100% for the player's amplification (+18 dB is 200%).
         mpv.setOptionString("volume-max", "$LIBMPV_MAX_VOLUME_PERCENT").logIfMpvError("volume-max")
         mpv.setOptionString("vd-lavc-film-grain", "cpu")
         mpv.setOptionString("sub-ass-override", "no")
@@ -2921,7 +2921,8 @@ private class NuvioLibmpvView(
 
             override fun setAudioAmplificationDb(db: Int) {
                 executeMpv {
-                    mpv.setPropertyDouble("volume", 100.0 * audioAmplificationGain(db))
+                    // mpv cubes its volume, so the cube root gives the gain asked for.
+                    mpv.setPropertyDouble("volume", 100.0 * kotlin.math.cbrt(audioAmplificationGain(db)))
                 }
             }
         }
@@ -3158,7 +3159,7 @@ internal fun extractMpvUserAgentAndHeaders(
     return (userAgent ?: PlayerPlaybackNetworking.DEFAULT_USER_AGENT) to otherHeaders
 }
 
-private const val LIBMPV_MAX_VOLUME_PERCENT = 400
+private const val LIBMPV_MAX_VOLUME_PERCENT = 200
 
 private fun libmpvCacheBytes(): Int =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) 64 * 1024 * 1024 else 32 * 1024 * 1024

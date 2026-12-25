@@ -1793,6 +1793,7 @@ internal fun MainAppContent(
             val drawsUnderVerticalBar = currentRoute.drawsUnderVerticalBar(selectedTab)
             SharedTransitionLayout {
                 CompositionLocalProvider(
+                    com.nuvio.app.features.player.LocalAppLifecycleOwner provides androidx.lifecycle.compose.LocalLifecycleOwner.current,
                     LocalOpenMultiview provides ::openMultiviewWith,
                     LocalOpenNuvioTitle provides ::openNuvioTitleFromPlayer,
                     LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
@@ -2740,7 +2741,7 @@ internal fun MainAppContent(
             }
 
             if (ownsAppRuntime) com.nuvio.app.features.player.MiniPlayerHost(
-                enabled = visiblePlayerEntries == 0 && currentRoute !is PlayerRoute,
+                fullPlayerGone = visiblePlayerEntries == 0 && currentRoute !is PlayerRoute,
                 activeProfileId = activeProfileIndex,
                 onExpand = { launch ->
                     navController.navigate(

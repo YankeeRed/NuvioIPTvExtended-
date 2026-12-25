@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.backdropControlColor
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_tab_all
+import nuvio.composeapp.generated.resources.stream_filter_button
+import nuvio.composeapp.generated.resources.stream_filter_button_count
 import nuvio.composeapp.generated.resources.streams_refresh
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -62,6 +65,9 @@ internal fun ProviderFilterRow(
     refreshChip: @Composable (Boolean, () -> Unit) -> Unit = { isLoading, onClick ->
         RefreshChip(isLoading = isLoading, onClick = onClick)
     },
+    optionsChip: @Composable (label: String, isActive: Boolean, () -> Unit) -> Unit = { label, isActive, onClick ->
+        FilterChip(label = label, icon = Icons.Rounded.Tune, isSelected = isActive, onClick = onClick)
+    },
     filterChip: @Composable (AddonStreamGroup?, Boolean, () -> Unit) -> Unit = { group, isSelected, onClick ->
         FilterChip(
             label = group?.addonName ?: stringResource(Res.string.collections_tab_all),
@@ -77,6 +83,14 @@ internal fun ProviderFilterRow(
         }
     }
     if (addonGroups.isEmpty() && onRefresh == null) return
+    var optionsOpen by remember { mutableStateOf(false) }
+    val picked = StreamFilters.count
+    if (optionsOpen) {
+        val shown = remember(groups, selectedFilter) {
+            groups.filter { selectedFilter == null || it.addonId == selectedFilter }.flatMap { it.streams }
+        }
+        StreamFilterSheet(streams = shown, onDismiss = { optionsOpen = false })
+    }
 
     Row(
         modifier = modifier
@@ -87,6 +101,11 @@ internal fun ProviderFilterRow(
     ) {
         if (onRefresh != null) {
             refreshChip(isRefreshing, onRefresh)
+        }
+        if (picked > 0 || addonGroups.any { it.streams.isNotEmpty() }) {
+            val label = if (picked > 0) stringResource(Res.string.stream_filter_button_count, picked)
+                else stringResource(Res.string.stream_filter_button)
+            optionsChip(label, picked > 0) { optionsOpen = true }
         }
         filterChip(null, selectedFilter == null) { onFilterSelected(null) }
         addonGroups.forEach { group ->
