@@ -175,8 +175,8 @@
     <string name="downloads_files">Files</string>
     <string name="downloads_open_file">Open in another app</string>
     <string name="downloads_no_app_for_file">No app on this device can open that file.</string>
-    <string name="everything_scope_titles">Titles</string>
-    <string name="everything_scope">Everything</string>
+    <string name="everything_scope_titles">Movies &amp; series</string>
+    <string name="everything_scope">Search all</string>
     <string name="everything_all_kinds">All</string>
     <string name="everything_all_sources">All sources</string>
     <string name="everything_kind_video">Video</string>
