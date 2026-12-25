@@ -202,7 +202,6 @@ fun StreamsScreen(
     } else {
         repositoryState
     }
-    var preferredFilterApplied by remember(videoId) { mutableStateOf(false) }
     val episodeProgress = watchProgressUiState.progressForVideo(
         videoId = videoId,
         parentMetaId = parentMetaId,
