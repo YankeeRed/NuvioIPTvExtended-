@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +67,9 @@ import com.nuvio.app.features.livetv.model.LiveTvSettings
 import com.nuvio.app.features.livetv.ui.liveTvSearchSections
 import com.nuvio.app.features.p2p.P2pVpnCover
 import com.nuvio.app.features.p2p.fileVpnCover
+import com.nuvio.app.features.settings.TorrentSearchDialog
+import com.nuvio.app.features.settings.text
+import com.nuvio.app.features.torrentsearch.TorrentHit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,11 +100,13 @@ import nuvio.composeapp.generated.resources.everything_show_more
 import nuvio.composeapp.generated.resources.everything_source_downloads
 import nuvio.composeapp.generated.resources.everything_source_library
 import nuvio.composeapp.generated.resources.everything_source_live
+import nuvio.composeapp.generated.resources.everything_torrents_in
 import nuvio.composeapp.generated.resources.everything_vpn_covers
 import nuvio.composeapp.generated.resources.everything_vpn_off
 import nuvio.composeapp.generated.resources.everything_vpn_replaces
 import nuvio.composeapp.generated.resources.magnet_copied
 import nuvio.composeapp.generated.resources.magnet_copy
+import nuvio.composeapp.generated.resources.torrent_search_add
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -124,6 +130,7 @@ internal class EverythingSearchState(
     val sections: List<HomeCatalogSection>,
     val cloud: CloudLibraryUiState,
     private val local: LocalHits,
+    val torrents: TorrentResults,
     val downloading: Map<String, DownloadItem>,
     val kind: EverythingKind?,
     private val chosenSource: String?,
@@ -138,6 +145,7 @@ internal class EverythingSearchState(
     val sources: List<Pair<String, String?>> = buildList {
         sections.map { it.addonName }.distinct().forEach { add("addon:$it" to it) }
         cloud.providers.forEach { add("cloud:${it.providerId}" to it.providerName) }
+        torrents.sources.forEach { add("torrent:${it.id}" to it.label) }
         add(LIVE to null)
         add(LIBRARY to null)
         add(DOWNLOADS to null)
@@ -150,6 +158,11 @@ internal class EverythingSearchState(
 
     val addonSections get() = sections.filter { shows("addon:${it.addonName}", EverythingSearch.kindOfCatalog(it.target.contentType)) }
     val files get() = local.files.filter { shows("cloud:${it.item.providerId}", it.kind) }
+    /** The torrent searches that the chosen source leaves. */
+    val torrentSources get() = torrents.sources.filter { source == null || source == "torrent:${it.id}" }
+    val torrentHits: List<TorrentHit> by lazy {
+        torrents.shown(torrentSources.map { it.id }).filter { kind == null || it.kind == kind }
+    }
     val library get() = local.library.takeIf { shows(LIBRARY, EverythingKind.Video) }.orEmpty()
     val downloads get() = local.downloads.filter { item ->
         shows(DOWNLOADS, if (item.isFile) EverythingSearch.kindOfFile(CloudLibraryFile(item.id, item.title, playable = false), "") else EverythingKind.Video)
@@ -172,6 +185,7 @@ internal fun rememberEverythingSearchState(query: String, sections: List<HomeCat
     val downloads by DownloadsRepository.shownState.collectAsStateWithLifecycle()
     // Progress changes every second; which downloads there are doesn't.
     val downloadIds = downloads.items.map { it.id }
+    val torrents = rememberTorrentResults(query)
     var kind by rememberSaveable { mutableStateOf<EverythingKind?>(null) }
     var source by rememberSaveable { mutableStateOf<String?>(null) }
     var shown by rememberSaveable(query, kind, source) { mutableStateOf(FILES_PER_PAGE) }
@@ -198,6 +212,7 @@ internal fun rememberEverythingSearchState(query: String, sections: List<HomeCat
         sections = sections,
         cloud = cloud,
         local = hits,
+        torrents = torrents,
         downloading = remember(downloads) { downloads.items.filter { it.isFile }.associateBy { it.parentMetaId } },
         kind = kind,
         chosenSource = source,
@@ -323,6 +338,34 @@ internal fun LazyListScope.everythingSections(
             }
         }
     }
+    EverythingKind.entries.forEach { kind ->
+        val ofKind = state.torrentHits.filter { it.kind == kind }
+        if (ofKind.isEmpty()) return@forEach
+        item(key = "everything_torrents_header:${kind.name}") {
+            Header(stringResource(Res.string.everything_torrents_in, stringResource(kind.label), ofKind.size), horizontalPadding)
+        }
+        items(ofKind.take(state.shown), key = { "everything_torrent:${it.key}" }) { hit ->
+            Box(rowPadding) { TorrentHitRow(hit) }
+        }
+        if (ofKind.size > state.shown) item(key = "everything_more_torrents:${kind.name}") {
+            TextButton(onClick = state.onShowMore, modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                Text(stringResource(Res.string.everything_show_more, ofKind.size - state.shown))
+            }
+        }
+    }
+    items(state.torrentSources.filter { it.id in state.torrents.problems }, key = { "everything_torrent_problem:${it.id}" }) {
+        Note(
+            stringResource(Res.string.everything_cloud_problem, it.label, stringResource(state.torrents.problems.getValue(it.id).text)),
+            Modifier.padding(horizontal = horizontalPadding),
+        )
+    }
+    if (state.torrents.sources.isEmpty()) item(key = "everything_torrents_add") {
+        var adding by remember { mutableStateOf(false) }
+        TextButton(onClick = { adding = true }, modifier = Modifier.padding(horizontal = horizontalPadding)) {
+            Text(stringResource(Res.string.torrent_search_add))
+        }
+        if (adding) TorrentSearchDialog(null) { adding = false }
+    }
     if (state.showsCloud) {
         val cloud = state.cloud
         if (cloud.isLoaded && !cloud.isRefreshing && !cloud.hasConnectedProvider) {
@@ -351,9 +394,9 @@ internal fun LazyListScope.everythingSections(
             onPosterLongClick = onPosterLongClick,
         )
     }
-    if (loading || state.searching || (state.showsCloud && state.cloud.isRefreshing)) {
+    if (loading || state.searching || state.torrentSources.any { it.id in state.torrents.waiting } || (state.showsCloud && state.cloud.isRefreshing)) {
         item(key = "everything_loading") { HomeSkeletonRow(horizontalPadding = horizontalPadding) }
-    } else if (sections.isEmpty() && files.isEmpty() && library.isEmpty() && downloads.isEmpty()) {
+    } else if (state.torrentHits.isEmpty() && sections.isEmpty() && files.isEmpty() && library.isEmpty() && downloads.isEmpty()) {
         item(key = "everything_nothing") {
             Note(stringResource(Res.string.everything_nothing), Modifier.padding(horizontal = horizontalPadding))
         }
@@ -415,13 +458,7 @@ private fun CloudFileRow(
     DownloadRow(
         artwork = {
             FileIcon(
-                when (hit.kind) {
-                    EverythingKind.Video -> Icons.Rounded.Movie
-                    EverythingKind.Books -> Icons.AutoMirrored.Rounded.MenuBook
-                    EverythingKind.Games -> Icons.Rounded.SportsEsports
-                    EverythingKind.Music -> Icons.Rounded.MusicNote
-                    EverythingKind.Other -> Icons.AutoMirrored.Rounded.InsertDriveFile
-                },
+                hit.kind.icon,
             )
         },
         title = hit.file.name,
@@ -496,6 +533,15 @@ private fun CloudFileRow(
         }
     }
 }
+
+internal val EverythingKind.icon: ImageVector
+    get() = when (this) {
+        EverythingKind.Video -> Icons.Rounded.Movie
+        EverythingKind.Books -> Icons.AutoMirrored.Rounded.MenuBook
+        EverythingKind.Games -> Icons.Rounded.SportsEsports
+        EverythingKind.Music -> Icons.Rounded.MusicNote
+        EverythingKind.Other -> Icons.AutoMirrored.Rounded.InsertDriveFile
+    }
 
 private val EverythingKind.label: StringResource
     get() = when (this) {

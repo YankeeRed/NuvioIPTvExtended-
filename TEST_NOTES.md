@@ -55,6 +55,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - English texts no longer show stray backslashes.
 - Smart downloads: choose preferred sources (English dub, dual audio, AV1, quality…), for anime only if you like. The source list's Filters can tell dub from sub too.
 - P2P sources: a warning shows before a torrent plays or downloads when no VPN covers it (only Full app covers torrents).
+- Torrent site search: Settings › Connected services › Torrent site search takes the address and API key of Prowlarr, Jackett or a Torznab feed; results show in Search all with Copy magnet link and Add to TorBox.
 - Copy magnet link: long-press a torrent source, or a TorBox torrent file in Search all.
 - Search › Search all (next to Movies & series): add-ons, cloud files of every kind, Live TV, library and downloads; files that are not videos download with all of Nuvio on its VPN (unless VPN protection is off) and open in another app.
 - VPN: a streams + torrents mode, a kill switch for Full app mode, and a switch that blocks torrents without a VPN.

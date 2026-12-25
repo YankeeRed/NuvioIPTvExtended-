@@ -18,8 +18,9 @@ internal object GuideIds {
         return "auto_" + h.toULong().toString(16).padStart(16, '0')
     }
 
-    fun sha1Hex(s: String): String {
-        val msg = s.encodeToByteArray()
+    fun sha1Hex(s: String): String = sha1Hex(s.encodeToByteArray())
+
+    fun sha1Hex(msg: ByteArray): String {
         val bitLen = msg.size.toLong() * 8
         val padded = ByteArray(((msg.size + 8) / 64 + 1) * 64)
         msg.copyInto(padded)

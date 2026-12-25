@@ -106,6 +106,32 @@ internal object TorboxApiClient {
         )
     }
 
+    /** Has TorBox fetch a torrent, whether it has it already or not. [file] is used when there is no [magnet]. */
+    suspend fun addTorrent(
+        apiKey: String,
+        magnet: String?,
+        file: ByteArray?,
+    ): DebridApiResponse<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>> {
+        val boundary = "NuvioDebrid${(magnet?.hashCode() ?: file.contentHashCode()).toUInt()}"
+        val body = if (magnet != null) {
+            multipartFormBody(boundary, "magnet" to magnet, "allow_zip" to "false").encodeToByteArray()
+        } else {
+            val head = "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"nuvio.torrent\"\r\n" +
+                "Content-Type: application/x-bittorrent\r\n\r\n"
+            head.encodeToByteArray() + requireNotNull(file) + "\r\n".encodeToByteArray() +
+                multipartFormBody(boundary, "allow_zip" to "false").encodeToByteArray()
+        }
+        val response = httpRequestRaw(
+            method = "POST",
+            url = "$BASE_URL/v1/api/torrents/createtorrent",
+            headers = authHeaders(apiKey) +
+                mapOf("Content-Type" to "multipart/form-data; boundary=$boundary", "Accept" to "application/json"),
+            body = "",
+            bodyBytes = body,
+        )
+        return DebridApiResponse(status = response.status, body = response.decodeBody<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>>(), rawBody = response.body)
+    }
+
     suspend fun getTorrent(apiKey: String, id: Int): DebridApiResponse<TorboxEnvelopeDto<TorboxTorrentDataDto>> =
         request(
             method = "GET",
