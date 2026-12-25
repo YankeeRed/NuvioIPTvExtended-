@@ -806,7 +806,7 @@
     <string name="settings_poster_description">Tune card width and corner radius.</string>
     <string name="settings_poster_hide_labels">Hide labels</string>
     <string name="settings_poster_always_show_landscape_clearlogo">Always backdrop with logo for landscape posters</string>
-    <string name="settings_poster_show_library_badge">Show \"In library\" badge</string>
+    <string name="settings_poster_show_library_badge">Show "In library" badge</string>
     <string name="settings_poster_landscape_mode">Landscape Posters</string>
     <string name="settings_poster_live_preview">Live Preview</string>
     <string name="settings_poster_option_with_value">%1$s (%2$s)</string>
@@ -2312,7 +2312,7 @@
     <string name="cloud_library_playback_disabled">Cloud library is disabled.</string>
     <!-- IntroDB settings -->
     <string name="settings_playback_introdb_invalid_api_key">Invalid API Key or connection failed</string>
-    <string name="addons_manifest_missing_field">Manifest missing \"%1$s\"</string>
+    <string name="addons_manifest_missing_field">Manifest missing "%1$s"</string>
     <string name="collections_editor_tmdb_collection_title_format">TMDB Collection %1$s</string>
     <string name="collections_editor_tmdb_director_title_format">TMDB Director %1$s</string>
     <string name="collections_editor_tmdb_discover_title">TMDB Discover</string>
@@ -2812,7 +2812,7 @@
     <string name="livetv_logo_finding">Finding logos…</string>
     <string name="livetv_logo_looking">Looking in the logo libraries and TMDB…</string>
     <string name="livetv_logo_none">No logos found for this channel. Try searching with another name.</string>
-    <string name="livetv_logo_none_query">No logos match \"%1$s\".</string>
+    <string name="livetv_logo_none_query">No logos match "%1$s".</string>
     <string name="livetv_group_new">New group</string>
     <string name="livetv_group_new_hint">You haven't made any groups yet. Type a name below to make one.</string>
     <string name="livetv_epg_automatic">Automatic</string>
@@ -3025,7 +3025,7 @@
     <string name="livetv_calendar_nothing_scheduled">Nothing scheduled yet.</string>
     <string name="livetv_calendar_airing_empty">No new episodes found for today.</string>
     <string name="livetv_calendar_recent_empty">Nothing aired recently.</string>
-    <string name="livetv_calendar_following_empty">You aren\'t following anything yet. Hold a show or movie on the Calendar and choose Follow.</string>
+    <string name="livetv_calendar_following_empty">You aren't following anything yet. Hold a show or movie on the Calendar and choose Follow.</string>
     <string name="livetv_calendar_sports">Sports</string>
     <string name="livetv_calendar_on_tv">On my TV</string>
     <string name="livetv_calendar_watch_live">Watch live</string>
@@ -3090,13 +3090,13 @@
     <string name="livetv_network_address">Address, like %1$s</string>
     <string name="livetv_network_username">Username (empty for guest access)</string>
     <string name="livetv_network_password">Password</string>
-    <string name="livetv_network_tips">Use the computer\'s IP address (names often aren\'t found). On Windows, share the folder with Read/Write for that user and set the network to Private. Away from home through Tailscale or another VPN, use the address it gives the computer.</string>
+    <string name="livetv_network_tips">Use the computer's IP address (names often aren't found). On Windows, share the folder with Read/Write for that user and set the network to Private. Away from home through Tailscale or another VPN, use the address it gives the computer.</string>
     <string name="livetv_network_test_save">Test and save</string>
     <string name="livetv_network_save_anyway">Save anyway</string>
     <string name="livetv_network_remove">Remove</string>
     <string name="livetv_network_checking">Checking the folder…</string>
     <string name="livetv_network_checking_vpn">Letting the folder past the VPN (it reconnects), then checking…</string>
-    <string name="livetv_network_bad_address">Type the computer\'s address and the shared folder\'s name, like %1$s</string>
+    <string name="livetv_network_bad_address">Type the computer's address and the shared folder's name, like %1$s</string>
     <string name="livetv_network_saved">Network folder saved</string>
     <string name="livetv_network_removed">Network folder removed</string>
     <string name="livetv_network_find">Find on network</string>
@@ -3106,8 +3106,8 @@
     <string name="livetv_network_find_searching">Searching your home network…</string>
     <string name="livetv_network_find_pick">Pick the computer or NAS your recordings go on.</string>
     <string name="livetv_network_find_none">Nothing found. Check the computer or NAS is turned on, on the same Wi-Fi, and has file sharing turned on, then search again. Or type its address.</string>
-    <string name="livetv_network_find_no_network">This phone isn\'t on Wi-Fi, so there\'s nothing to search. Connect to your home Wi-Fi and search again.</string>
-    <string name="livetv_network_find_vpn">This phone\'s VPN is on, so some computers may not show up. If yours isn\'t listed, type its address instead.</string>
+    <string name="livetv_network_find_no_network">This phone isn't on Wi-Fi, so there's nothing to search. Connect to your home Wi-Fi and search again.</string>
+    <string name="livetv_network_find_vpn">This phone's VPN is on, so some computers may not show up. If yours isn't listed, type its address instead.</string>
     <string name="livetv_network_find_again">Search again</string>
     <string name="livetv_network_find_back">Back</string>
     <string name="livetv_network_find_login_subtitle">Sign in to %1$s.</string>
@@ -3115,12 +3115,12 @@
     <string name="livetv_network_find_show_shares">Show shared folders</string>
     <string name="livetv_network_find_signing_in">Signing in…</string>
     <string name="livetv_network_find_shares_subtitle">Shared folders on %1$s.</string>
-    <string name="livetv_network_find_no_shares">No shared folders were found. Share a folder on that computer or NAS, or type its address and the shared folder\'s name.</string>
+    <string name="livetv_network_find_no_shares">No shared folders were found. Share a folder on that computer or NAS, or type its address and the shared folder's name.</string>
     <string name="livetv_network_find_folders_subtitle">Pick where recordings go. Tap a folder to go inside it.</string>
     <string name="livetv_network_find_use_folder">Use this folder</string>
     <string name="livetv_network_find_new_folder">New folder…</string>
     <string name="livetv_network_find_new_folder_name">New folder name</string>
-    <string name="livetv_network_find_new_folder_in">It\'s made inside %1$s.</string>
+    <string name="livetv_network_find_new_folder_in">It's made inside %1$s.</string>
     <string name="livetv_network_find_create">Create</string>
     <string name="livetv_network_find_bad_folder_name">Type a folder name without slashes or : * ? " &lt; &gt; |</string>
     <string name="livetv_network_find_loading_folders">Loading folders…</string>
