@@ -39,6 +39,7 @@ internal object EverythingSearch {
             """nsw|nintendo|switch|ps[1-5p]|psx|playstation|xbox|wii|gamecube|dreamcast|roms?|emulator|steam|pc game)\b""",
     )
     private val bookNames = Regex("""\b(audio ?books?|e ?books?|epub|comics?|manga|novels?)\b""")
+    private val videoNames = Regex("""\b(480p|720p|1080p|2160p|x26[45]|h ?26[45]|hevc|bluray|web ?dl|webrip|dvdrip|s\d{2}e\d{2,3})\b""")
     private val musicNames = Regex("""\b(flac|mp3|discography|soundtrack|ost|album)\b""")
 
     fun kindOfFile(file: CloudLibraryFile, folder: String): EverythingKind {
@@ -58,6 +59,18 @@ internal object EverythingSearch {
                 extension == "exe" || extension == "msi" -> EverythingKind.Games
                 else -> EverythingKind.Other
             }
+            else -> EverythingKind.Other
+        }
+    }
+
+    /** The kind of a release that only has a name. */
+    fun kindOfName(name: String): EverythingKind {
+        val names = words(name).joinToString(" ")
+        return when {
+            videoNames.containsMatchIn(names) -> EverythingKind.Video
+            gameNames.containsMatchIn(names) -> EverythingKind.Games
+            bookNames.containsMatchIn(names) -> EverythingKind.Books
+            musicNames.containsMatchIn(names) -> EverythingKind.Music
             else -> EverythingKind.Other
         }
     }

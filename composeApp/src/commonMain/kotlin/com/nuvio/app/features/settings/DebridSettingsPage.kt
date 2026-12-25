@@ -357,6 +357,8 @@ internal fun LazyListScope.debridSettingsContent(
             }
     }
 
+    item { TorrentSearchSettingsSection(isTablet) }
+
     if (!settings.canResolvePlayableLinks) {
         debridFormattingItem(isTablet, settings)
         debridLearnMoreFooterItem(isTablet)
