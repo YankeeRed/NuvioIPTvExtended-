@@ -389,7 +389,7 @@ internal object SmartDownloads {
                 )
             }
             .filter { (_, size) -> maxGb <= 0 || size == null || size <= limit }
-            .sortedWith(compareBy({ (_, size) -> maxGb > 0 && size == null }, { (stream, _) -> stream.addonId != sameAddon }))
+            .sortedWith(compareBy({ (stream, _) -> stream.cloudFileKey == null }, { (_, size) -> maxGb > 0 && size == null }, { (stream, _) -> stream.addonId != sameAddon }))
             .map { it.first }
     }
 

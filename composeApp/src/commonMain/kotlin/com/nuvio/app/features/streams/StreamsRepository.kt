@@ -12,6 +12,8 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.plugins.PluginsUiState
+import com.nuvio.app.features.cloud.CloudSourceSettings
+import com.nuvio.app.features.cloud.CloudStreams
 import com.nuvio.app.features.livetv.ondemand.OnDemandStreams
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.usenet.BuiltInUsenetOrder
@@ -197,7 +199,8 @@ object StreamsRepository {
 
         val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
         val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh, debridSettings) +
-            if (isNativeServerRequest) emptyList() else OnDemandStreams.sources(type, videoId, parentMetaId, season, episode)
+            if (isNativeServerRequest) emptyList() else OnDemandStreams.sources(type, videoId, parentMetaId, season, episode) +
+                CloudStreams.sources(type, videoId, parentMetaId, season, episode)
         val preferredGroupIds = serverSources.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
         val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
         val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
@@ -423,10 +426,12 @@ object StreamsRepository {
                 val badgeGroup = badges.present(arrangedGroup) { stream ->
                     DebridStreamPresentation.rendersBadges(stream, debridSettings)
                 }
-                return DebridStreamPresentation.apply(
+                return (DebridStreamPresentation.apply(
                     groups = listOf(badgeGroup),
                     settings = debridSettings,
-                ).firstOrNull() ?: badgeGroup
+                ).firstOrNull() ?: badgeGroup).let { shown ->
+                    shown.copy(streams = preferCloudAndPacks(shown.streams, CloudSourceSettings.state.value.packsFirst))
+                }
             }
 
             fun publishAddonGroup(group: AddonStreamGroup) {
@@ -519,7 +524,10 @@ object StreamsRepository {
                                         val mergedStreams = if (completion.streams.isEmpty() || (recovering && completion.reused)) {
                                             group.streams
                                         } else {
-                                            (group.streams + completion.streams).sortedForGroupedDisplay()
+                                            preferCloudAndPacks(
+                                                (group.streams + completion.streams).sortedForGroupedDisplay(),
+                                                CloudSourceSettings.state.value.packsFirst,
+                                            )
                                         }
                                         val stillLoading = remaining > 0
                                         val finalError = if (mergedStreams.isEmpty() && !stillLoading) {

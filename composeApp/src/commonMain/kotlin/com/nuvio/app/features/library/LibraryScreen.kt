@@ -1002,7 +1002,7 @@ private fun CloudLibraryToolbar(
 }
 
 @Composable
-private fun LibraryChip(
+internal fun LibraryChip(
     label: String,
     selected: Boolean,
     loading: Boolean = false,
@@ -1225,17 +1225,23 @@ private fun CloudTitleFiles(
         if (files.isEmpty()) {
             Text(stringResource(Res.string.cloud_library_no_files_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        files.forEach { (item, file) ->
-            CloudLibraryFileRow(file = file, onClick = { onFileSelected(item, file) })
+        if (title.isSeries) {
+            CloudEpisodeList(group, onFileSelected)
+        } else {
+            files.forEach { (item, file) ->
+                CloudLibraryFileRow(file = file, onClick = { onFileSelected(item, file) })
+            }
         }
     }
 }
 
 @Composable
-private fun CloudLibraryFileRow(
+internal fun CloudLibraryFileRow(
     file: CloudLibraryFile,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Where the file is, after its size. */
+    detail: String? = null,
 ) {
     Surface(
         modifier = modifier
@@ -1277,7 +1283,8 @@ private fun CloudLibraryFileRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = file.sizeBytes?.let { size -> formatCloudBytes(size) }.orEmpty(),
+                    modifier = Modifier.weight(1f),
+                    text = listOfNotNull(file.sizeBytes?.let { size -> formatCloudBytes(size) }, detail).joinToString(" • "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

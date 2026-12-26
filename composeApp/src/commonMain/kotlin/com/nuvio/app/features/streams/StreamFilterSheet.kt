@@ -41,7 +41,10 @@ import nuvio.composeapp.generated.resources.stream_filter_codec
 import nuvio.composeapp.generated.resources.stream_filter_language
 import nuvio.composeapp.generated.resources.stream_filter_none
 import nuvio.composeapp.generated.resources.stream_filter_not_stated
+import nuvio.composeapp.generated.resources.stream_filter_pack
 import nuvio.composeapp.generated.resources.stream_filter_resolution
+import nuvio.composeapp.generated.resources.stream_filter_season_pack
+import nuvio.composeapp.generated.resources.stream_filter_single_episode
 import nuvio.composeapp.generated.resources.stream_filter_shown
 import nuvio.composeapp.generated.resources.stream_filter_size
 import nuvio.composeapp.generated.resources.stream_filter_size_over
@@ -180,6 +183,7 @@ private fun StreamFilterGroup.label(): String = stringResource(
         StreamFilterGroup.DUB -> Res.string.stream_filter_dub
         StreamFilterGroup.LANGUAGE -> Res.string.stream_filter_language
         StreamFilterGroup.SOURCE -> Res.string.stream_filter_source
+        StreamFilterGroup.PACK -> Res.string.stream_filter_pack
         StreamFilterGroup.VIDEO -> Res.string.stream_filter_video
         StreamFilterGroup.AUDIO -> Res.string.stream_filter_audio
         StreamFilterGroup.CODEC -> Res.string.stream_filter_codec
@@ -196,6 +200,9 @@ internal fun streamFilterLabel(group: StreamFilterGroup, value: String): String 
             STREAM_FILTER_DUAL_AUDIO -> Res.string.stream_filter_dual_audio
             else -> Res.string.stream_filter_subbed
         },
+    )
+    if (group == StreamFilterGroup.PACK) return stringResource(
+        if (value == STREAM_FILTER_SEASON_PACK) Res.string.stream_filter_season_pack else Res.string.stream_filter_single_episode,
     )
     if (group != StreamFilterGroup.SIZE) return value
     val from = value.toInt()

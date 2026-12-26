@@ -19,7 +19,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /** What the source list can be narrowed down by, in the order the sheet shows it. */
-internal enum class StreamFilterGroup { RESOLUTION, DUB, LANGUAGE, SOURCE, VIDEO, AUDIO, CODEC, SIZE }
+internal enum class StreamFilterGroup { RESOLUTION, DUB, LANGUAGE, SOURCE, PACK, VIDEO, AUDIO, CODEC, SIZE }
 
 /** An option for sources whose name doesn't say, so they can be kept as well as hidden. */
 internal const val STREAM_FILTER_UNKNOWN = "?"
@@ -69,6 +69,7 @@ internal fun streamFilterTags(stream: StreamItem): StreamTags {
         StreamFilterGroup.DUB to setOf(streamDub(text, spoken) ?: STREAM_FILTER_UNKNOWN),
         StreamFilterGroup.LANGUAGE to languages.ifEmpty { UNKNOWN_ONLY },
         StreamFilterGroup.SOURCE to setOf(facts.quality.label.takeIf { facts.quality != DebridStreamQuality.UNKNOWN } ?: STREAM_FILTER_UNKNOWN),
+        StreamFilterGroup.PACK to setOf(streamPackKind(stream) ?: STREAM_FILTER_UNKNOWN),
         StreamFilterGroup.VIDEO to video,
         StreamFilterGroup.AUDIO to audio.ifEmpty { UNKNOWN_ONLY },
         StreamFilterGroup.CODEC to setOf(codec?.label ?: STREAM_FILTER_UNKNOWN),
@@ -79,7 +80,7 @@ internal fun streamFilterTags(stream: StreamItem): StreamTags {
     )
 }
 
-private fun streamFilterText(stream: StreamItem): String {
+internal fun streamFilterText(stream: StreamItem): String {
     val resolve = stream.clientResolve
     return listOfNotNull(
         stream.name, stream.title, stream.description, stream.behaviorHints.filename, stream.debridCacheStatus?.cachedName,
@@ -219,6 +220,7 @@ private val OPTION_ORDER: Map<StreamFilterGroup, List<String>> = mapOf(
     StreamFilterGroup.DUB to listOf(STREAM_FILTER_ENGLISH_DUB, STREAM_FILTER_DUAL_AUDIO, STREAM_FILTER_SUBBED),
     StreamFilterGroup.LANGUAGE to DebridStreamLanguage.entries.map { it.label },
     StreamFilterGroup.SOURCE to DebridStreamQuality.defaultOrder.map { it.label },
+    StreamFilterGroup.PACK to listOf(STREAM_FILTER_SEASON_PACK, STREAM_FILTER_SINGLE_EPISODE),
     StreamFilterGroup.VIDEO to listOf(DOLBY_VISION, DebridStreamVisualTag.HDR.label) + OTHER_VIDEO.map { it.label } + DebridStreamVisualTag.SDR.label,
     StreamFilterGroup.AUDIO to DebridStreamAudioTag.defaultOrder.map { it.label } + DebridStreamAudioChannel.defaultOrder.map { it.label },
     StreamFilterGroup.CODEC to DebridStreamEncode.defaultOrder.map { it.label },

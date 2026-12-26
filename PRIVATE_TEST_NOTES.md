@@ -22,3 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Cloud: episodes are grouped.** Open a show in Library › Cloud and pick a season: each episode is one row, with every copy you have of it inside, instead of one long list of files.
+  - Copies from different torrents are put together, the best quality first. An episode with one copy plays right away; one with several opens the list to pick from. Files whose name doesn't say which episode they are go under Other files.
+- **Your cloud as a source.** When you pick a source for a movie or episode, copies already in your TorBox or Premiumize are listed first, under Your cloud, so you don't add the same show again.
+  - Playing or downloading one uses the file you have and adds nothing. Autoplay, next episode and Smart downloads use them too, before another source of the same quality. Shows are matched by what the cloud screen found them to be, or by name; a film needs its year in the name. Turn it off in Settings › Connected Services › Your cloud in source lists.
+- **Prefer season packs.** A new switch puts whole seasons before single episodes, so one add to TorBox covers the season. It's off until you turn it on in Settings › Connected Services › Season packs first.
+  - It only changes the order among sources of the same quality, also when a source is picked for you. The source list's Filters and Smart downloads' Preferred sources have a Season pack option as well. It goes by the names the source gives, so a pack that doesn't say so isn't recognized.
