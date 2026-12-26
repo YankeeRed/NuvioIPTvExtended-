@@ -95,8 +95,8 @@ private fun LoadingContent(playIntro: Boolean, onIntroFinished: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         // Live TV fork: on a cold start Nuvio's intro plays and stays on its last frame, with the
-        // loading spinner under it, until the app is ready (no second "Nuvio + IPTV" screen after it).
-        // Without the intro, "Nuvio + IPTV" in the theme's colours and what the app does.
+        // loading spinner under it, until the app is ready (no second "Nuvio IPTV Extended" screen after it).
+        // Without the intro, "Nuvio IPTV Extended" in the theme's colours and what the app does.
         if (initialLaunch) {
             LaunchAnimation(onFinished = onIntroFinished)
             AnimatedVisibility(
@@ -115,9 +115,9 @@ private fun LoadingContent(playIntro: Boolean, onIntroFinished: () -> Unit) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 AppBrandWordmark(
                     icon = launchWordmarkIcon,
-                    contentDescription = "Nuvio + IPTV",
+                    contentDescription = "Nuvio IPTV Extended",
                     iptv = true,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(64.dp),
                 )
                 Spacer(modifier = Modifier.height(MaterialTheme.nuvio.spacing.sectionGap))
                 androidx.compose.material3.Text(

@@ -48,7 +48,7 @@ internal fun AppTheme.wordmarkResource(fallback: AppIconOption): DrawableResourc
         else -> fallback.wordmarkResource
     }
 
-/** The "Nuvio + IPTV" version of a Nuvio wordmark (same logo, "+ IPTV" in the logo's colours). */
+/** The "Nuvio IPTV Extended" version of a Nuvio wordmark (same logo, "IPTV Extended" under it in the logo's colours). */
 internal fun DrawableResource.iptvWordmark(): DrawableResource =
     when (this) {
         Res.drawable.app_logo_wordmark_gold -> Res.drawable.livetv_wordmark_iptv_gold
