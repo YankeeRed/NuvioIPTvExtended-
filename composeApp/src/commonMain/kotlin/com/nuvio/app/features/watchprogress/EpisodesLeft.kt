@@ -34,22 +34,31 @@ internal fun countedEpisodes(videos: List<MetaVideo>): List<CountedEpisode> = vi
 }.distinctBy { it.season to it.episode }
 
 /**
- * How many episodes already out come after [season] × [episode]: 0 on the newest one. Null when the
- * episode is a special or the show has no list. An episode without a date counts as out, unless a
+ * How many episodes that are out are left to watch from [season] × [episode] on, that one included:
+ * 1 on the newest one. Null when the episode is a special or the show has no list. An episode without a date counts as out, unless a
  * later-dated one shows the list is still being filled in.
  */
-internal fun episodesLeftAfter(episodes: List<CountedEpisode>, season: Int, episode: Int, nowMs: Long): Int? {
+internal fun episodesLeftFrom(episodes: List<CountedEpisode>, season: Int, episode: Int, nowMs: Long): Int? {
     if (season <= 0 || episodes.isEmpty()) return null
     val hasUnaired = episodes.any { (it.releasedMs ?: Long.MIN_VALUE) > nowMs }
-    return episodes.count { next ->
+    return 1 + episodes.count { next ->
         (next.season > season || (next.season == season && next.episode > episode)) &&
             (next.releasedMs?.let { it <= nowMs } ?: !hasUnaired)
     }
 }
 
-/** Episode lists for the "episodes left" badge, read once per show while the app runs. */
+/** Whether the episode on a card came out in the last week and is the newest one. */
+internal fun isNewestEpisode(episodes: List<CountedEpisode>, season: Int, episode: Int, nowMs: Long): Boolean {
+    val released = episodes.firstOrNull { it.season == season && it.episode == episode }?.releasedMs ?: return false
+    return nowMs - released in 0..NEW_EPISODE_MS && episodesLeftFrom(episodes, season, episode, nowMs) == 1
+}
+
+private const val NEW_EPISODE_MS = 7 * 24 * 60 * 60_000L
+
+/** Episode lists for the "episodes left" badge, read again every few hours: dates and episodes get added. */
 internal object EpisodesLeftRepository {
     private const val RETRY_AFTER_MS = 10 * 60_000L
+    private const val REFRESH_AFTER_MS = 6 * 60 * 60_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val permits = Semaphore(2)
@@ -59,16 +68,17 @@ internal object EpisodesLeftRepository {
     val shows: StateFlow<Map<String, List<CountedEpisode>>> = _shows.asStateFlow()
 
     fun request(type: String, id: String) {
-        if (id.isBlank() || id in _shows.value) return
+        if (id.isBlank()) return
         scope.launch {
             val now = WatchProgressClock.nowEpochMs()
             lock.withLock {
-                if (id in _shows.value || now - (askedAt[id] ?: 0L) < RETRY_AFTER_MS) return@launch
+                val wait = if (id in _shows.value) REFRESH_AFTER_MS else RETRY_AFTER_MS
+                if (now - (askedAt[id] ?: 0L) < wait) return@launch
                 askedAt[id] = now
             }
             val videos = permits.withPermit {
                 try {
-                    MetaDetailsRepository.fetch(type, id)?.videos
+                    MetaDetailsRepository.fetch(type, id, fresh = id in _shows.value)?.videos
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
@@ -83,20 +93,27 @@ internal object EpisodesLeftRepository {
     private fun episodesOf(videos: List<MetaVideo>?) = videos?.let(::countedEpisodes).orEmpty()
 }
 
-/** Episodes left after the one on [item]'s card, or null when it isn't an episode or isn't known (yet). */
+internal data class EpisodesLeft(val count: Int, val isNew: Boolean)
+
+/** Episodes left to watch with the one on [item]'s card, or null when it isn't an episode or isn't known (yet). */
 @Composable
-internal fun rememberEpisodesLeft(item: ContinueWatchingItem): Int? {
+internal fun rememberEpisodesLeft(item: ContinueWatchingItem): EpisodesLeft? {
     val season = item.seasonNumber ?: return null
     val episode = item.episodeNumber ?: return null
     if (!item.parentMetaType.isSeriesTypeForContinueWatching()) return null
     val nowMs = WatchProgressClock.nowEpochMs()
     // A card for an episode that isn't out yet already says when it airs.
     if ((parseEpisodeReleaseEpochMs(item.released) ?: 0L) > nowMs) return null
-    LaunchedEffect(item.parentMetaId) {
+    LaunchedEffect(item.parentMetaId, nowMs / (60 * 60_000L)) {
         EpisodesLeftRepository.request(item.parentMetaType, item.parentMetaId)
     }
     val episodes by remember(item.parentMetaId) {
         EpisodesLeftRepository.shows.map { it[item.parentMetaId] }
     }.collectAsStateWithLifecycle(initialValue = EpisodesLeftRepository.shows.value[item.parentMetaId])
-    return remember(episodes, season, episode) { episodes?.let { episodesLeftAfter(it, season, episode, nowMs) } }
+    // Minutes in the key: an episode can come out while the app is open.
+    return remember(episodes, season, episode, nowMs / 60_000L) {
+        val list = episodes ?: return@remember null
+        val count = episodesLeftFrom(list, season, episode, nowMs) ?: return@remember null
+        EpisodesLeft(count, isNewestEpisode(list, season, episode, nowMs))
+    }
 }

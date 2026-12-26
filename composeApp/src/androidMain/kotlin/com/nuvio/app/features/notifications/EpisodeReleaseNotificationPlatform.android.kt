@@ -49,6 +49,8 @@ internal actual object EpisodeReleaseNotificationPlatform {
     private const val permissionRequestCode = 4607
     private const val platformPreferencesName = "nuvio_episode_release_notifications_platform"
     private const val scheduledIdsKey = "scheduled_episode_release_ids"
+    private const val shownIdsKey = "shown_episode_release_ids"
+    private const val catchUpLimit = 5
     private const val workTag = "episode_release_notifications"
     private const val dubWork = "anime_dub_checks"
     internal const val channelId = "episode_release_notifications"
@@ -152,10 +154,15 @@ internal actual object EpisodeReleaseNotificationPlatform {
             val nowEpochMs = System.currentTimeMillis()
             val scheduledIds = mutableListOf<String>()
 
+            val missed = mutableListOf<EpisodeReleaseNotificationRequest>()
+
             requests.forEach { request ->
-                val triggerAtEpochMs = triggerAtEpochMs(request.releaseDateIso) ?: return@forEach
+                val triggerAtEpochMs = triggerAtEpochMs(request) ?: return@forEach
                 val initialDelayMs = triggerAtEpochMs - nowEpochMs
-                if (initialDelayMs <= 0L) return@forEach
+                if (initialDelayMs <= 0L) {
+                    missed += request
+                    return@forEach
+                }
 
                 val inputData = Data.Builder()
                     .putString(workerRequestIdKey, request.requestId)
@@ -186,7 +193,26 @@ internal actual object EpisodeReleaseNotificationPlatform {
                 .edit()
                 .putStringSet(scopedScheduledIdsKey(), scheduledIds.toSet())
                 .apply()
+
+            // Android hadn't got round to these, or their date only became known today.
+            missed.sortedByDescending { it.releaseEpochMs ?: 0L }.take(catchUpLimit).forEach { request ->
+                if (!wasShown(context, request.requestId)) {
+                    notifyNow(request)
+                    markShown(context, request.requestId)
+                }
+            }
         }
+    }
+
+    internal fun wasShown(context: Context, requestId: String): Boolean =
+        requestId in preferences(context).getStringSet(shownIdsKey, emptySet()).orEmpty()
+
+    /** Remembered for two weeks; the ids end with the release date. */
+    internal fun markShown(context: Context, requestId: String) {
+        val preferences = preferences(context)
+        val oldest = LocalDate.now().minusDays(14).toString()
+        val kept = preferences.getStringSet(shownIdsKey, emptySet()).orEmpty().filter { it.takeLast(10) >= oldest }
+        preferences.edit().putStringSet(shownIdsKey, kept.toSet() + requestId).apply()
     }
 
     actual suspend fun clearScheduledEpisodeReleaseNotifications() {
@@ -301,12 +327,13 @@ internal actual object EpisodeReleaseNotificationPlatform {
 
     private fun scopedScheduledIdsKey(): String = ProfileScopedKey.of(scheduledIdsKey)
 
-    private fun triggerAtEpochMs(releaseDateIso: String): Long? = runCatching {
-        LocalDate.parse(releaseDateIso)
+    private fun triggerAtEpochMs(request: EpisodeReleaseNotificationRequest): Long? = runCatching {
+        LocalDate.parse(request.releaseDateIso)
             .atTime(EpisodeReleaseNotificationHour, EpisodeReleaseNotificationMinute)
             .atZone(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
+            .coerceAtLeast(request.releaseEpochMs ?: 0L)
     }.getOrNull()
 
     private fun ensureNotificationChannel() {

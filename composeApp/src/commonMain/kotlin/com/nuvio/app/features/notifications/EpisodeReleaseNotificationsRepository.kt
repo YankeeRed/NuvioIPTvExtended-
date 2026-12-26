@@ -2,10 +2,15 @@ package com.nuvio.app.features.notifications
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
+import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
+import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.calendar.CalendarRepository
 import com.nuvio.app.features.calendar.CalendarSeries
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.isIos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +39,7 @@ import kotlinx.serialization.json.Json
 
 object EpisodeReleaseNotificationsRepository {
     private const val calendarWaitMs = 15_000L
+    private const val DAY_MS = 24 * 60 * 60_000L
 
     private val log = Logger.withTag("EpisodeReleaseNotifications")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -280,11 +286,26 @@ object EpisodeReleaseNotificationsRepository {
     private fun buildUpcomingRequests(series: List<CalendarSeries>): List<EpisodeReleaseNotificationRequest> {
         val profileId = ProfileRepository.activeProfileId
         val todayIsoDate = CurrentDateProvider.todayIsoDate()
+        val nowMs = EpisodeReleaseDatePlatform.nowEpochMs()
+        // Android can run an alert hours late, so one from yesterday may still have to be shown.
+        val firstDate = if (isIos) todayIsoDate else EpisodeReleaseDatePlatform.localIsoDateAtEpochMs(nowMs - DAY_MS) ?: todayIsoDate
+        val progress = WatchProgressRepository.uiState.value
         return series.flatMap { show ->
             show.episodes.mapNotNull { episode ->
                 val releaseDate = releaseDateIso(episode.released)
-                    ?.takeIf { it >= todayIsoDate }
+                    ?.takeIf { it >= firstDate }
                     ?: return@mapNotNull null
+                val releaseEpochMs = parseEpisodeReleaseEpochMs(episode.released)
+                // No news to someone who already watched it, or started to.
+                if (releaseEpochMs != null && releaseEpochMs <= nowMs) {
+                    val started = progress.progressForVideo(
+                        videoId = episode.videoId,
+                        parentMetaId = show.contentId,
+                        seasonNumber = episode.season,
+                        episodeNumber = episode.episode,
+                    ) != null
+                    if (started || WatchedRepository.isWatched(show.contentId, show.contentType, episode.season, episode.episode)) return@mapNotNull null
+                }
 
                 EpisodeReleaseNotificationRequest(
                     requestId = buildEpisodeReleaseNotificationId(
@@ -306,6 +327,7 @@ object EpisodeReleaseNotificationsRepository {
                         id = show.contentId,
                     ),
                     backdropUrl = show.background ?: episode.thumbnail ?: show.poster,
+                    releaseEpochMs = releaseEpochMs,
                 )
             }
         }.sortedBy { it.releaseDateIso }

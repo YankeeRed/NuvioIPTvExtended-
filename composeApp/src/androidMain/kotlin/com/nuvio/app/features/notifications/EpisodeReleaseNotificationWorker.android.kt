@@ -22,6 +22,7 @@ class EpisodeReleaseNotificationWorker(
 
         val requestId = inputData.getString(EpisodeReleaseNotificationPlatform.workerRequestIdKey)
             ?: return Result.failure()
+        if (EpisodeReleaseNotificationPlatform.wasShown(applicationContext, requestId)) return Result.success()
         val title = inputData.getString(EpisodeReleaseNotificationPlatform.workerTitleKey)
             ?: return Result.failure()
         val body = inputData.getString(EpisodeReleaseNotificationPlatform.workerBodyKey)
@@ -46,6 +47,7 @@ class EpisodeReleaseNotificationWorker(
 
         NotificationManagerCompat.from(applicationContext)
             .notify(abs(requestId.hashCode()), notification)
+        EpisodeReleaseNotificationPlatform.markShown(applicationContext, requestId)
 
         return Result.success()
     }
