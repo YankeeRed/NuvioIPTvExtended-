@@ -4,7 +4,9 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -190,6 +192,25 @@ fun LibraryScreen(
         runCatching { LibraryWatchedFilter.valueOf(libraryWatchedFilterName) }.getOrDefault(LibraryWatchedFilter.ALL)
     }
     val coroutineScope = rememberCoroutineScope()
+    var fixingCloudTitle by remember { mutableStateOf<CloudTitleGroup?>(null) }
+    fixingCloudTitle?.let { group ->
+        CloudTitleFixDialog(
+            group = group,
+            onPick = { items, title ->
+                fixingCloudTitle = null
+                coroutineScope.launch {
+                    val all = CloudLibraryRepository.uiState.value.items
+                    // Only some of them: the others are called the same but are something else.
+                    CloudTitles.fix(items, title, byName = items.size == group.items.size, all = all)
+                    if (selectedCloudItemKey == group.key) {
+                        selectedCloudItemKey = CloudTitles.titles.value[items.first().stableKey]?.let { CloudTitleGroup(it, items).key }
+                    }
+                    if (title == null) CloudTitles.identify(all)
+                }
+            },
+            onDismiss = { fixingCloudTitle = null },
+        )
+    }
     val listState = rememberLazyListState()
     ScreenActivityEffect(listState) { screenActive ->
         if (!screenActive) listState.stopScroll()
@@ -485,6 +506,7 @@ fun LibraryScreen(
                     watchedKeys = watchedUiState.watchedKeys,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     onGroupSelected = { selectedCloudItemKey = it.key },
+                    onFixTitle = { fixingCloudTitle = it },
                     onOpenTitle = onPreviewClick,
                     onConnectCloudClick = onConnectCloudClick,
                 )
@@ -635,6 +657,7 @@ private fun LazyListScope.cloudLibraryContent(
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
     onGroupSelected: (CloudTitleGroup) -> Unit,
+    onFixTitle: (CloudTitleGroup) -> Unit,
     onOpenTitle: ((MetaPreview) -> Unit)?,
     onConnectCloudClick: (() -> Unit)?,
 ) {
@@ -702,10 +725,15 @@ private fun LazyListScope.cloudLibraryContent(
                         onBack = onBackToItems,
                         onFileSelected = onFileSelected,
                         onOpenTitle = onOpenTitle,
+                        onFixTitle = { onFixTitle(selectedGroup) },
                     )
                 }
             } else if (selectedItem != null) {
                 item {
+                    TextButton(
+                        onClick = { onFixTitle(CloudTitleGroup(titles[selectedItem.stableKey], listOf(selectedItem))) },
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    ) { Text(stringResource(Res.string.cloud_fix_title)) }
                     CloudLibraryFilePicker(
                         item = selectedItem,
                         onBack = onBackToItems,
@@ -796,6 +824,9 @@ private fun LazyListScope.cloudLibraryContent(
                                 val group = byId["title:${preview.type}:${preview.id}"] ?: byId[preview.id]
                                 if (group?.title != null) onGroupSelected(group) else group?.items?.first()?.let(onItemSelected)
                             },
+                            onPosterLongClick = { preview ->
+                                (byId["title:${preview.type}:${preview.id}"] ?: byId[preview.id])?.let(onFixTitle)
+                            },
                             secondaryDetail = { preview ->
                                 val group = byId["title:${preview.type}:${preview.id}"] ?: byId[preview.id]
                                 group?.let {
@@ -814,6 +845,7 @@ private fun LazyListScope.cloudLibraryContent(
                         CloudLibraryRow(
                             item = item,
                             onClick = { onItemSelected(item) },
+                            onLongClick = { onFixTitle(CloudTitleGroup(titles[item.stableKey], listOf(item))) },
                         )
                     }
                 }
@@ -1037,9 +1069,11 @@ internal fun LibraryChip(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun CloudLibraryRow(
     item: CloudLibraryItem,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val playableCount = item.playableFiles.size
@@ -1047,7 +1081,7 @@ private fun CloudLibraryRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clickable(enabled = playableCount > 0, onClick = onClick),
+            .combinedClickable(enabled = playableCount > 0, onLongClick = onLongClick, onClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -1193,6 +1227,7 @@ private fun CloudTitleFiles(
     onBack: () -> Unit,
     onFileSelected: (CloudLibraryItem, CloudLibraryFile) -> Unit,
     onOpenTitle: ((MetaPreview) -> Unit)?,
+    onFixTitle: () -> Unit,
 ) {
     val title = group.title ?: return
     val files = remember(group) { group.files }
@@ -1215,10 +1250,13 @@ private fun CloudTitleFiles(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 title.year?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (onOpenTitle != null) {
-                    TextButton(onClick = { onOpenTitle(title.toPreview()) }) {
-                        Text(stringResource(Res.string.cloud_library_open_title))
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    if (onOpenTitle != null) {
+                        TextButton(onClick = { onOpenTitle(title.toPreview()) }) {
+                            Text(stringResource(Res.string.cloud_library_open_title))
+                        }
                     }
+                    TextButton(onClick = onFixTitle) { Text(stringResource(Res.string.cloud_fix_title)) }
                 }
             }
         }
@@ -1333,7 +1371,7 @@ private fun cloudLibraryTypeLabel(type: CloudLibraryItemType): String =
         CloudLibraryItemType.File -> stringResource(Res.string.cloud_library_type_files)
     }
 
-private fun formatCloudBytes(bytes: Long): String {
+internal fun formatCloudBytes(bytes: Long): String {
     if (bytes <= 0L) return "0 ${localizedByteUnit("B")}"
     val kib = 1024.0
     val mib = kib * 1024.0

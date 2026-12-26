@@ -294,4 +294,19 @@
     <string name="cloud_library_episode">Episode %1$d</string>
     <string name="cloud_library_episode_named">%1$d. %2$s</string>
     <string name="cloud_library_copies">%1$d copies</string>
+    <string name="cloud_fix_title">Wrong title?</string>
+    <string name="cloud_fix_which">Change these. Untick any that already have the right title.</string>
+    <string name="cloud_fix_search">Search for the movie or show</string>
+    <string name="cloud_fix_nothing">Nothing found. Try another spelling.</string>
+    <string name="cloud_fix_reset">Match automatically</string>
+    <string name="cloud_fix_movie">Movie</string>
+    <string name="cloud_fix_show">Show</string>
+    <string name="cloud_season_download">Download season (%1$d)</string>
+    <string name="cloud_season_downloaded">Season in Downloads</string>
+    <string name="cloud_season_download_title">Download season %1$d</string>
+    <string name="cloud_season_download_message">Episodes to save on this phone: %1$d. Those already in Downloads are skipped.</string>
+    <string name="cloud_season_download_go">Download (%1$s)</string>
+    <string name="cloud_season_download_best">Best quality (%1$s)</string>
+    <string name="cloud_season_download_small">Smallest files (%1$s)</string>
+    <string name="cloud_season_download_some">Downloads started: %1$d of %2$d. The others couldn&apos;t be started.</string>
 </resources>

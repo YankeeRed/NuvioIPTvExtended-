@@ -145,6 +145,10 @@ private fun formatCloudSize(bytes: Long): String {
 
 private val SAMPLE = Regex("""(?i)(?:^|[^a-z])(?:sample|trailer)(?:[^a-z]|$)""")
 
+/** A sample or trailer next to the real file; not when [title] itself has the word in it. */
+internal fun isSample(file: CloudLibraryFile, title: String): Boolean =
+    SAMPLE.containsMatchIn(file.name.substringAfterLast('/')) && !SAMPLE.containsMatchIn(title)
+
 /** The files of [wanted] in [items], the best picture first. [titles] is what each item was found to be. */
 internal fun cloudFilesFor(
     items: List<CloudLibraryItem>,
@@ -153,7 +157,7 @@ internal fun cloudFilesFor(
 ): List<Pair<CloudLibraryItem, CloudLibraryFile>> = items
     .filter { it.isTitle(titles[it.stableKey], wanted) }
     .flatMap { item ->
-        val files = item.playableFiles.filterNot { SAMPLE.containsMatchIn(it.name.substringAfterLast('/')) && !SAMPLE.containsMatchIn(wanted.name) }
+        val files = item.playableFiles.filterNot { isSample(it, wanted.name) }
         val chosen = if (wanted.isMovie) {
             // Leaves out the extras next to the film.
             val biggest = files.maxOfOrNull { it.sizeBytes ?: 0L } ?: 0L

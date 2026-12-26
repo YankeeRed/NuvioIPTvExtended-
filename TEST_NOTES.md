@@ -25,6 +25,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Cloud: fix a wrong title.** If a movie or show in Library › Cloud has the wrong title or none, hold it (or tap Wrong title?) and search for the right one.
+  - The choice also applies to Your cloud in source lists, and to other files with the same name you add later. When several torrents share a title you can change only some of them. Match automatically undoes it. It's kept on this phone.
+- **Cloud: download a whole season.** Open a show in Library › Cloud, pick a season and tap Download season to save every episode you have to your phone.
+  - It uses the files already in your cloud, so nothing is added there. When you have copies in different sizes you choose between the best quality and the smallest files. Episodes already in Downloads are skipped, and ones that failed are started again.
 - **Cloud: episodes are grouped.** Open a show in Library › Cloud and pick a season: each episode is one row, with every copy you have of it inside, instead of one long list of files.
   - Copies from different torrents are put together, the best quality first. An episode with one copy plays right away; one with several opens the list to pick from. Files whose name doesn't say which episode they are go under Other files.
 - **Your cloud as a source.** When you pick a source for a movie or episode, copies already in your TorBox or Premiumize are listed first, under Your cloud, so you don't add the same show again.

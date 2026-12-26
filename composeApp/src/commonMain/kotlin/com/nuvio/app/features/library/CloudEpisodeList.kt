@@ -13,10 +13,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,12 +31,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.cloud.CloudEpisode
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
+import com.nuvio.app.features.cloud.CloudTitle
 import com.nuvio.app.features.cloud.CloudTitleGroup
 import com.nuvio.app.features.cloud.episodes
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.downloads.CloudSeasonDownload
+import com.nuvio.app.features.downloads.CloudSeasonPick
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.cloudSeasonPicks
+import com.nuvio.app.features.downloads.savedEpisodes
 import com.nuvio.app.features.streams.releaseResolution
 import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.*
@@ -80,6 +89,7 @@ internal fun CloudEpisodeList(
             }
         }
     }
+    if (season != null) CloudSeasonDownloadButton(title, episodes, season)
     episodes.filter { it.season == season }.forEach { entry ->
         val number = entry.episode
         if (number == null) {
@@ -154,5 +164,57 @@ private fun CloudEpisodeRow(entry: CloudEpisode, name: String?, isOpen: Boolean,
         }
     }
 }
+
+/** Saves the season to the phone, after asking which copies when they differ in size. */
+@Composable
+private fun CloudSeasonDownloadButton(title: CloudTitle, episodes: List<CloudEpisode>, season: Int) {
+    val downloads by remember {
+        DownloadsRepository.ensureLoaded()
+        DownloadsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val starting by CloudSeasonDownload.starting.collectAsStateWithLifecycle()
+    val saved = remember(downloads.items, title.id) { savedEpisodes(downloads.items, title.id) }
+    val best = remember(episodes, season, saved) { cloudSeasonPicks(episodes, season, saved, smallest = false) }
+    val small = remember(episodes, season, saved) { cloudSeasonPicks(episodes, season, saved, smallest = true) }
+    val isStarting = CloudSeasonDownload.keyOf(title.id, season) in starting
+    var asking by remember(title.id, season) { mutableStateOf(false) }
+
+    TextButton(onClick = { asking = true }, enabled = best.isNotEmpty() && !isStarting) {
+        Text(
+            when {
+                isStarting -> stringResource(Res.string.download_picker_starting)
+                best.isEmpty() -> stringResource(Res.string.cloud_season_downloaded)
+                else -> stringResource(Res.string.cloud_season_download, best.size)
+            },
+        )
+    }
+    if (!asking || best.isEmpty()) return
+    fun start(picks: List<CloudSeasonPick>) {
+        asking = false
+        CloudSeasonDownload.start(title, picks)
+    }
+    AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(stringResource(Res.string.cloud_season_download_title, season)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(Res.string.cloud_season_download_message, best.size))
+                val sizes = best.sizeText() to small.sizeText()
+                TextButton(onClick = { start(best) }) {
+                    Text(
+                        if (best == small) stringResource(Res.string.cloud_season_download_go, sizes.first)
+                        else stringResource(Res.string.cloud_season_download_best, sizes.first),
+                    )
+                }
+                if (best != small) {
+                    TextButton(onClick = { start(small) }) { Text(stringResource(Res.string.cloud_season_download_small, sizes.second)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.action_cancel)) } },
+    )
+}
+
+private fun List<CloudSeasonPick>.sizeText(): String = formatCloudBytes(sumOf { it.file.sizeBytes ?: 0L })
 
 private const val OTHER = -1
