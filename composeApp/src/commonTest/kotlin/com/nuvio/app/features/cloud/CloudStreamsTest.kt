@@ -1,6 +1,7 @@
 package com.nuvio.app.features.cloud
 
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.downloads.cloudSeasonPicks
 import com.nuvio.app.features.streams.isSelectableForPlayback
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,5 +76,36 @@ class CloudStreamsTest {
         // The next episode carries on from the same torrent.
         assertEquals(stream.behaviorHints.bingeGroup, cloudStream(pack, pack.files[0], "").behaviorHints.bingeGroup)
         assertNotEquals(stream.behaviorHints.bingeGroup, cloudStream(single, single.files[0], "").behaviorHints.bingeGroup)
+    }
+
+    @Test
+    fun aSampleIsNotACopyOfAnEpisode() {
+        val sampled = item("8", "Show.S01", file("Show.S01E01.mkv", 9_000), file("Show.S01E01.sample.mkv", 10))
+        assertEquals(listOf(1, 0), CloudTitleGroup(show, listOf(sampled)).episodes().map { it.episode ?: 0 })
+    }
+
+    @Test
+    fun aTitlePickedByHandCountsForTheItemThenForItsName() {
+        val other = show.copy(id = "tt2")
+        with(CloudTitleFixes) {
+            val named = emptyMap<String, CloudTitle>().changed(listOf("a"), listOf("show"), show)
+            assertEquals(show, named.titleOf("b", "show"))
+            assertEquals(null, named.titleOf("b", null))
+            // Only one of those called the same.
+            val split = named.changed(listOf("b"), emptyList(), other)
+            assertEquals(listOf(show, other), listOf(split.titleOf("a", "show"), split.titleOf("b", "show")))
+            assertEquals(null, split.changed(listOf("a"), listOf("show"), null).titleOf("a", "show"))
+        }
+    }
+
+    @Test
+    fun aSeasonIsSavedFromTheBestOrSmallestCopies() {
+        val big = item("9", "Show.S01.2160p", file("Show.S01E01.2160p.mkv", 9_000), file("Show.S02E01.mkv", 9_000))
+        val episodes = CloudTitleGroup(show, listOf(pack, big)).episodes()
+        fun picks(smallest: Boolean, saved: Set<Pair<Int?, Int?>> = emptySet()) =
+            cloudSeasonPicks(episodes, 1, saved, smallest).map { it.file.name }
+        assertEquals(listOf("Show.S01E01.2160p.mkv", "Show.S01E02.mkv"), picks(smallest = false))
+        assertEquals(listOf("Show.S01E01.mkv", "Show.S01E02.mkv"), picks(smallest = true))
+        assertEquals(listOf("Show.S01E02.mkv"), picks(smallest = false, saved = setOf(1 to 1)))
     }
 }

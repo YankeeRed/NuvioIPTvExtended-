@@ -71,7 +71,8 @@ internal data class CloudEpisode(val season: Int?, val episode: Int?, val copies
 
 /** The files of a show by episode, the best picture first in each. Files that name no episode come last. */
 internal fun CloudTitleGroup.episodes(): List<CloudEpisode> {
-    val (known, other) = files.map { copy -> episodeOf(copy.first, copy.second) to copy }.partition { (number, _) -> number.second != null }
+    val (known, other) = files.map { copy -> episodeOf(copy.first, copy.second) to copy }
+        .partition { (number, copy) -> number.second != null && !isSample(copy.second, title?.name.orEmpty()) }
     return known
         // "Show - 05" names no season: that is the first one.
         .groupBy({ (number, copy) -> (number.first ?: 1.takeUnless { namesSeveralSeasons(copy.first) }) to number.second }, { it.second })
@@ -147,8 +148,26 @@ internal object CloudTitles {
     /** Puts what was found out earlier in [titles], without asking anyone or waiting for those who do. */
     suspend fun remembered(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
         if (!loaded) lock.withLock { loadAnswers() }
-        val known = items.mapNotNull { item -> lookupOf(item)?.let { answers.value[it.key]?.title }?.let { item.stableKey to it } }
-        _titles.update { it + known }
+        CloudTitleFixes.load()
+        publish(items.map { it.stableKey to lookupOf(it) })
+    }
+
+    /** What was picked by hand counts first, then what was looked up. */
+    private fun publish(names: List<Pair<String, Lookup?>>) {
+        val known = names.mapNotNull { (key, name) ->
+            (CloudTitleFixes.titleOf(key, name?.key) ?: name?.let { answers.value[it.key]?.title })?.let { key to it }
+        }
+        _titles.update { it - names.map { (key, _) -> key }.toSet() + known }
+    }
+
+    /**
+     * Makes [items] the movie or show [title], or what is looked up again when null. With [byName] so is
+     * whatever else is called the same, now or later. [all] is everything in the cloud.
+     */
+    suspend fun fix(items: List<CloudLibraryItem>, title: CloudTitle?, byName: Boolean, all: List<CloudLibraryItem>) {
+        val nameKeys = if (byName || title == null) withContext(Dispatchers.Default) { items.mapNotNull { lookupOf(it)?.key } } else emptyList()
+        CloudTitleFixes.set(items.map { it.stableKey }, nameKeys, title)
+        remembered(all.ifEmpty { items })
     }
 
     private fun loadAnswers() {
@@ -161,14 +180,11 @@ internal object CloudTitles {
     suspend fun identify(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
         lock.withLock {
             loadAnswers()
-            val names = items.mapNotNull { item -> lookupOf(item)?.let { item.stableKey to it } }
-            fun publish() {
-                val known = names.mapNotNull { (key, name) -> answers.value[name.key]?.title?.let { key to it } }
-                _titles.update { it + known }
-            }
-            publish()
+            CloudTitleFixes.load()
+            val names = items.map { it.stableKey to lookupOf(it) }
+            publish(names)
             val now = LiveTvClock.nowMs()
-            val wanted = names.map { it.second }.distinctBy { it.key }.filter { name ->
+            val wanted = names.filter { (key, name) -> CloudTitleFixes.titleOf(key, name?.key) == null }.mapNotNull { it.second }.distinctBy { it.key }.filter { name ->
                 val answer = answers.value[name.key]
                 answer == null || (answer.title == null && now - answer.askedAt > ASK_AGAIN_MS)
             }
@@ -181,7 +197,7 @@ internal object CloudTitles {
                                 look(name)?.let { answer ->
                                     answers.update { it + (name.key to answer) }
                                     // Each poster shows as soon as it is found, not after the slowest of the batch.
-                                    publish()
+                                    publish(names)
                                 }
                             }
                         }
