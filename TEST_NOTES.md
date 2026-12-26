@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Lock from Library › Downloaded.** Hold a downloaded movie or show to lock or unlock it, so it stays on your phone after watching. Locked ones have a small lock on their poster.
+  - It's the same lock as on the Downloads page. Locking a show also covers episodes you download later. When only some episodes are locked, the line under the poster says how many. Delete is in the same menu and still asks first; a lock doesn't stop you from deleting something yourself.
 - **Cloud: fix a wrong title.** If a movie or show in Library › Cloud has the wrong title or none, hold it (or tap Wrong title?) and search for the right one.
   - The choice also applies to Your cloud in source lists, and to other files with the same name you add later. When several torrents share a title you can change only some of them. Match automatically undoes it. It's kept on this phone.
 - **Cloud: download a whole season.** Open a show in Library › Cloud, pick a season and tap Download season to save every episode you have to your phone.

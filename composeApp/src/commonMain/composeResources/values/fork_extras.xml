@@ -309,4 +309,7 @@
     <string name="cloud_season_download_best">Best quality (%1$s)</string>
     <string name="cloud_season_download_small">Smallest files (%1$s)</string>
     <string name="cloud_season_download_some">Downloads started: %1$d of %2$d. The others couldn&apos;t be started.</string>
+    <string name="library_downloaded_lock_show">Lock this show: keep after watching</string>
+    <string name="library_downloaded_locked_count">%1$d locked</string>
+    <string name="library_downloaded_delete_locked">It has a lock, which only keeps it from being removed after watching.</string>
 </resources>

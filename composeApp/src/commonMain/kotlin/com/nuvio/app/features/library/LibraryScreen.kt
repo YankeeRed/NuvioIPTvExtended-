@@ -282,6 +282,10 @@ fun LibraryScreen(
     }
     val downloadedState = if (sourceMode == LibraryViewMode.Downloaded) rememberLibraryDownloadedState(uiState.sections) else null
     var deletingDownloads by remember { mutableStateOf<DownloadedTitle?>(null) }
+    var heldDownloads by remember { mutableStateOf<DownloadedTitle?>(null) }
+    heldDownloads?.let { title ->
+        DownloadedTitleSheet(title = title, onDelete = { deletingDownloads = title }, onDismiss = { heldDownloads = null })
+    }
     deletingDownloads?.let { title ->
         DeleteDownloadedTitleDialog(title = title, onDismiss = { deletingDownloads = null })
     }
@@ -516,7 +520,7 @@ fun LibraryScreen(
                     columns = gridColumns,
                     onPlay = onDownloadPlay,
                     onOpenShow = onDownloadedShowClick,
-                    onDelete = { deletingDownloads = it },
+                    onHold = { heldDownloads = it },
                 )
             } else if (sourceMode == LibraryViewMode.Servers) {
                 serverLibraryContent(

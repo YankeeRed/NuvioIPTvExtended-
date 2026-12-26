@@ -1,6 +1,36 @@
 package com.nuvio.app.features.library
 
+import nuvio.composeapp.generated.resources.downloads_lock
+import nuvio.composeapp.generated.resources.downloads_unlock
+import nuvio.composeapp.generated.resources.downloads_unlock_show
+import nuvio.composeapp.generated.resources.library_downloaded_delete_locked
+import nuvio.composeapp.generated.resources.library_downloaded_lock_show
+import nuvio.composeapp.generated.resources.library_downloaded_locked_count
 import nuvio.composeapp.generated.resources.library_downloaded_delete_title
+import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
+import com.nuvio.app.core.ui.NuvioBottomSheetDivider
+import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.dismissNuvioBottomSheet
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.features.downloads.SmartDownloadSettings
+import com.nuvio.app.features.downloads.isLocked
+import com.nuvio.app.features.downloads.isShowLocked
+import com.nuvio.app.features.downloads.lock
+import com.nuvio.app.features.downloads.lockShow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.library_downloaded_delete_message
 import nuvio.composeapp.generated.resources.library_downloaded_delete_failed
 import nuvio.composeapp.generated.resources.library_downloaded_delete_all_title
@@ -55,6 +85,16 @@ internal data class DownloadedTitle(
     val isWatched: Boolean get() = watchedCount == downloads.size
 }
 
+/** Everything here stays after watching: the whole show, the film, or each episode by itself. */
+internal fun SmartDownloadSettings.isLocked(title: DownloadedTitle): Boolean =
+    (title.isShow && isShowLocked(title.item.id)) || title.downloads.all { isLocked(it) }
+
+/** Locks the film, or the show with the episodes still to come. Unlocking frees single episodes as well. */
+internal fun SmartDownloadSettings.lock(title: DownloadedTitle, on: Boolean): SmartDownloadSettings = when {
+    title.isShow && on -> lockShow(title.item.id, true)
+    else -> title.downloads.fold(if (title.isShow) lockShow(title.item.id, false) else this) { settings, item -> settings.lock(item, on) }
+}
+
 /** What a download doesn't store itself, from the library or the show's details page. */
 internal data class DownloadedTitleInfo(val releaseInfo: String? = null, val genres: List<String> = emptyList())
 
@@ -90,6 +130,7 @@ internal fun downloadedTitles(
 
 internal class LibraryDownloadedState(
     val titles: Map<String, DownloadedTitle>,
+    val smart: SmartDownloadSettings,
     val projection: LibraryVerticalProjection,
     val sortOption: LibrarySortOption,
     val watchedFilter: LibraryWatchedFilter,
@@ -107,6 +148,7 @@ internal fun rememberLibraryDownloadedState(library: List<LibrarySection>): Libr
         WatchProgressRepository.ensureLoaded()
         DownloadsRepository.shownState
     }.collectAsStateWithLifecycle()
+    val smart by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
     val progress by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
     val watched by WatchedRepository.uiState.collectAsStateWithLifecycle()
     var fetched by remember { mutableStateOf<Map<String, DownloadedTitleInfo>>(emptyMap()) }
@@ -157,6 +199,7 @@ internal fun rememberLibraryDownloadedState(library: List<LibrarySection>): Libr
     }
     return LibraryDownloadedState(
         titles = titles,
+        smart = smart,
         projection = projection,
         sortOption = sort,
         watchedFilter = watchedFilter,
@@ -173,7 +216,7 @@ internal fun LazyListScope.libraryDownloadedContent(
     columns: Int,
     onPlay: ((DownloadItem) -> Unit)?,
     onOpenShow: ((showId: String, title: String) -> Unit)?,
-    onDelete: (DownloadedTitle) -> Unit,
+    onHold: (DownloadedTitle) -> Unit,
 ) {
     if (state.titles.isEmpty()) {
         item(key = "library-downloaded-empty") {
@@ -213,14 +256,59 @@ internal fun LazyListScope.libraryDownloadedContent(
                 columns = columns,
                 modifier = Modifier.padding(horizontal = 16.dp),
                 isWatched = { byKey[it.type to it.id]?.isWatched == true },
-                secondaryDetail = { preview -> byKey[preview.type to preview.id]?.let { downloadedDetail(it) } },
+                isLocked = { preview -> byKey[preview.type to preview.id]?.let { state.smart.isLocked(it) } == true },
+                secondaryDetail = { preview -> byKey[preview.type to preview.id]?.let { downloadedDetail(it, state.smart) } },
                 onPosterClick = { preview ->
                     byKey[preview.type to preview.id]?.let { title ->
                         if (title.isShow) onOpenShow?.invoke(title.item.id, title.item.name)
                         else onPlay?.invoke(title.downloads.first())
                     }
                 },
-                onPosterLongClick = { preview -> byKey[preview.type to preview.id]?.let(onDelete) },
+                onPosterLongClick = { preview -> byKey[preview.type to preview.id]?.let(onHold) },
+            )
+        }
+    }
+}
+
+/** What can be done with a film or show in Library › Downloaded, after holding its poster. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DownloadedTitleSheet(title: DownloadedTitle, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val smart by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
+    val locked = smart.isLocked(title)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun close(then: () -> Unit = {}) {
+        then()
+        scope.launch { dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss) }
+    }
+    NuvioModalBottomSheet(onDismissRequest = { close() }, sheetState = sheetState) {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = nuvioSafeBottomPadding(16.dp))) {
+            Text(
+                title.item.name,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.nuvio.colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            NuvioBottomSheetDivider()
+            NuvioBottomSheetActionRow(
+                icon = if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                title = stringResource(
+                    when {
+                        locked && title.isShow -> Res.string.downloads_unlock_show
+                        locked -> Res.string.downloads_unlock
+                        title.isShow -> Res.string.library_downloaded_lock_show
+                        else -> Res.string.downloads_lock
+                    },
+                ),
+                onClick = { close { DownloadsRepository.updateSmartSettings { it.lock(title, !locked) } } },
+            )
+            NuvioBottomSheetActionRow(
+                icon = Icons.Rounded.DeleteOutline,
+                title = stringResource(Res.string.action_delete),
+                onClick = { close(onDelete) },
             )
         }
     }
@@ -230,13 +318,15 @@ internal fun LazyListScope.libraryDownloadedContent(
 @Composable
 internal fun DeleteDownloadedTitleDialog(title: DownloadedTitle, onDismiss: () -> Unit) {
     val reconnectMessage = stringResource(Res.string.library_downloaded_delete_failed)
+    val smart by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
+    val lockedNote = if (title.downloads.any { smart.isLocked(it) }) " " + stringResource(Res.string.library_downloaded_delete_locked) else ""
     NuvioStatusModal(
         title = if (title.isShow) stringResource(Res.string.library_downloaded_delete_all_title) else stringResource(Res.string.library_downloaded_delete_title),
         message = if (title.isShow) {
             pluralStringResource(Res.plurals.library_downloaded_delete_all_message, title.downloads.size, title.downloads.size, title.item.name, formatBytes(title.sizeBytes))
         } else {
             stringResource(Res.string.library_downloaded_delete_message, title.item.name, formatBytes(title.sizeBytes))
-        },
+        } + lockedNote,
         isVisible = true,
         destructive = true,
         confirmText = stringResource(Res.string.action_delete),
@@ -252,13 +342,16 @@ internal fun DeleteDownloadedTitleDialog(title: DownloadedTitle, onDismiss: () -
 
 /** "4 episodes · 2 watched · 3.1 GB". */
 @Composable
-private fun downloadedDetail(title: DownloadedTitle): String = listOfNotNull(
+private fun downloadedDetail(title: DownloadedTitle, smart: SmartDownloadSettings): String = listOfNotNull(
     if (title.isShow) pluralStringResource(Res.plurals.downloads_episodes, title.downloads.size, title.downloads.size) else null,
     if (title.isShow && title.watchedCount in 1 until title.downloads.size) {
         stringResource(Res.string.downloads_watched_count, title.watchedCount)
     } else {
         null
     },
+    // Only some of them; with all of them locked the poster has the icon.
+    title.downloads.count { smart.isLocked(it) }.takeIf { it in 1 until title.downloads.size }
+        ?.let { stringResource(Res.string.library_downloaded_locked_count, it) },
     title.sizeBytes.takeIf { it > 0L }?.let(::formatBytes),
 ).joinToString(" · ")
 
