@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +84,11 @@ import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_clear
 import nuvio.composeapp.generated.resources.action_delete
 import nuvio.composeapp.generated.resources.action_retry
+import nuvio.composeapp.generated.resources.cloud_source_setting
+import nuvio.composeapp.generated.resources.cloud_source_setting_desc
+import nuvio.composeapp.generated.resources.season_packs_first
+import nuvio.composeapp.generated.resources.season_packs_first_desc
+import com.nuvio.app.features.cloud.CloudSourceSettings
 import nuvio.composeapp.generated.resources.action_reset
 import nuvio.composeapp.generated.resources.action_save
 import nuvio.composeapp.generated.resources.action_saving
@@ -245,6 +251,24 @@ internal fun LazyListScope.debridSettingsContent(
                     enabled = settings.hasCloudLibraryProvider,
                     isTablet = isTablet,
                     onCheckedChange = DebridSettingsRepository::setCloudLibraryEnabled,
+                )
+                val cloudSources by CloudSourceSettings.state.collectAsState()
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.cloud_source_setting),
+                    description = stringResource(Res.string.cloud_source_setting_desc),
+                    checked = settings.canUseCloudLibrary && cloudSources.inSources,
+                    enabled = settings.canUseCloudLibrary,
+                    isTablet = isTablet,
+                    onCheckedChange = { on -> CloudSourceSettings.update { it.copy(inSources = on) } },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.season_packs_first),
+                    description = stringResource(Res.string.season_packs_first_desc),
+                    checked = cloudSources.packsFirst,
+                    isTablet = isTablet,
+                    onCheckedChange = { on -> CloudSourceSettings.update { it.copy(packsFirst = on) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(

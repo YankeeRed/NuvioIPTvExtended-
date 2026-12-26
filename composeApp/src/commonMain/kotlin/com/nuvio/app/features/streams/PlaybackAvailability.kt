@@ -13,6 +13,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.ondemand.OnDemandRepository
+import com.nuvio.app.features.cloud.CloudStreams
 import com.nuvio.app.features.livetv.ondemand.OnDemandStreams
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.PluginsUiState
@@ -40,7 +41,7 @@ internal class PlaybackAvailability(
         hasCompatiblePlaybackSource(addons, plugins, type, videoId) ||
             MetaDetailsRepository.findEmbeddedStreams(videoId).isNotEmpty() ||
             ServerStreams.canServe(type, videoId) ||
-            (!ServerStreams.isNativeRequest(videoId) && OnDemandStreams.mayServe(type)) ||
+            (!ServerStreams.isNativeRequest(videoId) && (OnDemandStreams.mayServe(type) || CloudStreams.mayServe(type))) ||
             // Built-in sources are searched on play, so a title can play even with no addon installed.
             UsenetStreamSource.create(type, videoId, season = null, episode = null) != null
 

@@ -50,8 +50,10 @@ internal object OnDemandStreams {
         if (id.isNotBlank() && title.isNotBlank()) titleHints[id] = title
     }
 
+    internal fun titleHint(id: String): String = titleHints[id].orEmpty()
+
     /** The movie's or show's own id ("tt123", "tmdb:456"), without season/episode parts. */
-    private fun baseId(parentMetaId: String?, videoId: String): String =
+    internal fun baseId(parentMetaId: String?, videoId: String): String =
         parentMetaId?.takeIf { it.isNotBlank() }
             ?: if (videoId.startsWith("tmdb:", true)) videoId.split(':').take(2).joinToString(":") else videoId.substringBefore(':')
 

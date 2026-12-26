@@ -5,7 +5,9 @@ import com.nuvio.app.features.livetv.data.LiveTvDirs
 import com.nuvio.app.features.livetv.data.LiveTvFiles
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import com.nuvio.app.features.search.TitleLookup
+import com.nuvio.app.features.streams.releaseResolution
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -56,7 +58,35 @@ internal data class CloudTitleGroup(val title: CloudTitle?, val items: List<Clou
 /** Season and episode of [file], the season from the item's own name when the file doesn't say. */
 internal fun episodeOf(item: CloudLibraryItem, file: CloudLibraryFile): Pair<Int?, Int?> {
     val name = ReleaseName.parse(file.name)
-    return (name?.season ?: ReleaseName.parse(item.name)?.season) to name?.episode
+    return (name?.season ?: ReleaseName.parse(item.name)?.season?.takeUnless { namesSeveralSeasons(item) }) to name?.episode
+}
+
+private val SEVERAL_SEASONS = Regex("""(?i)\bs\d{1,2}\s*-\s*s?\d{1,2}\b|\bseasons?[ ._]*\d{1,2}\s*(?:-|to|&)\s*\d{1,2}\b""")
+
+/** "Show S01-S03": a file in it that names no season could be of any of them. */
+internal fun namesSeveralSeasons(item: CloudLibraryItem): Boolean = SEVERAL_SEASONS.containsMatchIn(item.name)
+
+/** One episode with every copy of it in the cloud. [episode] is null for a file that doesn't say which it is. */
+internal data class CloudEpisode(val season: Int?, val episode: Int?, val copies: List<Pair<CloudLibraryItem, CloudLibraryFile>>)
+
+/** The files of a show by episode, the best picture first in each. Files that name no episode come last. */
+internal fun CloudTitleGroup.episodes(): List<CloudEpisode> {
+    val (known, other) = files.map { copy -> episodeOf(copy.first, copy.second) to copy }.partition { (number, _) -> number.second != null }
+    return known
+        // "Show - 05" names no season: that is the first one.
+        .groupBy({ (number, copy) -> (number.first ?: 1.takeUnless { namesSeveralSeasons(copy.first) }) to number.second }, { it.second })
+        .map { (number, copies) ->
+            CloudEpisode(
+                number.first, number.second,
+                copies.sortedWith(
+                    compareByDescending<Pair<CloudLibraryItem, CloudLibraryFile>> { (item, file) ->
+                        releaseResolution("${file.name} ${item.name}")?.removeSuffix("p")?.toInt() ?: 0
+                    }.thenByDescending { (_, file) -> file.sizeBytes ?: 0L },
+                ),
+            )
+        }
+        .sortedWith(compareBy({ it.season ?: Int.MAX_VALUE }, { it.episode })) +
+        other.map { (_, copy) -> CloudEpisode(null, null, listOf(copy)) }
 }
 
 internal fun groupCloudItems(items: List<CloudLibraryItem>, titleOf: (CloudLibraryItem) -> CloudTitle?): List<CloudTitleGroup> {
@@ -79,7 +109,7 @@ internal object CloudTitles {
     private const val SAVE_EVERY = 12
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
-    private var loaded = false
+    @Volatile private var loaded = false
     private val answers = MutableStateFlow<Map<String, Answer>>(emptyMap())
     private val _titles = MutableStateFlow<Map<String, CloudTitle>>(emptyMap())
 
@@ -111,13 +141,26 @@ internal object CloudTitles {
 
     private fun ReleaseName.lookupKey() = "${plain(title)}|${if (isSeries) "" else year ?: ""}|$isSeries"
 
+    /** What the titles are called in the item's own name and its files. */
+    internal fun namesOf(item: CloudLibraryItem): Pair<ReleaseName, List<String>>? = lookupOf(item)?.let { it.name to it.titles }
+
+    /** Puts what was found out earlier in [titles], without asking anyone or waiting for those who do. */
+    suspend fun remembered(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
+        if (!loaded) lock.withLock { loadAnswers() }
+        val known = items.mapNotNull { item -> lookupOf(item)?.let { answers.value[it.key]?.title }?.let { item.stableKey to it } }
+        _titles.update { it + known }
+    }
+
+    private fun loadAnswers() {
+        if (loaded) return
+        answers.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, FILE)
+            ?.let { runCatching { json.decodeFromString<Map<String, Answer>>(it) }.getOrNull() }.orEmpty()
+        loaded = true
+    }
+
     suspend fun identify(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
         lock.withLock {
-            if (!loaded) {
-                answers.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, FILE)
-                    ?.let { runCatching { json.decodeFromString<Map<String, Answer>>(it) }.getOrNull() }.orEmpty()
-                loaded = true
-            }
+            loadAnswers()
             val names = items.mapNotNull { item -> lookupOf(item)?.let { item.stableKey to it } }
             fun publish() {
                 val known = names.mapNotNull { (key, name) -> answers.value[name.key]?.title?.let { key to it } }

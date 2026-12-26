@@ -93,7 +93,7 @@ object StreamAutoPlaySelector {
 
         val sourceScopedStreams = when (source) {
             StreamAutoPlaySource.ALL_SOURCES -> streams
-            StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> streams.filter { it.serverTarget != null || it.addonName in installedAddonNames }
+            StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> streams.filter { it.serverTarget != null || it.cloudFileKey != null || it.addonName in installedAddonNames }
             StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> streams.filter { it.addonName !in installedAddonNames }
         }.filterNot {
             // Live TV fork: provider copies (On Demand) aren't picked automatically, except to carry
@@ -105,7 +105,7 @@ object StreamAutoPlaySelector {
         }
         val candidateStreams = sourceScopedStreams.filter { stream ->
             val isAddonStream = stream.addonName in installedAddonNames
-            if (stream.serverTarget != null) {
+            if (stream.serverTarget != null || stream.cloudFileKey != null) {
                 true
             } else if (isAddonStream) {
                 selectedAddons.isEmpty() || stream.addonName in selectedAddons
@@ -195,7 +195,7 @@ object StreamAutoPlaySelector {
                     true
                 }
             }
-        }
+        }.let { preferCloudAndPacks(it, com.nuvio.app.features.cloud.CloudSourceSettings.state.value.packsFirst) }
         if (matchingStreams.isEmpty() && preferredStream == null) return StreamAutoPlayEvaluation()
 
         val readyStreams = buildList {
@@ -227,6 +227,7 @@ object StreamAutoPlaySelector {
     ): Boolean =
         playableDirectUrl != null ||
             serverTarget != null ||
+            cloudFileKey != null ||
             // A release already found unplayable with these providers is never chosen automatically.
             (isUsenet && UsenetRepository.isSupported && !UsenetPlayback.isMarkedUnavailable(this)) ||
             (

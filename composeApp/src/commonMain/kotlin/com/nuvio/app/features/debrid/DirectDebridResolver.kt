@@ -1,5 +1,6 @@
 package com.nuvio.app.features.debrid
 
+import com.nuvio.app.features.cloud.CloudStreams
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamClientResolve
 import com.nuvio.app.features.streams.StreamDebridCacheState
@@ -119,6 +120,7 @@ object DirectDebridPlaybackResolver {
     }
 
     fun shouldResolveToPlayableStream(stream: StreamItem): Boolean {
+        if (stream.cloudFileKey != null) return stream.playableDirectUrl == null
         val settings = DebridSettingsRepository.snapshot()
         if (!settings.canResolvePlayableLinks) return false
         if (stream.needsLocalDebridResolve) {
@@ -134,6 +136,7 @@ object DirectDebridPlaybackResolver {
     }
 
     private suspend fun resolveUncached(stream: StreamItem, season: Int?, episode: Int?): DirectDebridResolveResult {
+        stream.cloudFileKey?.let { return CloudStreams.resolve(it) }
         if (stream.needsLocalDebridResolve) {
             return localAddonStreamResolver.resolve(stream, season, episode)
         }
@@ -304,6 +307,7 @@ private fun localTorrentResolveCredential(
         ?.takeIf { credential -> credential.provider.supports(DebridProviderCapability.LocalTorrentResolve) }
 
 private fun StreamItem.debridResolveCacheKey(season: Int?, episode: Int?): String? {
+    cloudFileKey?.let { return "cloud|$it" }
     val resolve = clientResolve
     if (resolve == null && needsLocalDebridResolve) {
         val account = localTorrentResolveCredential() ?: return null

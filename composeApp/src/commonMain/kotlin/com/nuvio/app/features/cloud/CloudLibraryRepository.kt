@@ -5,13 +5,19 @@ import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.debrid.DebridServiceCredential
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.supports
+import com.nuvio.app.features.livetv.model.LiveTvClock
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cloud_library_playback_disabled
 import nuvio.composeapp.generated.resources.cloud_library_provider_unavailable
@@ -101,7 +107,29 @@ object CloudLibraryRepository {
     )
     private val _uiState = MutableStateFlow(CloudLibraryUiState())
     private var loadedConnectionKeys: List<CloudConnectionKey> = emptyList()
+    @Volatile private var loadedAtMs = 0L
+    private val currentLock = Mutex()
     val uiState = _uiState.asStateFlow()
+
+    /**
+     * What is in the cloud now, for a source list: what was added a moment ago has to be in it, so
+     * a list from before is read again, but not waited for long when there is one to go by.
+     */
+    internal suspend fun currentItems(): List<CloudLibraryItem> = currentLock.withLock {
+        DebridSettingsRepository.ensureLoaded()
+        val connected = connectedCloudConnectionKeys()
+        if (connected.isEmpty()) return@withLock emptyList()
+        val state = _uiState.value
+        val known = state.items.takeIf { connected == loadedConnectionKeys }.orEmpty()
+        if (state.isLoaded && connected == loadedConnectionKeys && LiveTvClock.nowMs() - loadedAtMs in 0..CURRENT_FOR_MS) return@withLock known
+        // Not in the caller's scope: a refresh cut off halfway would look like one that never ends.
+        val refresh = scope.async { runCatching { refreshNow() }.getOrNull() }
+        val refreshed = withTimeoutOrNull(if (known.isEmpty()) 20_000L else 6_000L) { refresh.await() }
+        if (refreshed == null || refreshed.providers.any { it.errorMessage != null }) refreshed?.items.orEmpty().ifEmpty { known }
+        else refreshed.items
+    }
+
+    private const val CURRENT_FOR_MS = 2 * 60_000L
 
     fun ensureLoaded() {
         DebridSettingsRepository.ensureLoaded()
@@ -135,6 +163,7 @@ object CloudLibraryRepository {
         scope.launch {
             val refreshed = store.refresh()
             loadedConnectionKeys = connectedCloudConnectionKeys()
+            loadedAtMs = LiveTvClock.nowMs()
             _uiState.value = refreshed
         }
     }
@@ -259,6 +288,7 @@ object CloudLibraryRepository {
         }
         val refreshed = store.refresh()
         loadedConnectionKeys = connectedCloudConnectionKeys()
+        loadedAtMs = LiveTvClock.nowMs()
         _uiState.value = refreshed
         return refreshed
     }
