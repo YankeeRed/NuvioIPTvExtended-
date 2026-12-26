@@ -22,3 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Lock from Library › Downloaded.** Hold a downloaded movie or show to lock or unlock it, so it stays on your phone after watching. Locked ones have a small lock on their poster.
+  - It's the same lock as on the Downloads page. Locking a show also covers episodes you download later. When only some episodes are locked, the line under the poster says how many. Delete is in the same menu and still asks first; a lock doesn't stop you from deleting something yourself.
+- **New name on the loading screen.** The logo you see when the app opens now says Nuvio IPTV Extended.
+  - "IPTV Extended" fades in under "nuvio", in the colours of the app icon you picked. The logo without the animation has it too.
+- **Credit in Settings.** The bottom of Settings now says Made with ❤️ by YankeeRed.
+  - The original Nuvio developers are credited in About › Licenses & Attribution. The version number under it comes from the build, so it changes with every update.

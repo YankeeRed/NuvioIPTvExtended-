@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +44,9 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.watching.application.WatchingState
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.downloads_locked
+import org.jetbrains.compose.resources.stringResource
 
 internal fun posterGridColumnCountForWidth(screenWidth: Dp): Int =
     when {
@@ -60,6 +67,7 @@ internal fun PosterGridRow(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     isWatched: ((MetaPreview) -> Boolean)? = null,
+    isLocked: ((MetaPreview) -> Boolean)? = null,
     secondaryDetail: (@Composable (MetaPreview) -> String?)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
@@ -81,6 +89,7 @@ internal fun PosterGridRow(
                     item = item,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                 ),
+                isLocked = isLocked?.invoke(item) == true,
                 onClick = onPosterClick?.let { { it(item) } },
                 onLongClick = onPosterLongClick?.let { { it(item) } },
             )
@@ -120,6 +129,7 @@ private fun PosterGridTile(
     hideLabels: Boolean,
     modifier: Modifier = Modifier,
     isWatched: Boolean = false,
+    isLocked: Boolean = false,
     secondaryDetail: String? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -177,6 +187,17 @@ private fun PosterGridTile(
             NuvioPosterWatchedOverlay(
                 isWatched = isWatched,
                 isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),
+            )
+            if (isLocked) Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = stringResource(Res.string.downloads_locked),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .background(Color.Black.copy(alpha = 0.7f), CircleShape)
+                    .padding(5.dp)
+                    .size(14.dp),
+                tint = Color.White,
             )
         }
         if (!hideLabels) {

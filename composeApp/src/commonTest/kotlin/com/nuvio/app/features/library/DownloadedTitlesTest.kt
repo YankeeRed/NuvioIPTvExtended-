@@ -2,6 +2,9 @@ package com.nuvio.app.features.library
 
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadStatus
+import com.nuvio.app.features.downloads.SmartDownloadSettings
+import com.nuvio.app.features.downloads.isLocked
+import com.nuvio.app.features.downloads.lock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,5 +45,30 @@ class DownloadedTitlesTest {
         assertEquals("2016-2020", show.item.releaseInfo)
         assertEquals(listOf("Drama"), show.item.genres)
         assertTrue(show.isWatched)
+    }
+
+    @Test
+    fun `a title is locked as a whole or by all of its episodes`() {
+        val titles = downloadedTitles(downloads, emptyMap()) { false }
+        val show = titles.first { it.isShow }
+        val film = titles.first { !it.isShow }
+        val none = SmartDownloadSettings()
+        assertFalse(none.isLocked(show))
+
+        val locked = none.lock(show, true)
+        assertTrue(locked.isLocked(show))
+        assertFalse(locked.isLocked(film))
+        // Also an episode that is downloaded later.
+        assertTrue(locked.isLocked(download("d", "show", 4, 50)))
+        assertEquals(none, locked.lock(show, false))
+
+        val one = none.lock(show.downloads.first(), true)
+        assertFalse(one.isLocked(show))
+        val each = one.lock(show.downloads.last(), true)
+        assertTrue(each.isLocked(show))
+        assertEquals(none, each.lock(show, false))
+
+        assertTrue(none.lock(film, true).isLocked(film))
+        assertEquals(none, none.lock(film, true).lock(film, false))
     }
 }
