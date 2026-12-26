@@ -99,16 +99,32 @@ class SmartDownloadsTest {
     @Test
     fun `locked shows and episodes stay after watching`() {
         val items = listOf(item("a", 1), item("a", 2), item("b", 1), item("b", 2, smart = false), item("b", 3, status = DownloadStatus.Downloading))
-        fun removed(settings: SmartDownloadSettings) = settings.removable(items) { true }.map { it.id }
-        val settings = SmartDownloadSettings()
+        fun removed(settings: SmartDownloadSettings) = settings.removable(items) { 0L }.map { it.id }
+        val settings = SmartDownloadSettings(removeWatched = true)
         assertEquals(listOf("a:1", "a:2", "b:1"), removed(settings))
         assertEquals(listOf("a:2", "b:1"), removed(settings.lock(items[0], true)))
         assertEquals(listOf("b:1"), removed(settings.lockShow("a", true)))
         assertEquals(settings, settings.lockShow("a", true).lockShow("a", false).lock(items[0], true).lock(items[0], false))
-        assertEquals(emptyList(), settings.removable(items) { false })
+        assertEquals(emptyList(), settings.removable(items) { null })
+        assertEquals(emptyList(), removed(SmartDownloadSettings()))
         // A film with the id of a locked show isn't that show.
         assertEquals(false, settings.lockShow("a", true).isLocked(item("a", null)))
         assertEquals(true, settings.lock(item("a", null), true).isLocked(item("a", null)))
+    }
+
+    @Test
+    fun `all downloads go after watching once that is picked`() {
+        val own = item("b", 2, smart = false).copy(createdAtEpochMs = 100)
+        val film = item("c", null, smart = false).copy(createdAtEpochMs = 100)
+        val inFolder = film.copy(id = "folder", folder = DownloadFolder("content://x", "X"))
+        val items = listOf(item("a", 1), own, film, inFolder)
+        val all = SmartDownloadSettings(removeWatched = true, removeAllWatched = true)
+        assertEquals(listOf("a:1"), all.copy(removeAllWatched = false).removable(items) { 200 }.map { it.id })
+        assertEquals(listOf("a:1", "b:2", "c:null"), all.removable(items) { 200 }.map { it.id })
+        assertEquals(listOf("a:1", "b:2"), all.lock(film, true).removable(items) { 200 }.map { it.id })
+        // Watched before it was downloaded: kept to watch again.
+        assertEquals(listOf("a:1"), all.removable(items) { 50 }.map { it.id })
+        assertEquals(emptyList(), all.copy(removeWatched = false).removable(items) { 200 })
     }
 
     private fun watched(percent: Long, type: String = "series", episode: Int? = 1) = WatchProgressEntry(

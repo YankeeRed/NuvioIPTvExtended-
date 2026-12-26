@@ -419,6 +419,9 @@ internal fun MainAppContent(
     }.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     remember { DownloadsRepository.ensureLoaded() }
+    if (ownsAppRuntime) com.nuvio.app.features.downloads.RemoveWatchedDownloads(
+        videoOpen = currentRoute is PlayerRoute || currentRoute is StreamRoute || currentRoute is PartyRoute || visiblePlayerEntries > 0,
+    )
     val networkCondition by NetworkStatusRepository.uiState.collectMappedAsState { it.condition }
     val playbackAvailability = rememberPlaybackAvailability()
     val playbackUnavailableMessage = stringResource(Res.string.playback_unavailable_message)

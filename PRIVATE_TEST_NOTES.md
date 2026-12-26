@@ -22,3 +22,6 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Remove after watching works for every download.** Settings › Downloads › Remove after watching has a new choice, All downloads, so episodes and movies you downloaded yourself are deleted too once you've watched them. Anything you lock stays.
+  - Before, it only removed episodes that Smart downloads had saved, and only while Home was open. Now it runs on every page, about 2 seconds after the video and the floating player are closed, and a message says what was removed. It also works with Smart downloads off.
+  - If you had it on, it stays on Only Smart downloads until you pick All downloads. If that would delete something right away, you're asked first. Something you watched before downloading it stays until you watch it again. Files saved to a folder you picked, such as a USB drive, are never removed this way.

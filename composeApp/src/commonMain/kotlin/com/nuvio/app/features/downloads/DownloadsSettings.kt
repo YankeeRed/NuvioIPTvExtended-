@@ -69,7 +69,12 @@ import nuvio.composeapp.generated.resources.smart_downloads_prefer_anime_desc
 import nuvio.composeapp.generated.resources.smart_downloads_prefer_desc
 import nuvio.composeapp.generated.resources.smart_downloads_prefer_only
 import nuvio.composeapp.generated.resources.smart_downloads_prefer_only_desc
+import nuvio.composeapp.generated.resources.action_remove
 import nuvio.composeapp.generated.resources.smart_downloads_remove
+import nuvio.composeapp.generated.resources.smart_downloads_remove_all
+import nuvio.composeapp.generated.resources.smart_downloads_remove_now
+import nuvio.composeapp.generated.resources.smart_downloads_remove_now_title
+import nuvio.composeapp.generated.resources.smart_downloads_remove_smart
 import nuvio.composeapp.generated.resources.smart_downloads_remove_desc
 import nuvio.composeapp.generated.resources.smart_downloads_size
 import nuvio.composeapp.generated.resources.smart_downloads_size_desc
@@ -177,8 +182,8 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
                         SettingsGroupDivider(isTablet = isTablet)
                     }
                     SmartPreferenceRows(smart, isTablet)
-                    SettingsGroupDivider(isTablet = isTablet)
                     if (!isIos && smart.episodes > 0) {
+                        SettingsGroupDivider(isTablet = isTablet)
                         SettingsSwitchRow(
                             title = stringResource(Res.string.smart_downloads_background),
                             description = stringResource(Res.string.smart_downloads_background_desc),
@@ -186,16 +191,10 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
                             isTablet = isTablet,
                             onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(inBackground = on) } },
                         )
-                        SettingsGroupDivider(isTablet = isTablet)
                     }
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.smart_downloads_remove),
-                        description = stringResource(Res.string.smart_downloads_remove_desc),
-                        checked = smart.removeWatched,
-                        isTablet = isTablet,
-                        onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(removeWatched = on) } },
-                    )
                 }
+                SettingsGroupDivider(isTablet = isTablet)
+                RemoveWatchedRow(smart, isTablet)
             }
         }
     }
@@ -219,6 +218,48 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
                 SettingsGroup(isTablet = isTablet) { rows(isTablet) }
             }
         }
+    }
+}
+
+/** Remove after watching: off, what Smart downloads saved, or every download. Asks first when that removes something now. */
+@Composable
+private fun RemoveWatchedRow(smart: SmartDownloadSettings, isTablet: Boolean) {
+    var asking by remember { mutableStateOf<SmartDownloadSettings?>(null) }
+    fun choose(index: Int, from: SmartDownloadSettings) = from.copy(removeWatched = index > 0, removeAllWatched = index == 2)
+    DownloadChoiceRow(
+        title = stringResource(Res.string.smart_downloads_remove),
+        description = stringResource(Res.string.smart_downloads_remove_desc),
+        choices = listOf(
+            stringResource(Res.string.smart_downloads_off),
+            stringResource(Res.string.smart_downloads_remove_smart),
+            stringResource(Res.string.smart_downloads_remove_all),
+        ),
+        selected = if (!smart.removeWatched) 0 else if (smart.removeAllWatched) 2 else 1,
+        isTablet = isTablet,
+        onPick = { index ->
+            val chosen = choose(index, smart)
+            if (SmartDownloads.watchedDownloads(chosen).isEmpty()) DownloadsRepository.updateSmartSettings { choose(index, it) }
+            else asking = chosen
+        },
+    )
+    asking?.let { chosen ->
+        val items = SmartDownloads.watchedDownloads(chosen)
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            title = { Text(stringResource(Res.string.smart_downloads_remove_now_title)) },
+            text = {
+                Text(stringResource(Res.string.smart_downloads_remove_now, items.size, formatBytes(items.sumOf { it.sizeOnDiskBytes })))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = null
+                    DownloadsRepository.updateSmartSettings {
+                        it.copy(removeWatched = chosen.removeWatched, removeAllWatched = chosen.removeAllWatched)
+                    }
+                }) { Text(stringResource(Res.string.action_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
     }
 }
 

@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Remove after watching works for every download.** Settings › Downloads › Remove after watching has a new choice, All downloads, so episodes and movies you downloaded yourself are deleted too once you've watched them. Anything you lock stays.
+  - Before, it only removed episodes that Smart downloads had saved, and only while Home was open. Now it runs on every page, about 2 seconds after the video and the floating player are closed, and a message says what was removed. It also works with Smart downloads off.
+  - If you had it on, it stays on Only Smart downloads until you pick All downloads. If that would delete something right away, you're asked first. Something you watched before downloading it stays until you watch it again. Files saved to a folder you picked, such as a USB drive, are never removed this way.
 - **New name on the loading screen.** The logo you see when the app opens now says Nuvio IPTV Extended.
   - "IPTV Extended" fades in under "nuvio", in the colours of the app icon you picked. The logo without the animation has it too.
 - **Credit in Settings.** The bottom of Settings now says Made with ❤️ by YankeeRed.
