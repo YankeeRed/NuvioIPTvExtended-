@@ -7,6 +7,7 @@
     <string name="mini_player_close">Close video</string>
     <string name="mini_player_failed">The video couldn&apos;t continue in the small window.</string>
     <string name="cw_episodes_left">%1$d EP left</string>
+    <string name="cw_episodes_left_new">New · %1$d EP left</string>
     <string name="library_downloaded_empty_title">Nothing downloaded yet</string>
     <string name="library_downloaded_empty_message">Films and episodes you download show up here as posters, and play without internet.</string>
     <string name="smart_downloads_title">Smart downloads</string>
@@ -26,7 +27,13 @@
     <string name="smart_downloads_prefer_only">Skip other sources</string>
     <string name="smart_downloads_prefer_only_desc">Only downloads an episode when a source matches every group you picked in. It looks again later.</string>
     <string name="smart_downloads_remove">Remove after watching</string>
-    <string name="smart_downloads_remove_desc">Only episodes Smart downloads saved. Downloads you started yourself stay, and so does anything you lock on the Downloads page.</string>
+    <string name="smart_downloads_remove_desc">Watched episodes and movies are deleted once you close the video. Anything you lock stays.</string>
+    <string name="smart_downloads_remove_smart">Only Smart downloads</string>
+    <string name="smart_downloads_remove_all">All downloads</string>
+    <string name="smart_downloads_remove_now_title">Remove watched downloads?</string>
+    <string name="smart_downloads_remove_now">You already watched some of your downloads. They will be deleted now: %1$d (%2$s). To keep one, cancel and lock it first.</string>
+    <string name="smart_downloads_removed_one">Removed after watching: %1$s</string>
+    <string name="smart_downloads_removed_many">Removed after watching: %1$d downloads</string>
     <string name="smart_downloads_background">Also while the app is closed</string>
     <string name="smart_downloads_background_desc">Looks for new episodes a few times a day. With the VPN set to Full app, only while it is connected.</string>
     <string name="smart_downloads_network">Download over</string>

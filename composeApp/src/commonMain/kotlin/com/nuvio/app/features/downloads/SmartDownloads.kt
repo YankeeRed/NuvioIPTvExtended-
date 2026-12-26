@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
@@ -34,9 +35,16 @@ import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,6 +54,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.smart_downloads_removed_many
+import nuvio.composeapp.generated.resources.smart_downloads_removed_one
+import org.jetbrains.compose.resources.getString
 
 /** Settings › Downloads › Smart downloads. Kept with the downloads, so per phone and not synced. */
 @Serializable
@@ -55,6 +67,8 @@ data class SmartDownloadSettings(
     /** The biggest file it may pick, in GB; 0 is no limit. */
     val maxGb: Int = 4,
     val removeWatched: Boolean = false,
+    /** With [removeWatched]: also downloads the user started, not only those Smart downloads saved. */
+    val removeAllWatched: Boolean = false,
     /** Sources to try first: options by the name of their [StreamFilterGroup], so an unknown one can't spoil the file. */
     val prefer: Map<String, Set<String>> = emptyMap(),
     val preferForAnimeOnly: Boolean = false,
@@ -96,9 +110,18 @@ internal fun SmartDownloadSettings.lock(item: DownloadItem, on: Boolean): SmartD
 internal fun SmartDownloadSettings.lockShow(showId: String, on: Boolean): SmartDownloadSettings =
     copy(locked = if (on) locked + showLock(showId) else locked - showLock(showId))
 
-/** What Remove after watching takes away. */
-internal fun SmartDownloadSettings.removable(items: List<DownloadItem>, isWatched: (DownloadItem) -> Boolean): List<DownloadItem> =
-    items.filter { it.smart && it.status == DownloadStatus.Completed && !isLocked(it) && isWatched(it) }
+/**
+ * What Remove after watching takes away. [watchedAt] is when a download was watched: null when it
+ * wasn't, 0 when only that it was is known. Something watched before the user downloaded it is
+ * meant to be seen again, so it stays until then.
+ */
+internal fun SmartDownloadSettings.removable(items: List<DownloadItem>, watchedAt: (DownloadItem) -> Long?): List<DownloadItem> =
+    if (!removeWatched) emptyList() else items.filter { item ->
+        if (item.status != DownloadStatus.Completed || isLocked(item)) return@filter false
+        if (!item.smart && (!removeAllWatched || item.isFile || item.folder != null)) return@filter false
+        val at = watchedAt(item) ?: return@filter false
+        item.smart || at >= item.createdAtEpochMs
+    }
 
 /** A show in Continue Watching, as kept for the searches done while the app is closed. */
 @Serializable
@@ -205,6 +228,7 @@ internal object SmartDownloads {
     private const val MAX_SOURCES_TRIED = 4
     private const val SEARCH_TIMEOUT_MS = 45_000L
     private const val RETRY_AFTER_MS = 60 * 60_000L
+    private const val REMOVE_DELAY_MS = 2_000L
     private const val SPARE_BYTES = 2L * GB
 
     private val log = Logger.withTag("SmartDownloads")
@@ -266,8 +290,6 @@ internal object SmartDownloads {
         DownloadsRepository.ensureLoaded()
         val settings = DownloadsRepository.smartSettings.value
         if (!settings.isOn) return
-        // Not while the player has one of them open.
-        if (settings.removeWatched && !afterWatching) removeWatched()
         val count = if (afterWatching) settings.episodes.coerceAtLeast(1) else settings.episodes
         if (count <= 0) return
         // Other choices can find a source where there was none.
@@ -312,12 +334,41 @@ internal object SmartDownloads {
         it.parentMetaId == showId && it.seasonNumber == video.season && it.episodeNumber == video.episode
     }
 
-    private fun removeWatched() {
+    /** What would be removed right now with [settings]. */
+    fun watchedDownloads(settings: SmartDownloadSettings): List<DownloadItem> {
         val progress = WatchProgressRepository.uiState.value
-        DownloadsRepository.smartSettings.value
-            .removable(DownloadsRepository.uiState.value.items) { it.watchStatus(progress).isWatched }
-            .forEach { DownloadsRepository.cancelDownload(it.id) }
+        return settings.removable(DownloadsRepository.uiState.value.items) { it.watchedAtMs(progress) }
     }
+
+    /** Removes what was watched, now and whenever that changes. Only to be run while nothing plays. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun removeWatchedDownloads() {
+        DownloadsRepository.ensureLoaded()
+        WatchProgressRepository.ensureLoaded()
+        WatchedRepository.ensureLoaded()
+        combine(
+            DownloadsRepository.smartSettings,
+            // Not the whole list: it changes all the time while something downloads.
+            DownloadsRepository.uiState.map { state -> state.items.filter { it.status == DownloadStatus.Completed }.map { it.id } }.distinctUntilChanged(),
+            WatchProgressRepository.uiState,
+            WatchedRepository.uiState,
+        ) { settings, _, _, _ -> settings }.collectLatest { settings ->
+            if (!settings.removeWatched) return@collectLatest
+            // The player may still be letting go of the file.
+            delay(REMOVE_DELAY_MS)
+            val removed = watchedDownloads(settings).filter { DownloadsRepository.cancelDownload(it.id) }
+            if (removed.isEmpty()) return@collectLatest
+            withContext(NonCancellable) {
+                val one = removed.singleOrNull()
+                NuvioToastController.show(
+                    if (one != null) getString(Res.string.smart_downloads_removed_one, listOfNotNull(one.title, one.episodeCode()).joinToString(" "))
+                    else getString(Res.string.smart_downloads_removed_many, removed.size),
+                )
+            }
+        }
+    }
+
+    private fun DownloadItem.episodeCode(): String? = if (isEpisode) "S${seasonNumber}E$episodeNumber" else null
 
     private suspend fun download(
         show: SmartShow,

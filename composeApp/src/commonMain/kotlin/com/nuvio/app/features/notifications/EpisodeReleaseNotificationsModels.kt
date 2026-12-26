@@ -32,6 +32,8 @@ internal data class EpisodeReleaseNotificationRequest(
     val releaseDateIso: String,
     val deepLinkUrl: String,
     val backdropUrl: String? = null,
+    /** When it comes out, if more than the day is known: the alert never comes before that. */
+    val releaseEpochMs: Long? = null,
 )
 
 internal const val EpisodeReleaseNotificationHour = 9

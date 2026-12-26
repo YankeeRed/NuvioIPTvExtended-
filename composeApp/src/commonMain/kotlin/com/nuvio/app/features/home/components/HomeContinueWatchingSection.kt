@@ -72,6 +72,7 @@ import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
 import com.nuvio.app.features.watchprogress.rememberEpisodesLeft
 import nuvio.composeapp.generated.resources.cw_episodes_left
+import nuvio.composeapp.generated.resources.cw_episodes_left_new
 import com.nuvio.app.features.watchprogress.computePremiereBadgeText
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
@@ -1230,7 +1231,7 @@ private fun continueWatchingBadgeBackground(item: ContinueWatchingItem): Color =
     else -> MaterialTheme.colorScheme.background.copy(alpha = 0.80f)
 }
 
-/** "9 EP left": how many episodes that are out come after the one on the card. */
+/** "9 EP left": how many episodes that are out are left to watch, with the one on the card. */
 @Composable
 private fun EpisodesLeftBadge(
     item: ContinueWatchingItem,
@@ -1238,11 +1239,13 @@ private fun EpisodesLeftBadge(
     modifier: Modifier = Modifier,
 ) {
     val left = rememberEpisodesLeft(item) ?: return
+    // Until it's started the badge on the other side says New episode; from then on that one has the time left.
+    val showNew = left.isNew && item.progressFraction > 0f
     Text(
-        text = stringResource(Res.string.cw_episodes_left, left),
+        text = stringResource(if (showNew) Res.string.cw_episodes_left_new else Res.string.cw_episodes_left, left.count),
         modifier = modifier
             .clip(ContinueWatchingStatusBadgeShape)
-            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.80f))
+            .background(if (showNew) ContinueWatchingNewEpisodeBadgeColor else MaterialTheme.colorScheme.background.copy(alpha = 0.80f))
             .padding(horizontal = 7.dp, vertical = 3.dp),
         style = MaterialTheme.typography.labelSmall.copy(fontSize = textSize, fontWeight = FontWeight.SemiBold),
         color = Color.White,
