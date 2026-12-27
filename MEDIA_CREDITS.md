@@ -31,3 +31,10 @@ their rights. These adaptations are distributed under the [GNU GPL v3](LICENSE).
 On 2026-12-20 the NuTube sign-in was changed to open YouTube's activate page in a web browser, keep the app awake while it is open and return to the app once approved, following [YouTubeSignInReturn.kt](https://github.com/zoga2o3-ops/Nuvio-One-M/blob/4039fe24c906c83bc09fa373faa83ec85e3092c9/composeApp/src/androidMain/kotlin/com/nuvio/app/youtube/YouTubeSignInReturn.kt) and [YouTubeSignInKeepAliveService.kt](https://github.com/zoga2o3-ops/Nuvio-One-M/blob/4039fe24c906c83bc09fa373faa83ec85e3092c9/composeApp/src/androidMain/kotlin/com/nuvio/app/youtube/YouTubeSignInKeepAliveService.kt) from Nuvio One M by zoga2o3-ops and contributors.
 
 The Mobile port also adapts the TV MusicSession, protected profile storage, library traversal and channel name cleaner. The Android video interface uses the existing Mobile trailer resolver and AndroidX Media3. The Mobile additions are credited to ghbarker and preserve the existing project licence.
+
+## Curio
+
+Curio's recommendation engine (`features/curio/engine`), its mood rules and its tests come from
+[Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) by zoga2o3-ops and contributors, under the
+[GNU GPL v3](LICENSE), from revision `84d5509` (1.1.0-beta11.1). On 2026-12-27 they were adapted for this app: its
+own pages, Home rows, dice, settings and rating question, one set of data per profile, and no work without a TMDB key.

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -1915,6 +1916,7 @@ internal fun MainAppContent(
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
                                 onInsightsClick = { navController.navigate(InsightsRoute()) },
                                 onSagaClick = { navController.navigate(if (it.isEmpty()) SagaEditRoute() else SagaRoute(it)) },
+                                onCurioClick = { navController.navigate(CurioRoute()) },
                                 onDownloadPlay = ::openDownloadedItem,
                                 onDownloadedShowClick = { showId, title -> navController.navigate(DownloadShowRoute(showId, title)) },
                                 onContinueWatchingClick = onContinueWatchingClick,
@@ -1983,6 +1985,7 @@ internal fun MainAppContent(
                                         page == MenuPage.OnDemand -> navController.navigate(LiveTvOnDemandRoute(liveTvOnDemandTitle))
                                         page == MenuPage.Calendar -> navController.navigate(LiveTvCalendarRoute(liveTvCalendarTitle))
                                         page == MenuPage.Recordings -> navController.navigate(LiveTvRecordingsRoute(liveTvRecordingsTitle))
+                                        page == MenuPage.Curio -> navController.navigate(CurioRoute()) { launchSingleTop = true }
                                         page == MenuPage.Downloads -> navController.navigate(DownloadsRoute(downloadsTitle))
                                         page == MenuPage.NuTube -> com.nuvio.app.features.livetv.ui.MediaPages.open(com.nuvio.app.features.livetv.ui.MediaPages.VIDEOS)
                                         page == MenuPage.Music -> com.nuvio.app.features.livetv.ui.MediaPages.open(com.nuvio.app.features.livetv.ui.MediaPages.MUSIC)
@@ -2268,6 +2271,23 @@ internal fun MainAppContent(
                         },
                     )
                 }
+                entry<CurioRoute> { route ->
+                    com.nuvio.app.features.curio.CurioScreen(
+                        onBack = rememberGuardedPopBackStack(navController, route),
+                        onOpen = navController::openPreview,
+                        onDice = { navController.navigate(CurioDiceRoute()) },
+                        onSettings = { navController.navigate(CurioSettingsRoute()) },
+                    )
+                }
+                entry<CurioDiceRoute> { route ->
+                    com.nuvio.app.features.curio.CurioDiceScreen(
+                        onBack = rememberGuardedPopBackStack(navController, route),
+                        onOpen = navController::openPreview,
+                    )
+                }
+                entry<CurioSettingsRoute> { route ->
+                    com.nuvio.app.features.curio.CurioSettingsScreen(onBack = rememberGuardedPopBackStack(navController, route))
+                }
                 entry<PastWatchesRoute> { route ->
                     com.nuvio.app.features.insights.PastWatchesScreen(
                         onBack = rememberGuardedPopBackStack(navController, route),
@@ -2545,6 +2565,19 @@ internal fun MainAppContent(
                                     }
                                 },
                             ),
+                            com.nuvio.app.features.curio.curioKeyOf(preview.type, preview.id)
+                                ?.takeIf { com.nuvio.app.features.curio.CurioStateRepository.current(ProfileRepository.activeProfileId).opened }
+                                ?.let { key ->
+                                    PosterZoomOverlayAction(
+                                        icon = Icons.Default.FavoriteBorder,
+                                        label = stringResource(Res.string.curio_rate),
+                                        onSelected = {
+                                            com.nuvio.app.features.curio.CurioAsk.rate(
+                                                com.nuvio.app.features.curio.CurioRatingTarget(ProfileRepository.activeProfileId, key, preview.name),
+                                            )
+                                        },
+                                    )
+                                },
                         ),
                         hazeState = posterOverlayHazeState,
                         onDismissed = {
@@ -2783,6 +2816,12 @@ internal fun MainAppContent(
                     )
                 },
                 modifier = Modifier.zIndex(12f),
+            )
+
+            if (ownsAppRuntime) com.nuvio.app.features.curio.CurioAskHost(
+                playerGone = visiblePlayerEntries == 0 && currentRoute !is PlayerRoute &&
+                    com.nuvio.app.features.player.MiniPlayer.session == null,
+                activeProfileId = activeProfileIndex,
             )
 
             NuvioFloatingPrompt(

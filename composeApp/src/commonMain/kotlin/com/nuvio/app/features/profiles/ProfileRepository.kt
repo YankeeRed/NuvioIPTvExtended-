@@ -392,6 +392,7 @@ object ProfileRepository {
 
     private suspend fun onProfileRemoved(profileIndex: Int) {
         com.nuvio.app.features.watchstats.WatchStatsRepository.clear(profileIndex)
+        com.nuvio.app.features.curio.engine.CurioData.removeProfile(profileIndex)
         com.nuvio.app.features.notifications.DubAlerts.forget(profileIndex)
         com.nuvio.app.features.anilist.AniListAccounts.removeProfile(profileIndex)
         com.nuvio.app.features.tracking.PrivateViewing.removeProfile(profileIndex)

@@ -147,6 +147,7 @@ fun HomeScreen(
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onSagaClick: (sagaId: String) -> Unit = {},
+    onCurioClick: () -> Unit = {},
     onInitialContentRendered: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
@@ -653,6 +654,7 @@ fun HomeScreen(
     // Live TV Calendar: new-episode cards and the Upcoming row for shows you follow.
     val calendarState by com.nuvio.app.features.livetv.calendar.CalendarRepository.state.collectAsStateWithLifecycle()
     val calendarSettings by com.nuvio.app.features.livetv.data.LiveTvPreferences.settings.collectAsStateWithLifecycle()
+    val curioRows = com.nuvio.app.features.curio.rememberCurioHomeRows()
     com.nuvio.app.features.livetv.ui.CalendarGuideConsumer(
         active = calendarSettings.calendarNewEpisodeCards || calendarSettings.calendarUpcomingRow,
     )
@@ -1400,6 +1402,19 @@ fun HomeScreen(
                                 sectionPadding = homeSectionPadding,
                                 modifier = Modifier.padding(bottom = 12.dp),
                                 onOpen = onSagaClick,
+                            )
+                        }
+                    }
+
+                    curioRows.forEach { row ->
+                        item(key = "home_curio_${row.key}", contentType = "curio") {
+                            com.nuvio.app.features.curio.CurioHomeRowSection(
+                                row = row,
+                                sectionPadding = homeSectionPadding,
+                                modifier = Modifier.padding(bottom = 12.dp),
+                                onOpen = onPosterClick,
+                                onLongPress = onPosterLongClick,
+                                onSeeAll = onCurioClick,
                             )
                         }
                     }

@@ -138,6 +138,26 @@ data class SagaEditRoute(val sagaId: String = "", override val title: String = "
         get() = "Home"
 }
 
+/** Curio: what to watch next, picked from what the profile likes. */
+@Serializable
+data class CurioRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Home"
+}
+
+/** Curio's "Roll the dice". */
+@Serializable
+data class CurioDiceRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Home"
+}
+
+@Serializable
+data class CurioSettingsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Home"
+}
+
 /** Marking films and shows watched before Nuvio. */
 @Serializable
 data class PastWatchesRoute(override val title: String = "") : AppRoute {
