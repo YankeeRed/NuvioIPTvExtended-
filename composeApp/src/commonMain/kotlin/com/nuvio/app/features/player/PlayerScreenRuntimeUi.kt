@@ -236,6 +236,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
         var trackersPrepared by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
+            // Easily left on: then nothing would be saved, without a word.
+            if (!isLiveTv && com.nuvio.app.features.tracking.PrivateViewing.isOn(profileId)) {
+                com.nuvio.app.core.ui.NuvioToastController.show(org.jetbrains.compose.resources.getString(Res.string.private_viewing_on))
+            }
             val media = currentTrackingMedia()
             if (media.hasResolvableIdentity) {
                 TrackingScrobbleCoordinator.preparePlayback(

@@ -995,6 +995,7 @@ internal fun settingsSearchEntries(
         category = accountCategory,
     )
     listOf(
+        PlaybackSearchRow("private-viewing", stringResource(Res.string.private_viewing), stringResource(Res.string.private_viewing_desc)),
         PlaybackSearchRow("trakt-library-source", stringResource(Res.string.trakt_library_source_title), stringResource(Res.string.trakt_library_source_subtitle)),
         PlaybackSearchRow("trakt-watch-progress", stringResource(Res.string.trakt_watch_progress_title), stringResource(Res.string.trakt_watch_progress_subtitle)),
         PlaybackSearchRow("trakt-continue-watching-window", stringResource(Res.string.trakt_continue_watching_window), stringResource(Res.string.trakt_continue_watching_subtitle)),

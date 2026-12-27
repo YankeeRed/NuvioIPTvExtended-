@@ -393,6 +393,8 @@ object ProfileRepository {
     private suspend fun onProfileRemoved(profileIndex: Int) {
         com.nuvio.app.features.watchstats.WatchStatsRepository.clear(profileIndex)
         com.nuvio.app.features.notifications.DubAlerts.forget(profileIndex)
+        com.nuvio.app.features.anilist.AniListAccounts.removeProfile(profileIndex)
+        com.nuvio.app.features.tracking.PrivateViewing.removeProfile(profileIndex)
         com.nuvio.app.features.insights.WatchHistoryRepository.forget(profileIndex)
         // The profile is gone: it stops matching and its own Live TV choices go with it,
         // the same as deleting a profile on the TV app.

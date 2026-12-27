@@ -1390,6 +1390,7 @@ object WatchProgressRepository {
     ) {
         // Live TV (channels, catch-up, recordings) is never recorded as watch progress.
         if (session.contentType == LiveTvWatchProgressType || session.parentMetaType == LiveTvWatchProgressType) return
+        if (com.nuvio.app.features.tracking.PrivateViewing.isOn(session.profileId)) return
         // Adult On Demand titles never go in Continue watching.
         if (com.nuvio.app.features.livetv.ondemand.OnDemandPlayback.neverSaves(session.videoId)) return
         val targetProfileId = session.profileId

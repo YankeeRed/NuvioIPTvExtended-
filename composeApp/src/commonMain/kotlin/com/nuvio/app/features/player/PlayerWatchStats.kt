@@ -22,6 +22,7 @@ import com.nuvio.app.features.livetv.parental.ParentalControls
 import com.nuvio.app.features.livetv.player.LiveTvPlayback
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
+import com.nuvio.app.features.tracking.PrivateViewing
 import com.nuvio.app.features.watchstats.WatchActivity
 import com.nuvio.app.features.watchstats.WatchActivityKind
 import com.nuvio.app.features.watchstats.WatchStatsRepository
@@ -31,6 +32,8 @@ import com.nuvio.app.features.watchstats.WatchStatsSession
 internal fun PlayerScreenRuntime.BindPlayerWatchStats() {
     val enabled by WatchStatsRepository.trackingEnabled.collectAsState()
     if (!enabled) return
+    val privately by remember(profileId) { PrivateViewing.isOn(profileId); PrivateViewing.on }.collectAsState()
+    if (privately[profileId] == true) return
     val profiles by ProfileRepository.state.collectAsState()
     val selectedProfile = profiles.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
     if (profileId != selectedProfile || profileId != ProfileRepository.activeProfileId) return

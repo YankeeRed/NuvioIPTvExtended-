@@ -38,6 +38,7 @@ import com.nuvio.app.features.simkl.SimklConnectionMode
 import com.nuvio.app.features.simkl.SimklRewatchMode
 import com.nuvio.app.features.simkl.SimklWatchedThresholdRange
 import com.nuvio.app.features.simkl.isSimklRewatchModeSelectable
+import com.nuvio.app.features.tracking.PrivateViewing
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingRatings
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
@@ -102,6 +103,9 @@ import nuvio.composeapp.generated.resources.settings_tracking_anime_id_title
 import nuvio.composeapp.generated.resources.settings_tracking_anime_section
 import nuvio.composeapp.generated.resources.settings_tracking_mdblist_section
 import nuvio.composeapp.generated.resources.compose_action_off
+import nuvio.composeapp.generated.resources.private_viewing
+import nuvio.composeapp.generated.resources.private_viewing_desc
+import nuvio.composeapp.generated.resources.private_viewing_section
 import nuvio.composeapp.generated.resources.settings_tracking_ratings
 import nuvio.composeapp.generated.resources.settings_tracking_ratings_description
 import nuvio.composeapp.generated.resources.settings_tracking_ratings_mdblist_description
@@ -162,6 +166,25 @@ internal fun LazyListScope.trackingSettingsContent(
                 traktUiState = traktUiState,
                 simklUiState = simklUiState,
             )
+        }
+    }
+
+    item {
+        SettingsSection(
+            title = stringResource(Res.string.private_viewing_section),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                val profileId = ProfileRepository.activeProfileId
+                val privately by remember(profileId) { PrivateViewing.isOn(profileId); PrivateViewing.on }.collectAsStateWithLifecycle()
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.private_viewing),
+                    description = stringResource(Res.string.private_viewing_desc),
+                    checked = privately[profileId] == true,
+                    isTablet = isTablet,
+                    onCheckedChange = { PrivateViewing.set(it, profileId) },
+                )
+            }
         }
     }
 
