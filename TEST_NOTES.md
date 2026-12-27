@@ -25,6 +25,14 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **A nicer top for a saga's page.** Instead of the name in huge letters you see the posters fanned out over the artwork, with the logo and your progress below. Tap a poster to open that title.
+  - The poster in the middle is your next stop, up to five titles are shown. The name comes back in the bar at the top, on one line, when you scroll down. The logo is the one your add-on or TMDB has for the title.
+- **An anime shows up once in search, not once per season.** The seasons are combined under the poster of season one, with "3 seasons" below it. Tap it to pick the season you want.
+  - Works for the anime rows in both "Movies & series" and "Search all". Specials are at the end of the list. When the search doesn't find season one, the earliest season it did find is on the poster.
+  - Which seasons belong together comes from a public anime list (about 1.3 MB, fetched at most once a week when you search for anime). It also knows seasons with their own names, and keeps a remake apart from the old show. Titles it doesn't know are combined by name.
+  - Holding a combined poster opens the seasons too. The watched tick shows once every season found is watched.
+- **An add-on's error no longer replaces a show's page.** Opening a title could show a page called "Flix-Streams" with "404 - Not Found". The app now skips such an answer and takes the details from your next add-on, or from TMDB.
+  - Some add-ons send their error in the shape of a title, so the app took it for the real details. If nobody else knows the title, you get the normal "couldn't load" message.
 - **Make a saga from the page of a film or show.** Open a title and press "Make a saga" under the Play button. Gemini starts looking for everything that belongs to it right away.
   - If the title is already part of a saga, a button there opens it. When it is only in a built-in saga you can still make your own. The buttons are hidden while Sagas on Home is off, and a Gemini key is needed; without one the page asks for it first.
 - **The Fate saga is complete, with an order without spoilers.** It now has the spin-offs too, like Apocrypha, strange Fake, Prisma Illya, Grand Order and Lord El-Melloi II. "No spoilers" puts Fate/Zero after the main story, because it gives the big twists away.

@@ -615,4 +615,8 @@
     <string name="curio_settings_liked">Like it (%1$d)</string>
     <string name="curio_settings_not_for_me">Not for me (%1$d)</string>
     <string name="curio_settings_rated_tap">Tap a title to remove its rating</string>
+    <string name="search_anime_season">Season %1$d</string>
+    <string name="search_anime_seasons">%1$d seasons</string>
+    <string name="search_anime_specials">Specials and extras</string>
+    <string name="search_anime_titles">%1$d titles</string>
 </resources>

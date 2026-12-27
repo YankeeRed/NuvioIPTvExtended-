@@ -157,11 +157,11 @@ internal class SagaKnowledge(
 }
 
 /** The stops whose posters stand for the saga: the next one and what follows it, then from the start. */
-internal fun coverStops(order: SagaOrder, progress: SagaProgress, count: Int): List<SagaStop> {
+internal fun coverStops(order: SagaOrder, progress: SagaProgress, count: Int, usable: (SagaStop) -> Boolean = { true }): List<SagaStop> {
     val here = order.stops.indexOf(progress.next).coerceAtLeast(0)
     return (order.stops.drop(here) + order.stops.take(here))
         .filter { stop -> progress.of(stop).state.let { it != StopState.Unknown && it != StopState.NotOut } }
-        .distinctBy { it.titleKey }.take(count)
+        .filter(usable).distinctBy { it.titleKey }.take(count)
 }
 
 /** The stops recommendations are asked for: from the beginning, the middle and the end of the line. */

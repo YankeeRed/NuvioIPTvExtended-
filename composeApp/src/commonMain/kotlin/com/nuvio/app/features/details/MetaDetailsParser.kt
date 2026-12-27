@@ -27,6 +27,8 @@ internal object MetaDetailsParser {
             ?: error("Expected top-level JSON object in response")
         val meta = root.extractMetaObject()
             ?: error("Response did not contain a valid meta object")
+        // The add-on's own error, dressed up as a title: the next add-on may know the real one.
+        if (isAddonError(meta.string("id"), meta.string("name"))) error("The add-on answered with an error: ${meta.string("description")}")
         val links = meta.links()
         val videos = meta.videos()
 
@@ -61,6 +63,10 @@ internal object MetaDetailsParser {
             videos = videos,
         )
     }
+
+    /** AIOStreams, and add-ons built on it, answer "[\u274C] Add-on's name" when something went wrong. */
+    internal fun isAddonError(id: String?, name: String?): Boolean =
+        id.orEmpty().startsWith("aiostreamserror", ignoreCase = true) || name.orEmpty().trimStart().startsWith("[\u274C")
 
     private fun JsonObject.requiredString(name: String): String =
         this[name]?.jsonPrimitive?.contentOrNull ?: error("Missing required field '$name'")

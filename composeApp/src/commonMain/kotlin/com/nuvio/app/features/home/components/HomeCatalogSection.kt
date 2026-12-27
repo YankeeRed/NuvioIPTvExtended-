@@ -21,6 +21,7 @@ fun HomeCatalogRowSection(
     entries: List<MetaPreview> = section.items,
     watchedKeys: Set<String> = emptySet(),
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
+    isWatched: ((MetaPreview) -> Boolean)? = null,
     sectionPadding: Dp? = null,
     onViewAllClick: (() -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
@@ -32,6 +33,7 @@ fun HomeCatalogRowSection(
             entries = entries,
             watchedKeys = watchedKeys,
             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+            isWatched = isWatched,
             modifier = modifier.fillMaxWidth(),
             sectionPadding = sectionPadding,
             onViewAllClick = onViewAllClick,
@@ -45,6 +47,7 @@ fun HomeCatalogRowSection(
                 entries = entries,
                 watchedKeys = watchedKeys,
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                isWatched = isWatched,
                 modifier = Modifier.fillMaxWidth(),
                 sectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value),
                 onViewAllClick = onViewAllClick,
@@ -61,6 +64,7 @@ private fun HomeCatalogRowSectionContent(
     entries: List<MetaPreview>,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
+    isWatched: ((MetaPreview) -> Boolean)?,
     modifier: Modifier,
     sectionPadding: Dp,
     onViewAllClick: (() -> Unit)?,
@@ -82,7 +86,7 @@ private fun HomeCatalogRowSectionContent(
         HomePosterCard(
             item = item,
             useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
-            isWatched = WatchingState.isPosterWatched(
+            isWatched = isWatched?.invoke(item) ?: WatchingState.isPosterWatched(
                 watchedKeys = watchedKeys,
                 item = item,
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,

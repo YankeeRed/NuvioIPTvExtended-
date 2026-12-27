@@ -17,6 +17,14 @@ import kotlin.test.assertTrue
 
 class MetaDetailsParserTest {
     @Test
+    fun `an add-on's error isn't taken for a title`() {
+        assertFailsWith<IllegalStateException> {
+            MetaDetailsParser.parse("""{"meta":{"id":"tt15097216","type":"series","name":"[\u274C] Flix-Streams","description":"404 - Not Found"}}""")
+        }
+        assertEquals("[REC]", MetaDetailsParser.parse("""{"meta":{"id":"tt1038988","type":"movie","name":"[REC]"}}""").name)
+    }
+
+    @Test
     fun `parse preserves addon cast IDs through duplicate entries`() {
         val result = MetaDetailsParser.parse(
             """

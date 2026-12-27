@@ -385,7 +385,7 @@ internal fun LazyListScope.everythingSections(
         liveTvSearchSections(state.query, liveTvSettings, beforeCatalog = false)
     }
     items(sections.withDuplicateSafeLazyKeys { it.key }, key = { it.lazyKey }) { keyed ->
-        HomeCatalogRowSection(
+        SearchCatalogRow(
             section = keyed.value.copy(title = keyed.value.title + " · " + keyed.value.addonName),
             modifier = Modifier.padding(bottom = 12.dp),
             watchedKeys = watchedKeys,
