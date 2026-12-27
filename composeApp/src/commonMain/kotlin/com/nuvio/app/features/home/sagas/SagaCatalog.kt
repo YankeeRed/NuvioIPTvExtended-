@@ -1255,20 +1255,74 @@ internal object SagaCatalog {
         ),
     )
 
+    /** Zero tells what the other stories keep hidden, so the order without spoilers comes first. */
     private fun fate() = Saga(
         "fate", "Fate", "FATE", 0xFFC2556B,
         listOf(
             sagaOrder(
-                RELEASE,
+                "No spoilers",
                 """
-                # The Holy Grail War
+                # The three routes
                 Fate/stay night (2006) show
-                Fate/Zero (2011) show
                 Fate/stay night: Unlimited Blade Works (2014) show
-                # Heaven's Feel
                 Fate/stay night: Heaven's Feel I. Presage Flower (2017)
                 Fate/stay night: Heaven's Feel II. Lost Butterfly (2019)
                 Fate/stay night: Heaven's Feel III. Spring Song (2020)
+                # Ten years earlier
+                Fate/Zero (2011) show
+                # Between the wars
+                Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note / Lord El-Melloi II's Case Files (2019) show
+                # Other Grail Wars
+                Fate/Apocrypha (2017) show
+                Fate/Extra Last Encore (2018) show
+                Fate/strange Fake (2024) show
+                # Illya as a magical girl
+                Fate/kaleid liner Prisma Illya (2013) show
+                Fate/kaleid liner Prisma Illya: Vow in the Snow / Fate/kaleid liner Prisma Illya the Movie: Vow in the Snow / Fate/kaleid liner Prisma Illya: Oath Under Snow (2017)
+                Fate/kaleid liner Prisma Illya: Licht - The Nameless Girl / Fate/kaleid liner Prisma Illya: Licht Nameless Girl (2021)
+                # Fate/Grand Order
+                Fate/Grand Order: First Order (2016)
+                Fate/Grand Order: Moonlight/Lostroom (2017)
+                Fate/Grand Order the Movie: Divine Realm of the Round Table: Camelot Wandering; Agateram / Fate/Grand Order: Camelot - Wandering; Agateram (2020)
+                Fate/Grand Order the Movie: Divine Realm of the Round Table: Camelot Paladin; Agateram / Fate/Grand Order: Camelot - Paladin; Agateram (2021)
+                Fate/Grand Order Absolute Demonic Front: Babylonia / Fate/Grand Order: Absolute Demonic Front - Babylonia (2019) show
+                Fate/Grand Order Final Singularity - Grand Temple of Time: Solomon / Fate/Grand Order: Final Singularity - The Grand Temple of Time: Solomon (2021)
+                # For laughs
+                Carnival Phantasm (2011) show
+                Today's Menu for the Emiya Family (2018) show
+                # Told shorter
+                Fate/stay night: Unlimited Blade Works (2010)
+                """,
+            ),
+            sagaOrder(
+                RELEASE,
+                """
+                # The first Grail Wars
+                Fate/stay night (2006) show
+                Fate/stay night: Unlimited Blade Works (2010)
+                Carnival Phantasm (2011) show
+                Fate/Zero (2011) show
+                # Magical girls and new routes
+                Fate/kaleid liner Prisma Illya (2013) show
+                Fate/stay night: Unlimited Blade Works (2014) show
+                # Everywhere at once
+                Fate/Grand Order: First Order (2016)
+                Fate/Apocrypha (2017) show
+                Fate/kaleid liner Prisma Illya: Vow in the Snow / Fate/kaleid liner Prisma Illya the Movie: Vow in the Snow / Fate/kaleid liner Prisma Illya: Oath Under Snow (2017)
+                Fate/stay night: Heaven's Feel I. Presage Flower (2017)
+                Fate/Grand Order: Moonlight/Lostroom (2017)
+                Today's Menu for the Emiya Family (2018) show
+                Fate/Extra Last Encore (2018) show
+                # Bigger wars
+                Fate/stay night: Heaven's Feel II. Lost Butterfly (2019)
+                Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note / Lord El-Melloi II's Case Files (2019) show
+                Fate/Grand Order Absolute Demonic Front: Babylonia / Fate/Grand Order: Absolute Demonic Front - Babylonia (2019) show
+                Fate/stay night: Heaven's Feel III. Spring Song (2020)
+                Fate/Grand Order the Movie: Divine Realm of the Round Table: Camelot Wandering; Agateram / Fate/Grand Order: Camelot - Wandering; Agateram (2020)
+                Fate/Grand Order the Movie: Divine Realm of the Round Table: Camelot Paladin; Agateram / Fate/Grand Order: Camelot - Paladin; Agateram (2021)
+                Fate/Grand Order Final Singularity - Grand Temple of Time: Solomon / Fate/Grand Order: Final Singularity - The Grand Temple of Time: Solomon (2021)
+                Fate/kaleid liner Prisma Illya: Licht - The Nameless Girl / Fate/kaleid liner Prisma Illya: Licht Nameless Girl (2021)
+                Fate/strange Fake (2024) show
                 """,
             ),
             sagaOrder(
@@ -1276,6 +1330,8 @@ internal object SagaCatalog {
                 """
                 # Ten years earlier
                 Fate/Zero (2011) show
+                # Between the wars
+                Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note / Lord El-Melloi II's Case Files (2019) show
                 # Three ways it went
                 Fate/stay night (2006) show
                 Fate/stay night: Unlimited Blade Works (2014) show
