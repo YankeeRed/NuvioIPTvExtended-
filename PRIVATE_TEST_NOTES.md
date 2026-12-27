@@ -22,6 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Suggestions when you create a saga.** Type a name and matching films and shows appear with their posters. Tap one to fill in its full name.
+  - They come from your add-ons, or TMDB when those find nothing. You can ignore them: a franchise name that is no title itself works too.
 - **Gemini key check.** When you save a Gemini key, the app asks Google right away if it works, and tells you.
   - A key Google refuses isn't saved. If Google can't be reached, the key is saved and the app says it couldn't be checked.
   - The check only asks for Google's list of models. Nothing about you or your sagas is sent.

@@ -77,6 +77,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
+private const val MAX_SUGGESTIONS = 5
 private val draftJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 private val SagaAiProblem.text: StringResource
@@ -111,6 +112,8 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
     }
 
     var name by rememberSaveable { mutableStateOf("") }
+    // The suggestion that was tapped: its name needs no more suggestions.
+    var picked by rememberSaveable { mutableStateOf("") }
     var wish by rememberSaveable { mutableStateOf("") }
     var changingKey by rememberSaveable { mutableStateOf(false) }
     var orderIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -160,6 +163,13 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
                     Note(stringResource(Res.string.sagas_create_intro))
                     Spacer(Modifier.height(12.dp))
                     NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.sagas_create_name))
+                    if (asking == null && name != picked) {
+                        val suggestions = rememberTitleSearch(name)
+                        if (suggestions.searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                        suggestions.found.orEmpty().take(MAX_SUGGESTIONS).forEach { (stop, title) ->
+                            FoundTitle(stop, title, onClick = { picked = stop.name; name = stop.name })
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     NuvioInputField(value = wish, onValueChange = { wish = it }, placeholder = stringResource(Res.string.sagas_create_wish))
                 }
@@ -440,14 +450,29 @@ private val YEAR = Regex("""(?:19|20)\d{2}""")
 @Composable
 private fun AddTitleDialog(onAdd: (SagaStop, MetaPreview) -> Unit, onDismiss: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    var found by remember { mutableStateOf<List<Pair<SagaStop, MetaPreview>>?>(null) }
-    var searching by remember { mutableStateOf(false) }
+    val search = rememberTitleSearch(query)
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.sagas_add_title)) {
+        NuvioInputField(value = query, onValueChange = { query = it }, placeholder = stringResource(Res.string.sagas_add_search))
+        if (search.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (search.found?.isEmpty() == true) Note(stringResource(Res.string.sagas_add_none))
+        Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+            search.found.orEmpty().forEach { (stop, title) -> FoundTitle(stop, title, onClick = { onAdd(stop, title) }) }
+        }
+    }
+}
+
+/** [found] is null until there is an answer. */
+private data class TitleSearch(val searching: Boolean = false, val found: List<Pair<SagaStop, MetaPreview>>? = null)
+
+/** Films and shows called [query], shortly after the typing stops. */
+@Composable
+private fun rememberTitleSearch(query: String): TitleSearch {
+    var search by remember { mutableStateOf(TitleSearch()) }
     LaunchedEffect(query) {
-        found = null
-        searching = false
+        search = TitleSearch()
         if (query.trim().length < 2) return@LaunchedEffect
         delay(600)
-        searching = true
+        search = TitleSearch(searching = true)
         val titles = try {
             TitleLookup.find(query.trim(), series = null).titles
         } catch (cancelled: CancellationException) {
@@ -455,32 +480,28 @@ private fun AddTitleDialog(onAdd: (SagaStop, MetaPreview) -> Unit, onDismiss: ()
         } catch (_: Exception) {
             emptyList()
         }
-        found = titles.mapNotNull { title ->
+        val found = titles.mapNotNull { title ->
             val year = YEAR.find(title.releaseInfo.orEmpty())?.value?.toInt() ?: return@mapNotNull null
             SagaStop(listOf(title.name), year, title.type.isEpisodicType()) to title
-        }.distinctBy { it.first.key }.take(20)
-        searching = false
+        }
+        search = TitleSearch(found = found.distinctBy { it.first.key }.take(20))
     }
-    DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.sagas_add_title)) {
-        NuvioInputField(value = query, onValueChange = { query = it }, placeholder = stringResource(Res.string.sagas_add_search))
-        if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (found?.isEmpty() == true) Note(stringResource(Res.string.sagas_add_none))
-        Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-            found.orEmpty().forEach { (stop, title) ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onAdd(stop, title) }.padding(vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    AsyncImage(
-                        model = title.poster, contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
-                        Note(describe(stop, StopStatus(StopState.Ahead)))
-                    }
-                }
-            }
+    return search
+}
+
+@Composable
+private fun FoundTitle(stop: SagaStop, title: MetaPreview, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        AsyncImage(
+            model = title.poster, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+            Note(describe(stop, StopStatus(StopState.Ahead)))
         }
     }
 }
