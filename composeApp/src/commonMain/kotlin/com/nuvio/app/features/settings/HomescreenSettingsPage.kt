@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -45,6 +46,8 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.sagas_setting
+import nuvio.composeapp.generated.resources.sagas_setting_desc
 import nuvio.composeapp.generated.resources.layout_hide_unreleased
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_sub
 import nuvio.composeapp.generated.resources.layout_catalog_type
@@ -109,6 +112,15 @@ internal fun LazyListScope.homescreenSettingsContent(
                     checked = hideUnreleasedContent,
                     isTablet = isTablet,
                     onCheckedChange = HomeCatalogSettingsRepository::setHideUnreleasedContent,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                val live by com.nuvio.app.features.livetv.data.LiveTvPreferences.settings.collectAsStateWithLifecycle()
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.sagas_setting),
+                    description = stringResource(Res.string.sagas_setting_desc),
+                    checked = live.sagasRow,
+                    isTablet = isTablet,
+                    onCheckedChange = { on -> com.nuvio.app.features.livetv.data.LiveTvPreferences.updateSettings { it.copy(sagasRow = on) } },
                 )
             }
         }

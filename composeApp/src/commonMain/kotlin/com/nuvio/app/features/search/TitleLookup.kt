@@ -29,15 +29,18 @@ internal object TitleLookup {
         return Result(tmdb, answered = addons.answered || tmdb.isNotEmpty())
     }
 
-    /** What [names] (the same title written in different ways) clearly is, and whether anybody answered. */
-    suspend fun identify(names: List<String>, series: Boolean, year: Int?): Pair<MetaPreview?, Boolean> {
+    /**
+     * What [names] (the same title written in different ways) clearly is, and whether anybody answered.
+     * [yearIsFirst]: the year of a show is the one it began in, not that of some season.
+     */
+    suspend fun identify(names: List<String>, series: Boolean, year: Int?, yearIsFirst: Boolean = false): Pair<MetaPreview?, Boolean> {
         var answered = false
         val queries = names.flatMap(::queries).distinct()
         for (askTmdb in listOf(false, true)) {
             for (query in queries) {
                 val result = if (askTmdb) Result(tmdb(query, series), answered = false) else addons(query, series)
                 answered = answered || result.answered || result.titles.isNotEmpty()
-                names.firstNotNullOfOrNull { clearMatch(result.titles, it, year, series) }?.let { return it to true }
+                names.firstNotNullOfOrNull { clearMatch(result.titles, it, year, series && !yearIsFirst) }?.let { return it to true }
             }
         }
         return null to answered

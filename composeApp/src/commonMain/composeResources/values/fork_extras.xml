@@ -319,4 +319,26 @@
     <string name="library_downloaded_lock_show">Lock this show: keep after watching</string>
     <string name="library_downloaded_locked_count">%1$d locked</string>
     <string name="library_downloaded_delete_locked">It has a lock, which only keeps it from being removed after watching.</string>
+    <string name="sagas_title">Sagas</string>
+    <string name="sagas_count">%1$d of %2$d stops</string>
+    <string name="sagas_stops">%1$d stops</string>
+    <string name="sagas_next_named">Next: %1$s</string>
+    <string name="sagas_next">Next stop</string>
+    <string name="sagas_continue">Continue from here</string>
+    <string name="sagas_end">End of the line: everything watched</string>
+    <string name="sagas_play">Play</string>
+    <string name="sagas_details">Details</string>
+    <string name="sagas_here">You are here</string>
+    <string name="sagas_film">Film</string>
+    <string name="sagas_show">Series</string>
+    <string name="sagas_season">Season %1$d</string>
+    <string name="sagas_seasons">Seasons %1$d–%2$d</string>
+    <string name="sagas_seasons_from">Season %1$d and later</string>
+    <string name="sagas_episodes">%1$d of %2$d episodes</string>
+    <string name="sagas_not_out">Not out yet</string>
+    <string name="sagas_unknown">Not found, doesn&apos;t count</string>
+    <string name="sagas_unknown_toast">This title wasn&apos;t found yet. It needs an add-on with search, or TMDB turned on in Settings.</string>
+    <string name="sagas_looking">Looking up the titles…</string>
+    <string name="sagas_setting">Sagas on Home</string>
+    <string name="sagas_setting_desc">Marvel, Star Wars, Dragon Ball and more as lines you travel stop by stop, in release or story order</string>
 </resources>

@@ -146,6 +146,7 @@ fun HomeScreen(
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
+    onSagaClick: (sagaId: String) -> Unit = {},
     onInitialContentRendered: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
@@ -1392,6 +1393,16 @@ fun HomeScreen(
                         onItemLongPress = onContinueWatchingLongPress,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
+
+                    if (calendarSettings.sagasRow) {
+                        item(key = "home_sagas", contentType = "sagas") {
+                            com.nuvio.app.features.home.sagas.HomeSagasRow(
+                                sectionPadding = homeSectionPadding,
+                                modifier = Modifier.padding(bottom = 12.dp),
+                                onOpen = onSagaClick,
+                            )
+                        }
+                    }
 
                     keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value

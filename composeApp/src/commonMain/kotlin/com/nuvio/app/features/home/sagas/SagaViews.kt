@@ -1,0 +1,526 @@
+package com.nuvio.app.features.home.sagas
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.NuvioScreen
+import com.nuvio.app.core.ui.NuvioScreenHeader
+import com.nuvio.app.core.ui.NuvioShelfSection
+import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.insights.TitleFactsRepository
+import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watched.releasedMainSeasonEpisodes
+import com.nuvio.app.features.watching.application.WatchingState
+import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.toContinueWatchingItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+
+private val Saga.line: Color get() = Color(color)
+
+/** The dark ground a line is drawn on, the same in every theme: its text is always white. */
+private val Saga.ground: Brush
+    get() = Brush.linearGradient(listOf(lerp(Color(0xFF101319), line, 0.34f), lerp(Color(0xFF101319), line, 0.08f)))
+
+/** Null until what is remembered was read. */
+@Composable
+private fun rememberSagaKnowledge(): SagaKnowledge? {
+    val watched by remember { WatchedRepository.ensureLoaded(); WatchedRepository.uiState }.collectAsStateWithLifecycle()
+    val fullyWatched by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
+    val answers by SagaTitles.answers.collectAsStateWithLifecycle()
+    val facts by TitleFactsRepository.facts.collectAsStateWithLifecycle()
+    return produceState<SagaKnowledge?>(null, watched, fullyWatched, answers, facts) {
+        SagaTitles.load()
+        value = withContext(Dispatchers.Default) {
+            SagaKnowledge(
+                answers = answers,
+                facts = facts,
+                watched = watched.items,
+                watchedKeys = watched.watchedKeys,
+                fullyWatchedKeys = fullyWatched,
+                thisYear = CurrentDateProvider.todayIsoDate().take(4).toInt(),
+            )
+        }
+    }.value
+}
+
+private fun Saga.order(picked: Map<String, String>): SagaOrder = orders.firstOrNull { it.name == picked[id] } ?: orders.first()
+
+private val CardWidth = 252.dp
+private val CardHeight = 156.dp
+
+/** What the row showed last, so it doesn't come up empty each time Home is opened. */
+private var lastRow: List<Pair<Saga, SagaProgress>> = emptyList()
+
+@Composable
+internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, modifier: Modifier = Modifier) {
+    val knowledge = rememberSagaKnowledge()
+    val picked by SagaTitles.orders.collectAsStateWithLifecycle()
+    val sagas by produceState(lastRow, knowledge, picked) {
+        if (knowledge == null) return@produceState
+        value = withContext(Dispatchers.Default) {
+            sortedForHome(SagaCatalog.all.map { it to knowledge.progress(it.order(picked)) })
+        }
+        lastRow = value
+    }
+    if (sagas.isEmpty()) {
+        Spacer(modifier.height(CardHeight + 40.dp))
+        return
+    }
+    NuvioShelfSection(
+        title = stringResource(Res.string.sagas_title),
+        entries = sagas,
+        modifier = modifier,
+        headerHorizontalPadding = sectionPadding,
+        rowContentPadding = PaddingValues(horizontal = sectionPadding),
+        itemSpacing = 12.dp,
+        key = { it.first.id },
+    ) { (saga, progress) -> SagaCard(saga, progress) { onOpen(saga.id) } }
+}
+
+@Composable
+private fun SagaCard(saga: Saga, progress: SagaProgress, onClick: () -> Unit) {
+    Column(
+        Modifier.size(CardWidth, CardHeight).clip(RoundedCornerShape(14.dp)).background(saga.ground).clickable(onClick = onClick).padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LineBadge(saga)
+            Text(
+                saga.name, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        TrackMap(saga, if (progress.begun) progress.fraction else 0f, Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp))
+        Text(
+            if (progress.begun) stringResource(Res.string.sagas_count, progress.done, progress.total) else stringResource(Res.string.sagas_stops, progress.total),
+            color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+        )
+        Text(
+            progress.next?.let { stringResource(Res.string.sagas_next_named, it.name) } ?: stringResource(Res.string.sagas_end),
+            color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The line's sign, like on a station wall. */
+@Composable
+private fun LineBadge(saga: Saga) {
+    // Dark letters on light lines, white ones on dark lines.
+    val light = saga.line.run { 0.299f * red + 0.587f * green + 0.114f * blue } > 0.55f
+    Box(
+        Modifier.heightIn(min = 30.dp).widthIn(min = 38.dp).clip(RoundedCornerShape(8.dp)).background(saga.line).padding(horizontal = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(saga.short, color = if (light) Color(0xFF14161A) else Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+private const val MAP_STOPS = 8
+
+/** A little train map, bent differently for every saga; the part travelled is bright. */
+@Composable
+private fun TrackMap(saga: Saga, fraction: Float, modifier: Modifier = Modifier) {
+    val bends = remember(saga.id) {
+        var seed = saga.id.fold(7) { sum, char -> sum * 31 + char.code }
+        var level = 1
+        List(MAP_STOPS) {
+            seed = seed * 1103515245 + 12345
+            level = (level + ((seed ushr 16) % 3) - 1).coerceIn(0, 2)
+            level
+        }
+    }
+    Canvas(modifier) {
+        val radius = 4.dp.toPx()
+        val step = (size.width - 2 * radius) / (MAP_STOPS - 1)
+        val points = bends.mapIndexed { i, level -> Offset(radius + i * step, radius + level * (size.height - 2 * radius) / 2) }
+        // Somebody on their way is always past the first stop and never at the last one.
+        val reached = when {
+            fraction <= 0f -> 0
+            fraction >= 1f -> MAP_STOPS
+            else -> (fraction * MAP_STOPS).toInt().coerceIn(1, MAP_STOPS - 1)
+        }
+        val dim = Color.White.copy(alpha = 0.22f)
+        points.zipWithNext().forEachIndexed { i, (from, to) ->
+            drawLine(if (i + 1 < reached) saga.line else dim, from, to, 3.dp.toPx(), StrokeCap.Round)
+        }
+        points.forEachIndexed { i, point ->
+            if (i < reached) drawCircle(saga.line, radius, point) else {
+                drawCircle(Color(0xFF1A1D24), radius, point)
+                drawCircle(if (i == reached) Color.White else Color.White.copy(alpha = 0.4f), radius - 1.dp.toPx(), point, style = Stroke(2.dp.toPx()))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SagaScreen(
+    sagaId: String,
+    onBack: () -> Unit,
+    onOpenTitle: (SagaTitle) -> Unit,
+    onPlay: (ContinueWatchingItem) -> Unit,
+) {
+    val saga = remember(sagaId) { SagaCatalog.byId(sagaId) }
+    if (saga == null) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+    val scope = rememberCoroutineScope()
+    val picked by SagaTitles.orders.collectAsStateWithLifecycle()
+    val answers by SagaTitles.answers.collectAsStateWithLifecycle()
+    val order = saga.order(picked)
+    val knowledge = rememberSagaKnowledge()
+    // Null for a moment after another order is picked: an old answer must not be shown for it.
+    val computed by produceState<Pair<SagaOrder, SagaProgress>?>(null, knowledge, order) {
+        if (knowledge != null) value = withContext(Dispatchers.Default) { order to knowledge.progress(order) }
+    }
+    val progress = computed?.takeIf { it.first === order }?.second
+    var looking by remember { mutableStateOf(false) }
+    LaunchedEffect(order, progress != null) {
+        if (progress == null) return@LaunchedEffect
+        looking = true
+        // From where they are to the end of the line, then what is behind them.
+        val here = order.stops.indexOf(progress.next).coerceAtLeast(0)
+        SagaTitles.find(order.stops.drop(here) + order.stops.take(here))
+        looking = false
+    }
+    val unknownText = stringResource(Res.string.sagas_unknown_toast)
+    fun open(stop: SagaStop) {
+        answers[stop.titleKey]?.title?.let(onOpenTitle) ?: NuvioToastController.show(unknownText)
+    }
+
+    NuvioScreen(modifier = Modifier.fillMaxSize(), titleAddsStatusBar = true) {
+        stickyHeader { NuvioScreenHeader(title = saga.name, onBack = onBack) }
+        if (progress == null) return@NuvioScreen
+        item(key = "overview") { Overview(saga, order, progress, looking) }
+        if (saga.orders.size > 1) {
+            item(key = "orders") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    saga.orders.forEach { other ->
+                        Chip(label = other.name, selected = other === order, onClick = { scope.launch { SagaTitles.pick(saga, other) } })
+                    }
+                }
+            }
+        }
+        progress.next?.let { next ->
+            item(key = "next") {
+                NextStop(
+                    saga, next, answers[next.titleKey]?.title, progress.of(next),
+                    onDetails = { open(next) },
+                    onPlay = {
+                        val title = answers[next.titleKey]?.title
+                        if (title == null) open(next) else scope.launch { playItem(next, title)?.let(onPlay) ?: onOpenTitle(title) }
+                    },
+                )
+            }
+        }
+        itemsIndexed(order.parts, key = { i, _ -> "${order.name}:$i" }) { i, part ->
+            PartCard(saga, part, progress, answers, first = i == 0, last = i == order.parts.lastIndex, onOpen = ::open)
+        }
+    }
+}
+
+@Composable
+private fun Overview(saga: Saga, order: SagaOrder, progress: SagaProgress, looking: Boolean) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(saga.ground).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LineBadge(saga)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(Res.string.sagas_count, progress.done, progress.total),
+                    color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                )
+                Text(order.name, color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
+            }
+            Text("${(progress.fraction * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        // One piece of track for every part, as long as it has stops.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            order.parts.forEach { part ->
+                val done = progress.countOf(part).let { (done, all) -> if (all == 0) 0f else done.toFloat() / all }
+                Canvas(Modifier.weight(part.stops.size.toFloat()).height(6.dp)) {
+                    val round = CornerRadius(size.height / 2)
+                    drawRoundRect(Color.White.copy(alpha = 0.2f), cornerRadius = round)
+                    if (done > 0f) drawRoundRect(saga.line, size = Size(size.width * done, size.height), cornerRadius = round)
+                }
+            }
+        }
+        val note = when {
+            looking -> stringResource(Res.string.sagas_looking)
+            progress.finished -> stringResource(Res.string.sagas_end)
+            else -> null
+        }
+        note?.let { Text(it, color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+@Composable
+private fun NextStop(saga: Saga, stop: SagaStop, title: SagaTitle?, status: StopStatus, onDetails: () -> Unit, onPlay: () -> Unit) {
+    val meta by produceState<MetaDetails?>(null, title?.id) {
+        value = null
+        if (title != null) value = details(title)
+    }
+    NuvioSurfaceCard {
+        Text(
+            stringResource(if (status.state == StopState.Started) Res.string.sagas_continue else Res.string.sagas_next),
+            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+        )
+        (meta?.background ?: title?.banner)?.let { art ->
+            Spacer(Modifier.height(10.dp))
+            AsyncImage(
+                model = art, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).aspectRatio(16f / 9f, matchHeightConstraintsFirst = false)
+                    .clip(RoundedCornerShape(10.dp)).background(saga.ground).clickable(onClick = onDetails),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(describe(stop, status), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        meta?.description?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = onPlay, modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+            ) { Text(stringResource(Res.string.sagas_play)) }
+            OutlinedButton(onClick = onDetails, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.sagas_details)) }
+        }
+    }
+}
+
+/** One part of the line with its stops. A part that is done starts folded up. */
+@Composable
+private fun PartCard(
+    saga: Saga,
+    part: SagaPart,
+    progress: SagaProgress,
+    answers: Map<String, SagaAnswer>,
+    first: Boolean,
+    last: Boolean,
+    onOpen: (SagaStop) -> Unit,
+) {
+    val (done, all) = progress.countOf(part)
+    // Null until tapped: then it stays the way it was put.
+    var opened by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val open = opened ?: (done < all || all == 0)
+    NuvioSurfaceCard {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { opened = !open }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.size(width = 18.dp, height = 6.dp).clip(RoundedCornerShape(3.dp)).background(saga.line))
+            Text(
+                part.name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            )
+            Text("$done / $all", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+        }
+        if (open) {
+            Spacer(Modifier.height(6.dp))
+            part.stops.forEachIndexed { i, stop ->
+                StopRow(
+                    saga, stop, answers[stop.titleKey]?.title, progress.of(stop),
+                    isNext = stop == progress.next,
+                    trackAbove = !(first && i == 0),
+                    trackBelow = !(last && i == part.stops.lastIndex),
+                    onClick = { onOpen(stop) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopRow(
+    saga: Saga,
+    stop: SagaStop,
+    title: SagaTitle?,
+    status: StopStatus,
+    isNext: Boolean,
+    trackAbove: Boolean,
+    trackBelow: Boolean,
+    onClick: () -> Unit,
+) {
+    val done = status.state == StopState.Done
+    val quiet = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+    val ground = MaterialTheme.colorScheme.surface
+    val ink = MaterialTheme.colorScheme.onSurface
+    val away = status.state == StopState.Unknown || status.state == StopState.NotOut
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
+            .drawBehind {
+                val x = 12.dp.toPx()
+                val middle = size.height / 2
+                val track = 4.dp.toPx()
+                if (trackAbove) drawLine(if (done || isNext) saga.line else quiet, Offset(x, 0f), Offset(x, middle), track)
+                if (trackBelow) drawLine(if (done) saga.line else quiet, Offset(x, middle), Offset(x, size.height), track)
+                drawStation(Offset(x, middle), saga.line, ground, ink, quiet, done, isNext)
+            }
+            .padding(start = 34.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AsyncImage(
+            model = title?.poster, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.size(width = 48.dp, height = 72.dp).clip(RoundedCornerShape(6.dp)).background(saga.ground).alpha(if (away) 0.4f else 1f),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                stop.name, color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(describe(stop, status), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            if (isNext) {
+                Text(
+                    stringResource(Res.string.sagas_here), color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawStation(at: Offset, line: Color, ground: Color, ink: Color, quiet: Color, done: Boolean, isNext: Boolean) {
+    val radius = (if (isNext) 10.dp else 8.dp).toPx()
+    if (done) {
+        drawCircle(line, radius, at)
+        val check = Stroke(2.dp.toPx()).width
+        drawLine(Color.White, at + Offset(-radius * 0.45f, 0f), at + Offset(-radius * 0.1f, radius * 0.38f), check, StrokeCap.Round)
+        drawLine(Color.White, at + Offset(-radius * 0.1f, radius * 0.38f), at + Offset(radius * 0.48f, -radius * 0.36f), check, StrokeCap.Round)
+        return
+    }
+    drawCircle(ground, radius, at)
+    drawCircle(if (isNext) line else quiet, radius - 1.5.dp.toPx(), at, style = Stroke(3.dp.toPx()))
+    if (isNext) drawCircle(ink, radius * 0.38f, at)
+}
+
+/** "2021 · Season 1 · 3 of 6 episodes" */
+@Composable
+private fun describe(stop: SagaStop, status: StopStatus): String = listOfNotNull(
+    stop.year.toString(),
+    stop.seasons.let { seasons ->
+        when {
+            !stop.isShow -> stringResource(Res.string.sagas_film)
+            seasons == null -> stringResource(Res.string.sagas_show)
+            stop.openEnded -> stringResource(Res.string.sagas_seasons_from, seasons.first)
+            seasons.first == seasons.last -> stringResource(Res.string.sagas_season, seasons.first)
+            else -> stringResource(Res.string.sagas_seasons, seasons.first, seasons.last)
+        }
+    },
+    when (status.state) {
+        StopState.Started -> stringResource(Res.string.sagas_episodes, status.seen, status.episodes)
+        StopState.NotOut -> stringResource(Res.string.sagas_not_out)
+        StopState.Unknown -> stringResource(Res.string.sagas_unknown)
+        StopState.Done, StopState.Ahead -> null
+    },
+).joinToString(" · ")
+
+private suspend fun details(title: SagaTitle): MetaDetails? = try {
+    MetaDetailsRepository.fetch(type = title.type, id = title.id)
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
+}
+
+/** The film, or the first episode of [stop] that wasn't watched, from where it was left. Null when that isn't known. */
+private suspend fun playItem(stop: SagaStop, title: SagaTitle): ContinueWatchingItem? {
+    val meta = details(title) ?: return null
+    val episode = if (stop.isShow) {
+        val keys = WatchedRepository.uiState.value.watchedKeys
+        meta.releasedMainSeasonEpisodes(CurrentDateProvider.todayIsoDate())
+            .filter { stop.seasons == null || it.season in stop.seasons }
+            .firstOrNull { !WatchingState.isEpisodeWatched(keys, title.type, title.id, it) } ?: return null
+    } else {
+        null
+    }
+    val videoId = episode?.id ?: meta.defaultVideoId?.takeIf { it.isNotBlank() } ?: title.id
+    WatchProgressRepository.progressForVideo(videoId = videoId, parentMetaId = title.id)?.takeIf { it.isResumable }?.let { return it.toContinueWatchingItem() }
+    return ContinueWatchingItem(
+        parentMetaId = title.id,
+        parentMetaType = title.type,
+        videoId = videoId,
+        title = meta.name,
+        subtitle = "",
+        imageUrl = episode?.thumbnail ?: meta.background ?: meta.poster,
+        logo = meta.logo,
+        poster = meta.poster ?: title.poster,
+        background = meta.background,
+        seasonNumber = episode?.season,
+        episodeNumber = episode?.episode,
+        episodeTitle = episode?.title,
+        episodeThumbnail = episode?.thumbnail,
+        resumePositionMs = 0L,
+        durationMs = 0L,
+        progressFraction = 0f,
+    )
+}

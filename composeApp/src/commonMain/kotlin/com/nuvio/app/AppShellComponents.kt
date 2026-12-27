@@ -86,6 +86,7 @@ internal data class AppTabActions(
     val onDownloadsClick: () -> Unit = {},
     val onCalendarClick: () -> Unit = {},
     val onInsightsClick: () -> Unit = {},
+    val onSagaClick: (sagaId: String) -> Unit = {},
     val onDownloadPlay: ((com.nuvio.app.features.downloads.DownloadItem) -> Unit)? = null,
     val onDownloadedShowClick: ((showId: String, title: String) -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
@@ -156,6 +157,7 @@ internal fun AppTabHost(
                         onContinueWatchingLongPress = actions.onContinueWatchingLongPress,
                         continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                         onFolderClick = actions.onFolderClick,
+                        onSagaClick = actions.onSagaClick,
                         onInitialContentRendered = actions.onInitialHomeContentRendered,
                     )
                 }

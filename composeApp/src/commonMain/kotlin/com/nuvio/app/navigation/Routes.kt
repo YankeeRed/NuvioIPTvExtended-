@@ -124,6 +124,13 @@ data class InsightsRoute(override val title: String = "") : AppRoute {
         get() = "Library"
 }
 
+/** One saga: its titles as stops on a line. */
+@Serializable
+data class SagaRoute(val sagaId: String, override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Home"
+}
+
 /** Marking films and shows watched before Nuvio. */
 @Serializable
 data class PastWatchesRoute(override val title: String = "") : AppRoute {
