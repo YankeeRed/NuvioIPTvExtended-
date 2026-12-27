@@ -90,7 +90,7 @@ internal object AnimeSeasons {
                 else -> entry?.season
             }
             shows.getOrPut(key) { mutableListOf() } += AnimeSeason(item, season) to when {
-                season == 0 -> SPECIALS
+                season == 0 -> if (SMALL_EXTRA.containsMatchIn(item.name)) SMALL_EXTRAS else SPECIALS
                 season == null -> if (name?.isFinal == true) FINAL else FIRST
                 else -> season * 10
             } + (name?.part ?: 0)
@@ -103,6 +103,13 @@ internal object AnimeSeasons {
     private const val FIRST = 10
     private const val FINAL = 5_000
     private const val SPECIALS = 9_000
+    private const val SMALL_EXTRAS = 9_500
+
+    /** What few people look for: these come after the OVAs that tell a story of their own. */
+    private val SMALL_EXTRA = Regex(
+        """\b(?:specials?|recaps?|reviews?|previews?|digest|summary|compilation|endings?|openings?|trailers?|promos?|promotion(?:al)?|commercials?|picture drama|mini|shorts?|omake)\b""",
+        RegexOption.IGNORE_CASE,
+    )
 }
 
 /** A title without what says which season it is. */
@@ -203,46 +210,58 @@ private fun SeasonsSheet(show: AnimeShow, onDismiss: () -> Unit, onPick: (MetaPr
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
         )
+        val (extras, seasons) = show.seasons.partition { it.season == 0 }
         LazyColumn(Modifier.heightIn(max = 480.dp)) {
-            items(show.seasons, key = { it.item.stableKey() }) { season ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onPick(season.item) }
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AsyncImage(
-                        model = season.item.poster ?: season.item.rawPosterUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(48.dp, 72.dp).clip(RoundedCornerShape(8.dp)),
+            items(seasons, key = { it.item.stableKey() }) { SeasonRow(it, onPick) }
+            if (extras.isNotEmpty()) {
+                item(key = "extras") {
+                    Text(
+                        text = stringResource(Res.string.search_anime_specials),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
                     )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = when (val number = season.season) {
-                                null -> season.item.name
-                                0 -> stringResource(Res.string.search_anime_specials)
-                                else -> stringResource(Res.string.search_anime_season, number)
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        listOfNotNull(season.item.name.takeIf { season.season != null }, season.item.releaseInfo?.takeIf { it.isNotBlank() })
-                            .joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                    }
                 }
             }
+            items(extras, key = { it.item.stableKey() }) { SeasonRow(it, onPick) }
+        }
+    }
+}
+
+@Composable
+private fun SeasonRow(season: AnimeSeason, onPick: (MetaPreview) -> Unit) {
+    val number = season.season?.takeIf { it > 0 }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onPick(season.item) }
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = season.item.poster ?: season.item.rawPosterUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(48.dp, 72.dp).clip(RoundedCornerShape(8.dp)),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = if (number == null) season.item.name else stringResource(Res.string.search_anime_season, number),
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            listOfNotNull(season.item.name.takeIf { number != null }, season.item.releaseInfo?.takeIf { it.isNotBlank() })
+                .joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
         }
     }
 }

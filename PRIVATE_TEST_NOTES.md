@@ -22,6 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Tidier list of specials in anime search.** Tap an anime that was combined and its OVAs and specials are under one heading, by their own names. The ones with a story of their own come first, recaps and other small extras last.
+  - Which ones are small is worked out from words in the name, like "recap", "special" or "ending", so now and then one can be in the wrong half.
 - **Sagas can split a series by episodes.** For a film that belongs in the middle of a long series: Black Clover episodes 1–157, then the film, then episode 158 and later. "Next stop" sends you to the film at the right moment, and every part has its own progress.
   - Gemini splits a series this way when fans clearly do. To do it yourself, edit your saga, tap the series and type the episodes. The rest gets its own stop, and you move the film in between with the arrows.
   - Episodes are counted from the very first one through all seasons, without specials, because sites cut long series into seasons differently. Check the numbers Gemini gives.
