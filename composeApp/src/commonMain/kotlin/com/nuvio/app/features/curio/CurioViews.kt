@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -197,8 +198,8 @@ internal fun Meter(share: Float, color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun Note(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Note(text: String, modifier: Modifier = Modifier, align: TextAlign? = null) {
+    Text(text, modifier = modifier, textAlign = align, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Shows the question the player left behind, once [playerGone], and the rating asked for from a poster. */

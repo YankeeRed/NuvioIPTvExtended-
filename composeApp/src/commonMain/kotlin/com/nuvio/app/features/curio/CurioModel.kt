@@ -50,6 +50,22 @@ internal fun CurioPicks.homeRows(keys: Collection<String>): List<CurioHomeRow> =
 
 private const val HOME_ROW_SIZE = 15
 
+internal data class CurioMoodRow(val mood: CurioMoodId, val picks: List<CurioPick>)
+
+/** The other moods as rows under the chosen one, each with only titles that aren't on the page yet. */
+internal fun CurioPicks.moodRows(type: CurioType, chosen: CurioMoodId): List<CurioMoodRow> {
+    if (!type.hasMoods) return emptyList()
+    val seen = picksFor(type, chosen).mapTo(HashSet()) { it.key }
+    return CurioMoodId.entries.filter { it != chosen }.mapNotNull { mood ->
+        val picks = picksFor(type, mood).filter { it.key !in seen }.take(HOME_ROW_SIZE)
+        if (picks.size < SMALLEST_MOOD_ROW) return@mapNotNull null
+        picks.forEach { seen += it.key }
+        CurioMoodRow(mood, picks)
+    }
+}
+
+private const val SMALLEST_MOOD_ROW = 4
+
 /** An engine pick as the rest of the app shows a title. */
 internal fun CurioPick.toPreview(): MetaPreview = MetaPreview(
     id = metaId,

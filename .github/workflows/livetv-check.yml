@@ -13,6 +13,11 @@ on:
         required: false
         default: dev
         type: string
+      screenshots:
+        description: "Print pictures of the tested screens in the log (as base64)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -68,6 +73,8 @@ jobs:
           restore-keys: robolectric-
 
       - name: Compile Android and run shared unit tests
+        env:
+          NUVIO_TEST_SCREENSHOTS: ${{ inputs.screenshots && format('{0}/screenshots', runner.temp) || '' }}
         run: |
           chmod +x gradlew
           # Fit the build into the runner's memory (the project's own settings ask for 12 GB + 8 GB).
@@ -83,6 +90,16 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ github.run_id }}
+
+      - name: Print the pictures
+        if: always() && inputs.screenshots
+        run: |
+          for file in "$RUNNER_TEMP"/screenshots/*.jpg; do
+            [ -f "$file" ] || continue
+            echo "PICTURE $(basename "$file")"
+            base64 -w 3000 "$file"
+            echo "PICTURE END"
+          done
 
       - name: Print why tests failed
         if: failure()
