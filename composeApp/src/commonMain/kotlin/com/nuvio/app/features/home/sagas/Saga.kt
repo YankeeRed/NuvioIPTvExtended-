@@ -5,21 +5,37 @@ import com.nuvio.app.features.insights.TitleFacts
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.watchedItemKeys
 
-/** One title on a saga's line: a film, a show, or some [seasons] of a show. [year] is when it (the show) began. */
-internal data class SagaStop(val names: List<String>, val year: Int, val isShow: Boolean, val seasons: IntRange? = null) {
+/**
+ * One title on a saga's line: a film, a show, or some [seasons] or [episodes] of a show. [year] is when it (the show) began.
+ * Episodes count on from the first one through all seasons, because every site cuts a long show into seasons differently.
+ */
+internal data class SagaStop(
+    val names: List<String>,
+    val year: Int,
+    val isShow: Boolean,
+    val seasons: IntRange? = null,
+    val episodes: IntRange? = null,
+) {
     val name: String get() = names.first()
 
     /** What it is looked up by: the seasons of a show are all the same title. */
     val titleKey: String get() = "${plainTitle(name)}|$year|${if (isShow) "show" else "film"}"
-    val key: String get() = titleKey + seasons?.let { "|${it.first}-${it.last}" }.orEmpty()
+    val key: String get() = titleKey + seasons?.let { "|${it.first}-${it.last}" }.orEmpty() + episodes?.let { "|e${it.first}-${it.last}" }.orEmpty()
 
     /** The last season is open ("S2+"). */
     val openEnded: Boolean get() = seasons?.last == LAST_SEASON
 
+    /** Not a later part of a show. */
+    val isStart: Boolean get() = (seasons?.first ?: 1) <= 1 && (episodes?.first ?: 1) <= 1
+
     companion object {
         const val LAST_SEASON = 99
+        const val LAST_EPISODE = 99_999
     }
 }
+
+/** Whether the episode that is [number] in the whole show, in [season], belongs to this stop. */
+internal fun SagaStop.has(season: Int?, number: Int): Boolean = (seasons == null || (season != null && season in seasons)) && (episodes == null || number in episodes)
 
 internal data class SagaPart(val name: String, val stops: List<SagaStop>)
 
@@ -37,15 +53,19 @@ internal data class Saga(val id: String, val name: String, val short: String, va
     }
 }
 
-private val STOP = Regex("""^(.+) \((\d{4})\)(?: (show)(?: S(\d+)(?:-(\d+)|(\+))?)?)?$""")
+private val STOP = Regex("""^(.+) \((\d{4})\)(?: (show)(?: S(\d+)(?:-(\d+)|(\+))?| E(\d+)(?:-(\d+)|(\+))?)?)?$""")
 
-/** "Loki (2021) show S1": several names for the same title are parted by " / ". */
+/** "Loki (2021) show S1" or "Naruto (2002) show E1-101": several names for the same title are parted by " / ". */
 internal fun parseSagaStop(line: String): SagaStop {
     val match = requireNotNull(STOP.matchEntire(line)) { "Not a stop: $line" }
-    val (names, year, show, from, to, open) = match.destructured
+    val (names, year, show, from, to, open, fromEpisode, toEpisode, openEpisodes) = match.destructured
     val first = from.toIntOrNull()
     val last = if (open.isNotEmpty()) SagaStop.LAST_SEASON else to.toIntOrNull() ?: first
-    return SagaStop(names.split(" / "), year.toInt(), show.isNotEmpty(), first?.let { it..last!! })
+    val firstEpisode = fromEpisode.toIntOrNull()
+    val lastEpisode = if (openEpisodes.isNotEmpty()) SagaStop.LAST_EPISODE else toEpisode.toIntOrNull() ?: firstEpisode
+    val episodes = firstEpisode?.let { it..lastEpisode!! }
+    require(episodes == null || (episodes.first >= 1 && !episodes.isEmpty())) { "Not a stop: $line" }
+    return SagaStop(names.split(" / "), year.toInt(), show.isNotEmpty(), first?.let { it..last!! }, episodes)
 }
 
 /** Lines starting with "#" begin a new part. */
@@ -132,8 +152,9 @@ internal class SagaKnowledge(
         if (!stop.isShow) return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
         val known = facts["${title.type}:${title.id}"] ?.takeIf { it.seasons.isNotEmpty() }
             ?: return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
-        val episodes = known.seasons.filterKeys { stop.seasons == null || it in stop.seasons }
+        val episodes = known.seasons.filterKeys { it > 0 }.toList().sortedBy { it.first }
             .flatMap { (season, numbers) -> numbers.map { season to it } }
+            .filterIndexed { i, (season, _) -> stop.has(season, i + 1) }
         if (episodes.isEmpty()) return StopStatus(StopState.NotOut)
         val seen = episodes.count { (season, episode) -> watchedItemKeys(title.type, title.id, season, episode).any(watchedKeys::contains) }
         val state = if (seen == episodes.size) StopState.Done else if (seen > 0) StopState.Started else StopState.Ahead

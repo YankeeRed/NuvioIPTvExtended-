@@ -58,4 +58,21 @@ class TitleLookupTest {
         assertNull(TitleLookup.clearMatch(films, "Rurouni Kenshin", 2014))
         assertEquals("o", TitleLookup.clearMatch(listOf(title("o", "Rurouni Kenshin: Origins", "2012")), "Rurouni Kenshin Part I: Origins", 2012)?.id)
     }
+
+    @Test
+    fun theFirstPartIsFoundWithoutItsNumber() {
+        val films = listOf(
+            title("castle", "Demon Slayer: Kimetsu no Yaiba Infinity Castle", "2025"),
+            title("train", "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train", "2020"),
+            title("hashira", "Demon Slayer: Kimetsu no Yaiba -To the Hashira Training-", "2024"),
+        )
+        val castle = "Demon Slayer: Kimetsu no Yaiba The Movie: Infinity Castle"
+        assertEquals("castle", TitleLookup.clearMatch(films, "$castle Part 1", 2025)?.id)
+        assertNull(TitleLookup.clearMatch(films, "$castle Part 2", 2027))
+        assertNull(TitleLookup.clearMatch(films, "$castle Part 2", 2026))
+        assertEquals("d", TitleLookup.clearMatch(listOf(title("d", "Dune", "2021"), title("two", "Dune: Part Two", "2024")), "Dune: Part One", 2021)?.id)
+        val hallows = listOf(title("h1", "The Deathly Hallows: Part 1", "2010"), title("h2", "The Deathly Hallows: Part 2", "2011"))
+        assertEquals("h1", TitleLookup.clearMatch(hallows, "The Deathly Hallows", 2010)?.id)
+        assertEquals(listOf("Demon Slayer: Kimetsu no Yaiba", "Demon Slayer: Kimetsu", "Demon Slayer", "Demon"), TitleLookup.queries("Demon Slayer: Kimetsu no Yaiba"))
+    }
 }

@@ -43,6 +43,8 @@ internal fun sagaStopOrNull(line: String): SagaStop? = runCatching { parseSagaSt
 internal val SagaStop.line: String
     get() = names.joinToString(" / ") + " ($year)" + (if (isShow) " show" else "") + seasons?.let {
         " S${it.first}" + if (openEnded) "+" else if (it.last != it.first) "-${it.last}" else ""
+    }.orEmpty() + episodes?.let {
+        " E${it.first}" + if (it.last == SagaStop.LAST_EPISODE) "+" else if (it.last != it.first) "-${it.last}" else ""
     }.orEmpty()
 
 /** Null while there is nothing on its line. */
@@ -107,6 +109,38 @@ internal fun MySaga.without(stops: Collection<SagaStop>): MySaga {
         removed = removed + keys,
     )
 }
+
+/**
+ * Makes [stop] stand for these [episodes] of its show, or for all of it with null. The rest of the show stays on the
+ * list: parts next to it follow, and where there are none the episodes left over get a stop of their own.
+ */
+internal fun MySaga.withEpisodes(stop: SagaStop, episodes: IntRange?): MySaga = copy(orders = orders.map { order ->
+    fun read(line: String) = sagaStopOrNull(line)?.takeIf { it.titleKey == stop.titleKey }
+    val listed = order.parts.flatMap { it.stops }.mapNotNull(::read)
+    if (listed.none { it.key == stop.key }) return@map order
+    fun piece(range: IntRange?) = stop.copy(seasons = null, episodes = range).line
+    fun pieces(vararg ranges: IntRange) = ranges.filterNot { it.isEmpty() }.map(::piece)
+    val old = stop.episodes ?: 1..SagaStop.LAST_EPISODE
+    // A show that was whole or cut into seasons is cut anew.
+    val others = if (stop.episodes == null) emptyList() else listed.filter { it.key != stop.key }.mapNotNull { it.episodes }
+    fun pieceOf(other: SagaStop): List<String> {
+        val its = other.episodes
+        return when {
+            episodes == null -> if (other.key == stop.key) listOf(piece(null)) else emptyList()
+            other.key == stop.key -> pieces(
+                if (others.any { it.last == old.first - 1 }) IntRange.EMPTY else old.first..minOf(old.last, episodes.first - 1),
+                episodes,
+                if (others.any { it.first == old.last + 1 }) IntRange.EMPTY else maxOf(old.first, episodes.last + 1)..old.last,
+            )
+            stop.episodes == null -> emptyList()
+            its == null -> listOf(other.line)
+            its.first > old.last -> pieces((if (its.first == old.last + 1) episodes.last + 1 else maxOf(its.first, episodes.last + 1))..its.last)
+            its.last < old.first -> pieces(its.first..(if (its.last == old.first - 1) episodes.first - 1 else minOf(its.last, episodes.first - 1)))
+            else -> listOf(other.line)
+        }
+    }
+    order.copy(parts = order.parts.map { part -> part.copy(stops = part.stops.flatMap { line -> read(line)?.let(::pieceOf) ?: listOf(line) }) })
+})
 
 /** Puts [stop] at the end of every order that doesn't have it. */
 internal fun MySaga.plus(stop: SagaStop): MySaga = copy(

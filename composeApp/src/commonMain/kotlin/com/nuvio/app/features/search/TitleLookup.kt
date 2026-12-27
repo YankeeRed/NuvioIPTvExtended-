@@ -52,7 +52,8 @@ internal object TitleLookup {
         val full = words.joinToString(" ")
         if (words.size < 4) return listOf(full)
         val first = words.first().trim { !it.isLetterOrDigit() }
-        return listOfNotNull(full, words.take(3).joinToString(" "), first.takeIf { it.length >= 5 }).distinct()
+        val beforeColon = name.substringBefore(':', "").trim()
+        return listOfNotNull(full, words.take(3).joinToString(" "), beforeColon.takeIf { it.length >= 5 }, first.takeIf { it.length >= 5 }).distinct()
     }
 
     private suspend fun addons(query: String, series: Boolean?): Result {
@@ -122,6 +123,14 @@ internal object TitleLookup {
         // Several titles sharing the beginning ("Star Trek: …") leave it open which one is meant.
         fun onlyOne(found: List<MetaPreview>) = found.firstOrNull()?.takeIf { found.distinctBy { title -> plain(title.name) }.size == 1 }
         onlyOne(withoutNumber)?.let { return it }
+        // Until the second part is out, "Infinity Castle Part 1" is mostly listed as "Infinity Castle", or the other way round.
+        if (year != null) {
+            val whole = withoutFirstPart(name)
+            val wholeWords = wordsOf(whole) - FILLERS
+            val sameYear = possible.filter { yearsApart(it, year) == 0 && (whole != name || withoutFirstPart(it.name) != it.name) }
+            onlyOne(sameYear.filter { plain(withoutFirstPart(it.name)) == plain(whole) })?.let { return it }
+            if (wholeWords.size >= 5) onlyOne(sameYear.filter { alike(wholeWords, wordsOf(withoutFirstPart(it.name)) - FILLERS) })?.let { return it }
+        }
         if (wanted.length >= 5) {
             onlyOne(possible.filter { ':' in it.name && plain(it.name.substringBefore(':')) == wanted })?.let { return it }
         }
@@ -143,6 +152,13 @@ internal object TitleLookup {
 
     private fun plain(name: String): String =
         SportsPlatform.foldAccents(name.lowercase().replace("&", "and")).filter(Char::isLetterOrDigit)
+
+    private fun withoutFirstPart(name: String): String = name.trim().replace(FIRST_PART, "")
+
+    private val FIRST_PART = Regex("""[\s,:–—-]+part\s+(?:1|i|one)$""", RegexOption.IGNORE_CASE)
+
+    /** Words that are in the name of a film on one site and not on another. */
+    private val FILLERS = setOf("the", "movie", "film")
 
     /** "Kenshin Part II: Kyoto Inferno" in its pieces. */
     private class Part(val start: String, val isFirst: Boolean, val subtitle: String)

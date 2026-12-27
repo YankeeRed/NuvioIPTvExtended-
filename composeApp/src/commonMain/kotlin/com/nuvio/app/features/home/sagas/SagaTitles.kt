@@ -46,7 +46,7 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 1
+private const val SEARCH = 2
 
 /** Finds the titles of a saga in the user's own add-ons (or TMDB) and remembers them on this device. */
 internal object SagaTitles {
