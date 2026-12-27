@@ -22,3 +22,5 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **An add-on's error no longer replaces a show's page.** Opening a title could show a page called "Flix-Streams" with "404 - Not Found". The app now skips such an answer and takes the details from your next add-on, or from TMDB.
+  - Some add-ons send their error in the shape of a title, so the app took it for the real details. If nobody else knows the title, you get the normal "couldn't load" message.
