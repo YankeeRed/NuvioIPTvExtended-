@@ -152,19 +152,82 @@ internal fun MySaga.plus(stop: SagaStop): MySaga = copy(
     removed = removed - stop.key,
 )
 
+/** The same title can be dated a year apart, and shows can be cut into seasons differently. */
+private fun SagaStop.isSameTitleAs(other: SagaStop): Boolean {
+    if (isShow != other.isShow || kotlin.math.abs(year - other.year) > 1) return false
+    val wanted = other.names.map(::plainTitle)
+    return names.any { plainTitle(it) in wanted }
+}
+
+/** What was taken out by hand, as far as its key tells. */
+private fun MySaga.removedStops(): List<SagaStop> = removed.mapNotNull { key ->
+    val (name, year, kind) = key.split('|').takeIf { it.size >= 3 } ?: return@mapNotNull null
+    year.toIntOrNull()?.let { SagaStop(listOf(name), it, kind == "show") }
+}
+
+private val WrittenOrder.stops: List<SagaStop> get() = parts.flatMap { it.stops }.mapNotNull(::sagaStopOrNull)
+
+/**
+ * Splits shows that are whole here by episodes where [fresh] does. An order of [fresh] that isn't here is added when
+ * it splits a show, because that is the one with the films in the right place. What is split already stays that way.
+ */
+internal fun MySaga.splitLike(fresh: MySaga): MySaga {
+    val split = orders.map { order ->
+        val source = fresh.orders.firstOrNull { it.name.equals(order.name, ignoreCase = true) }?.stops ?: return@map order
+        order.stops.filter { it.isShow && it.seasons == null && it.episodes == null }.fold(order) { changed, show -> changed.split(show, source) }
+    }
+    val gone = removedStops().filter { taken -> stops.none { it.isSameTitleAs(taken) } }
+    val more = fresh.orders.filter { new -> orders.none { it.name.equals(new.name, ignoreCase = true) } && new.stops.any { it.episodes != null } }
+        .map { new ->
+            new.copy(parts = new.parts.map { part ->
+                part.copy(stops = part.stops.filter { line -> sagaStopOrNull(line)?.let { stop -> gone.none(stop::isSameTitleAs) } == true })
+            }.filter { it.stops.isNotEmpty() })
+        }.filter { it.parts.isNotEmpty() }
+    return copy(orders = split + more)
+}
+
+/** For what an AI wrote: the last part of a show split by episodes goes on to its end, so newer episodes aren't left out. */
+internal fun MySaga.withOpenEnds(): MySaga = copy(orders = orders.map { order ->
+    val last = order.stops.filter { it.isShow }.groupBy { it.titleKey }.values
+        .filter { parts -> parts.all { it.episodes != null } }.map { parts -> parts.maxBy { it.episodes!!.last } }
+    order.copy(parts = order.parts.map { part ->
+        part.copy(stops = part.stops.map { line ->
+            last.firstOrNull { it == sagaStopOrNull(line) }?.let { it.copy(episodes = it.episodes!!.first..SagaStop.LAST_EPISODE).line } ?: line
+        })
+    })
+})
+
+/** Puts the parts [source] has of [show] in its place, each behind the title it follows there. */
+private fun WrittenOrder.split(show: SagaStop, source: List<SagaStop>): WrittenOrder {
+    val pieces = source.filter { it.isSameTitleAs(show) }
+    val ranges = pieces.map { it.episodes ?: return this }
+    if (ranges.size < 2 || ranges.first().first != 1 || ranges.zipWithNext().any { (one, next) -> one.last + 1 != next.first }) return this
+    val lines = parts.map { it.stops.toMutableList() }
+    fun placeOf(wanted: (SagaStop) -> Boolean): Pair<Int, Int>? = lines.indices.firstNotNullOfOrNull { part ->
+        lines[part].indexOfFirst { line -> sagaStopOrNull(line)?.let(wanted) == true }.takeIf { it >= 0 }?.let { part to it }
+    }
+    var at = placeOf { it.key == show.key } ?: return this
+    lines[at.first][at.second] = show.copy(episodes = ranges.first()).line
+    source.drop(source.indexOf(pieces.first()) + 1).forEach { stop ->
+        if (stop in pieces) {
+            // Nothing of the show may get lost at the end.
+            val range = if (stop == pieces.last()) stop.episodes!!.first..SagaStop.LAST_EPISODE else stop.episodes!!
+            at = at.first to at.second + 1
+            lines[at.first].add(at.second, show.copy(episodes = range).line)
+        } else {
+            placeOf { it.isSameTitleAs(stop) }?.takeIf { it.first > at.first || (it.first == at.first && it.second > at.second) }?.let { at = it }
+        }
+    }
+    return copy(parts = parts.mapIndexed { i, part -> part.copy(stops = lines[i]) })
+}
+
 /**
  * Adds the titles of [fresh] that aren't here yet, each behind the one it follows there. What was changed or
  * taken out by hand stays that way.
  */
 internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
-    // The same title can be dated a year apart, and shows can be cut into seasons differently.
-    val known = stops.map { it.names.map(::plainTitle) to it } + removed.mapNotNull { key ->
-        val (name, year, kind) = key.split('|').takeIf { it.size >= 3 } ?: return@mapNotNull null
-        year.toIntOrNull()?.let { listOf(name) to SagaStop(listOf(name), it, kind == "show") }
-    }
-    fun knownAs(stop: SagaStop) = known.firstOrNull { (names, other) ->
-        other.isShow == stop.isShow && kotlin.math.abs(other.year - stop.year) <= 1 && stop.names.any { plainTitle(it) in names }
-    }?.second
+    val known = stops + removedStops()
+    fun knownAs(stop: SagaStop) = known.firstOrNull { it.isSameTitleAs(stop) }
     fun key(line: String) = sagaStopOrNull(line)?.key
     return copy(
         orders = orders.map { order ->

@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
@@ -788,7 +789,7 @@ private suspend fun details(title: SagaTitle): MetaDetails? = try {
 /** The film, or the first episode of [stop] that wasn't watched, from where it was left. Null when that isn't known. */
 private suspend fun playItem(stop: SagaStop, title: SagaTitle): ContinueWatchingItem? {
     val meta = details(title) ?: return null
-    val episode = if (stop.isShow) {
+    val episode = if (stop.isShow || title.type.isEpisodicType()) {
         val keys = WatchedRepository.uiState.value.watchedKeys
         meta.releasedMainSeasonEpisodes(CurrentDateProvider.todayIsoDate())
             .filterIndexed { i, episode -> stop.has(episode.season, i + 1) }

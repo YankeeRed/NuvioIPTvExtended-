@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.sagas
 
+import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.insights.TitleFactsRepository
@@ -46,7 +47,11 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 2
+private const val SEARCH = 3
+
+/** Whether a series called [name] is this film: a short name without a year could just as well be the show it belongs to. */
+internal fun SagaStop.isEpisodic(name: String, releaseInfo: String?): Boolean =
+    names.any { plainTitle(it) == plainTitle(name) } && (!releaseInfo.isNullOrBlank() || name.split(' ').count { word -> word.any(Char::isLetterOrDigit) } >= 4)
 
 /** Finds the titles of a saga in the user's own add-ons (or TMDB) and remembers them on this device. */
 internal object SagaTitles {
@@ -110,7 +115,7 @@ internal object SagaTitles {
         }
         if (!episodes) return@withContext
         // How many episodes the shows have, which says how much of them was watched.
-        val shows = stops.filter { it.isShow }.mapNotNull { _answers.value[it.titleKey]?.title }.distinctBy { it.id }
+        val shows = stops.mapNotNull { _answers.value[it.titleKey]?.title }.filter { it.type.isEpisodicType() }.distinctBy { it.id }
         TitleFactsRepository.load(shows.map { WatchedTitle(it.id, it.type, 0) }) {}
     }
 
@@ -147,12 +152,17 @@ internal object SagaTitles {
     /** Null when nobody answered: asked again next time. */
     private suspend fun look(stop: SagaStop): SagaAnswer? = try {
         val (match, answered) = TitleLookup.identify(stop.names, stop.isShow, stop.year, yearIsFirst = true)
+            .let { found -> if (found.first != null || stop.isShow) found else episodic(stop) to found.second }
         if (match == null && !answered) null else SagaAnswer(match?.toSagaTitle(), LiveTvClock.nowMs(), SEARCH)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         null
     }
+
+    /** Anime add-ons list an OVA or special as a series of its own. */
+    private suspend fun episodic(stop: SagaStop): MetaPreview? =
+        TitleLookup.identify(stop.names, series = true, year = stop.year, yearIsFirst = true).first?.takeIf { stop.isEpisodic(it.name, it.releaseInfo) }
 
     private fun MetaPreview.toSagaTitle() = SagaTitle(id, type, name, poster, banner ?: landscapePoster, releaseInfo, logo?.takeIf { it.isNotBlank() })
 }

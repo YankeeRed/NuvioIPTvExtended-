@@ -109,4 +109,11 @@ class AnimeSeasonsTest {
         // Curio only gets ids that are the title's own.
         assertEquals(null, rows["mal:11441"]?.tmdbTv)
     }
+
+    @Test
+    fun aYearIsAddedOnce() {
+        assertEquals("Rurouni Kenshin (1996)", nameWithYear("Rurouni Kenshin", "1996"))
+        assertEquals("Rurouni Kenshin (2023)", nameWithYear("Rurouni Kenshin (2023)", "2023"))
+        assertEquals("Rurouni Kenshin", nameWithYear("Rurouni Kenshin", null))
+    }
 }

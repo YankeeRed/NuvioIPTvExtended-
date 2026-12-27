@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.sagas
 
+import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.insights.TitleFacts
 import com.nuvio.app.features.watched.WatchedItem
@@ -147,9 +148,10 @@ internal class SagaKnowledge(
             return StopStatus(if (stop.year > thisYear) StopState.NotOut else if (answer != null) StopState.Unknown else StopState.Ahead)
         }
         val keys = watchedItemKeys(title.type, title.id)
-        if (keys.any { it in watchedKeys || (stop.isShow && it in fullyWatchedKeys) }) return StopStatus(StopState.Done)
+        val hasEpisodes = stop.isShow || title.type.isEpisodicType()
+        if (keys.any { it in watchedKeys || (hasEpisodes && it in fullyWatchedKeys) }) return StopStatus(StopState.Done)
         val out = (YEAR.find(title.year.orEmpty())?.value?.toInt() ?: stop.year) <= thisYear
-        if (!stop.isShow) return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
+        if (!hasEpisodes) return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
         val known = facts["${title.type}:${title.id}"] ?.takeIf { it.seasons.isNotEmpty() }
             ?: return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
         val episodes = known.seasons.filterKeys { it > 0 }.toList().sortedBy { it.first }

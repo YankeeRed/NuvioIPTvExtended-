@@ -22,3 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Years in anime search.** The list behind a combined anime shows the year next to every name, so an old show and its remake are easy to tell apart.
+  - Most anime add-ons leave the year out of their search results. The app gets it from the details of each title when you open the list, so it can appear a moment later.
+- **Gemini puts films in the middle of a series.** Gemini is told more clearly to look between which episodes a film belongs, and "Fill in with Gemini" now splits a series that is already in your saga.
+  - The split goes in the story order. If your saga had no such order it is added, and your own order stays the way it is. Episode numbers you typed yourself aren't changed.
+- **Sagas find more OVAs and specials.** Titles like "Black Clover: Jump Festa 2016 Special" were "not found", because anime add-ons list them as a small series instead of a film.
+  - They are looked up again by themselves, also in sagas you already saved. They count as watched once all their episodes are.

@@ -160,9 +160,15 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
             return@LaunchedEffect
         }
         // Added to the list as it is now: it may have been changed meanwhile.
-        val new = if (draft.stops.isEmpty()) draft.copy(orders = answer.orders) else draft.updatedWith(answer)
-        val added = new.stops.size - draft.stops.size
-        val message = if (added > 0) getString(Res.string.sagas_update_added, added) else getString(Res.string.sagas_update_none)
+        val new = if (draft.stops.isEmpty()) draft.copy(orders = answer.orders) else draft.splitLike(answer).updatedWith(answer)
+        fun titles(saga: MySaga) = saga.stops.map { it.titleKey }.toSet().size
+        fun parts(saga: MySaga) = saga.stops.count { it.episodes != null }
+        val added = titles(new) - titles(draft)
+        val message = when {
+            parts(new) > parts(draft) -> getString(Res.string.sagas_update_split)
+            added > 0 -> getString(Res.string.sagas_update_added, added)
+            else -> getString(Res.string.sagas_update_none)
+        }
         change(new)
         SagaAsking.clear()
         NuvioToastController.show(message)
