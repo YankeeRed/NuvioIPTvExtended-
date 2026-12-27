@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.sagas
 
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.insights.TitleFacts
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.watchedItemKey
@@ -109,5 +110,31 @@ class SagaTest {
         fun at(done: Int, next: Boolean) = SagaProgress(emptyMap(), done, 10, if (next) order.stops[0] else null)
         val sorted = sortedForHome(listOf("new" to at(0, true), "finished" to at(10, false), "begun" to at(2, true), "nearly" to at(9, true)))
         assertEquals(listOf("nearly", "begun", "new", "finished"), sorted.map { it.first })
+    }
+
+    @Test
+    fun postersStartAtTheNextStop() {
+        val unknown = mapOf(order.stops[3].titleKey to SagaAnswer())
+        assertEquals(listOf("First", "Show", "Last"), coverStops(order, progress(), 3).map { it.name })
+        // Two seasons are one poster, and a title nobody knows has none.
+        assertEquals(listOf("Show", "First"), coverStops(order, progress(unknown, watched = listOf(film("First", "2001"))), 3).map { it.name })
+    }
+
+    @Test
+    fun logosBelongToASaga() {
+        assertEquals("Star Wars", SagaCatalog.byId("starwars")?.logoStop?.name)
+        assertNull(SagaCatalog.byId("marvel")?.logoStop)
+        SagaCatalog.logoTitles.keys.forEach { id -> assertTrue(SagaCatalog.byId(id)?.logoStop != null, id) }
+    }
+
+    @Test
+    fun recommendsNothingFromTheSagaItself() {
+        fun title(name: String, type: String = "movie") = MetaPreview(id = name, type = type, name = name)
+        val saga = Saga("s", "S", "S", 0, listOf(order))
+        val lists = listOf(listOf(title("X"), title("first"), title("Y")), listOf(title("Z"), title("X"), title("X", "series")))
+        assertEquals(listOf("X", "Z", "Y", "X"), moreLikeSaga(saga, lists).map { it.name })
+        assertEquals(emptyList(), moreLikeSaga(saga, emptyList()))
+        assertEquals(listOf("First", "Last", "Later"), tasteStops(order) { true }.map { it.name })
+        assertEquals(emptyList(), tasteStops(order) { false })
     }
 }

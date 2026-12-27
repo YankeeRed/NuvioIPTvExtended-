@@ -19,6 +19,17 @@ internal object SagaCatalog {
         )
     }
 
+    /** By saga: the title whose logo is used, where none is called just like the saga. */
+    val logoTitles: Map<String, String> = mapOf(
+        "batman" to "Batman",
+        "jurassic" to "Jurassic Park",
+        "pandora" to "Avatar",
+        "terminator" to "The Terminator",
+        "benders" to "Avatar: The Last Airbender",
+        "demonslayer" to "Demon Slayer: Kimetsu no Yaiba",
+        "evangelion" to "Neon Genesis Evangelion",
+    )
+
     fun byId(id: String): Saga? = all.firstOrNull { it.id == id }
 
     private fun marvel(): Saga {

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.sagas
 
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.insights.TitleFactsRepository
 import com.nuvio.app.features.insights.WatchedTitle
@@ -32,6 +33,8 @@ internal data class SagaTitle(
     val poster: String? = null,
     val banner: String? = null,
     val year: String? = null,
+    /** Empty when it has none, null while nobody looked. */
+    val logo: String? = null,
 )
 
 /** [title] is null when nobody knew it. */
@@ -80,7 +83,7 @@ internal object SagaTitles {
     }
 
     /** Looks up what isn't known of [stops], in their order. Each shows as soon as a few are found. */
-    suspend fun find(stops: List<SagaStop>) = withContext(Dispatchers.Default) {
+    suspend fun find(stops: List<SagaStop>, episodes: Boolean = true) = withContext(Dispatchers.Default) {
         load()
         lock.withLock {
             val now = LiveTvClock.nowMs()
@@ -98,9 +101,32 @@ internal object SagaTitles {
                     runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
                 }
         }
+        if (!episodes) return@withContext
         // How many episodes the shows have, which says how much of them was watched.
         val shows = stops.filter { it.isShow }.mapNotNull { _answers.value[it.titleKey]?.title }.distinctBy { it.id }
         TitleFactsRepository.load(shows.map { WatchedTitle(it.id, it.type, 0) }) {}
+    }
+
+    /** Finds the logo of [stop], which only the details of a title have. */
+    suspend fun findLogo(stop: SagaStop) = withContext(Dispatchers.Default) {
+        find(listOf(stop), episodes = false)
+        val title = _answers.value[stop.titleKey]?.title ?: return@withContext
+        if (title.logo != null) return@withContext
+        val meta = try {
+            MetaDetailsRepository.fetch(type = title.type, id = title.id, cacheResult = false)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return@withContext
+        lock.withLock {
+            _answers.update { known ->
+                val answer = known[stop.titleKey]?.takeIf { it.title?.id == title.id } ?: return@update known
+                known + (stop.titleKey to answer.copy(title = answer.title?.copy(logo = meta.logo.orEmpty())))
+            }
+            runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
+        }
+        Unit
     }
 
     /** The user picked [title] for [stop], so it isn't looked up. */
@@ -121,5 +147,5 @@ internal object SagaTitles {
         null
     }
 
-    private fun MetaPreview.toSagaTitle() = SagaTitle(id, type, name, poster, banner ?: landscapePoster, releaseInfo)
+    private fun MetaPreview.toSagaTitle() = SagaTitle(id, type, name, poster, banner ?: landscapePoster, releaseInfo, logo?.takeIf { it.isNotBlank() })
 }

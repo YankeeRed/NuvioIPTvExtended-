@@ -528,7 +528,7 @@ fun MetaDetailsScreen(
             }
 
             displayedMeta != null -> {
-                val meta = displayedMeta
+                val meta = rememberWithSimilarTitles(displayedMeta, uiState.isLoading)
                 val metaPreview = remember(meta) { meta.toMetaPreview() }
                 androidx.compose.runtime.DisposableEffect(meta.id, meta.type) {
                     com.nuvio.app.features.livetv.calendar.CalendarRepository.ensureLoaded()
