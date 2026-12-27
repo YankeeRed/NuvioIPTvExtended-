@@ -57,6 +57,7 @@ internal fun SagaStop.isEpisodic(name: String, releaseInfo: String?): Boolean =
 internal object SagaTitles {
     private const val FILE = "saga_titles.json"
     private const val ORDERS_FILE = "saga_orders.json"
+    private const val PLAYING_FILE = "saga_playing.json"
     private const val AT_ONCE = 4
     private const val ASK_AGAIN_MS = 3 * 24 * 3_600_000L
     private val json = Json { ignoreUnknownKeys = true }
@@ -72,6 +73,11 @@ internal object SagaTitles {
     /** The order picked for each saga, by its id. */
     val orders: StateFlow<Map<String, String>> = _orders.asStateFlow()
 
+    private val _playing = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** The saga each profile played last, by the profile's number. */
+    val playing: StateFlow<Map<String, String>> = _playing.asStateFlow()
+
     /** Reads what is remembered, without asking anyone. */
     suspend fun load() = withContext(Dispatchers.Default) {
         if (loaded) return@withContext
@@ -79,6 +85,7 @@ internal object SagaTitles {
             if (loaded) return@withLock
             _answers.value = read<Map<String, SagaAnswer>>(FILE).orEmpty()
             _orders.value = read<Map<String, String>>(ORDERS_FILE).orEmpty()
+            _playing.value = read<Map<String, String>>(PLAYING_FILE).orEmpty()
             TitleFactsRepository.load(emptyList()) {}
             loaded = true
         }
@@ -91,6 +98,14 @@ internal object SagaTitles {
         load()
         _orders.update { it + (saga.id to order.name) }
         runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, ORDERS_FILE, json.encodeToString(_orders.value)) }
+        Unit
+    }
+
+    suspend fun setPlaying(profileId: Int, sagaId: String) = withContext(Dispatchers.Default) {
+        load()
+        if (_playing.value[profileId.toString()] == sagaId) return@withContext
+        _playing.update { it + (profileId.toString() to sagaId) }
+        runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, PLAYING_FILE, json.encodeToString(_playing.value)) }
         Unit
     }
 

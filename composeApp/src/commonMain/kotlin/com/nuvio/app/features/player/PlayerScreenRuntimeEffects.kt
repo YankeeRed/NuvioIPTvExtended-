@@ -882,6 +882,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
     }
 
     SleepTimerEffects()
+    SagaPlaylistEffects(shuffled = isSeries && shuffleSettings.enabled)
 
     // A highlight from Sports that played to its end: back to the game page.
     LaunchedEffect(playbackSnapshot.isEnded) {
@@ -914,7 +915,11 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
         playerSettingsUiState.streamAutoPlayNextEpisodeEnabled,
         nextEpisodeCardDismissed,
+        sagaNext,
+        sagaNextDismissed,
     ) {
+        updateSagaNextCard()
+        if (sagaNext != null) return@LaunchedEffect
         val shouldShow = nextEpisodeInfo != null && !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
         if (nextEpisodeAutoPlayAutomatic &&
             (!shouldShow || !playerSettingsUiState.streamAutoPlayNextEpisodeEnabled)
@@ -945,7 +950,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
     }
 
     // With shuffle on, the next episode says nothing about the end of a season.
-    val finishedForCurio = !isLiveTv && initialSeekApplied && playbackSnapshotKey == activePlaybackKey &&
+    val finishedForCurio = !isLiveTv && sagaNext == null && initialSeekApplied && playbackSnapshotKey == activePlaybackKey &&
         !(isSeries && shuffleSettings.enabled) &&
         com.nuvio.app.features.curio.finishedSomething(
             kind = com.nuvio.app.features.curio.curioKindOf(parentMetaType),

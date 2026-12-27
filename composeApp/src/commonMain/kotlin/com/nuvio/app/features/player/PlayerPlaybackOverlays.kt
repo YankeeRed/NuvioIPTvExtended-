@@ -55,6 +55,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     sliderEdgePadding: Dp,
     overlayBottomPadding: Dp,
     isSeries: Boolean,
+    sagaNextCard: @Composable (Modifier) -> Unit = {},
     nextEpisodeInfo: NextEpisodeInfo?,
     showNextEpisodeCard: Boolean,
     nextEpisodeAutoPlaySearching: Boolean,
@@ -144,6 +145,10 @@ internal fun BoxScope.PlayerPlaybackOverlays(
                 .align(Alignment.BottomStart)
                 .padding(start = sliderEdgePadding, bottom = skipButtonBottomPadding),
         )
+    }
+
+    if (!playerControlsLocked && errorMessage == null) {
+        sagaNextCard(Modifier.align(Alignment.BottomEnd).padding(end = sliderEdgePadding, bottom = overlayBottomPadding))
     }
 
     if (isSeries && (!playerControlsLocked || stillWatchingCountdown != null)) {

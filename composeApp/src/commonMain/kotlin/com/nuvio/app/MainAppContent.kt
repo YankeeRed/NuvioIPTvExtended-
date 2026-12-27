@@ -2123,6 +2123,12 @@ internal fun MainAppContent(
                         launchPreparedExternalPlayer = ::launchPreparedExternalPlayer,
                         openExternalStreamUrl = ::openExternalStreamUrl,
                         onOpenPartyMedia = ::openPartyMedia,
+                        onPlayOther = { item ->
+                            navController.popBackStack()
+                            // The list of sources of what was on, when it was picked by hand.
+                            if (navController.currentRoute is StreamRoute) navController.popBackStack()
+                            openContinueWatching(item, false, false)
+                        },
                     )
                 }
                 entry<CatalogRoute> { route ->

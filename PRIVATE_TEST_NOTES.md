@@ -22,6 +22,11 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Sagas play like a playlist.** Press Play in a saga and the player goes on with whatever comes next in the order you picked, release or story order: after Black Clover episode 157 comes the film, and after the film episode 158.
+  - It goes on by itself, after a countdown, when "Auto-play Next Episode" is on in the player settings. With it off you get a card with a Play button. The card also lets you skip to the next episode, and the X closes it.
+  - A film only moves on after its very end, so a scene after the credits isn't cut off. Titles you have already seen are skipped, and so are ones that aren't out or weren't found.
+  - If you start an episode somewhere else, the card also appears for sagas you made yourself, but nothing starts by itself. Built-in sagas have to be started from their own page once.
+  - It waits for you when "Still watching?" or the sleep timer says so, and while the video is in the small floating window. In the middle of a season that is still airing it waits for the next episode. It doesn't work in an external player, in the mini player, with shuffle on, or for guests of a watch party.
 - **Years in anime search.** The list behind a combined anime shows the year next to every name, so an old show and its remake are easy to tell apart.
   - Most anime add-ons leave the year out of their search results. The app gets it from the details of each title when you open the list, so it can appear a moment later.
 - **Gemini puts films in the middle of a series.** Gemini is told more clearly to look between which episodes a film belongs, and "Fill in with Gemini" now splits a series that is already in your saga.

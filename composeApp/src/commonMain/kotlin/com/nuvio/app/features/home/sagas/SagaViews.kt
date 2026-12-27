@@ -125,19 +125,10 @@ private fun rememberSagaKnowledge(): SagaKnowledge? {
     return produceState<SagaKnowledge?>(null, watched, fullyWatched, answers, facts) {
         SagaTitles.load()
         value = withContext(Dispatchers.Default) {
-            SagaKnowledge(
-                answers = answers,
-                facts = facts,
-                watched = watched.items,
-                watchedKeys = watched.watchedKeys,
-                fullyWatchedKeys = fullyWatched,
-                thisYear = CurrentDateProvider.todayIsoDate().take(4).toInt(),
-            )
+            sagaKnowledge(answers, facts, watched, fullyWatched)
         }
     }.value
 }
-
-private fun Saga.order(picked: Map<String, String>): SagaOrder = orders.firstOrNull { it.name == picked[id] } ?: orders.first()
 
 private val CardWidth = 264.dp
 /** Three posters side by side, uncropped. */
@@ -469,7 +460,11 @@ internal fun SagaScreen(
                     onDetails = { open(next) },
                     onPlay = {
                         val title = answers[next.titleKey]?.title
-                        if (title == null) open(next) else scope.launch { playItem(next, title)?.let(onPlay) ?: onOpenTitle(title) }
+                        if (title == null) open(next) else scope.launch {
+                            // The player goes on with what follows here.
+                            SagaPlaylist.start(ProfileRepository.activeProfileId, saga.id)
+                            playItem(next, title)?.let(onPlay) ?: onOpenTitle(title)
+                        }
                     },
                 )
             }
@@ -787,7 +782,7 @@ private suspend fun details(title: SagaTitle): MetaDetails? = try {
 }
 
 /** The film, or the first episode of [stop] that wasn't watched, from where it was left. Null when that isn't known. */
-private suspend fun playItem(stop: SagaStop, title: SagaTitle): ContinueWatchingItem? {
+internal suspend fun playItem(stop: SagaStop, title: SagaTitle): ContinueWatchingItem? {
     val meta = details(title) ?: return null
     val episode = if (stop.isShow || title.type.isEpisodicType()) {
         val keys = WatchedRepository.uiState.value.watchedKeys
