@@ -12,12 +12,15 @@ import com.nuvio.app.AppStorages
 import com.nuvio.app.core.network.backgroundWorkWaitsForVpn
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.AppVisibility
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.downloads.installSmartDownloadRules
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationPlatform
 import com.nuvio.app.features.profiles.ProfileRepository
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Asks TorBox about added torrents while the app is closed. It only exists while something is being fetched. */
 class TorboxReadyWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -32,6 +35,12 @@ class TorboxReadyWorker(context: Context, parameters: WorkerParameters) : Corout
             install(applicationContext)
             if (ProfileRepository.state.value.profiles.isEmpty()) ProfileRepository.loadCachedProfiles()
             TorboxReady.ensureLoaded()
+            if (TorboxReady.pending.value.any { it.season != null }) {
+                // A season may be ready to be saved: that takes the download rules, and its episodes' names.
+                installSmartDownloadRules(applicationContext)
+                AddonRepository.initialize()
+                withTimeoutOrNull(ADDONS_TIMEOUT_MS) { AddonRepository.awaitManifestsLoaded() }
+            }
             if (TorboxReady.pending.value.isEmpty()) schedule(applicationContext, false) else TorboxReady.check()
         }
         return Result.success()
@@ -41,6 +50,7 @@ class TorboxReadyWorker(context: Context, parameters: WorkerParameters) : Corout
         private const val WORK = "torbox_ready"
         /** The shortest time Android allows. */
         private const val MINUTES_BETWEEN = 15L
+        private const val ADDONS_TIMEOUT_MS = 30_000L
 
         fun install(context: Context) {
             val app = context.applicationContext

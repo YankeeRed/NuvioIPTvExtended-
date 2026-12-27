@@ -4,8 +4,13 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.cloud.CloudEpisode
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
+import com.nuvio.app.features.cloud.CloudStreams
 import com.nuvio.app.features.cloud.CloudTitle
+import com.nuvio.app.features.cloud.CloudTitleGroup
+import com.nuvio.app.features.cloud.ReleaseName
 import com.nuvio.app.features.cloud.cloudStream
+import com.nuvio.app.features.cloud.episodes
+import com.nuvio.app.features.cloud.namesSeveralSeasons
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CancellationException
@@ -45,6 +50,16 @@ internal fun savedEpisodes(downloads: List<DownloadItem>, showId: String): Set<P
     .map { it.seasonNumber to it.episodeNumber }
     .toSet()
 
+/**
+ * The episodes in [item], a torrent that was picked as [season] of a show. Where neither it nor its files name a
+ * season ("Show - 05"), they are of the one it was picked for.
+ */
+internal fun packEpisodes(item: CloudLibraryItem, title: CloudTitle, season: Int): List<CloudEpisode> {
+    val episodes = CloudTitleGroup(title, listOf(item)).episodes()
+    val saysSeason = namesSeveralSeasons(item) || (item.playableFiles.map { it.name } + item.name).any { ReleaseName.parse(it)?.season != null }
+    return if (saysSeason) episodes else episodes.filter { it.episode != null }.map { it.copy(season = season) }
+}
+
 /** Saves a season to the phone from the copies in the cloud. */
 internal object CloudSeasonDownload {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -71,6 +86,15 @@ internal object CloudSeasonDownload {
                 _starting.update { it - key }
             }
         }
+    }
+
+    /** Saves what [item] has of [season]; how many episodes were started, which is 0 when there was nothing to save. */
+    suspend fun saveFrom(item: CloudLibraryItem, title: CloudTitle, season: Int): Int {
+        DownloadsRepository.ensureLoaded()
+        CloudStreams.know(item)
+        val saved = savedEpisodes(DownloadsRepository.uiState.value.items, title.id)
+        val picks = cloudSeasonPicks(packEpisodes(item, title, season), season, saved, smallest = false)
+        return if (picks.isEmpty()) 0 else begin(title, picks)
     }
 
     private suspend fun begin(title: CloudTitle, picks: List<CloudSeasonPick>): Int {

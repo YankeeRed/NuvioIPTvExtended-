@@ -24,6 +24,7 @@ import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
 import com.nuvio.app.features.streams.StreamFilterGroup
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.StreamTags
 import com.nuvio.app.features.streams.streamFilterTags
 import com.nuvio.app.features.usenet.UsenetPlayback
@@ -370,6 +371,27 @@ internal object SmartDownloads {
 
     private fun DownloadItem.episodeCode(): String? = if (isEpisode) "S${seasonNumber}E$episodeNumber" else null
 
+    /** Every source the add-ons have for one episode, for when somebody asks for them. */
+    suspend fun sourcesOf(type: String, showId: String, video: MetaVideo): List<StreamItem> =
+        searching.withLock { loadSources(type, showId, video) }.groups.flatMap { it.streams }
+
+    private suspend fun loadSources(type: String, showId: String, video: MetaVideo): StreamsUiState = try {
+        PlayerStreamsRepository.loadDownloadStreams(
+            type = type,
+            videoId = video.id,
+            season = video.season,
+            episode = video.episode,
+            parentMetaId = showId,
+        )
+        withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
+            PlayerStreamsRepository.downloadStreamsState.first { state ->
+                !state.isAnyLoading && (state.groups.isNotEmpty() || state.emptyStateReason != null)
+            }
+        } ?: PlayerStreamsRepository.downloadStreamsState.value
+    } finally {
+        PlayerStreamsRepository.clearDownloadStreams()
+    }
+
     private suspend fun download(
         show: SmartShow,
         meta: MetaDetails,
@@ -378,22 +400,7 @@ internal object SmartDownloads {
         profile: Int,
         background: Boolean,
     ): Boolean {
-        val found = try {
-            PlayerStreamsRepository.loadDownloadStreams(
-                type = show.type,
-                videoId = video.id,
-                season = video.season,
-                episode = video.episode,
-                parentMetaId = show.id,
-            )
-            withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
-                PlayerStreamsRepository.downloadStreamsState.first { state ->
-                    !state.isAnyLoading && (state.groups.isNotEmpty() || state.emptyStateReason != null)
-                }
-            } ?: PlayerStreamsRepository.downloadStreamsState.value
-        } finally {
-            PlayerStreamsRepository.clearDownloadStreams()
-        }
+        val found = loadSources(show.type, show.id, video)
         val streams = candidates(found.groups.flatMap { it.streams }, show.id, settings.maxGb)
         val preferred = if (settings.preferForAnimeOnly && !isAnimeContent(show.id, meta.genres, meta.country)) emptyMap() else settings.preferredTags
         // Reading what hundreds of source names say takes a moment, so not on the screen's thread.

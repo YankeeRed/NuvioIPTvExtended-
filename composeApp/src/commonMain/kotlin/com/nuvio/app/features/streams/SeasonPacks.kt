@@ -33,6 +33,13 @@ private fun kindOf(name: String): ReleaseKind? {
     return ReleaseKind.PACK.takeIf { release.isSeries }
 }
 
+/** Whether a torrent's [name] says that it holds many episodes. */
+internal fun namesSeasonPack(name: String): Boolean = when (kindOf(name)) {
+    ReleaseKind.PACK -> true
+    ReleaseKind.EPISODE -> false
+    null -> ReleaseName.parse(name) != null && NUMBER_RANGE.containsMatchIn(name)
+}
+
 /**
  * [STREAM_FILTER_SEASON_PACK], [STREAM_FILTER_SINGLE_EPISODE], or null when the source doesn't say
  * (or is a film). Addons write the torrent's name and the file's on lines of their own.

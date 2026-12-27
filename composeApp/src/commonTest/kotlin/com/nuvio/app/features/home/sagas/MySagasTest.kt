@@ -130,6 +130,27 @@ class MySagasTest {
     }
 
     @Test
+    fun aNumberAfterTheNameIsASeasonWhenTheShowIsThereToo() {
+        val konosuba = saga(
+            "Story order" to listOf(
+                listOf("An Explosion on This Wonderful World! (2023) show"),
+                listOf(
+                    "KonoSuba: God's blessing on this wonderful world! (2016) show S1",
+                    "KonoSuba: God's blessing on this wonderful world! (2016) show S2",
+                    "KonoSuba: God's Blessing on This Wonderful World! 3 (2024) show",
+                ),
+            ),
+        ).withSeasonsSorted()
+        assertEquals("KonoSuba: God's blessing on this wonderful world! (2016) show S3", konosuba.lines(0).flatten().last())
+        val overlord = saga("Release order" to listOf(listOf("Overlord (2015) show", "Overlord II (2018) show", "Overlord III (2018) show"))).withSeasonsSorted()
+        assertEquals(listOf("Overlord (2015) show S1", "Overlord (2015) show S2", "Overlord (2015) show S3"), overlord.lines(0).flatten())
+        // Without the show itself the number is part of the name.
+        val mob = saga("Release order" to listOf(listOf("Mob Psycho 100 (2016) show", "Zone 7 (2020) show")))
+        assertEquals(mob, mob.withSeasonsSorted())
+        assertNull(numberInName("Malcolm X 1"))
+    }
+
+    @Test
     fun aSeasonInTheNameBecomesASeasonOfItsShow() {
         val konosuba = saga(
             "Release order" to listOf(

@@ -3,10 +3,12 @@ package com.nuvio.app.features.torrentsearch
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
+import com.nuvio.app.features.cloud.CloudTitle
 import com.nuvio.app.features.debrid.TorboxCloudItemDto
 import com.nuvio.app.features.search.EverythingSearch
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class TorboxReadyTest {
@@ -33,6 +35,13 @@ class TorboxReadyTest {
         assertEquals(TorboxProgress.Gone, progress(null, hours = 25))
         assertEquals(TorboxProgress.Fetching, progress(""""progress":0.4""", hours = 25))
         assertEquals(TorboxProgress.Gone, progress(""""progress":0.4""", hours = 24 * 8))
+    }
+
+    @Test
+    fun `what was waited for before seasons came along is still read`() {
+        assertEquals(null, json.decodeFromString<TorboxPending>("""{"id":"7","title":"Dune","addedAtMs":1}""").season)
+        val waiting = pending.copy(season = TorboxSeason(CloudTitle("tt1", "series", "Show"), 3))
+        assertEquals(waiting, json.decodeFromString<TorboxPending>(json.encodeToString(waiting)))
     }
 
     @Test

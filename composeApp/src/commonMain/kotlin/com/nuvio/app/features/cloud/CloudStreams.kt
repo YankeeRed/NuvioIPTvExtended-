@@ -10,6 +10,7 @@ import com.nuvio.app.features.servers.ServerStreamSource
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.releaseResolution
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,13 @@ internal object CloudStreams {
         if (kindOf(type) == null || !CloudSourceSettings.state.value.inSources) return false
         DebridSettingsRepository.ensureLoaded()
         return DebridSettingsRepository.snapshot().canUseCloudLibrary
+    }
+
+    /** Torrents TorBox just finished: the list of the cloud may not have them yet. */
+    @Volatile private var arrived: List<CloudLibraryItem> = emptyList()
+
+    fun know(item: CloudLibraryItem) {
+        arrived = (listOf(item) + arrived.filterNot { it.stableKey == item.stableKey }).take(20)
     }
 
     private fun kindOf(type: String): Boolean? = when {
@@ -95,6 +103,7 @@ internal object CloudStreams {
     /** A new link for the file [key] stands for: links run out, so one from before isn't used again. */
     suspend fun resolve(key: String): DirectDebridResolveResult {
         val (item, file) = find(CloudLibraryRepository.uiState.value.items, key)
+            ?: find(arrived, key)
             ?: find(CloudLibraryRepository.currentItems(), key)
             ?: return DirectDebridResolveResult.Stale
         val fresh = if (item.providerId == DebridProviders.PREMIUMIZE_ID) file else file.copy(playbackUrl = null)
