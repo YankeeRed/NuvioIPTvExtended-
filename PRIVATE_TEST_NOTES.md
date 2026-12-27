@@ -22,3 +22,5 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Make a saga from the page of a film or show.** Open a title and press "Make a saga" under the Play button. Gemini starts looking for everything that belongs to it right away.
+  - If the title is already part of a saga, a button there opens it. When it is only in a built-in saga you can still make your own. The buttons are hidden while Sagas on Home is off, and a Gemini key is needed; without one the page asks for it first.

@@ -89,9 +89,9 @@ private val SagaAiProblem.text: StringResource
         SagaAiProblem.NoSuchSaga -> Res.string.sagas_ai_problem_unknown
     }
 
-/** Makes a saga ([sagaId] empty) or changes one the user made. */
+/** Makes a saga ([sagaId] empty) or changes one the user made. With [from], Gemini is asked for that title at once. */
 @Composable
-internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId: String) -> Unit) {
+internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Unit, onSaved: (sagaId: String) -> Unit) {
     val scope = rememberCoroutineScope()
     val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
     val profileId = profiles.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
@@ -111,15 +111,16 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
     }
 
     val asked by SagaAsking.question.collectAsStateWithLifecycle()
-    val question = asked?.takeIf { it.profileId == profileId && it.sagaId == sagaId }
+    // Not one for another title than this page was opened for.
+    val question = asked?.takeIf { it.profileId == profileId && it.sagaId == sagaId && (from.isEmpty() || it.from == from) }
     val asking = question?.running == true
     val problem = question?.problem
     val problemDetail = question?.detail
 
     // A question that went on while this page was closed is picked up again.
-    var name by rememberSaveable { mutableStateOf(question?.title.orEmpty()) }
+    var name by rememberSaveable { mutableStateOf(from.ifEmpty { question?.title.orEmpty() }) }
     // The suggestion that was tapped: its name needs no more suggestions.
-    var picked by rememberSaveable { mutableStateOf(question?.title.orEmpty()) }
+    var picked by rememberSaveable { mutableStateOf(from.ifEmpty { question?.title.orEmpty() }) }
     var wish by rememberSaveable { mutableStateOf("") }
     var changingKey by rememberSaveable { mutableStateOf(false) }
     var orderIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -132,7 +133,15 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
     fun leave() { if (changed) leaving = true else onBack() }
     PlatformBackHandler(enabled = changed) { leaving = true }
 
-    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, draft?.wish ?: wish) }
+    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, draft?.wish ?: wish, from) }
+    var begun by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (from.isEmpty() || begun) return@LaunchedEffect
+        begun = true
+        SagaAi.ensureLoaded()
+        // Without a key the page asks for one first.
+        if (question == null && SagaAi.key.value != null) ask(from)
+    }
     LaunchedEffect(problem) { if (problem == SagaAiProblem.Key) changingKey = true }
     val answer = question?.answer
     LaunchedEffect(answer, draft == null) {

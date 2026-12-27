@@ -40,6 +40,23 @@ class SagaTest {
     }
 
     @Test
+    fun aTitleKnowsItsSagas() {
+        fun ids(name: String, isShow: Boolean, year: Int?, id: String = "x", answers: Map<String, SagaAnswer> = emptyMap()) =
+            sagasWith(SagaCatalog.all, answers, id, name, isShow, year).map { it.id }
+        assertEquals(listOf("fate"), ids("Fate/Zero", isShow = true, year = 2011))
+        // Another title of the same name.
+        assertEquals(emptyList(), ids("Fate/Zero", isShow = false, year = 2011))
+        assertEquals(emptyList(), ids("Fate/Zero", isShow = true, year = 1999))
+        assertEquals(emptyList(), ids("", isShow = true, year = 2011))
+        val zero = parseSagaStop("Fate/Zero (2011) show")
+        val answers = mapOf(zero.titleKey to SagaAnswer(SagaTitle("tt9", "series", "Fate Zero")))
+        assertEquals(listOf("fate"), ids("Whatever it is called", isShow = true, year = null, id = "tt9", answers = answers))
+        assertEquals("Fate/Zero (2011)" to true, sagaStopOf("Fate/Zero", "series", "2011-2012"))
+        assertEquals("Dune" to false, sagaStopOf(" Dune ", "movie", null))
+        assertNull(sagaStopOf("News", "channel", null))
+    }
+
+    @Test
     fun fateStartsWithoutSpoilers() {
         val fate = SagaCatalog.byId("fate")!!
         val names = fate.orders.first().stops.map { it.name }

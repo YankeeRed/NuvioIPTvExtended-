@@ -2054,15 +2054,23 @@ internal fun MainAppContent(
                     )
                 }
                 entry<DetailRoute> { route ->
-                    DetailsDestination(
-                        route = route,
-                        navController = navController,
-                        onPlay = onPlay,
-                        onPlayManually = onPlayManually,
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-                        onDownloadEpisode = onDownloadMedia,
-                    )
+                    val sagaLinks = remember(navController) {
+                        com.nuvio.app.features.home.sagas.SagaLinks(
+                            onOpen = { id -> navController.navigate(SagaRoute(id)) },
+                            onMake = { from -> navController.navigate(SagaEditRoute(from = from)) },
+                        )
+                    }
+                    CompositionLocalProvider(com.nuvio.app.features.home.sagas.LocalSagaLinks provides sagaLinks) {
+                        DetailsDestination(
+                            route = route,
+                            navController = navController,
+                            onPlay = onPlay,
+                            onPlayManually = onPlayManually,
+                            sharedTransitionScope = this@SharedTransitionLayout,
+                            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                            onDownloadEpisode = onDownloadMedia,
+                        )
+                    }
                 }
                 entry<PersonDetailRoute> { route ->
                     PersonDestination(
@@ -2272,6 +2280,7 @@ internal fun MainAppContent(
                     val onBack = rememberGuardedPopBackStack(navController, route)
                     com.nuvio.app.features.home.sagas.SagaEditScreen(
                         sagaId = route.sagaId,
+                        from = route.from,
                         onBack = onBack,
                         onSaved = { id ->
                             onBack()
