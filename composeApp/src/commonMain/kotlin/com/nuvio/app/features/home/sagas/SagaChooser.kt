@@ -15,10 +15,12 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -29,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +101,19 @@ internal fun SagaChooser(onDone: () -> Unit) {
                 TextButton(onClick = { setHidden(sagas.map { it.id }, hide = true) }) { Text(stringResource(Res.string.sagas_choose_none)) }
             }
         }
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp).padding(bottom = 16.dp)) {
+        val news by SagaNewsCheck.state.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { SagaNewsCheck.open(ProfileRepository.activeProfileId) }
+        Row(
+            Modifier.fillMaxWidth().clickable { SagaNewsCheck.setOn(!news.on) }.padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.sagas_news_setting), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(Res.string.sagas_news_setting_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = news.on, onCheckedChange = null)
+        }
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(bottom = 16.dp)) {
             items(sagas, key = { it.id }) { saga ->
                 val shown = saga.id !in hidden
                 Row(

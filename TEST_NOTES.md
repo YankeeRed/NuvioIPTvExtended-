@@ -25,6 +25,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sagas look for new titles by themselves.** Every saga you keep on Home is checked once a week. When a new season is out, or a title is missing from a saga you made, you get a notification and a "New" sign on the saga.
+  - The sagas take turns, a few each day the app is open, so a whole round takes a week and then starts again. Gemini is only asked about sagas you made, once a week each. New seasons come from your add-ons or TMDB, without Gemini.
+  - Nothing is added on its own: open the saga and choose Add or Ignore. Ignored titles don't come back. The first round only remembers what is already out. The lists of the built-in sagas still only change with an app update.
+  - Turn it off in Choose sagas, next to Create your own.
 - **The app is now called Nuvio IPTV Extended on your phone.** The name under the icon said "Nuvio + IPTV Test".
   - Some home screens cut a long name short. The Music folder keeps its old name, so songs you already saved stay where they are.
 - **Notifications for new episodes and new versions come on time.** They now use the same kind of alarm as recordings, which also goes off while the phone sleeps. Before, Android could put them off for hours.

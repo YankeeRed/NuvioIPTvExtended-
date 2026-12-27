@@ -383,6 +383,15 @@
     <string name="sagas_choose_none">Uncheck all</string>
     <string name="sagas_choose_failed">That couldn&apos;t be saved.</string>
     <string name="sagas_take_off">Take off Home</string>
+    <string name="sagas_news_badge">New</string>
+    <string name="sagas_news_title">New in this saga</string>
+    <string name="sagas_news_season">%1$s, season %2$d</string>
+    <string name="sagas_news_one">New: %1$s</string>
+    <string name="sagas_news_several">New: %1$s and %2$d more</string>
+    <string name="sagas_news_add">Add to the saga</string>
+    <string name="sagas_news_ignore">Ignore</string>
+    <string name="sagas_news_setting">Check for new titles</string>
+    <string name="sagas_news_setting_desc">Looks at each saga on Home once a week, a few a day. Gemini is only asked about sagas you made.</string>
     <string name="sagas_create">Create your own</string>
     <string name="sagas_edit">Edit saga</string>
     <string name="sagas_create_intro">Name a franchise, or any film or show from it. Gemini lists everything that belongs to it, in release and story order. You check the list before it is saved.</string>

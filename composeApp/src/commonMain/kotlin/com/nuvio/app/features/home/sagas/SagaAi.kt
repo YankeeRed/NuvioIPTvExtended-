@@ -59,13 +59,13 @@ internal object SagaAi {
         _key.value = null
     }
 
-    /** [wish]: anything the user added, like "without the OVAs". Throws [SagaAiException]. */
-    suspend fun ask(name: String, wish: String): MySaga = withContext(Dispatchers.Default) {
+    /** [wish]: anything the user added, like "without the OVAs". [once]: a single try. Throws [SagaAiException]. */
+    suspend fun ask(name: String, wish: String, once: Boolean = false): MySaga = withContext(Dispatchers.Default) {
         val key = _key.value ?: throw SagaAiException(SagaAiProblem.Key)
         val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate())
         var problem = SagaAiProblem.Unreachable
         var missing = 0
-        val tries = listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
+        val tries = if (once) listOf("gemini-flash-latest" to false) else listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
         var detail: String? = null
         var tooSlow: String? = null
         for ((model, thoughts) in tries) {

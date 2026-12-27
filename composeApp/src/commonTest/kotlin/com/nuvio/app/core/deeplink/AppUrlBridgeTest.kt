@@ -84,5 +84,6 @@ class AppUrlBridgeTest {
     fun `the TorBox notification's link names its torrent`() {
         assertEquals(AppDeepLink.Torbox("a b"), parseAppDeepLink(buildTorboxDeepLinkUrl("a b")))
         assertNull(parseAppDeepLink(buildTorboxDeepLinkUrl("")))
+        assertEquals(AppDeepLink.Saga("a b"), parseAppDeepLink(buildSagaDeepLinkUrl("a b")))
     }
 }

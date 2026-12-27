@@ -30,6 +30,10 @@ internal sealed interface AppDeepLink {
         val id: String,
     ) : AppDeepLink
 
+    data class Saga(
+        val id: String,
+    ) : AppDeepLink
+
     data class Party(
         val code: String,
     ) : AppDeepLink
@@ -79,6 +83,8 @@ internal const val UPDATE_DEEP_LINK_URL = "nuvio://update"
 
 internal fun buildTorboxDeepLinkUrl(id: String): String = "nuvio://torbox?id=${id.encodeURLParameter()}"
 
+internal fun buildSagaDeepLinkUrl(id: String): String = "nuvio://saga?id=${id.encodeURLParameter()}"
+
 fun buildDownloadsDeepLinkUrl(): String = "nuvio://downloads"
 
 internal fun parseAppDeepLink(url: String): AppDeepLink? {
@@ -119,6 +125,8 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
         "update" -> AppDeepLink.Update
 
         "torbox" -> firstParameter(parsedUrl, "id")?.let(AppDeepLink::Torbox)
+
+        "saga" -> firstParameter(parsedUrl, "id")?.let(AppDeepLink::Saga)
 
         "party" -> partyDeepLink(pathSegments.firstOrNull() ?: firstParameter(parsedUrl, "code"))
 

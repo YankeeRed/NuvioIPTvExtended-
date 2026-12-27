@@ -31,6 +31,8 @@ internal data class MySaga(
     val orders: List<WrittenOrder> = emptyList(),
     /** Titles taken out by hand, so an update doesn't bring them back. */
     val removed: Set<String> = emptySet(),
+    /** What the user asked Gemini for besides the name, like "without the OVAs". */
+    val wish: String = "",
 )
 
 internal val SagaColors = listOf(0xFFE5484D, 0xFFE8743B, 0xFFE2B93B, 0xFF55B76A, 0xFF2FB5C7, 0xFF3E8EF7, 0xFF9C6ADE, 0xFFC2556B)
@@ -212,6 +214,7 @@ internal object MySagas {
     fun removeProfile(profileId: Int) {
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, file(profileId)) }
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, hiddenFile(profileId)) }
+        runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, newsFile(profileId)) }
         if (openProfile == profileId) forget()
     }
 
@@ -225,7 +228,10 @@ internal object MySagas {
         openProfile = null
         _sagas.value = null
         _hidden.value = emptySet()
+        SagaNewsCheck.forget()
     }
+
+    internal fun newsFile(profileId: Int) = "${PREFIX}news_$profileId.json"
 
     private fun file(profileId: Int) = "$PREFIX$profileId.json"
 
