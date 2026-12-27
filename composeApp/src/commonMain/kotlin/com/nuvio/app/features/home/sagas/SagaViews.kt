@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -70,8 +71,12 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MoreLikeThisSource
+import com.nuvio.app.features.details.components.DetailPosterRailSection
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.insights.TitleFactsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watched.WatchedRepository
@@ -83,6 +88,10 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
@@ -118,8 +127,11 @@ private fun rememberSagaKnowledge(): SagaKnowledge? {
 
 private fun Saga.order(picked: Map<String, String>): SagaOrder = orders.firstOrNull { it.name == picked[id] } ?: orders.first()
 
-private val CardWidth = 252.dp
-private val CardHeight = 156.dp
+private val CardWidth = 264.dp
+/** Three posters side by side, uncropped. */
+private val CoverHeight = 132.dp
+private val CardHeight = 250.dp
+private const val COVERS = 3
 
 /** What the row of a profile showed last, so it doesn't come up empty each time Home is opened. */
 private var lastRow: Pair<Int, List<Pair<Saga, SagaProgress>>>? = null
@@ -160,7 +172,7 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
         rowContentPadding = PaddingValues(horizontal = sectionPadding),
         itemSpacing = 12.dp,
         key = { it?.first?.id ?: "create" },
-    ) { entry -> if (entry == null) CreateCard { onOpen("") } else SagaCard(entry.first, entry.second) { onOpen(entry.first.id) } }
+    ) { entry -> if (entry == null) CreateCard { onOpen("") } else SagaCard(entry.first, entry.first.order(picked), entry.second) { onOpen(entry.first.id) } }
 }
 
 @Composable
@@ -178,25 +190,69 @@ private fun CreateCard(onClick: () -> Unit) {
 }
 
 @Composable
-private fun SagaCard(saga: Saga, progress: SagaProgress, onClick: () -> Unit) {
-    Column(
-        Modifier.size(CardWidth, CardHeight).clip(RoundedCornerShape(14.dp)).background(saga.ground).clickable(onClick = onClick).padding(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LineBadge(saga)
-            Text(
-                saga.name, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+private fun SagaCard(saga: Saga, order: SagaOrder, progress: SagaProgress, onClick: () -> Unit) {
+    val answers by SagaTitles.answers.collectAsStateWithLifecycle()
+    val covers = remember(order, progress) { coverStops(order, progress, COVERS) }
+    LaunchedEffect(covers) {
+        // Not for a card that is only scrolled past.
+        delay(700)
+        SagaTitles.find(covers, episodes = false)
+    }
+    Column(Modifier.size(CardWidth, CardHeight).clip(RoundedCornerShape(14.dp)).background(saga.ground).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().height(CoverHeight)) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                covers.forEach { stop ->
+                    AsyncImage(
+                        model = answers[stop.titleKey]?.title?.poster, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.weight(1f).fillMaxHeight().background(saga.line.copy(alpha = 0.12f)),
+                    )
+                }
+            }
+            // The posters run into the card, so a logo stands out below them.
+            Box(
+                Modifier.fillMaxWidth().height(44.dp).align(Alignment.BottomStart)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF14161C).copy(alpha = 0.75f)))),
             )
         }
-        TrackMap(saga, if (progress.begun) progress.fraction else 0f, Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.dp))
-        Text(
-            if (progress.begun) stringResource(Res.string.sagas_count, progress.done, progress.total) else stringResource(Res.string.sagas_stops, progress.total),
-            color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            SagaName(saga, Modifier.fillMaxWidth().weight(1f))
+            TrackMap(saga, if (progress.begun) progress.fraction else 0f, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp).height(10.dp))
+            Text(
+                if (progress.begun) stringResource(Res.string.sagas_count, progress.done, progress.total) else stringResource(Res.string.sagas_stops, progress.total),
+                color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+            )
+            Text(
+                progress.next?.let { stringResource(Res.string.sagas_next_named, it.name) } ?: stringResource(Res.string.sagas_end),
+                color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The saga's logo, or its sign and name when it has none. */
+@Composable
+private fun SagaName(saga: Saga, modifier: Modifier = Modifier) {
+    val answers by SagaTitles.answers.collectAsStateWithLifecycle()
+    val stop = saga.logoStop
+    LaunchedEffect(stop) {
+        if (stop == null) return@LaunchedEffect
+        delay(700)
+        SagaTitles.findLogo(stop)
+    }
+    val logo = stop?.let { answers[it.titleKey]?.title?.logo }?.takeIf { it.isNotEmpty() }
+    var broken by remember(logo) { mutableStateOf(false) }
+    if (logo != null && !broken) {
+        AsyncImage(
+            model = logo, contentDescription = saga.name, contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
+            onError = { broken = true }, modifier = modifier,
         )
+        return
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LineBadge(saga)
         Text(
-            progress.next?.let { stringResource(Res.string.sagas_next_named, it.name) } ?: stringResource(Res.string.sagas_end),
-            color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            saga.name, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -216,22 +272,13 @@ private fun LineBadge(saga: Saga) {
 
 private const val MAP_STOPS = 8
 
-/** A little train map, bent differently for every saga; the part travelled is bright. */
+/** A little train line; the part travelled is bright. */
 @Composable
 private fun TrackMap(saga: Saga, fraction: Float, modifier: Modifier = Modifier) {
-    val bends = remember(saga.id) {
-        var seed = saga.id.fold(7) { sum, char -> sum * 31 + char.code }
-        var level = 1
-        List(MAP_STOPS) {
-            seed = seed * 1103515245 + 12345
-            level = (level + ((seed ushr 16) % 3) - 1).coerceIn(0, 2)
-            level
-        }
-    }
     Canvas(modifier) {
         val radius = 4.dp.toPx()
         val step = (size.width - 2 * radius) / (MAP_STOPS - 1)
-        val points = bends.mapIndexed { i, level -> Offset(radius + i * step, radius + level * (size.height - 2 * radius) / 2) }
+        val points = List(MAP_STOPS) { i -> Offset(radius + i * step, size.height / 2) }
         // Somebody on their way is always past the first stop and never at the last one.
         val reached = when {
             fraction <= 0f -> 0
@@ -251,6 +298,48 @@ private fun TrackMap(saga: Saga, fraction: Float, modifier: Modifier = Modifier)
     }
 }
 
+/** Recommendations for the whole saga, like the ones on the page of a film or show. */
+@Composable
+private fun MoreLikeSaga(saga: Saga, order: SagaOrder, answers: Map<String, SagaAnswer>, onOpen: (MetaPreview) -> Unit) {
+    val titles = tasteStops(order) { answers[it.titleKey]?.title != null }.mapNotNull { answers[it.titleKey]?.title }
+    val found by produceState(emptyList<MetaPreview>() to null as MoreLikeThisSource?, titles.map { it.id }) {
+        // While titles are still being found the choice changes: wait until it holds.
+        delay(800)
+        val details = withContext(Dispatchers.Default) {
+            coroutineScope {
+                titles.map { title ->
+                    async {
+                        try {
+                            MetaDetailsRepository.fetchWithMoreLikeThis(title.type, title.id)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+            }
+        }
+        value = moreLikeSaga(saga, details.map { it.moreLikeThis }) to details.mapNotNull { it.moreLikeThisSource }.distinct().singleOrNull()
+    }
+    val watched by WatchedRepository.uiState.collectAsStateWithLifecycle()
+    val fullyWatched by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
+    DetailPosterRailSection(
+        title = stringResource(Res.string.details_more_like_this),
+        items = found.first,
+        watchedKeys = watched.watchedKeys,
+        fullyWatchedSeriesKeys = fullyWatched,
+        horizontalScrollPadding = MaterialTheme.nuvio.spacing.screenHorizontal,
+        sourceLabel = when (found.second) {
+            MoreLikeThisSource.TMDB -> stringResource(Res.string.detail_more_like_this_powered_by_tmdb)
+            MoreLikeThisSource.TRAKT -> stringResource(Res.string.detail_more_like_this_powered_by_trakt)
+            MoreLikeThisSource.SIMKL -> stringResource(Res.string.detail_more_like_this_powered_by_simkl)
+            null -> null
+        },
+        onPosterClick = onOpen,
+    )
+}
+
 @Composable
 internal fun SagaScreen(
     sagaId: String,
@@ -258,6 +347,7 @@ internal fun SagaScreen(
     onOpenTitle: (SagaTitle) -> Unit,
     onPlay: (ContinueWatchingItem) -> Unit,
     onEdit: () -> Unit,
+    onOpenMeta: (MetaPreview) -> Unit,
 ) {
     val mine = rememberMySagas()
     val own = mine?.firstOrNull { it.id == sagaId }
@@ -326,6 +416,7 @@ internal fun SagaScreen(
         itemsIndexed(order.parts, key = { i, _ -> "${order.name}:$i" }) { i, part ->
             PartCard(saga, part, progress, answers, first = i == 0, last = i == order.parts.lastIndex, onOpen = ::open)
         }
+        item(key = "more") { MoreLikeSaga(saga, order, answers, onOpenMeta) }
     }
 }
 
@@ -335,8 +426,8 @@ private fun Overview(saga: Saga, order: SagaOrder, progress: SagaProgress, looki
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(saga.ground).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        SagaName(saga, Modifier.fillMaxWidth().height(52.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LineBadge(saga)
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(Res.string.sagas_count, progress.done, progress.total),

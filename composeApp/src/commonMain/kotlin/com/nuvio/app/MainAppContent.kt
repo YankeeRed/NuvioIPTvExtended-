@@ -2254,6 +2254,7 @@ internal fun MainAppContent(
                         onOpenTitle = { navController.navigate(DetailRoute(type = it.type, id = it.id, title = it.name)) },
                         onPlay = { openContinueWatching(it, false, false) },
                         onEdit = { navController.navigate(SagaEditRoute(route.sagaId)) },
+                        onOpenMeta = navController::openPreview,
                     )
                 }
                 entry<SagaEditRoute> { route ->

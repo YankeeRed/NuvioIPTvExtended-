@@ -233,6 +233,10 @@ object MetaDetailsRepository {
         }
     }
 
+    /** The details of a title with its recommendations, from where the user gets those on its own page. */
+    internal suspend fun fetchWithMoreLikeThis(type: String, id: String): MetaDetails? =
+        fetch(type = type, id = id)?.let { applyMoreLikeThisSource(it, fallbackItemId = id, fallbackItemType = type) }
+
     private fun loadServerMeta(requestKey: String, ref: ServerItemRef) {
         if (_uiState.value.isLoading && activeRequestKey == requestKey) return
         activeRequestKey = requestKey
@@ -472,10 +476,8 @@ object MetaDetailsRepository {
                 log.w { "Failed to load Simkl related titles for ${meta.id}: ${error.message}" }
             }.getOrDefault(emptyList())
 
-            return meta.copy(
-                moreLikeThis = items,
-                moreLikeThisSource = MoreLikeThisSource.SIMKL.takeIf { items.isNotEmpty() },
-            )
+            // Nothing there (or no answer): TMDB's list below, which the title already carries.
+            if (items.isNotEmpty()) return meta.copy(moreLikeThis = items, moreLikeThisSource = MoreLikeThisSource.SIMKL)
         }
 
         // Trakt source
@@ -495,10 +497,7 @@ object MetaDetailsRepository {
                 log.w { "Failed to load Trakt related titles for ${meta.id}: ${error.message}" }
             }.getOrDefault(emptyList())
 
-            return meta.copy(
-                moreLikeThis = items,
-                moreLikeThisSource = MoreLikeThisSource.TRAKT.takeIf { items.isNotEmpty() },
-            )
+            if (items.isNotEmpty()) return meta.copy(moreLikeThis = items, moreLikeThisSource = MoreLikeThisSource.TRAKT)
         }
 
         val tmdbSettings = TmdbSettingsRepository.snapshot()

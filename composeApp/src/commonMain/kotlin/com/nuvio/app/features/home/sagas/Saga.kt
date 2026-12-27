@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.sagas
 
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.insights.TitleFacts
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.watchedItemKeys
@@ -28,7 +29,13 @@ internal data class SagaOrder(val name: String, val parts: List<SagaPart>) {
 }
 
 /** [color] is the colour of its line, [short] what the line is called on its badge. */
-internal data class Saga(val id: String, val name: String, val short: String, val color: Long, val orders: List<SagaOrder>)
+internal data class Saga(val id: String, val name: String, val short: String, val color: Long, val orders: List<SagaOrder>) {
+    /** The stop whose logo is that of the whole saga: the one with the same name. */
+    val logoStop: SagaStop? by lazy {
+        val wanted = plainTitle(SagaCatalog.logoTitles[id] ?: name)
+        orders.flatMap { it.stops }.firstOrNull { stop -> stop.names.any { plainTitle(it) == wanted } }
+    }
+}
 
 private val STOP = Regex("""^(.+) \((\d{4})\)(?: (show)(?: S(\d+)(?:-(\d+)|(\+))?)?)?$""")
 
@@ -129,6 +136,29 @@ internal class SagaKnowledge(
     private companion object {
         val YEAR = Regex("""(?:19|20)\d{2}""")
     }
+}
+
+/** The stops whose posters stand for the saga: the next one and what follows it, then from the start. */
+internal fun coverStops(order: SagaOrder, progress: SagaProgress, count: Int): List<SagaStop> {
+    val here = order.stops.indexOf(progress.next).coerceAtLeast(0)
+    return (order.stops.drop(here) + order.stops.take(here))
+        .filter { stop -> progress.of(stop).state.let { it != StopState.Unknown && it != StopState.NotOut } }
+        .distinctBy { it.titleKey }.take(count)
+}
+
+/** The stops recommendations are asked for: from the beginning, the middle and the end of the line. */
+internal fun tasteStops(order: SagaOrder, known: (SagaStop) -> Boolean): List<SagaStop> {
+    val stops = order.stops.filter(known).distinctBy { it.titleKey }
+    return if (stops.isEmpty()) emptyList() else listOf(stops.first(), stops[stops.size / 2], stops.last()).distinct()
+}
+
+/** What is recommended for a few of its titles, taking turns, without the titles of the saga itself. */
+internal fun moreLikeSaga(saga: Saga, lists: List<List<MetaPreview>>, count: Int = 20): List<MetaPreview> {
+    val own = saga.orders.flatMap { it.stops }.flatMap { it.names }.map(::plainTitle).toSet()
+    return (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+        .filter { plainTitle(it.name) !in own }
+        .distinctBy { plainTitle(it.name) to (it.type == "movie") }
+        .take(count)
 }
 
 /** Sagas somebody is in the middle of first (the furthest along before the others), then new ones, then finished ones. */
