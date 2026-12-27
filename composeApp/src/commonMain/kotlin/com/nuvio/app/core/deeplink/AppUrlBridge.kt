@@ -58,6 +58,8 @@ fun handleAppUrl(url: String) {
     if (infusePlaybackCallbacks.handleUrl(normalizedUrl)) return
     if (com.nuvio.app.features.livetv.LiveTvDeepLinks.handle(normalizedUrl)) return // Live TV hook: reminder notifications
 
+    if (com.nuvio.app.features.anilist.AniListAccounts.handleCallback(normalizedUrl)) return
+
     ensureTrackingProvidersRegistered()
     TrackingProviderRegistry.handleAuthCallback(normalizedUrl)
     AppDeepLinkRepository.handleUrl(normalizedUrl)

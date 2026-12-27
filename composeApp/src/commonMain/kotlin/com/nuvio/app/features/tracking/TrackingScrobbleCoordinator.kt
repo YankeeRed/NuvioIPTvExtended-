@@ -20,8 +20,9 @@ object TrackingScrobbleCoordinator {
         action: TrackingScrobbleAction,
         event: TrackingScrobbleEvent,
     ): List<TrackingScrobbleFailure> {
-        if (profileId != ProfileRepository.activeProfileId) return emptyList()
+        if (profileId != ProfileRepository.activeProfileId || PrivateViewing.isOn(profileId)) return emptyList()
         TrackingProviderRegistry.ensureLoaded()
+        com.nuvio.app.features.anilist.AniListProgress.onPlayback(profileId, action, event)
         val failures = dispatchTrackingScrobble(
             scrobblers = TrackingProviderRegistry.connectedScrobblers(),
             profileId = profileId,
@@ -41,7 +42,7 @@ object TrackingScrobbleCoordinator {
         action: TrackingScrobbleAction,
         event: TrackingScrobbleEvent,
     ): List<TrackingScrobbleFailure> {
-        if (profileId != ProfileRepository.activeProfileId) return emptyList()
+        if (profileId != ProfileRepository.activeProfileId || PrivateViewing.isOn(profileId)) return emptyList()
         TrackingProviderRegistry.ensureLoaded()
         val failures = dispatchTrackingSeekScrobble(
             scrobblers = TrackingProviderRegistry.connectedScrobblers(),
@@ -58,6 +59,7 @@ object TrackingScrobbleCoordinator {
     }
 
     suspend fun preparePlayback(media: TrackingMediaReference, progressPercent: Double = 0.0) {
+        if (PrivateViewing.isOn()) return
         TrackingProviderRegistry.ensureLoaded()
         for (scrobbler in TrackingProviderRegistry.connectedScrobblers()) {
             try {

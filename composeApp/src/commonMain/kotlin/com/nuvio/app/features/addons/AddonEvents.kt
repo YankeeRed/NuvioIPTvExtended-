@@ -57,6 +57,7 @@ object AddonEventDispatcher {
         currentTimeMs: Long,
         durationMs: Long,
     ) {
+        if (com.nuvio.app.features.tracking.PrivateViewing.isOn()) return
         dispatch(
             resource = ADDON_PLAYER_RESOURCE,
             type = target.type,

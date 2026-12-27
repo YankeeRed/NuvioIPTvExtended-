@@ -87,6 +87,8 @@ internal object LocalAccountDataCleaner {
         P2pSettingsRepository.clearLocalState()
         UsenetRepository.clearLocalState()
         TorrentSearchRepository.clearLocalState()
+        com.nuvio.app.features.anilist.AniListAccounts.clearLocalState()
+        com.nuvio.app.features.tracking.PrivateViewing.clearLocalState()
         com.nuvio.app.features.home.sagas.MySagas.clearLocalState()
         CatalogRepository.clear()
         StreamsRepository.clear()

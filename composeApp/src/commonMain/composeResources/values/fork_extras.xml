@@ -379,4 +379,25 @@
     <string name="sagas_ai_problem_unreachable">Gemini couldn&apos;t be reached. Check your connection.</string>
     <string name="sagas_ai_problem_answer">Gemini&apos;s answer couldn&apos;t be read. Try again.</string>
     <string name="sagas_ai_problem_unknown">Gemini doesn&apos;t know a franchise by that name. Try the name of a film or show from it.</string>
+    <string name="private_viewing_section">Privacy</string>
+    <string name="private_viewing">Private Viewing</string>
+    <string name="private_viewing_desc">Nothing you play is saved: no progress, Continue Watching, watched marks or history. Trackers and add-ons aren&apos;t told either. For this profile, on this device.</string>
+    <string name="private_viewing_on">Private Viewing is on: nothing is saved</string>
+    <string name="anilist_connect">Connect AniList</string>
+    <string name="anilist_connected">Connected</string>
+    <string name="anilist_connected_as">Connected as %1$s</string>
+    <string name="anilist_disconnect">Disconnect</string>
+    <string name="anilist_disconnect_desc">Anime you watch will no longer be added to your AniList. What is there stays.</string>
+    <string name="anilist_sign_in_desc">Keep your anime list up to date by itself. Each episode you finish moves the show forward on AniList.</string>
+    <string name="anilist_connected_desc">Finished anime episodes and films are added to your AniList. Nothing there is ever set back.</string>
+    <string name="anilist_visit">Visit AniList</string>
+    <string name="anilist_expired">Your AniList sign-in has ended. Connect again.</string>
+    <string name="anilist_setup">You need your own app entry on AniList, once. Open the page below, create a new client with any name, and enter this address as its redirect URL. Then type the ID it gets here. The secret is not needed.</string>
+    <string name="anilist_app_id">Client ID (a number)</string>
+    <string name="anilist_open_page">Open page</string>
+    <string name="anilist_sign_in">Sign in</string>
+    <string name="anilist_episode">%1$s, episode %2$d</string>
+    <string name="anilist_sent">On your list: %1$s</string>
+    <string name="anilist_not_found">Couldn&apos;t tell which AniList entry this is: %1$s</string>
+    <string name="anilist_failed">AniList couldn&apos;t be reached for: %1$s</string>
 </resources>

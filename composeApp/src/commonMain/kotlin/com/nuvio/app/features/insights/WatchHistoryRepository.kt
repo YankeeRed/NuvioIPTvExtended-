@@ -57,7 +57,7 @@ internal object WatchHistoryRepository {
 
     /** What another player app watched of [session], known only once it is closed. */
     fun addTime(session: WatchProgressPlaybackSession, watchedMs: Long) {
-        if (watchedMs <= 0) return
+        if (watchedMs <= 0 || com.nuvio.app.features.tracking.PrivateViewing.isOn(session.profileId)) return
         run {
             val history = read(session.profileId)
             val last = history.plays.lastOrNull()?.takeIf { it.videoId == session.videoId } ?: return@run
