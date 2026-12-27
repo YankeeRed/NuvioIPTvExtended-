@@ -67,11 +67,14 @@ internal object SagaAi {
         var missing = 0
         val tries = listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
         var detail: String? = null
+        var tooSlow: String? = null
         for ((model, thoughts) in tries) {
+            if (model == tooSlow) continue
             val response = try {
                 generate(model, key, prompt, thoughts)
             } catch (error: SagaAiException) {
-                // One model being too slow says nothing about the others.
+                // No use waiting for the same model again, but a lighter one may be quick.
+                tooSlow = model
                 problem = error.problem
                 detail = error.detail
                 continue
