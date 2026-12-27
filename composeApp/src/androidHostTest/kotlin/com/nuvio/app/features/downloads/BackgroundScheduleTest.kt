@@ -45,4 +45,12 @@ class BackgroundScheduleTest {
         TorboxReadyWorker.schedule(context, on = false)
         assertEquals(emptyList(), waiting("torbox_ready"))
     }
+
+    @Test
+    fun aSagaQuestionIsAskedOfAndroidOnceAndCanStart() {
+        com.nuvio.app.features.home.SagaAskingWorker.schedule(context)
+        com.nuvio.app.features.home.SagaAskingWorker.schedule(context)
+        val work = WorkManager.getInstance(context).getWorkInfosForUniqueWork(com.nuvio.app.features.home.SagaAskingWorker.WORK).get()
+        assertEquals(1, work.count { it.state != WorkInfo.State.CANCELLED })
+    }
 }

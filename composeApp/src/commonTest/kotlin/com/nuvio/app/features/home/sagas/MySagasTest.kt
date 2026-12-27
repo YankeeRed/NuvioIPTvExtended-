@@ -1,5 +1,10 @@
 package com.nuvio.app.features.home.sagas
 
+import com.nuvio.app.core.sync.AppVisibility
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import com.nuvio.app.features.addons.RawHttpResponse
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -112,5 +117,85 @@ class MySagasTest {
         val prompt = sagaPrompt(" Gundam ", "no OVAs", "2026-12-27")
         assertTrue("Franchise: Gundam\n" in prompt && "no OVAs" in prompt && "2026-12-27" in prompt)
         assertTrue("wishes" !in sagaPrompt("Gundam", "", "2026-12-27"))
+    }
+
+    @Test
+    fun sagasTakenOffHomeAreLeftOutAndTheRestKeepsItsOrder() {
+        val row = SagaCatalog.all.take(3).map { it to Unit }
+        val ids = row.map { it.first.id }
+        assertEquals(listOf(ids[0], ids[2]), shownSagas(row, setOf(ids[1], "gone")).map { it.first.id })
+        assertEquals(ids, shownSagas(row, emptySet()).map { it.first.id })
+        // Everything is hidden by its id, so two sagas with one id would go together.
+        assertEquals(SagaCatalog.all.size, SagaCatalog.all.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun aSeasonInTheNameBecomesASeasonOfItsShow() {
+        val konosuba = saga(
+            "Release order" to listOf(
+                listOf("God's blessing on this wonderful world! (2016) show"),
+                listOf(
+                    "Legend of Crimson (2019)",
+                    "An Explosion on This Wonderful World! (2023) show",
+                    "KonoSuba: God's blessing on this wonderful world! S3 (2024) show",
+                ),
+            ),
+        )
+        val sorted = konosuba.tidied()
+        assertEquals(
+            listOf(
+                listOf("God's blessing on this wonderful world! (2016) show S1-2"),
+                listOf("Legend of Crimson (2019)", "An Explosion on This Wonderful World! (2023) show", "God's blessing on this wonderful world! (2016) show S3"),
+            ),
+            sorted.lines(0),
+        )
+        // The seasons are looked up as one show.
+        assertEquals(3, sorted.stops.map { it.titleKey }.toSet().size)
+        assertEquals(sorted, sorted.withSeasonsSorted())
+    }
+
+    @Test
+    fun otherShowsAndWholeShowsStayAsTheyAre() {
+        val mine = saga("Release order" to listOf(listOf("Naruto (2002) show", "Naruto Shippuden (2007) show S1-5", "Boruto (2017) show S1", "Room 3 (2018)")))
+        assertEquals(mine, mine.withSeasonsSorted())
+        assertEquals("Overlord" to 4, seasonInName("Overlord Season 4"))
+        assertEquals("Overlord" to 2, seasonInName("Overlord: 2nd Season"))
+        assertNull(seasonInName("Class of 09"))
+        assertNull(seasonInName("Season 3"))
+        // The year of a later season is replaced by the show's first.
+        val dated = saga("Release order" to listOf(listOf("Overlord (2015) show S1", "A Film (2017)", "Overlord (2018) show S2-3"))).withSeasonsSorted()
+        assertEquals("Overlord (2015) show S2-3", dated.lines(0).flatten().last())
+    }
+
+    @Test
+    fun aQuestionCutOffBehindAnotherAppIsAskedAgain() = runTest {
+        val visibility = MutableStateFlow(AppVisibility.Foreground)
+        var asked = 0
+        val answer = async {
+            askAgainAfterLeaving(visibility) {
+                asked++
+                delay(10_000)
+                if (asked == 1) throw SagaAiException(SagaAiProblem.Unreachable)
+                "saga"
+            }
+        }
+        delay(5_000)
+        visibility.value = AppVisibility.Background
+        delay(20_000)
+        // Not while the app is still away.
+        assertEquals(1, asked)
+        visibility.value = AppVisibility.Foreground
+        assertEquals("saga", answer.await())
+        assertEquals(2, asked)
+    }
+
+    @Test
+    fun otherProblemsAreShownRightAway() = runTest {
+        var asked = 0
+        val problem = assertFailsWith<SagaAiException> {
+            askAgainAfterLeaving(MutableStateFlow(AppVisibility.Foreground)) { asked++; throw SagaAiException(SagaAiProblem.Unreachable) }
+        }
+        assertEquals(SagaAiProblem.Unreachable, problem.problem)
+        assertEquals(1, asked)
     }
 }

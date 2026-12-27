@@ -1,0 +1,51 @@
+package com.nuvio.app.features.home.sagas
+
+/** "KonoSuba S3", "Overlord Season 4" or "Title 2nd Season": a season written as if it were part of the name. */
+private val SEASON_IN_NAME = Regex("""^(.*[^\s:,\-\u2013\u2014])[\s:,\-\u2013\u2014]+(?:S(\d{1,2})|Season (\d{1,2})|(\d{1,2})(?:st|nd|rd|th) Season)$""", RegexOption.IGNORE_CASE)
+
+/** The name without its season, and the season. */
+internal fun seasonInName(name: String): Pair<String, Int>? = SEASON_IN_NAME.matchEntire(name.trim())?.let { match ->
+    val season = match.groupValues.drop(2).first { it.isNotEmpty() }.toInt()
+    if (season == 0) null else match.groupValues[1] to season
+}
+
+private fun SagaStop.withoutSeasonInName(): SagaStop {
+    if (!isShow || seasons != null) return this
+    val season = names.firstNotNullOfOrNull(::seasonInName)?.second ?: return this
+    return copy(names = names.map { seasonInName(it)?.first ?: it }.distinct(), seasons = season..season)
+}
+
+/** One name may only have something in front: "KonoSuba: God's Blessing…". A longer end is another show: "Naruto Shippuden". */
+private fun sameShow(a: SagaStop, b: SagaStop): Boolean = a.names.map(::plainTitle).any { one ->
+    b.names.map(::plainTitle).any { other -> one == other || (minOf(one.length, other.length) >= 12 && (one.endsWith(other) || other.endsWith(one))) }
+}
+
+/**
+ * Seasons the way the app looks them up: every season of a show carries the name and first year of that show. An AI
+ * can write "Title S3 (2024)", which no add-on knows. Where a later season has its own stop, the show itself stands
+ * for the seasons before it.
+ */
+internal fun MySaga.withSeasonsSorted(): MySaga {
+    val shows = stops.map { it.withoutSeasonInName() }.filter { it.isShow }
+    var changed = false
+    val sorted = orders.map { order ->
+        val read = order.parts.map { part ->
+            part.stops.map { line ->
+                val stop = sagaStopOrNull(line)?.withoutSeasonInName()
+                if (stop?.seasons == null || stop.seasons.first <= 1) return@map line to stop
+                val show = shows.filter { it.year < stop.year && (it.seasons?.first ?: 1) < stop.seasons.first && sameShow(it, stop) }.minByOrNull { it.year }
+                line to if (show == null) stop else stop.copy(names = show.names, year = show.year)
+            }
+        }
+        val stops = read.flatten().mapNotNull { it.second }
+        order.copy(parts = order.parts.mapIndexed { i, part ->
+            part.copy(stops = read[i].map { (line, stop) ->
+                if (stop == null) return@map line
+                val next = stops.filter { it.titleKey == stop.titleKey }.mapNotNull { it.seasons?.first }.minOrNull()
+                val new = if (stop.isShow && stop.seasons == null && next != null && next > 1) stop.copy(seasons = 1..next - 1) else stop
+                if (new == sagaStopOrNull(line)) line else new.line.also { changed = true }
+            })
+        })
+    }
+    return if (changed) copy(orders = sorted) else this
+}

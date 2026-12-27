@@ -67,7 +67,6 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.search.TitleLookup
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
@@ -111,15 +110,19 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
         if (original == null) onBack() else change(original)
     }
 
-    var name by rememberSaveable { mutableStateOf("") }
+    val asked by SagaAsking.question.collectAsStateWithLifecycle()
+    val question = asked?.takeIf { it.profileId == profileId && it.sagaId == sagaId }
+    val asking = question?.running == true
+    val problem = question?.problem
+    val problemDetail = question?.detail
+
+    // A question that went on while this page was closed is picked up again.
+    var name by rememberSaveable { mutableStateOf(question?.title.orEmpty()) }
     // The suggestion that was tapped: its name needs no more suggestions.
-    var picked by rememberSaveable { mutableStateOf("") }
+    var picked by rememberSaveable { mutableStateOf(question?.title.orEmpty()) }
     var wish by rememberSaveable { mutableStateOf("") }
     var changingKey by rememberSaveable { mutableStateOf(false) }
     var orderIndex by rememberSaveable { mutableIntStateOf(0) }
-    var asking by remember { mutableStateOf<Job?>(null) }
-    var problem by remember { mutableStateOf<SagaAiProblem?>(null) }
-    var problemDetail by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -129,20 +132,24 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
     fun leave() { if (changed) leaving = true else onBack() }
     PlatformBackHandler(enabled = changed) { leaving = true }
 
-    fun ask(title: String, onAnswer: suspend (MySaga) -> Unit) {
-        if (asking != null) return
-        problem = null
-        asking = scope.launch {
-            try {
-                onAnswer(SagaAi.ask(title, wish))
-            } catch (error: SagaAiException) {
-                problem = error.problem
-                problemDetail = error.detail
-                if (error.problem == SagaAiProblem.Key) changingKey = true
-            } finally {
-                asking = null
-            }
+    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, wish) }
+    LaunchedEffect(problem) { if (problem == SagaAiProblem.Key) changingKey = true }
+    val answer = question?.answer
+    LaunchedEffect(answer, draft == null) {
+        if (answer == null || (draft == null && sagaId.isNotEmpty())) return@LaunchedEffect
+        orderIndex = 0
+        if (draft == null) {
+            change(answer.copy(id = newId(), name = answer.name.ifBlank { question?.title.orEmpty().trim() }, color = SagaColors.random()))
+            SagaAsking.clear()
+            return@LaunchedEffect
         }
+        // Added to the list as it is now: it may have been changed meanwhile.
+        val new = if (draft.stops.isEmpty()) draft.copy(orders = answer.orders) else draft.updatedWith(answer)
+        val added = new.stops.size - draft.stops.size
+        val message = if (added > 0) getString(Res.string.sagas_update_added, added) else getString(Res.string.sagas_update_none)
+        change(new)
+        SagaAsking.clear()
+        NuvioToastController.show(message)
     }
 
     val stops = remember(draft) { draft?.stops.orEmpty() }
@@ -165,7 +172,7 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
                     Note(stringResource(Res.string.sagas_create_intro))
                     Spacer(Modifier.height(12.dp))
                     NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.sagas_create_name))
-                    if (asking == null && name != picked) {
+                    if (!asking && name != picked) {
                         val suggestions = rememberTitleSearch(name)
                         if (suggestions.searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
                         suggestions.found.orEmpty().take(MAX_SUGGESTIONS).forEach { (stop, title) ->
@@ -177,22 +184,17 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
                 }
             }
             if (aiKey == null || changingKey) {
-                item(key = "key") { KeyCard(hasKey = aiKey != null, onDone = { changingKey = false; problem = null }) }
+                item(key = "key") { KeyCard(hasKey = aiKey != null, onDone = { changingKey = false; if (!asking) SagaAsking.clear() }) }
             }
             item(key = "go") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (asking != null) {
-                        Asking(onCancel = { asking?.cancel() })
+                    if (asking) {
+                        Asking(onCancel = SagaAsking::clear)
                     } else {
                         NuvioPrimaryButton(
                             text = stringResource(Res.string.sagas_create_go),
                             enabled = aiKey != null && name.isNotBlank(),
-                            onClick = {
-                                ask(name) { answer ->
-                                    orderIndex = 0
-                                    change(answer.copy(id = newId(), name = answer.name.ifBlank { name.trim() }, color = SagaColors.random()))
-                                }
-                            },
+                            onClick = { ask(name) },
                         )
                         OutlinedButton(
                             enabled = name.isNotBlank(),
@@ -236,7 +238,7 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 NuvioPrimaryButton(
                     text = stringResource(Res.string.action_save),
-                    enabled = draft.name.isNotBlank() && stops.isNotEmpty() && asking == null,
+                    enabled = draft.name.isNotBlank() && stops.isNotEmpty() && !asking,
                     onClick = {
                         scope.launch {
                             val saved = draft.tidied()
@@ -253,29 +255,19 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { adding = true }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.sagas_add_title)) }
-                    if (asking == null) {
+                    if (!asking) {
                         OutlinedButton(
                             modifier = Modifier.weight(1f),
                             enabled = draft.name.isNotBlank(),
-                            onClick = {
-                                if (aiKey == null) changingKey = true else ask(draft.name) { answer ->
-                                    // Asked with the list as it is now: it may have been changed meanwhile.
-                                    val now = written?.let { draftJson.decodeFromString<MySaga>(it) } ?: return@ask
-                                    val new = if (now.stops.isEmpty()) now.copy(orders = answer.orders) else now.updatedWith(answer)
-                                    change(new)
-                                    orderIndex = 0
-                                    val added = new.stops.size - now.stops.size
-                                    NuvioToastController.show(if (added > 0) getString(Res.string.sagas_update_added, added) else getString(Res.string.sagas_update_none))
-                                }
-                            },
+                            onClick = { if (aiKey == null) changingKey = true else ask(draft.name) },
                         ) { Text(stringResource(Res.string.sagas_update)) }
                     }
                 }
-                if (asking != null) Asking(onCancel = { asking?.cancel() })
+                if (asking) Asking(onCancel = SagaAsking::clear)
                 problem?.let { Text(stringResource(it.text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             }
         }
-        if (changingKey) item(key = "key") { KeyCard(hasKey = aiKey != null, onDone = { changingKey = false; problem = null }) }
+        if (changingKey) item(key = "key") { KeyCard(hasKey = aiKey != null, onDone = { changingKey = false; if (!asking) SagaAsking.clear() }) }
         val index = orderIndex.coerceIn(0, draft.orders.lastIndex.coerceAtLeast(0))
         if (draft.orders.size > 1) {
             item(key = "orders") {

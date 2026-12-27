@@ -46,6 +46,8 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.sagas_choose
+import nuvio.composeapp.generated.resources.sagas_choose_desc
 import nuvio.composeapp.generated.resources.sagas_setting
 import nuvio.composeapp.generated.resources.sagas_setting_desc
 import nuvio.composeapp.generated.resources.layout_hide_unreleased
@@ -122,6 +124,17 @@ internal fun LazyListScope.homescreenSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = { on -> com.nuvio.app.features.livetv.data.LiveTvPreferences.updateSettings { it.copy(sagasRow = on) } },
                 )
+                if (live.sagasRow) {
+                    var choosing by remember { mutableStateOf(false) }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.sagas_choose),
+                        description = stringResource(Res.string.sagas_choose_desc),
+                        isTablet = isTablet,
+                        onClick = { choosing = true },
+                    )
+                    if (choosing) com.nuvio.app.features.home.sagas.SagaChooser { choosing = false }
+                }
             }
         }
     }
