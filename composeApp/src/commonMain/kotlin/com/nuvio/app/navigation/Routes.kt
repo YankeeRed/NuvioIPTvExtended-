@@ -152,6 +152,13 @@ data class CurioDiceRoute(override val title: String = "") : AppRoute {
         get() = "Home"
 }
 
+/** Curio's "Watch stats". */
+@Serializable
+data class CurioStatsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Home"
+}
+
 @Serializable
 data class CurioSettingsRoute(override val title: String = "") : AppRoute {
     override val preferredTabName: String

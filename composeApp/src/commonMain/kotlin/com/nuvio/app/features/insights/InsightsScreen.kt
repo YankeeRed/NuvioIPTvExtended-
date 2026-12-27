@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Told apart by every kind of colour vision in this order; the biggest genre takes the first. */
-private val GenreColors = listOf(
+internal val GenreColors = listOf(
     Color(0xFF338CED), Color(0xFFE76624), Color(0xFF00A888), Color(0xFFD28E05),
     Color(0xFFE24D8B), Color(0xFF0AAC23), Color(0xFF9887EF),
 )
