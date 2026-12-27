@@ -108,6 +108,7 @@ import com.nuvio.app.core.ui.rememberHeroStretchState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.details.components.DetailActions
+import com.nuvio.app.features.home.sagas.SagaDetailButtons
 import com.nuvio.app.features.details.components.CommentDetailSheet
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
 import com.nuvio.app.features.details.components.DetailCastSection
@@ -1287,20 +1288,23 @@ fun MetaDetailsScreen(
                                                 onHeightChanged = { heroHeightPx.intValue = it },
                                                 actions = if (isSectionEnabled(MetaScreenSectionKey.ACTIONS)) {
                                                     {
-                                                        DetailActions(
-                                                            playLabel = playButtonLabel,
-                                                            playEnabled = isPrimaryPlayEnabled,
-                                                            isSaved = isSaved,
-                                                            isWatched = isWatched,
-                                                            isTablet = true,
-                                                            shuffleEnabled = shuffleSettings.enabled,
-                                                            onPlayClick = onPrimaryPlayClick,
-                                                            onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
-                                                            onShuffleClick = onShuffleClick,
-                                                            onWatchedClick = toggleWatched,
-                                                            onSaveClick = toggleSaved,
-                                                            onSaveLongClick = openLibraryListPicker,
-                                                        )
+                                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                            DetailActions(
+                                                                playLabel = playButtonLabel,
+                                                                playEnabled = isPrimaryPlayEnabled,
+                                                                isSaved = isSaved,
+                                                                isWatched = isWatched,
+                                                                isTablet = true,
+                                                                shuffleEnabled = shuffleSettings.enabled,
+                                                                onPlayClick = onPrimaryPlayClick,
+                                                                onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
+                                                                onShuffleClick = onShuffleClick,
+                                                                onWatchedClick = toggleWatched,
+                                                                onSaveClick = toggleSaved,
+                                                                onSaveLongClick = openLibraryListPicker,
+                                                            )
+                                                            SagaDetailButtons(meta)
+                                                        }
                                                     }
                                                 } else {
                                                     null
@@ -2479,20 +2483,23 @@ private fun ConfiguredMetaSections(
     fun RenderSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
         when (key) {
             MetaScreenSectionKey.ACTIONS -> {
-                DetailActions(
-                    playLabel = playButtonLabel,
-                    playEnabled = isPrimaryPlayEnabled,
-                    isSaved = isSaved,
-                    isWatched = isWatched,
-                    isTablet = isTablet,
-                    shuffleEnabled = shuffleEnabled,
-                    onPlayClick = onPrimaryPlayClick,
-                    onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
-                    onShuffleClick = onShuffleClick,
-                    onWatchedClick = onWatchedClick,
-                    onSaveClick = onSaveClick,
-                    onSaveLongClick = onSaveLongClick,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    DetailActions(
+                        playLabel = playButtonLabel,
+                        playEnabled = isPrimaryPlayEnabled,
+                        isSaved = isSaved,
+                        isWatched = isWatched,
+                        isTablet = isTablet,
+                        shuffleEnabled = shuffleEnabled,
+                        onPlayClick = onPrimaryPlayClick,
+                        onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
+                        onShuffleClick = onShuffleClick,
+                        onWatchedClick = onWatchedClick,
+                        onSaveClick = onSaveClick,
+                        onSaveLongClick = onSaveLongClick,
+                    )
+                    SagaDetailButtons(meta)
+                }
             }
             MetaScreenSectionKey.OVERVIEW -> {
                 DetailMetaInfo(

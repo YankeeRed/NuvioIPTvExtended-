@@ -131,9 +131,9 @@ data class SagaRoute(val sagaId: String, override val title: String = "") : AppR
         get() = "Home"
 }
 
-/** Making a saga ([sagaId] empty) or changing one of the user's own. */
+/** Making a saga ([sagaId] empty) or changing one of the user's own. [from]: the title to begin with right away. */
 @Serializable
-data class SagaEditRoute(val sagaId: String = "", override val title: String = "") : AppRoute {
+data class SagaEditRoute(val sagaId: String = "", override val title: String = "", val from: String = "") : AppRoute {
     override val preferredTabName: String
         get() = "Home"
 }

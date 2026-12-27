@@ -22,6 +22,8 @@ internal data class SagaQuestion(
     val sagaId: String,
     val title: String,
     val wish: String = "",
+    /** The title whose page it came from. */
+    val from: String = "",
     val answer: MySaga? = null,
     val problem: SagaAiProblem? = null,
     val detail: String? = null,
@@ -39,9 +41,9 @@ internal object SagaAsking {
     /** Set by the platform: keeps the app going behind other apps while a question runs. */
     var keepGoing: () -> Unit = {}
 
-    fun start(profileId: Int, sagaId: String, title: String, wish: String) {
+    fun start(profileId: Int, sagaId: String, title: String, wish: String, from: String = "") {
         job?.cancel()
-        val asked = SagaQuestion(profileId, sagaId, title, wish)
+        val asked = SagaQuestion(profileId, sagaId, title, wish, from)
         _question.value = asked
         runCatching { keepGoing() }
         job = scope.launch {

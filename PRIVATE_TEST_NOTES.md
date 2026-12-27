@@ -22,6 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Make a saga from the page of a film or show.** Open a title and press "Make a saga" under the Play button. Gemini starts looking for everything that belongs to it right away.
+  - If the title is already part of a saga, a button there opens it. When it is only in a built-in saga you can still make your own. The buttons are hidden while Sagas on Home is off, and a Gemini key is needed; without one the page asks for it first.
 - **The Fate saga is complete, with an order without spoilers.** It now has the spin-offs too, like Apocrypha, strange Fake, Prisma Illya, Grand Order and Lord El-Melloi II. "No spoilers" puts Fate/Zero after the main story, because it gives the big twists away.
   - Release order and Story order are still there to pick at the top of the saga. An order you picked before stays picked. Titles your add-ons or TMDB don't know aren't counted.
 - **Making a saga from one title finds the whole franchise.** Typing only "Unlimited Blade Works" used to list just that show. Gemini is now asked for everything around it, spin-offs included.
