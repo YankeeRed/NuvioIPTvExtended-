@@ -432,7 +432,7 @@
     <string name="livetv_game_alerts_scores">Scores de mes équipes</string>
     <string name="livetv_game_alerts_scores_description">Une notification quand une équipe que vous suivez marque et à la fin du match, et le score en direct en haut de l’écran pendant qu’elle joue</string>
     <string name="livetv_game_alerts_scores_hidden">Les scores sont masqués (paramètres des sports), il n’y a donc pas d’alertes de score</string>
-    <string name="livetv_game_alerts_blocked">Les notifications sont désactivées pour Nuvio + IPTV, les alertes de match ne peuvent donc pas s’afficher.</string>
+    <string name="livetv_game_alerts_blocked">Les notifications sont désactivées pour Nuvio IPTV Extended, les alertes de match ne peuvent donc pas s’afficher.</string>
     <string name="livetv_game_alerts_turn_on">Activer</string>
     <string name="livetv_game_alerts_exact">Alertes à l’heure</string>
     <string name="livetv_game_alerts_exact_description">Autorisez les alarmes exactes pour que les alertes arrivent pile à l’heure, même app fermée</string>

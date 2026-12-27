@@ -22,3 +22,10 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **The app is now called Nuvio IPTV Extended on your phone.** The name under the icon said "Nuvio + IPTV Test".
+  - Some home screens cut a long name short. The Music folder keeps its old name, so songs you already saved stay where they are.
+- **Notifications for new episodes and new versions come on time.** They now use the same kind of alarm as recordings, which also goes off while the phone sleeps. Before, Android could put them off for hours.
+  - New versions are looked for every 3 hours. If there is no internet at that moment, the app tries again sooner. New episodes are announced at 9 in the morning, or later that day if they come out later.
+  - Notices for new versions were on from the start, but the app never asked your phone for permission to show them. Now it asks once.
+- **Test your notifications.** Settings › Notifications can send a test now and another in 2 minutes, shows how the last background look for a new version went, and helps you turn off battery saving for the app.
+  - Episode alerts have their own switch at the top of that page. The app must be opened now and then to learn new release dates.

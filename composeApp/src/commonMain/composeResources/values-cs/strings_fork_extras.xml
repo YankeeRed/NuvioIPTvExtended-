@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Góly mých týmů</string>
     <string name="livetv_game_alerts_scores_description">Oznámení, když tým, který sledujete, dá gól a když zápas skončí, a živé skóre v horní části obrazovky, dokud hrají</string>
     <string name="livetv_game_alerts_scores_hidden">Skóre je skryté (nastavení Sportu), takže nejsou žádná upozornění na skóre</string>
-    <string name="livetv_game_alerts_blocked">Oznámení pro Nuvio + IPTV jsou vypnutá, takže upozornění na zápasy se nemohou zobrazit.</string>
+    <string name="livetv_game_alerts_blocked">Oznámení pro Nuvio IPTV Extended jsou vypnutá, takže upozornění na zápasy se nemohou zobrazit.</string>
     <string name="livetv_game_alerts_turn_on">Zapnout</string>
     <string name="livetv_game_alerts_exact">Upozornění včas</string>
     <string name="livetv_game_alerts_exact_description">Povolit přesné budíky, aby upozornění chodila přesně včas, i když je aplikace zavřená</string>

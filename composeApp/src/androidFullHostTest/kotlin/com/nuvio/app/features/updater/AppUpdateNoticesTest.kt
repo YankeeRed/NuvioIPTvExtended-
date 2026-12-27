@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
+import com.nuvio.app.features.notifications.UpdateCheckOutcome
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,6 +55,16 @@ class AppUpdateNoticesTest {
         context.getSharedPreferences("nuvio_updater", Context.MODE_PRIVATE).edit().putBoolean("update_notices", false).commit()
         check("999.0.1")
         assertEquals(0, shown())
+    }
+
+    @Test
+    fun `how a check went is told and kept`() {
+        assertEquals(UpdateCheckOutcome.NothingNew, check("0.0.1"))
+        assertEquals(UpdateCheckOutcome.Announced, check("999.0.0"))
+        assertEquals(UpdateCheckOutcome.Failed, runBlocking { AppUpdateNotices.check(context) { _, _ -> Result.failure(java.io.IOException()) } })
+        assertEquals(null, AndroidAppUpdaterPlatform.lastCheck())
+        AndroidAppUpdaterPlatform.saveCheck(UpdateCheckOutcome.Failed)
+        assertEquals(UpdateCheckOutcome.Failed, AndroidAppUpdaterPlatform.lastCheck()?.outcome)
     }
 
     @Test

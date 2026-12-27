@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">תוצאות עבור הקבוצות שלי</string>
     <string name="livetv_game_alerts_scores_description">התראה כאשר קבוצה שאתם עוקבים אחריה מבקיעה וכאשר המשחק מסתיים, והתוצאה בשידור חי בראש המסך בזמן שהן משחקות</string>
     <string name="livetv_game_alerts_scores_hidden">התוצאות מוסתרות (הגדרות ספורט), לכן אין התראות תוצאות</string>
-    <string name="livetv_game_alerts_blocked">ההתראות כבויות עבור Nuvio + IPTV, לכן התראות משחקים לא יכולות להופיע.</string>
+    <string name="livetv_game_alerts_blocked">ההתראות כבויות עבור Nuvio IPTV Extended, לכן התראות משחקים לא יכולות להופיע.</string>
     <string name="livetv_game_alerts_turn_on">הפעלה</string>
     <string name="livetv_game_alerts_exact">התראות בזמן</string>
     <string name="livetv_game_alerts_exact_description">יש לאפשר אזעקות מדויקות כדי שההתראות יגיעו בדיוק בזמן, גם כשהאפליקציה סגורה</string>

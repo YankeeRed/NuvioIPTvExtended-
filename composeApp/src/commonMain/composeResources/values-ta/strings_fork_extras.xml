@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">எனது அணிகளுக்கான ஸ்கோர்கள்</string>
     <string name="livetv_game_alerts_scores_description">நீங்கள் பின்தொடரும் அணி ஸ்கோர் செய்யும்போதும் போட்டி முடியும்போதும் ஒரு அறிவிப்பு, மற்றும் அவை விளையாடும்போது உங்கள் திரையின் மேல்பகுதியில் நேரலை ஸ்கோர்</string>
     <string name="livetv_game_alerts_scores_hidden">ஸ்கோர்கள் மறைக்கப்பட்டுள்ளன (விளையாட்டு அமைப்புகள்), எனவே ஸ்கோர் எச்சரிக்கைகள் இல்லை</string>
-    <string name="livetv_game_alerts_blocked">Nuvio + IPTV-க்கு அறிவிப்புகள் அணைக்கப்பட்டுள்ளன, எனவே போட்டி எச்சரிக்கைகளைக் காட்ட முடியாது.</string>
+    <string name="livetv_game_alerts_blocked">Nuvio IPTV Extended-க்கு அறிவிப்புகள் அணைக்கப்பட்டுள்ளன, எனவே போட்டி எச்சரிக்கைகளைக் காட்ட முடியாது.</string>
     <string name="livetv_game_alerts_turn_on">இயக்கு</string>
     <string name="livetv_game_alerts_exact">எச்சரிக்கைகள் சரியான நேரத்தில்</string>
     <string name="livetv_game_alerts_exact_description">செயலி மூடப்பட்டிருந்தாலும் எச்சரிக்கைகள் சரியான நேரத்தில் வர சரியான நேர அலாரங்களை அனுமதிக்கவும்</string>

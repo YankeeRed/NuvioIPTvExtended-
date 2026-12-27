@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">応援チームのスコア</string>
     <string name="livetv_game_alerts_scores_description">フォロー中のチームが得点した時と試合終了時に通知し、試合中は画面上部にライブスコアを表示</string>
     <string name="livetv_game_alerts_scores_hidden">スコアは非表示です（スポーツ設定）。そのためスコアアラートはありません</string>
-    <string name="livetv_game_alerts_blocked">Nuvio + IPTVの通知がオフのため、試合アラートは表示できません。</string>
+    <string name="livetv_game_alerts_blocked">Nuvio IPTV Extendedの通知がオフのため、試合アラートは表示できません。</string>
     <string name="livetv_game_alerts_turn_on">オンにする</string>
     <string name="livetv_game_alerts_exact">アラートを時間どおりに</string>
     <string name="livetv_game_alerts_exact_description">アプリを閉じていてもアラートが正確な時刻に届くよう、正確なアラームを許可</string>

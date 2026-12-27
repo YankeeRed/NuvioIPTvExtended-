@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Punteggi per le mie squadre</string>
     <string name="livetv_game_alerts_scores_description">Una notifica quando una squadra che segui segna e quando la partita finisce, e il punteggio in diretta in cima allo schermo mentre giocano</string>
     <string name="livetv_game_alerts_scores_hidden">I punteggi sono nascosti (Impostazioni Sport), quindi non ci sono avvisi sui punteggi</string>
-    <string name="livetv_game_alerts_blocked">Le notifiche sono disattivate per Nuvio + IPTV, quindi gli avvisi sulle partite non possono apparire.</string>
+    <string name="livetv_game_alerts_blocked">Le notifiche sono disattivate per Nuvio IPTV Extended, quindi gli avvisi sulle partite non possono apparire.</string>
     <string name="livetv_game_alerts_turn_on">Attiva</string>
     <string name="livetv_game_alerts_exact">Avvisi puntuali</string>
     <string name="livetv_game_alerts_exact_description">Consenti le sveglie esatte così gli avvisi arrivano puntuali, anche con l\'app chiusa</string>

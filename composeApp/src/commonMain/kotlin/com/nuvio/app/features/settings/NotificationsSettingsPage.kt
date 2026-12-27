@@ -10,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.features.updater.AppUpdaterPlatform
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsUiState
 import nuvio.composeapp.generated.resources.Res
@@ -38,10 +40,15 @@ internal fun LazyListScope.notificationsSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = EpisodeReleaseNotificationsRepository::setEnabled,
                 )
+                if (AppFeaturePolicy.inAppUpdaterEnabled && AppUpdaterPlatform.isSupported) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    UpdateNoticesSettingsRow(isTablet = isTablet)
+                }
             }
             NotificationWarnings(uiState = uiState)
         }
     }
+    item { NoticeHelpSection(isTablet = isTablet) }
 }
 
 @Composable

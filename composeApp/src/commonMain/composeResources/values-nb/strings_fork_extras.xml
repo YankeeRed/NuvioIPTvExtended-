@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Resultater for lagene mine</string>
     <string name="livetv_game_alerts_scores_description">Et varsel når et lag du følger scorer og når kampen slutter, og stillingen direkte øverst på skjermen mens de spiller</string>
     <string name="livetv_game_alerts_scores_hidden">Resultater er skjult (Innstillinger for Sport), så det er ingen resultatvarsler</string>
-    <string name="livetv_game_alerts_blocked">Varsler er av for Nuvio + IPTV, så kampvarsler kan ikke vises.</string>
+    <string name="livetv_game_alerts_blocked">Varsler er av for Nuvio IPTV Extended, så kampvarsler kan ikke vises.</string>
     <string name="livetv_game_alerts_turn_on">Slå på</string>
     <string name="livetv_game_alerts_exact">Varsler i tide</string>
     <string name="livetv_game_alerts_exact_description">Tillat nøyaktige alarmer slik at varsler kommer nøyaktig i tide, selv når appen er lukket</string>

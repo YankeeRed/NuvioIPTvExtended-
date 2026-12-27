@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Marcadores de mis equipos</string>
     <string name="livetv_game_alerts_scores_description">Una notificación cuando un equipo que sigues marca y cuando termina el partido, y el marcador en directo en la parte superior de tu pantalla mientras juegan</string>
     <string name="livetv_game_alerts_scores_hidden">Los marcadores están ocultos (ajustes de Deportes), así que no hay alertas de marcador</string>
-    <string name="livetv_game_alerts_blocked">Las notificaciones están desactivadas para Nuvio + IPTV, así que las alertas de partidos no pueden mostrarse.</string>
+    <string name="livetv_game_alerts_blocked">Las notificaciones están desactivadas para Nuvio IPTV Extended, así que las alertas de partidos no pueden mostrarse.</string>
     <string name="livetv_game_alerts_turn_on">Activar</string>
     <string name="livetv_game_alerts_exact">Alertas a tiempo</string>
     <string name="livetv_game_alerts_exact_description">Permite las alarmas exactas para que las alertas lleguen puntuales, incluso con la app cerrada</string>

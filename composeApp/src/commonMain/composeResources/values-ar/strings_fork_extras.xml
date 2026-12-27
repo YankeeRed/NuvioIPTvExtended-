@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">نتائج فرقي</string>
     <string name="livetv_game_alerts_scores_description">إشعار عندما يسجّل فريق تتابعه وعندما تنتهي المباراة، والنتيجة المباشرة في أعلى شاشتك أثناء اللعب</string>
     <string name="livetv_game_alerts_scores_hidden">النتائج مخفية (إعدادات الرياضة)، لذا لا توجد تنبيهات للنتائج</string>
-    <string name="livetv_game_alerts_blocked">الإشعارات متوقفة لـ Nuvio + IPTV، لذا لا يمكن عرض تنبيهات المباريات.</string>
+    <string name="livetv_game_alerts_blocked">الإشعارات متوقفة لـ Nuvio IPTV Extended، لذا لا يمكن عرض تنبيهات المباريات.</string>
     <string name="livetv_game_alerts_turn_on">تفعيل</string>
     <string name="livetv_game_alerts_exact">تنبيهات في وقتها</string>
     <string name="livetv_game_alerts_exact_description">اسمح بالتنبيهات الدقيقة حتى تصل التنبيهات في وقتها تمامًا، حتى مع إغلاق التطبيق</string>
