@@ -356,7 +356,10 @@ private fun Asking(onCancel: () -> Unit) {
 @Composable
 private fun KeyCard(hasKey: Boolean, onDone: () -> Unit) {
     val links = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
     var entered by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
+    var refused by remember { mutableStateOf(false) }
     NuvioSurfaceCard {
         Text(
             stringResource(Res.string.sagas_ai_key), color = MaterialTheme.colorScheme.onSurface,
@@ -364,9 +367,35 @@ private fun KeyCard(hasKey: Boolean, onDone: () -> Unit) {
         )
         Note(stringResource(Res.string.sagas_ai_key_desc))
         TextButton(onClick = { runCatching { links.openUri(SagaAi.KEY_PAGE) } }) { Text(stringResource(Res.string.sagas_ai_key_get)) }
-        NuvioInputField(value = entered, onValueChange = { entered = it }, placeholder = stringResource(Res.string.sagas_ai_key_enter))
+        NuvioInputField(value = entered, onValueChange = { entered = it; refused = false }, placeholder = stringResource(Res.string.sagas_ai_key_enter))
+        if (refused) Text(stringResource(Res.string.sagas_ai_problem_key), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(enabled = entered.isNotBlank(), onClick = { SagaAi.saveKey(entered); onDone() }) { Text(stringResource(Res.string.action_save)) }
+            TextButton(
+                enabled = entered.isNotBlank() && !checking,
+                onClick = {
+                    checking = true
+                    refused = false
+                    val key = entered
+                    scope.launch {
+                        val problem = SagaAi.check(key)
+                        checking = false
+                        if (problem == SagaAiProblem.Key) {
+                            refused = true
+                            return@launch
+                        }
+                        val message = getString(
+                            when (problem) {
+                                null -> Res.string.sagas_ai_key_works
+                                SagaAiProblem.Limit -> Res.string.sagas_ai_key_limit
+                                else -> Res.string.sagas_ai_key_unchecked
+                            },
+                        )
+                        SagaAi.saveKey(key)
+                        NuvioToastController.show(message)
+                        onDone()
+                    }
+                },
+            ) { Text(stringResource(if (checking) Res.string.sagas_ai_key_checking else Res.string.action_save)) }
             if (hasKey) {
                 TextButton(onClick = { SagaAi.saveKey(null); onDone() }) { Text(stringResource(Res.string.sagas_ai_key_forget)) }
                 TextButton(onClick = onDone) { Text(stringResource(Res.string.action_cancel)) }

@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Gemini key check.** When you save a Gemini key, the app asks Google right away if it works, and tells you.
+  - A key Google refuses isn't saved. If Google can't be reached, the key is saved and the app says it couldn't be checked.
+  - The check only asks for Google's list of models. Nothing about you or your sagas is sent.
 - **Private Viewing.** A switch in Settings > Tracking. While it is on, nothing you play is saved: no progress, no Continue Watching, no watched marks, no history, and trackers aren't told.
   - It is off at first, for one profile on one device, and stays on until you turn it off. A short message reminds you each time you start a video.
   - Because episodes aren't marked as watched, Remove after watching and Smart downloads don't react to them either.

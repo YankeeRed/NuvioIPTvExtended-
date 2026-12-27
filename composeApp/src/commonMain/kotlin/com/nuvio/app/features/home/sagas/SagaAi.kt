@@ -92,6 +92,16 @@ internal object SagaAi {
         return request("POST", "$API/models/$model:streamGenerateContent?alt=sse", key, body.toString())
     }
 
+    /** What is wrong with [key]; null when Google takes it. Only asks for the models, which counts towards no limit. */
+    suspend fun check(key: String): SagaAiProblem? = withContext(Dispatchers.Default) {
+        try {
+            val response = request("GET", "$API/models?pageSize=1", key.trim(), "")
+            if (response.status in 200..299) null else problemOf(response)
+        } catch (error: SagaAiException) {
+            error.problem
+        }
+    }
+
     private suspend fun newestFlash(key: String): String? {
         val response = request("GET", "$API/models?pageSize=200", key, "")
         if (response.status !in 200..299) return null
