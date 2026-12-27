@@ -43,4 +43,19 @@ class TitleLookupTest {
         assertEquals(listOf("Bofuri I Don't Want", "Bofuri I Don't", "Bofuri"), TitleLookup.queries("Bofuri I Don\u2019t Want"))
         assertEquals(listOf("The Film"), TitleLookup.queries("The Film"))
     }
+
+    @Test
+    fun aNumberedFilmIsFoundWithoutItsNumber() {
+        val films = listOf(
+            title("1", "Rurouni Kenshin Part I: Origins", "2012"),
+            title("2", "Rurouni Kenshin Part II: Kyoto Inferno", "2014"),
+            title("3", "Rurouni Kenshin Part III: The Legend Ends", "2014"),
+            title("arc", "Rurouni Kenshin: New Kyoto Arc: Cage of Flames", "2011"),
+        )
+        assertEquals("1", TitleLookup.clearMatch(films, "Rurouni Kenshin", 2012)?.id)
+        assertEquals("2", TitleLookup.clearMatch(films, "Rurouni Kenshin: Kyoto Inferno", 2014)?.id)
+        assertEquals("3", TitleLookup.clearMatch(films, "Rurouni Kenshin: The Legend Ends", 2014)?.id)
+        assertNull(TitleLookup.clearMatch(films, "Rurouni Kenshin", 2014))
+        assertEquals("o", TitleLookup.clearMatch(listOf(title("o", "Rurouni Kenshin: Origins", "2012")), "Rurouni Kenshin Part I: Origins", 2012)?.id)
+    }
 }

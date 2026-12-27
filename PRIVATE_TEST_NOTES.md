@@ -22,5 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Sagas get remakes and film series right.** The second season of a remake no longer turns into the old show, and films listed as "Part II: …" are found. Gemini is also told to go through every kind of title, so fewer films and OVAs are forgotten.
+  - For Rurouni Kenshin this fixes season 2 of the 2023 show and the first two live-action films. Titles that were "not found" before are looked up again by themselves.
+  - A saga that was saved with the wrong season stays the way it is: take that season out and add it again, or make the saga again.
 - **Anime search combines more.** Brand-new seasons, recaps and bonus episodes now go with their show too: for Rurouni Kenshin that is the third season of the remake, New Kyoto Arc and the specials.
   - The anime list doesn't link these to a show yet, so the app works it out from their names in the list. That was right for 99% of the seasons and 95% of the extras it was tried on. Standalone spin-offs keep their own poster.

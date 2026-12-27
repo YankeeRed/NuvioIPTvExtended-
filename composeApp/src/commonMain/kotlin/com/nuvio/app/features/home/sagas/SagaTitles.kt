@@ -39,7 +39,14 @@ internal data class SagaTitle(
 
 /** [title] is null when nobody knew it. */
 @Serializable
-internal data class SagaAnswer(val title: SagaTitle? = null, val askedAt: Long = 0L)
+internal data class SagaAnswer(
+    val title: SagaTitle? = null,
+    val askedAt: Long = 0L,
+    /** How good the search was at the time: what it missed is asked again once it got better. */
+    val search: Int = 0,
+)
+
+private const val SEARCH = 1
 
 /** Finds the titles of a saga in the user's own add-ons (or TMDB) and remembers them on this device. */
 internal object SagaTitles {
@@ -90,7 +97,7 @@ internal object SagaTitles {
             stops.distinctBy { it.titleKey }
                 .filter { stop ->
                     val answer = _answers.value[stop.titleKey]
-                    answer == null || (answer.title?.poster == null && now - answer.askedAt > ASK_AGAIN_MS)
+                    answer == null || (answer.title == null && answer.search < SEARCH) || (answer.title?.poster == null && now - answer.askedAt > ASK_AGAIN_MS)
                 }
                 .chunked(AT_ONCE).forEach { batch ->
                     val found = coroutineScope { batch.map { async { it.titleKey to look(it) } }.awaitAll() }
@@ -140,7 +147,7 @@ internal object SagaTitles {
     /** Null when nobody answered: asked again next time. */
     private suspend fun look(stop: SagaStop): SagaAnswer? = try {
         val (match, answered) = TitleLookup.identify(stop.names, stop.isShow, stop.year, yearIsFirst = true)
-        if (match == null && !answered) null else SagaAnswer(match?.toSagaTitle(), LiveTvClock.nowMs())
+        if (match == null && !answered) null else SagaAnswer(match?.toSagaTitle(), LiveTvClock.nowMs(), SEARCH)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {

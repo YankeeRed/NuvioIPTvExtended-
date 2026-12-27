@@ -109,8 +109,19 @@ internal object TitleLookup {
         val possible = titles.filter(::fits)
         val same = possible.filter { plain(it.name) == wanted }
         if (same.isNotEmpty()) return if (year == null) same.first() else same.minBy { yearsApart(it, year) ?: 1 }
+        val part = partOf(name)
+        // "Kenshin: Kyoto Inferno" is listed as "Kenshin Part II: Kyoto Inferno", and the first one is often just "Kenshin".
+        val numbered = possible.mapNotNull { title -> partOf(title.name)?.let { title to it } }
+        val withoutNumber = if (part != null) {
+            possible.filter { plain(it.name) == plain(part.start + part.subtitle) }
+        } else {
+            numbered.filter { (_, its) -> plain(its.start + its.subtitle) == wanted }.ifEmpty {
+                numbered.filter { (_, its) -> year != null && its.isFirst && plain(its.start) == wanted }
+            }.map { it.first }
+        }
         // Several titles sharing the beginning ("Star Trek: …") leave it open which one is meant.
         fun onlyOne(found: List<MetaPreview>) = found.firstOrNull()?.takeIf { found.distinctBy { title -> plain(title.name) }.size == 1 }
+        onlyOne(withoutNumber)?.let { return it }
         if (wanted.length >= 5) {
             onlyOne(possible.filter { ':' in it.name && plain(it.name.substringBefore(':')) == wanted })?.let { return it }
         }
@@ -133,5 +144,13 @@ internal object TitleLookup {
     private fun plain(name: String): String =
         SportsPlatform.foldAccents(name.lowercase().replace("&", "and")).filter(Char::isLetterOrDigit)
 
+    /** "Kenshin Part II: Kyoto Inferno" in its pieces. */
+    private class Part(val start: String, val isFirst: Boolean, val subtitle: String)
+
+    private fun partOf(name: String): Part? = PART.matchEntire(name.trim())?.let { match ->
+        Part(match.groupValues[1], match.groupValues[2].lowercase() in setOf("1", "i", "one"), match.groupValues[3])
+    }
+
+    private val PART = Regex("""^(.*\S)[\s,:]+part\s+(\d{1,2}|[ivx]+|one|two|three|four|five)\s*[:–—-]\s*(\S.*)$""", RegexOption.IGNORE_CASE)
     private val YEAR = Regex("""(?:19|20)\d{2}""")
 }
