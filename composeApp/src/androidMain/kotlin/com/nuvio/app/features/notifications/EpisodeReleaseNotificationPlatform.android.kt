@@ -43,6 +43,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal actual object EpisodeReleaseNotificationPlatform {
@@ -60,6 +62,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
     internal const val workerDeepLinkKey = "deep_link"
     internal const val workerBackdropUrlKey = "backdrop_url"
 
+    private val showing = Mutex()
     private var appContext: Context? = null
     private var currentActivity: ComponentActivity? = null
     private var pendingPermissionContinuation: kotlin.coroutines.Continuation<Boolean>? = null
@@ -79,6 +82,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
     fun initialize(context: Context) {
         appContext = context.applicationContext
         ensureNotificationChannel()
+        NoticeAlarms.connect(context.applicationContext)
     }
 
     fun bindActivity(activity: ComponentActivity) {
@@ -153,6 +157,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
 
             val nowEpochMs = System.currentTimeMillis()
             val scheduledIds = mutableListOf<String>()
+            val planned = mutableListOf<NoticeAlarms.Planned>()
 
             val missed = mutableListOf<EpisodeReleaseNotificationRequest>()
 
@@ -187,6 +192,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
                 )
 
                 scheduledIds += request.requestId
+                planned += NoticeAlarms.Planned(triggerAtEpochMs, request)
             }
 
             preferences(context)
@@ -194,14 +200,21 @@ internal actual object EpisodeReleaseNotificationPlatform {
                 .putStringSet(scopedScheduledIdsKey(), scheduledIds.toSet())
                 .apply()
 
+            NoticeAlarms.planEpisodes(context, scopedScheduledIdsKey(), planned)
+
             // Android hadn't got round to these, or their date only became known today.
             missed.sortedByDescending { it.releaseEpochMs ?: 0L }.take(catchUpLimit).forEach { request ->
-                if (!wasShown(context, request.requestId)) {
-                    notifyNow(request)
-                    markShown(context, request.requestId)
-                }
+                showOnce(request)
             }
         }
+    }
+
+    /** An alarm and the background work can both get to an episode. */
+    internal suspend fun showOnce(request: EpisodeReleaseNotificationRequest) = showing.withLock {
+        val context = appContext ?: return@withLock
+        if (!notificationsAuthorized() || wasShown(context, request.requestId)) return@withLock
+        notifyNow(request)
+        markShown(context, request.requestId)
     }
 
     internal fun wasShown(context: Context, requestId: String): Boolean =
@@ -224,6 +237,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
                 .edit()
                 .remove(scopedScheduledIdsKey())
                 .apply()
+            NoticeAlarms.planEpisodes(context, scopedScheduledIdsKey(), emptyList())
         }
     }
 

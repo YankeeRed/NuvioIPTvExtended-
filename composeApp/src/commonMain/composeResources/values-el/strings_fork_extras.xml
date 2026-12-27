@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Σκορ για τις ομάδες μου</string>
     <string name="livetv_game_alerts_scores_description">Ειδοποίηση όταν σκοράρει ομάδα που ακολουθείτε και όταν τελειώνει ο αγώνας, και το ζωντανό σκορ στο επάνω μέρος της οθόνης σας όσο παίζουν</string>
     <string name="livetv_game_alerts_scores_hidden">Τα σκορ είναι κρυμμένα (Ρυθμίσεις αθλητικών), οπότε δεν υπάρχουν ειδοποιήσεις σκορ</string>
-    <string name="livetv_game_alerts_blocked">Οι ειδοποιήσεις είναι απενεργοποιημένες για το Nuvio + IPTV, οπότε οι ειδοποιήσεις αγώνων δεν μπορούν να εμφανιστούν.</string>
+    <string name="livetv_game_alerts_blocked">Οι ειδοποιήσεις είναι απενεργοποιημένες για το Nuvio IPTV Extended, οπότε οι ειδοποιήσεις αγώνων δεν μπορούν να εμφανιστούν.</string>
     <string name="livetv_game_alerts_turn_on">Ενεργοποίηση</string>
     <string name="livetv_game_alerts_exact">Ειδοποιήσεις στην ώρα τους</string>
     <string name="livetv_game_alerts_exact_description">Επιτρέψτε ακριβείς ειδοποιήσεις ώστε οι ειδοποιήσεις να έρχονται ακριβώς στην ώρα τους, ακόμα και με κλειστή την εφαρμογή</string>

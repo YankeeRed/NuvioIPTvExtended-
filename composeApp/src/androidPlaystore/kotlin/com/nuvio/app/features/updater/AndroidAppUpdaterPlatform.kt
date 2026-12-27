@@ -5,4 +5,6 @@ import android.content.Context
 object AndroidAppUpdaterPlatform {
     fun initialize(context: Context) = Unit
     fun onAppOpened() = Unit
+    fun planChecks() = Unit
+    suspend fun checkInBackground() = Unit
 }

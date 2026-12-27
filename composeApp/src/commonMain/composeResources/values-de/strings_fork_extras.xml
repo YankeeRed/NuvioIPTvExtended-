@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Spielstände für meine Teams</string>
     <string name="livetv_game_alerts_scores_description">Eine Benachrichtigung, wenn ein Team, dem du folgst, punktet und wenn das Spiel endet, und der Live-Spielstand oben auf deinem Bildschirm, während sie spielen</string>
     <string name="livetv_game_alerts_scores_hidden">Spielstände sind ausgeblendet (Sport-Einstellungen), daher gibt es keine Spielstand-Benachrichtigungen</string>
-    <string name="livetv_game_alerts_blocked">Benachrichtigungen sind für Nuvio + IPTV ausgeschaltet, daher können Spiel-Benachrichtigungen nicht angezeigt werden.</string>
+    <string name="livetv_game_alerts_blocked">Benachrichtigungen sind für Nuvio IPTV Extended ausgeschaltet, daher können Spiel-Benachrichtigungen nicht angezeigt werden.</string>
     <string name="livetv_game_alerts_turn_on">Einschalten</string>
     <string name="livetv_game_alerts_exact">Benachrichtigungen pünktlich</string>
     <string name="livetv_game_alerts_exact_description">Genaue Alarme erlauben, damit Benachrichtigungen genau pünktlich kommen, auch bei geschlossener App</string>

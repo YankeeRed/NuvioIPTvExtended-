@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Scores voor mijn teams</string>
     <string name="livetv_game_alerts_scores_description">Een melding als een team dat je volgt scoort en als de wedstrijd eindigt, en de livescore bovenaan je scherm terwijl ze spelen</string>
     <string name="livetv_game_alerts_scores_hidden">Scores zijn verborgen (Sports-instellingen), dus er zijn geen scoremeldingen</string>
-    <string name="livetv_game_alerts_blocked">Meldingen staan uit voor Nuvio + IPTV, dus wedstrijdmeldingen kunnen niet worden getoond.</string>
+    <string name="livetv_game_alerts_blocked">Meldingen staan uit voor Nuvio IPTV Extended, dus wedstrijdmeldingen kunnen niet worden getoond.</string>
     <string name="livetv_game_alerts_turn_on">Inschakelen</string>
     <string name="livetv_game_alerts_exact">Meldingen op tijd</string>
     <string name="livetv_game_alerts_exact_description">Sta exacte alarmen toe zodat meldingen precies op tijd komen, ook als de app gesloten is</string>

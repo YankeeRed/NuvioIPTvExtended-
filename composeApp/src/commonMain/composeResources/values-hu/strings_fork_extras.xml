@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Eredmények a csapataimhoz</string>
     <string name="livetv_game_alerts_scores_description">Értesítés, amikor egy általad követett csapat gólt szerez és amikor a meccs véget ér, valamint az élő eredmény a képernyőd tetején, amíg játszanak</string>
     <string name="livetv_game_alerts_scores_hidden">Az eredmények el vannak rejtve (Sportbeállítások), így nincsenek eredményértesítések</string>
-    <string name="livetv_game_alerts_blocked">Az értesítések ki vannak kapcsolva a Nuvio + IPTV-hez, így a meccsértesítések nem jelenhetnek meg.</string>
+    <string name="livetv_game_alerts_blocked">Az értesítések ki vannak kapcsolva a Nuvio IPTV Extended-hez, így a meccsértesítések nem jelenhetnek meg.</string>
     <string name="livetv_game_alerts_turn_on">Bekapcsolás</string>
     <string name="livetv_game_alerts_exact">Értesítések pontosan</string>
     <string name="livetv_game_alerts_exact_description">Engedélyezd a pontos ébresztéseket, hogy az értesítések pontosan megérkezzenek, még zárt alkalmazás mellett is</string>

@@ -492,7 +492,7 @@
     <string name="livetv_game_alerts_scores">我的球隊比分</string>
     <string name="livetv_game_alerts_scores_description">你關注的球隊得分和比賽結束時收到通知，比賽期間還在螢幕頂部顯示實時比分</string>
     <string name="livetv_game_alerts_scores_hidden">比分已隱藏（體育設定），所以沒有比分提醒</string>
-    <string name="livetv_game_alerts_blocked">Nuvio + IPTV 的通知已關閉，所以無法顯示比賽提醒。</string>
+    <string name="livetv_game_alerts_blocked">Nuvio IPTV Extended 的通知已關閉，所以無法顯示比賽提醒。</string>
     <string name="livetv_game_alerts_exact">準時提醒</string>
     <string name="livetv_game_alerts_exact_description">允許精確鬧鐘，讓提醒準時送達，即使應用程式已關閉</string>
     <string name="livetv_game_alerts_offer_title">為 %1$s 獲取提醒？</string>

@@ -25,6 +25,13 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **The app is now called Nuvio IPTV Extended on your phone.** The name under the icon said "Nuvio + IPTV Test".
+  - Some home screens cut a long name short. The Music folder keeps its old name, so songs you already saved stay where they are.
+- **Notifications for new episodes and new versions come on time.** They now use the same kind of alarm as recordings, which also goes off while the phone sleeps. Before, Android could put them off for hours.
+  - New versions are looked for every 3 hours. If there is no internet at that moment, the app tries again sooner. New episodes are announced at 9 in the morning, or later that day if they come out later.
+  - Notices for new versions were on from the start, but the app never asked your phone for permission to show them. Now it asks once.
+- **Test your notifications.** Settings › Notifications can send a test now and another in 2 minutes, shows how the last background look for a new version went, and helps you turn off battery saving for the app.
+  - Episode alerts have their own switch at the top of that page. The app must be opened now and then to learn new release dates.
 - **A new look for Curio.** Every mood has its own colour, and the page takes on the colour of the one you pick. The first picks are big cards you swipe through, and you can love, like or hide one with a single tap.
   - The other moods follow as rows further down, without repeating a title that is already on the page. "See all" switches to that mood. Holding a poster still opens the full rating window.
 - **Roll the dice asks one question at a time.** Pick films or series, a mood and a length, or skip ahead with "Roll now". Every answer shows how many titles fit. Then the die rolls through the covers.

@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Takımlarım için skorlar</string>
     <string name="livetv_game_alerts_scores_description">Takip ettiğin bir takım skor yaptığında ve maç bittiğinde bir bildirim ve oynarken ekranının üstünde canlı skor</string>
     <string name="livetv_game_alerts_scores_hidden">Skorlar gizli (Spor ayarları), bu yüzden skor uyarısı yok</string>
-    <string name="livetv_game_alerts_blocked">Nuvio + IPTV için bildirimler kapalı, bu yüzden maç uyarıları görünemez.</string>
+    <string name="livetv_game_alerts_blocked">Nuvio IPTV Extended için bildirimler kapalı, bu yüzden maç uyarıları görünemez.</string>
     <string name="livetv_game_alerts_turn_on">Aç</string>
     <string name="livetv_game_alerts_exact">Uyarılar zamanında</string>
     <string name="livetv_game_alerts_exact_description">Uygulama kapalıyken bile uyarılar tam zamanında gelsin diye kesin alarmlara izin ver</string>

@@ -1,12 +1,7 @@
 package com.nuvio.app.features.notifications
 
-import android.app.PendingIntent
-import android.content.Intent
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import kotlin.math.abs
 
 class EpisodeReleaseNotificationWorker(
     appContext: android.content.Context,
@@ -22,7 +17,6 @@ class EpisodeReleaseNotificationWorker(
 
         val requestId = inputData.getString(EpisodeReleaseNotificationPlatform.workerRequestIdKey)
             ?: return Result.failure()
-        if (EpisodeReleaseNotificationPlatform.wasShown(applicationContext, requestId)) return Result.success()
         val title = inputData.getString(EpisodeReleaseNotificationPlatform.workerTitleKey)
             ?: return Result.failure()
         val body = inputData.getString(EpisodeReleaseNotificationPlatform.workerBodyKey)
@@ -40,15 +34,7 @@ class EpisodeReleaseNotificationWorker(
             backdropUrl = backdropUrl,
         )
 
-        val notification = EpisodeReleaseNotificationPlatform.buildNotification(
-            context = applicationContext,
-            request = request,
-        )
-
-        NotificationManagerCompat.from(applicationContext)
-            .notify(abs(requestId.hashCode()), notification)
-        EpisodeReleaseNotificationPlatform.markShown(applicationContext, requestId)
-
+        EpisodeReleaseNotificationPlatform.showOnce(request)
         return Result.success()
     }
 }

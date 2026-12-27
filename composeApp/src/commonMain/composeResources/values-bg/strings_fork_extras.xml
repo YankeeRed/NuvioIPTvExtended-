@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Резултати за моите отбори</string>
     <string name="livetv_game_alerts_scores_description">Известие, когато отбор, който следвате, отбележи и когато мачът приключи, както и резултатът на живо в горната част на екрана Ви, докато играят</string>
     <string name="livetv_game_alerts_scores_hidden">Резултатите са скрити (настройки за Sports), така че няма известия за резултати</string>
-    <string name="livetv_game_alerts_blocked">Известията за Nuvio + IPTV са изключени, така че известията за мачове не могат да се показват.</string>
+    <string name="livetv_game_alerts_blocked">Известията за Nuvio IPTV Extended са изключени, така че известията за мачове не могат да се показват.</string>
     <string name="livetv_game_alerts_turn_on">Включване</string>
     <string name="livetv_game_alerts_exact">Известия навреме</string>
     <string name="livetv_game_alerts_exact_description">Разрешаване на точни аларми, за да пристигат известията точно навреме, дори когато приложението е затворено</string>

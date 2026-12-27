@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Skor untuk tim saya</string>
     <string name="livetv_game_alerts_scores_description">Notifikasi saat tim yang Anda ikuti mencetak skor dan saat pertandingan berakhir, serta skor langsung di bagian atas layar Anda selama mereka bermain</string>
     <string name="livetv_game_alerts_scores_hidden">Skor disembunyikan (Pengaturan Sports), jadi tidak ada peringatan skor</string>
-    <string name="livetv_game_alerts_blocked">Notifikasi mati untuk Nuvio + IPTV, jadi peringatan pertandingan tidak dapat tampil.</string>
+    <string name="livetv_game_alerts_blocked">Notifikasi mati untuk Nuvio IPTV Extended, jadi peringatan pertandingan tidak dapat tampil.</string>
     <string name="livetv_game_alerts_turn_on">Aktifkan</string>
     <string name="livetv_game_alerts_exact">Peringatan tepat waktu</string>
     <string name="livetv_game_alerts_exact_description">Izinkan alarm tepat waktu agar peringatan datang tepat waktu, bahkan saat aplikasi tertutup</string>

@@ -22,8 +22,12 @@ import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.deeplink.UPDATE_DEEP_LINK_URL
 import com.nuvio.app.core.network.backgroundWorkWaitsForVpn
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationPlatform
+import com.nuvio.app.features.notifications.NoticeAlarms
+import com.nuvio.app.features.notifications.UpdateCheckOutcome
 import com.nuvio.app.features.settings.AppIconPlatform
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.update_notice_channel
 import nuvio.composeapp.generated.resources.update_notice_text
@@ -36,13 +40,16 @@ internal object AppUpdateNotices {
     private const val CHANNEL = "app_updates"
     private const val NOTIFICATION_ID = 7391
     private const val HOURS_BETWEEN = 3L
+    private val checking = Mutex()
 
     fun schedule(context: Context, on: Boolean) {
         val workManager = WorkManager.getInstance(context)
         if (!on || !AppFeaturePolicy.inAppUpdaterEnabled) {
             workManager.cancelUniqueWork(WORK)
+            NoticeAlarms.set(context, NoticeAlarms.UPDATES, null)
             return
         }
+        NoticeAlarms.set(context, NoticeAlarms.UPDATES, System.currentTimeMillis() + TimeUnit.HOURS.toMillis(HOURS_BETWEEN))
         workManager.enqueueUniquePeriodicWork(
             WORK,
             ExistingPeriodicWorkPolicy.KEEP,
@@ -55,19 +62,29 @@ internal object AppUpdateNotices {
 
     fun dismiss(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
 
+    /** Remembers how it went, for the settings. */
+    suspend fun checkInBackground(context: Context): UpdateCheckOutcome = checking.withLock {
+        AndroidAppUpdaterPlatform.initialize(context)
+        val outcome = if (backgroundWorkWaitsForVpn(context)) UpdateCheckOutcome.WaitingForVpn else check(context)
+        AndroidAppUpdaterPlatform.saveCheck(outcome)
+        outcome
+    }
+
     /** Asks for the newest version and announces it once, unless it was skipped. */
     @SuppressLint("MissingPermission")
     suspend fun check(
         context: Context,
         fetchUpdate: suspend (UpdateChannel, Boolean) -> Result<AppUpdate> = AppUpdaterRepository::getLatestChannelUpdate,
-    ) {
+    ): UpdateCheckOutcome {
         AndroidAppUpdaterPlatform.initialize(context)
         EpisodeReleaseNotificationPlatform.initialize(context)
-        if (!AndroidAppUpdaterPlatform.updateNotices() || !EpisodeReleaseNotificationPlatform.notificationsAuthorized()) return
+        if (!AndroidAppUpdaterPlatform.updateNotices() || !EpisodeReleaseNotificationPlatform.notificationsAuthorized()) return UpdateCheckOutcome.NotAllowed
         val channel = UpdateChannel.fromStoredValue(AppUpdaterPlatform.getUpdateChannel()) ?: UpdateChannel.STABLE
-        val tag = fetchUpdate(channel, false).getOrNull()?.tag ?: return
-        if (tag == AndroidAppUpdaterPlatform.announcedTag() || tag == AppUpdaterPlatform.getIgnoredTag()) return
-        if (!VersionUtils.isRemoteNewer(tag, AppVersionConfig.VERSION_NAME, AppUpdaterPlatform.installedCode)) return
+        val answer = fetchUpdate(channel, false)
+        val tag = answer.getOrNull()?.tag
+            ?: return if (answer.exceptionOrNull() is NoChannelReleaseException) UpdateCheckOutcome.NothingNew else UpdateCheckOutcome.Failed
+        if (tag == AndroidAppUpdaterPlatform.announcedTag() || tag == AppUpdaterPlatform.getIgnoredTag()) return UpdateCheckOutcome.NothingNew
+        if (!VersionUtils.isRemoteNewer(tag, AppVersionConfig.VERSION_NAME, AppUpdaterPlatform.installedCode)) return UpdateCheckOutcome.NothingNew
 
         ensureChannel(context)
         val open = Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_DEEP_LINK_URL)).apply {
@@ -89,6 +106,7 @@ internal object AppUpdateNotices {
             .build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
         AndroidAppUpdaterPlatform.saveAnnouncedTag(tag)
+        return UpdateCheckOutcome.Announced
     }
 
     private suspend fun ensureChannel(context: Context) {
@@ -101,7 +119,8 @@ internal object AppUpdateNotices {
 
 class AppUpdateCheckWorker(appContext: Context, parameters: WorkerParameters) : CoroutineWorker(appContext, parameters) {
     override suspend fun doWork(): Result {
-        if (!backgroundWorkWaitsForVpn(applicationContext)) AppUpdateNotices.check(applicationContext)
-        return Result.success()
+        val failed = AppUpdateNotices.checkInBackground(applicationContext) == UpdateCheckOutcome.Failed
+        // A moment without internet shouldn't cost hours.
+        return if (failed && runAttemptCount < 3) Result.retry() else Result.success()
     }
 }

@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Wyniki moich drużyn</string>
     <string name="livetv_game_alerts_scores_description">Powiadomienie, gdy obserwowana drużyna zdobędzie punkty i gdy mecz się skończy, oraz wynik na żywo u góry ekranu, gdy grają</string>
     <string name="livetv_game_alerts_scores_hidden">Wyniki są ukryte (Ustawienia sportu), więc nie ma alertów o wynikach</string>
-    <string name="livetv_game_alerts_blocked">Powiadomienia dla Nuvio + IPTV są wyłączone, więc alerty meczowe nie mogą się pokazać.</string>
+    <string name="livetv_game_alerts_blocked">Powiadomienia dla Nuvio IPTV Extended są wyłączone, więc alerty meczowe nie mogą się pokazać.</string>
     <string name="livetv_game_alerts_turn_on">Włącz</string>
     <string name="livetv_game_alerts_exact">Alerty punktualnie</string>
     <string name="livetv_game_alerts_exact_description">Zezwól na dokładne alarmy, aby alerty przychodziły punktualnie, nawet przy zamkniętej aplikacji</string>

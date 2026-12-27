@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Tỉ số cho đội của tôi</string>
     <string name="livetv_game_alerts_scores_description">Thông báo khi đội bạn theo dõi ghi điểm và khi trận kết thúc, cùng tỉ số trực tiếp ở trên cùng màn hình khi họ đang thi đấu</string>
     <string name="livetv_game_alerts_scores_hidden">Tỉ số đang bị ẩn (cài đặt Thể thao), nên không có thông báo tỉ số</string>
-    <string name="livetv_game_alerts_blocked">Thông báo đang tắt cho Nuvio + IPTV, nên thông báo trận đấu không thể hiển thị.</string>
+    <string name="livetv_game_alerts_blocked">Thông báo đang tắt cho Nuvio IPTV Extended, nên thông báo trận đấu không thể hiển thị.</string>
     <string name="livetv_game_alerts_turn_on">Bật</string>
     <string name="livetv_game_alerts_exact">Thông báo đúng giờ</string>
     <string name="livetv_game_alerts_exact_description">Cho phép báo thức chính xác để thông báo đến đúng giờ, ngay cả khi ứng dụng đã đóng</string>

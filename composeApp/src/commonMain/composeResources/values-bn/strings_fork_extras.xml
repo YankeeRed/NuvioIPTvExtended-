@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">আমার দলের স্কোর</string>
     <string name="livetv_game_alerts_scores_description">আপনার অনুসরণ করা দল স্কোর করলে ও খেলা শেষ হলে একটি বিজ্ঞপ্তি, আর তারা খেলার সময় আপনার স্ক্রিনের উপরে লাইভ স্কোর</string>
     <string name="livetv_game_alerts_scores_hidden">স্কোর লুকানো আছে (স্পোর্টস সেটিংস), তাই কোনো স্কোর অ্যালার্ট নেই</string>
-    <string name="livetv_game_alerts_blocked">Nuvio + IPTV-র বিজ্ঞপ্তি বন্ধ আছে, তাই খেলার অ্যালার্ট দেখাতে পারে না।</string>
+    <string name="livetv_game_alerts_blocked">Nuvio IPTV Extended-র বিজ্ঞপ্তি বন্ধ আছে, তাই খেলার অ্যালার্ট দেখাতে পারে না।</string>
     <string name="livetv_game_alerts_turn_on">চালু করুন</string>
     <string name="livetv_game_alerts_exact">সময়মতো অ্যালার্ট</string>
     <string name="livetv_game_alerts_exact_description">অ্যাপ বন্ধ থাকলেও অ্যালার্ট ঠিক সময়ে আসতে সঠিক অ্যালার্ম অনুমতি দিন</string>

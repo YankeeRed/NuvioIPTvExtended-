@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Rezultati za moje momčadi</string>
     <string name="livetv_game_alerts_scores_description">Obavijest kada momčad koju pratite postigne poen i kada utakmica završi te rezultat uživo na vrhu zaslona dok igraju</string>
     <string name="livetv_game_alerts_scores_hidden">Rezultati su skriveni (postavke sporta), pa nema upozorenja o rezultatima</string>
-    <string name="livetv_game_alerts_blocked">Obavijesti su isključene za Nuvio + IPTV, pa se obavijesti o utakmicama ne mogu prikazati.</string>
+    <string name="livetv_game_alerts_blocked">Obavijesti su isključene za Nuvio IPTV Extended, pa se obavijesti o utakmicama ne mogu prikazati.</string>
     <string name="livetv_game_alerts_turn_on">Uključi</string>
     <string name="livetv_game_alerts_exact">Upozorenja na vrijeme</string>
     <string name="livetv_game_alerts_exact_description">Dopustite točne alarme kako bi upozorenja stigla točno na vrijeme, čak i kada je aplikacija zatvorena</string>

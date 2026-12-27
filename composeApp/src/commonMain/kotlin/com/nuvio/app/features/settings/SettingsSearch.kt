@@ -41,6 +41,7 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
+import com.nuvio.app.features.notifications.BackgroundNotices
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -966,6 +967,16 @@ internal fun settingsSearchEntries(
         pageLabel = notificationsPage,
         section = notificationsAlerts,
     )
+    if (BackgroundNotices.test != null) {
+        addRow(
+            page = SettingsPage.Notifications,
+            key = "notification-test",
+            title = stringResource(Res.string.notice_test),
+            description = stringResource(Res.string.notice_test_desc, BackgroundNotices.TEST_MINUTES),
+            pageLabel = notificationsPage,
+            section = stringResource(Res.string.notice_section),
+        )
+    }
 
     addRow(
         page = SettingsPage.TraktAuthentication,

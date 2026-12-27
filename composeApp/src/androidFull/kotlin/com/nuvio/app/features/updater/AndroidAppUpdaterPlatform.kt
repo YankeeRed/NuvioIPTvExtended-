@@ -7,7 +7,15 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.notifications.BackgroundNotices
+import com.nuvio.app.features.notifications.EpisodeReleaseNotificationPlatform
+import com.nuvio.app.features.notifications.UpdateCheck
+import com.nuvio.app.features.notifications.UpdateCheckOutcome
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
@@ -35,6 +43,9 @@ object AndroidAppUpdaterPlatform {
     private const val lastRunCodeKey = "last_run_code"
     private const val updateNoticesKey = "update_notices"
     private const val announcedTagKey = "announced_release_tag"
+    private const val askedKey = "asked_to_notify"
+    private const val lastCheckKey = "last_background_check_ms"
+    private const val lastOutcomeKey = "last_background_check_outcome"
     private const val installStartedKey = "install_started"
 
     private val httpClient = OkHttpClient.Builder()
@@ -49,6 +60,7 @@ object AndroidAppUpdaterPlatform {
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
+        BackgroundNotices.lastUpdateCheck = ::lastCheck
     }
 
     /** The app shows a new version by itself now, and looks for the next one while it is closed. */
@@ -56,15 +68,46 @@ object AndroidAppUpdaterPlatform {
         val context = appContext ?: return
         runCatching {
             AppUpdateNotices.dismiss(context)
-            AppUpdateNotices.schedule(context, updateNotices() && !isDebugBuild())
+            planChecks()
         }
+        askOnceToNotify()
+    }
+
+    fun planChecks() {
+        val context = appContext ?: return
+        runCatching { AppUpdateNotices.schedule(context, updateNotices() && !isDebugBuild()) }
+    }
+
+    suspend fun checkInBackground() {
+        AppUpdateNotices.checkInBackground(appContext ?: return)
+    }
+
+    /** Notices are on from the start, but Android shows none before somebody allowed them. */
+    private fun askOnceToNotify() {
+        if (!AppFeaturePolicy.inAppUpdaterEnabled || !updateNotices() || isDebugBuild() || preferences().getBoolean(askedKey, false)) return
+        MainScope().launch {
+            // The app is still opening.
+            delay(8_000)
+            if (!EpisodeReleaseNotificationPlatform.notificationsAuthorized()) EpisodeReleaseNotificationPlatform.requestAuthorization()
+            preferences().edit().putBoolean(askedKey, true).apply()
+        }
+    }
+
+    internal fun lastCheck(): UpdateCheck? {
+        val prefs = preferences()
+        val outcome = UpdateCheckOutcome.entries.firstOrNull { it.name == prefs.getString(lastOutcomeKey, null) } ?: return null
+        return UpdateCheck(prefs.getLong(lastCheckKey, 0L), outcome)
+    }
+
+    internal fun saveCheck(outcome: UpdateCheckOutcome) {
+        preferences().edit().putLong(lastCheckKey, System.currentTimeMillis()).putString(lastOutcomeKey, outcome.name).apply()
     }
 
     internal fun updateNotices(): Boolean = preferences().getBoolean(updateNoticesKey, true)
 
     internal fun setUpdateNotices(on: Boolean) {
         preferences().edit().putBoolean(updateNoticesKey, on).apply()
-        onAppOpened()
+        planChecks()
     }
 
     /** The version last announced: each one is announced once. */
