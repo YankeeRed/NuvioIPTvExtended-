@@ -22,9 +22,3 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Sagas can split a series by episodes.** For a film that belongs in the middle of a long series: Black Clover episodes 1–157, then the film, then episode 158 and later. "Next stop" sends you to the film at the right moment, and every part has its own progress.
-  - Gemini splits a series this way when fans clearly do. To do it yourself, edit your saga, tap the series and type the episodes. The rest gets its own stop, and you move the film in between with the arrows.
-  - Episodes are counted from the very first one through all seasons, without specials, because sites cut long series into seasons differently. Check the numbers Gemini gives.
-  - "Fill in with Gemini" doesn't split a series that is already on your list: make the saga again, or split it by hand.
-- **Sagas find films that are split into parts.** "Infinity Castle Part 1" was "not found", because add-ons call it just "Infinity Castle". It is found now, also in sagas you already saved.
-  - Only the first part is matched without its number, and only in the same year, so a second part isn't mixed up with it.
