@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Season 3 of KonoSuba is really found now.** Gemini also writes later seasons as just a number, like "KonoSuba 3" or "Overlord II". Those are now recognised as seasons too.
+  - The previous update only knew "S3" and "Season 3". A number only counts as a season when the same show is in the list without it, so "Mob Psycho 100" stays as it is.
+  - Lists you saved earlier are fixed when you open the app.
 - **Find season pack.** On a show's "Choose episodes to download" page there is now a Find season pack button under the seasons. It looks for the whole season as one download, even when TorBox doesn't have it yet, and lists what it finds with size and quality. Pick one, and "Add and download" saves the season to your phone by itself once TorBox has it.
   - It searches your add-ons and, if you set up Prowlarr or Jackett, your torrent sites. Packs marked "Ready in TorBox" are there at once; the others can take TorBox minutes to hours.
   - "Add to TorBox" only puts the pack in your cloud, without saving it to the phone.

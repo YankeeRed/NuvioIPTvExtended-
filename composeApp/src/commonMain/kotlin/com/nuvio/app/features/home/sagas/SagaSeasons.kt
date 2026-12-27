@@ -20,18 +20,39 @@ private fun sameShow(a: SagaStop, b: SagaStop): Boolean = a.names.map(::plainTit
     b.names.map(::plainTitle).any { other -> one == other || (minOf(one.length, other.length) >= 12 && (one.endsWith(other) || other.endsWith(one))) }
 }
 
+private val NUMBER_IN_NAME = Regex("""^(.*\S)\s+(\d{1,2}|II|III|IV|V|VI|VII|VIII|IX|X)$""")
+private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
+
+/** "KonoSuba 3" and "Overlord II": the name without its number, and the number. It may just as well be part of the name. */
+internal fun numberInName(name: String): Pair<String, Int>? = NUMBER_IN_NAME.matchEntire(name.trim())?.let { match ->
+    val number = match.groupValues[2].let { it.toIntOrNull() ?: (ROMAN.indexOf(it) + 1) }
+    if (number < 2) null else match.groupValues[1].trimEnd(':', ',', '-', ' ') to number
+}
+
+/** A number alone is only a season when the saga has the show without it, from an earlier year: "Mob Psycho 100" stays what it is. */
+private fun SagaStop.withoutNumberInName(shows: List<SagaStop>): SagaStop {
+    if (!isShow || seasons != null) return this
+    val season = names.firstNotNullOfOrNull { name ->
+        numberInName(name)?.takeIf { (base, number) ->
+            shows.any { it.year < year && (it.seasons?.first ?: 1) < number && sameShow(it, copy(names = listOf(base))) }
+        }?.second
+    } ?: return this
+    return copy(names = names.map { name -> numberInName(name)?.takeIf { it.second == season }?.first ?: name }.distinct(), seasons = season..season)
+}
+
 /**
  * Seasons the way the app looks them up: every season of a show carries the name and first year of that show. An AI
  * can write "Title S3 (2024)", which no add-on knows. Where a later season has its own stop, the show itself stands
  * for the seasons before it.
  */
 internal fun MySaga.withSeasonsSorted(): MySaga {
-    val shows = stops.map { it.withoutSeasonInName() }.filter { it.isShow }
+    val named = stops.map { it.withoutSeasonInName() }.filter { it.isShow }
+    val shows = named.map { it.withoutNumberInName(named) }
     var changed = false
     val sorted = orders.map { order ->
         val read = order.parts.map { part ->
             part.stops.map { line ->
-                val stop = sagaStopOrNull(line)?.withoutSeasonInName()
+                val stop = sagaStopOrNull(line)?.withoutSeasonInName()?.withoutNumberInName(named)
                 if (stop?.seasons == null || stop.seasons.first <= 1) return@map line to stop
                 val show = shows.filter { it.year < stop.year && (it.seasons?.first ?: 1) < stop.seasons.first && sameShow(it, stop) }.minByOrNull { it.year }
                 line to if (show == null) stop else stop.copy(names = show.names, year = show.year)
