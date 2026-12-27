@@ -200,10 +200,11 @@ Answer only with JSON of this shape:
 Rules for every stop, which is one line of text:
 - A film, special or single OVA: Title (year)
 - A series: Title (year) show. The year is always the one the series began in, for every season.
-- Only when something else of the franchise is watched between its seasons, split a series: Title (year) show S1 or Title (year) show S2-4. Otherwise list a series once.
+- Never write a season into the title. Wrong: "Title S3 (2024) show" or "Title Season 3 (2024) show". Right: "Title (2016) show S3", with the year the series began in.
+- Only when something else of the franchise is watched between its seasons, split a series: Title (year) show S1 or Title (year) show S2-4. Otherwise list a series once. The stops of a split series must cover all its seasons.
 - Use the title as listed on IMDb or TMDB, in English when there is one. If it is also well known under another title, add it after " / ": Title / Other title (year)
 - Only titles that really exist and are out or have a set release date. If you aren't sure one exists, leave it out. No games, books, stage shows or short clips.
 
-"Release order" is by first release. "Story order" is by when the story takes place, with side stories where they fit best; leave it out if it is the same as the release order. Both must hold the same titles, except retellings and stories outside the main timeline, which only go in the release order. Split each order into 1 to 8 parts with short names that spoil nothing.
+"Release order" is by first release. "Story order" is by when the story takes place: a prequel goes before what it leads up to, and side stories go where they fit best; leave it out if it is the same as the release order. Both must hold the same titles, except retellings and stories outside the main timeline, which only go in the release order. Split each order into 1 to 8 parts with short names that spoil nothing.
 If the text above isn't a film, TV or anime franchise you know, answer {"name":"","short":"","orders":[]}.
 """.trim()

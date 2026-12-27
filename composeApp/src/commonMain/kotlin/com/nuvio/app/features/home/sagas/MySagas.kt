@@ -61,7 +61,9 @@ internal fun shortName(name: String): String {
  * What came from an AI, made safe to use: stops it wrote wrong and doubles are left out, and an order that
  * is the same as an earlier one too.
  */
-internal fun MySaga.tidied(): MySaga {
+internal fun MySaga.tidied(): MySaga = withSeasonsSorted().withoutDoubles()
+
+private fun MySaga.withoutDoubles(): MySaga {
     val seenOrders = mutableSetOf<List<String>>()
     val names = mutableSetOf<String>()
     val tidy = orders.mapNotNull { order ->
@@ -150,9 +152,13 @@ internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
     )
 }
 
-/** The sagas made in the active profile, kept on this device. */
+/** What the row on Home shows: everything but the [hidden] ones. */
+internal fun <T> shownSagas(sagas: List<Pair<Saga, T>>, hidden: Set<String>): List<Pair<Saga, T>> = sagas.filterNot { it.first.id in hidden }
+
+/** The sagas made in the active profile, and the ones it took off Home, kept on this device. */
 internal object MySagas {
     private const val PREFIX = "my_sagas_"
+    private const val HIDDEN_PREFIX = "my_sagas_hidden_"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Mutex()
     private var openProfile: Int? = null
@@ -161,16 +167,35 @@ internal object MySagas {
     /** Null until they were read. */
     val sagas: StateFlow<List<MySaga>?> = _sagas.asStateFlow()
 
+    private val _hidden = MutableStateFlow<Set<String>>(emptySet())
+    /** Ids of the sagas taken off Home, built in or not. Read before [sagas]. */
+    val hidden: StateFlow<Set<String>> = _hidden.asStateFlow()
+
     suspend fun open(profileId: Int) = withContext(Dispatchers.Default) { lock.withLock { read(profileId) } }
 
     suspend fun save(saga: MySaga) = change { known -> if (known.any { it.id == saga.id }) known.map { if (it.id == saga.id) saga else it } else listOf(saga) + known }
 
     suspend fun remove(id: String) = change { known -> known.filterNot { it.id == id } }
 
+    /** Takes sagas off Home, or puts them back. */
+    suspend fun setHidden(ids: Collection<String>, hide: Boolean) = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val profileId = ProfileRepository.activeProfileId
+            read(profileId)
+            val new = if (hide) _hidden.value + ids else _hidden.value - ids.toSet()
+            LiveTvFiles.writeSmall(LiveTvDirs.STATE, hiddenFile(profileId), json.encodeToString(new))
+            _hidden.value = new
+        }
+    }
+
     private fun read(profileId: Int) {
         if (openProfile == profileId) return
+        _hidden.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, hiddenFile(profileId))
+            ?.let { runCatching { json.decodeFromString<Set<String>>(it) }.getOrNull() }.orEmpty()
         _sagas.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, file(profileId))
             ?.let { runCatching { json.decodeFromString<List<MySaga>>(it) }.getOrNull() }.orEmpty()
+            // Lists saved before seasons were put right.
+            .map { it.withSeasonsSorted() }
         openProfile = profileId
     }
 
@@ -186,6 +211,7 @@ internal object MySagas {
 
     fun removeProfile(profileId: Int) {
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, file(profileId)) }
+        runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, hiddenFile(profileId)) }
         if (openProfile == profileId) forget()
     }
 
@@ -198,7 +224,10 @@ internal object MySagas {
     private fun forget() {
         openProfile = null
         _sagas.value = null
+        _hidden.value = emptySet()
     }
 
     private fun file(profileId: Int) = "$PREFIX$profileId.json"
+
+    private fun hiddenFile(profileId: Int) = "$HIDDEN_PREFIX$profileId.json"
 }

@@ -3,7 +3,9 @@ package com.nuvio.app.features.home.sagas
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -139,7 +143,7 @@ private var lastRow: Pair<Int, List<Pair<Saga, SagaProgress>>>? = null
 
 /** The sagas made in the active profile; null until they were read. */
 @Composable
-private fun rememberMySagas(): List<Saga>? {
+internal fun rememberMySagas(): List<Saga>? {
     val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
     val profileId = profiles.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
     LaunchedEffect(profileId) { MySagas.open(profileId) }
@@ -153,15 +157,18 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
     val picked by SagaTitles.orders.collectAsStateWithLifecycle()
     val mine = rememberMySagas()
     val profileId = ProfileRepository.activeProfileId
-    val sagas by produceState(lastRow?.takeIf { it.first == profileId }?.second.orEmpty(), knowledge, picked, mine) {
+    val hidden by MySagas.hidden.collectAsStateWithLifecycle()
+    var choosing by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf<Saga?>(null) }
+    val all by produceState(lastRow?.takeIf { it.first == profileId }?.second, knowledge, picked, mine) {
         if (knowledge == null || mine == null) return@produceState
         value = withContext(Dispatchers.Default) {
             // The user's own come before the ones that are built in.
             listOf(mine, SagaCatalog.all).flatMap { sagas -> sortedForHome(sagas.map { it to knowledge.progress(it.order(picked)) }) }
-        }
-        lastRow = profileId to value
+        }.also { lastRow = profileId to it }
     }
-    if (sagas.isEmpty()) {
+    val sagas = remember(all, hidden) { all?.let { shownSagas(it, hidden) } }
+    if (sagas == null) {
         Spacer(modifier.height(CardHeight + 40.dp))
         return
     }
@@ -173,25 +180,37 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
         rowContentPadding = PaddingValues(horizontal = sectionPadding),
         itemSpacing = 12.dp,
         key = { it?.first?.id ?: "create" },
-    ) { entry -> if (entry == null) CreateCard { onOpen("") } else SagaCard(entry.first, entry.first.order(picked), entry.second) { onOpen(entry.first.id) } }
+    ) { entry ->
+        if (entry == null) {
+            Column(Modifier.height(CardHeight), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ToolCard(Icons.Rounded.Add, stringResource(Res.string.sagas_create), Modifier.weight(1f)) { onOpen("") }
+                ToolCard(Icons.Rounded.Checklist, stringResource(Res.string.sagas_choose), Modifier.weight(1f)) { choosing = true }
+            }
+        } else {
+            SagaCard(entry.first, entry.first.order(picked), entry.second, onHold = { held = entry.first }) { onOpen(entry.first.id) }
+        }
+    }
+    held?.let { saga -> SagaHeldSheet(saga, onChoose = { choosing = true }) { held = null } }
+    if (choosing) SagaChooser { choosing = false }
 }
 
 @Composable
-private fun CreateCard(onClick: () -> Unit) {
+private fun ToolCard(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     Column(
-        Modifier.size(112.dp, CardHeight).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
+        modifier.width(112.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
             .border(1.dp, ink.copy(alpha = 0.18f), RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
     ) {
-        Icon(Icons.Rounded.Add, contentDescription = null, tint = ink, modifier = Modifier.size(30.dp))
-        Text(stringResource(Res.string.sagas_create), color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(30.dp))
+        Text(label, color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SagaCard(saga: Saga, order: SagaOrder, progress: SagaProgress, onClick: () -> Unit) {
+private fun SagaCard(saga: Saga, order: SagaOrder, progress: SagaProgress, onHold: () -> Unit, onClick: () -> Unit) {
     val answers by SagaTitles.answers.collectAsStateWithLifecycle()
     val covers = remember(order, progress) { coverStops(order, progress, COVERS) }
     LaunchedEffect(covers) {
@@ -199,7 +218,7 @@ private fun SagaCard(saga: Saga, order: SagaOrder, progress: SagaProgress, onCli
         delay(700)
         SagaTitles.find(covers, episodes = false)
     }
-    Column(Modifier.size(CardWidth, CardHeight).clip(RoundedCornerShape(14.dp)).background(saga.ground).clickable(onClick = onClick)) {
+    Column(Modifier.size(CardWidth, CardHeight).clip(RoundedCornerShape(14.dp)).background(saga.ground).combinedClickable(onClick = onClick, onLongClick = onHold)) {
         Box(Modifier.fillMaxWidth().height(CoverHeight)) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 covers.forEach { stop ->

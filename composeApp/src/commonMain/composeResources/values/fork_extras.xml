@@ -341,6 +341,12 @@
     <string name="sagas_looking">Looking up the titles…</string>
     <string name="sagas_setting">Sagas on Home</string>
     <string name="sagas_setting_desc">Marvel, Star Wars, Dragon Ball and more as lines you travel stop by stop, in release or story order</string>
+    <string name="sagas_choose">Choose sagas</string>
+    <string name="sagas_choose_desc">Only the checked ones are shown on Home</string>
+    <string name="sagas_choose_all">Check all</string>
+    <string name="sagas_choose_none">Uncheck all</string>
+    <string name="sagas_choose_failed">That couldn&apos;t be saved.</string>
+    <string name="sagas_take_off">Take off Home</string>
     <string name="sagas_create">Create your own</string>
     <string name="sagas_edit">Edit saga</string>
     <string name="sagas_create_intro">Name a franchise, or any film or show from it. Gemini lists everything that belongs to it, in release and story order. You check the list before it is saved.</string>
@@ -376,7 +382,7 @@
     <string name="sagas_ai_key_change">Change the Gemini key</string>
     <string name="sagas_ai_key_forget">Remove key</string>
     <string name="sagas_ai_privacy">Only the name and your wishes are sent to Google, not what you watch.</string>
-    <string name="sagas_ai_asking">Asking Gemini. A big franchise can take a minute or two.</string>
+    <string name="sagas_ai_asking">Asking Gemini. A big franchise can take a minute or two. You can use another app or page meanwhile and come back.</string>
     <string name="sagas_ai_problem_detail">Details: %1$s</string>
     <string name="sagas_ai_problem_key">Google didn&apos;t accept the key. Check it and try again.</string>
     <string name="sagas_ai_problem_limit">Your key&apos;s limit is used up for now. Try again later.</string>
