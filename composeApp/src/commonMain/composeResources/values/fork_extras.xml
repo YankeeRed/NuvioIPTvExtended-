@@ -377,6 +377,7 @@
     <string name="sagas_ai_key_forget">Remove key</string>
     <string name="sagas_ai_privacy">Only the name and your wishes are sent to Google, not what you watch.</string>
     <string name="sagas_ai_asking">Asking Gemini. A big franchise can take a minute or two.</string>
+    <string name="sagas_ai_problem_detail">Details: %1$s</string>
     <string name="sagas_ai_problem_key">Google didn&apos;t accept the key. Check it and try again.</string>
     <string name="sagas_ai_problem_limit">Your key&apos;s limit is used up for now. Try again later.</string>
     <string name="sagas_ai_problem_busy">Gemini couldn&apos;t answer right now. Try again in a moment.</string>

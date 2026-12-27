@@ -22,6 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Create with Gemini gives up less easily.** If Gemini's first model is too slow, the app now tries another one. If it still fails, it shows what went wrong.
+  - It used to stop at the first connection problem and always say that Gemini couldn't be reached.
+  - Invisible characters that came along when copying the key are removed. They could make every request fail.
 - **Suggestions when you create a saga.** Type a name and matching films and shows appear with their posters. Tap one to fill in its full name.
   - They come from your add-ons, or TMDB when those find nothing. You can ignore them: a franchise name that is no title itself works too.
 - **Gemini key check.** When you save a Gemini key, the app asks Google right away if it works, and tells you.

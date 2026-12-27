@@ -51,6 +51,19 @@ class MySagasTest {
     }
 
     @Test
+    fun saysWhatGoogleSaid() {
+        fun of(body: String) = SagaAi.detailOf(RawHttpResponse(503, "", "", body, emptyMap()))
+        assertEquals("503 Overloaded", of("""{"error":{"message":"Overloaded"}}"""))
+        assertEquals("503 Overloaded", of("""[{"error":{"message":"Overloaded"}}]"""))
+        assertEquals("503", of("<html>"))
+    }
+
+    @Test
+    fun aCopiedKeyLosesWhatDoesNotBelong() {
+        assertEquals("AIza-b_c.1", SagaAi.cleanKey("\u200bAIza-b\n_c.1\u00a0 "))
+    }
+
+    @Test
     fun findsTheNewestModel() {
         fun model(name: String) = """{"name":"models/$name","supportedGenerationMethods":["generateContent"]}"""
         val body = """{"models":[${listOf("gemini-9.5-flash", "gemini-8-flash", "gemini-9.9-flash-image", "gemini-9.9-pro").joinToString(",", transform = ::model)}]}"""

@@ -22,7 +22,8 @@ import kotlinx.serialization.json.put
 
 internal enum class SagaAiProblem { Key, Limit, Busy, Unreachable, Answer, NoSuchSaga }
 
-internal class SagaAiException(val problem: SagaAiProblem) : Exception(problem.name)
+/** [detail]: a technical word or two to find the cause with, never the key. */
+internal class SagaAiException(val problem: SagaAiProblem, val detail: String? = null) : Exception(problem.name)
 
 /** Asks Google's Gemini, with the user's own key, what belongs to a franchise and in which order. */
 internal object SagaAi {
@@ -46,9 +47,12 @@ internal object SagaAi {
 
     fun saveKey(key: String?) {
         loaded = true
-        _key.value = key?.trim()?.takeIf { it.isNotEmpty() }
+        _key.value = key?.let(::cleanKey)?.takeIf { it.isNotEmpty() }
         runCatching { TorrentSearchStorage.save(KEY_SLOT, _key.value) }
     }
+
+    /** Copying can bring along spaces, line breaks and invisible characters, which no request can carry. */
+    internal fun cleanKey(key: String): String = key.filter { it in '!'..'~' }
 
     fun clearLocalState() {
         loaded = false
@@ -62,11 +66,20 @@ internal object SagaAi {
         var problem = SagaAiProblem.Unreachable
         var missing = 0
         val tries = listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
+        var detail: String? = null
         for ((model, thoughts) in tries) {
-            val response = generate(model, key, prompt, thoughts)
+            val response = try {
+                generate(model, key, prompt, thoughts)
+            } catch (error: SagaAiException) {
+                // One model being too slow says nothing about the others.
+                problem = error.problem
+                detail = error.detail
+                continue
+            }
             if (response.status in 200..299) return@withContext readAnswer(response.body)
             problem = problemOf(response)
-            if (problem == SagaAiProblem.Key) throw SagaAiException(problem)
+            detail = detailOf(response)
+            if (problem == SagaAiProblem.Key) throw SagaAiException(problem, detail)
             if (response.status == 404) missing++
         }
         if (missing == tries.size) {
@@ -75,8 +88,9 @@ internal object SagaAi {
             val response = generate(model, key, prompt, thoughts = false)
             if (response.status in 200..299) return@withContext readAnswer(response.body)
             problem = problemOf(response)
+            detail = detailOf(response)
         }
-        throw SagaAiException(problem)
+        throw SagaAiException(problem, detail)
     }
 
     /** Streamed, so a long answer isn't taken for a dead connection. */
@@ -86,7 +100,7 @@ internal object SagaAi {
             put("generationConfig", buildJsonObject {
                 put("responseMimeType", "application/json")
                 put("temperature", 0.2)
-                if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true) })
+                if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true); put("thinkingBudget", 4096) })
             })
         }
         return request("POST", "$API/models/$model:streamGenerateContent?alt=sse", key, body.toString())
@@ -95,7 +109,7 @@ internal object SagaAi {
     /** What is wrong with [key]; null when Google takes it. Only asks for the models, which counts towards no limit. */
     suspend fun check(key: String): SagaAiProblem? = withContext(Dispatchers.Default) {
         try {
-            val response = request("GET", "$API/models?pageSize=1", key.trim(), "")
+            val response = request("GET", "$API/models?pageSize=1", cleanKey(key), "")
             if (response.status in 200..299) null else problemOf(response)
         } catch (error: SagaAiException) {
             error.problem
@@ -127,14 +141,22 @@ internal object SagaAi {
         )
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (_: Exception) {
-        throw SagaAiException(SagaAiProblem.Unreachable)
+    } catch (error: Exception) {
+        // Its kind only: the message could repeat what was sent.
+        throw SagaAiException(SagaAiProblem.Unreachable, error::class.simpleName)
     }
 
     internal fun problemOf(response: RawHttpResponse): SagaAiProblem = when {
         response.status == 401 || response.status == 403 || "API_KEY_INVALID" in response.body || "API key not valid" in response.body -> SagaAiProblem.Key
         response.status == 429 -> SagaAiProblem.Limit
         else -> SagaAiProblem.Busy
+    }
+
+    /** Google's own words, like "503 The model is overloaded". */
+    internal fun detailOf(response: RawHttpResponse): String {
+        val answer = runCatching { json.parseToJsonElement(response.body) }.getOrNull()
+        val error = ((if (answer is JsonArray) answer.firstOrNull() else answer) as? JsonObject)?.get("error") as? JsonObject
+        return "${response.status} ${error?.get("message").text.orEmpty().take(200)}".trim()
     }
 
     /** [body] is what the stream sent: one "data: {…}" line for every piece. */

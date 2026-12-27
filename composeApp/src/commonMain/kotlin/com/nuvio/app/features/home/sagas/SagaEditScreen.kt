@@ -119,6 +119,7 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
     var orderIndex by rememberSaveable { mutableIntStateOf(0) }
     var asking by remember { mutableStateOf<Job?>(null) }
     var problem by remember { mutableStateOf<SagaAiProblem?>(null) }
+    var problemDetail by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -136,6 +137,7 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
                 onAnswer(SagaAi.ask(title, wish))
             } catch (error: SagaAiException) {
                 problem = error.problem
+                problemDetail = error.detail
                 if (error.problem == SagaAiProblem.Key) changingKey = true
             } finally {
                 asking = null
@@ -199,6 +201,7 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
                         ) { Text(stringResource(Res.string.sagas_create_by_hand)) }
                     }
                     problem?.let { Text(stringResource(it.text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                    problemDetail?.takeIf { problem != null }?.let { Note(stringResource(Res.string.sagas_ai_problem_detail, it)) }
                     Note(stringResource(Res.string.sagas_ai_privacy))
                     if (aiKey != null && !changingKey) {
                         TextButton(onClick = { changingKey = true }) { Text(stringResource(Res.string.sagas_ai_key_change)) }
