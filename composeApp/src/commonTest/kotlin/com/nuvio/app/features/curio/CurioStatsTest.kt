@@ -102,13 +102,13 @@ class CurioStatsTest {
             1, 0L, false,
             listOf(
                 CurioShelf(CurioView.General, CurioMoodId.ForYou, picks(1..10), null),
-                CurioShelf(CurioView.General, CurioMoodId.Funny, picks(8..14), null),
-                // Two are left of these once Funny has its own.
-                CurioShelf(CurioView.General, CurioMoodId.Cozy, picks(12..16), null),
+                CurioShelf(CurioView.General, CurioMoodId.Cozy, picks(8..14), null),
+                // Two are left of these once Cozy, the first of the two, has its own.
+                CurioShelf(CurioView.General, CurioMoodId.Funny, picks(12..16), null),
             ),
         )
         val rows = picks.moodRows(CurioType.All, CurioMoodId.ForYou)
-        assertEquals(listOf(CurioMoodId.Funny), rows.map { it.mood })
+        assertEquals(listOf(CurioMoodId.Cozy), rows.map { it.mood })
         assertEquals((11..14).map { "movie:tt$it" }, rows.single().picks.map { it.key })
         assertTrue(picks.moodRows(CurioType.Anime, CurioMoodId.ForYou).isEmpty())
     }
