@@ -285,6 +285,7 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
             }
         }
         val parts = draft.orders.getOrNull(index)?.parts.orEmpty()
+        val names = stops.map { it.name }.distinct()
         itemsIndexed(parts, key = { i, _ -> "part:$index:$i" }) { partIndex, part ->
             NuvioSurfaceCard {
                 Text(
@@ -294,7 +295,7 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
                 part.stops.forEachIndexed { i, line ->
                     val stop = sagaStopOrNull(line) ?: return@forEachIndexed
                     EditRow(
-                        stop, answers[stop.titleKey]?.title?.poster, notFound(stop),
+                        stop, listName(stop, names), answers[stop.titleKey]?.title?.poster, notFound(stop),
                         canGoUp = i > 0 || partIndex > 0,
                         canGoDown = i < part.stops.lastIndex || partIndex < parts.lastIndex,
                         onMove = { by -> change(draft.moved(index, partIndex, i, by)) },
@@ -420,6 +421,7 @@ private fun KeyCard(hasKey: Boolean, onDone: () -> Unit) {
 @Composable
 private fun EditRow(
     stop: SagaStop,
+    name: String,
     poster: String?,
     missing: Boolean,
     canGoUp: Boolean,
@@ -433,7 +435,7 @@ private fun EditRow(
             modifier = Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            Text(stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Note(describe(stop, StopStatus(StopState.Ahead)))
             if (missing) Text(stringResource(Res.string.sagas_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
         }

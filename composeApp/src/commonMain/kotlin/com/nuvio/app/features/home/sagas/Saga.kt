@@ -59,6 +59,24 @@ internal fun sagaOrder(name: String, text: String): SagaOrder {
 
 internal fun plainTitle(name: String): String = name.lowercase().replace("&", "and").filter(Char::isLetterOrDigit)
 
+/** Longer names are cut off in a list. */
+private const val LONG_NAME = 45
+
+/** Whether only the end of [name], or its season, would tell it apart, and that end gets cut off. */
+internal fun isLongName(name: String): Boolean = name.length > LONG_NAME
+
+/** A long [name] without the beginning it shares with [others] of its saga: "Legend of Crimson". */
+internal fun distinctName(name: String, others: Collection<String>): String {
+    if (!isLongName(name)) return name
+    fun rest(start: String) = name.drop(start.length).trimStart(' ', ':', '-', '\u2013', '\u2014')
+    // A new part has to begin there: "Doctor Strange in the…" stays whole.
+    fun parted(start: String) = start.last() in "!?." || name.drop(start.length).trimStart().firstOrNull() in listOf(':', '-', '\u2013', '\u2014')
+    val start = others.filter { it.isNotEmpty() && it.length < name.length && name.startsWith(it, ignoreCase = true) && parted(it) }.maxByOrNull { it.length }
+        ?: name.substringBefore(": ").takeIf { head -> head != name && others.any { it != name && it.startsWith("$head:", ignoreCase = true) } }
+        ?: return name
+    return rest(start).takeIf { left -> left.count(Char::isLetterOrDigit) >= 3 } ?: name
+}
+
 internal enum class StopState {
     Done,
     /** Some episodes watched. */

@@ -22,6 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Clearer names in sagas.** Long names now start with the part that differs, like "Season 3" or "Legend of Crimson", so the rows of a saga no longer look the same.
+  - Only names too long for the list are changed. Tap a title in a saga to see its full name.
+  - Later seasons no longer show the year the show began.
 - **Create with Gemini gives up less easily.** If Gemini's first model is too slow, the app now tries another one. If it still fails, it shows what went wrong.
   - It used to stop at the first connection problem and always say that Gemini couldn't be reached.
   - Invisible characters that came along when copying the key are removed. They could make every request fail.
