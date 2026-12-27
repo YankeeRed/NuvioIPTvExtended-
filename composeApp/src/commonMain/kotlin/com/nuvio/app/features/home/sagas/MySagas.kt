@@ -124,9 +124,9 @@ internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
         val (name, year, kind) = key.split('|').takeIf { it.size >= 3 } ?: return@mapNotNull null
         year.toIntOrNull()?.let { listOf(name) to SagaStop(listOf(name), it, kind == "show") }
     }
-    fun isNew(stop: SagaStop) = known.none { (names, other) ->
+    fun knownAs(stop: SagaStop) = known.firstOrNull { (names, other) ->
         other.isShow == stop.isShow && kotlin.math.abs(other.year - stop.year) <= 1 && stop.names.any { plainTitle(it) in names }
-    }
+    }?.second
     fun key(line: String) = sagaStopOrNull(line)?.key
     return copy(
         orders = orders.map { order ->
@@ -135,14 +135,15 @@ internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
             if (parts.isEmpty()) return@map order
             var before: String? = null
             source.parts.flatMap { it.stops }.mapNotNull(::sagaStopOrNull).forEach { stop ->
-                val here = parts.any { stops -> stops.any { key(it) == stop.key } }
-                if (!here && isNew(stop)) {
-                    val part = parts.firstOrNull { stops -> stops.any { key(it) == before } }
+                fun placeOf(key: String?) = parts.firstOrNull { stops -> stops.any { key(it) == key } }
+                val old = if (placeOf(stop.key) != null) stop else knownAs(stop)
+                if (old == null) {
+                    val part = placeOf(before)
                     if (part != null) part.add(part.indexOfFirst { key(it) == before } + 1, stop.line) else parts.first().add(0, stop.line)
-                    before = stop.key
-                } else if (here) {
-                    before = stop.key
                 }
+                // One that was taken out isn't there to follow.
+                val now = (old ?: stop).key
+                if (placeOf(now) != null) before = now
             }
             order.copy(parts = order.parts.mapIndexed { i, old -> old.copy(stops = parts[i]) })
         },

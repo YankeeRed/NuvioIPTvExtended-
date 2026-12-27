@@ -79,7 +79,7 @@ class MySagasTest {
             "Story order" to listOf(listOf("D (2005)", "A (2001)", "B (2002)", "C (2004)")),
         )
         val updated = mine.updatedWith(fresh)
-        assertEquals(setOf("A (2001)", "C (2003)", "D (2005)"), updated.lines(0).flatten().toSet())
+        assertEquals(listOf("A (2001)", "C (2003)", "D (2005)"), updated.lines(0).flatten())
         assertEquals(listOf("D (2005)", "C (2003)", "A (2001)"), updated.lines(1).flatten())
     }
 
