@@ -1,0 +1,117 @@
+package com.nuvio.app.features.home.sagas
+
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.insights.TitleFactsRepository
+import com.nuvio.app.features.insights.WatchedTitle
+import com.nuvio.app.features.livetv.data.LiveTvDirs
+import com.nuvio.app.features.livetv.data.LiveTvFiles
+import com.nuvio.app.features.livetv.model.LiveTvClock
+import com.nuvio.app.features.search.TitleLookup
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@Serializable
+internal data class SagaTitle(
+    val id: String,
+    val type: String,
+    val name: String,
+    val poster: String? = null,
+    val banner: String? = null,
+    val year: String? = null,
+)
+
+/** [title] is null when nobody knew it. */
+@Serializable
+internal data class SagaAnswer(val title: SagaTitle? = null, val askedAt: Long = 0L)
+
+/** Finds the titles of a saga in the user's own add-ons (or TMDB) and remembers them on this device. */
+internal object SagaTitles {
+    private const val FILE = "saga_titles.json"
+    private const val ORDERS_FILE = "saga_orders.json"
+    private const val AT_ONCE = 4
+    private const val ASK_AGAIN_MS = 3 * 24 * 3_600_000L
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Mutex()
+    private val loadLock = Mutex()
+    @Volatile private var loaded = false
+    private val _answers = MutableStateFlow<Map<String, SagaAnswer>>(emptyMap())
+
+    /** By [SagaStop.titleKey]. */
+    val answers: StateFlow<Map<String, SagaAnswer>> = _answers.asStateFlow()
+    private val _orders = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** The order picked for each saga, by its id. */
+    val orders: StateFlow<Map<String, String>> = _orders.asStateFlow()
+
+    /** Reads what is remembered, without asking anyone. */
+    suspend fun load() = withContext(Dispatchers.Default) {
+        if (loaded) return@withContext
+        loadLock.withLock {
+            if (loaded) return@withLock
+            _answers.value = read<Map<String, SagaAnswer>>(FILE).orEmpty()
+            _orders.value = read<Map<String, String>>(ORDERS_FILE).orEmpty()
+            TitleFactsRepository.load(emptyList()) {}
+            loaded = true
+        }
+    }
+
+    private suspend inline fun <reified T> read(file: String): T? =
+        LiveTvFiles.readSmall(LiveTvDirs.STATE, file)?.let { runCatching { json.decodeFromString<T>(it) }.getOrNull() }
+
+    suspend fun pick(saga: Saga, order: SagaOrder) = withContext(Dispatchers.Default) {
+        load()
+        _orders.update { it + (saga.id to order.name) }
+        runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, ORDERS_FILE, json.encodeToString(_orders.value)) }
+        Unit
+    }
+
+    /** Looks up what isn't known of [stops], in their order. Each shows as soon as a few are found. */
+    suspend fun find(stops: List<SagaStop>) = withContext(Dispatchers.Default) {
+        load()
+        lock.withLock {
+            val now = LiveTvClock.nowMs()
+            stops.distinctBy { it.titleKey }
+                .filter { stop ->
+                    val answer = _answers.value[stop.titleKey]
+                    answer == null || (answer.title?.poster == null && now - answer.askedAt > ASK_AGAIN_MS)
+                }
+                .chunked(AT_ONCE).forEach { batch ->
+                    val found = coroutineScope { batch.map { async { it.titleKey to look(it) } }.awaitAll() }
+                    val new = found.mapNotNull { (key, answer) -> answer?.let { key to it } }
+                    if (new.isEmpty()) return@forEach
+                    // What was found before isn't lost when it can't be found this time.
+                    _answers.update { known -> known + new.map { (key, answer) -> key to answer.copy(title = answer.title ?: known[key]?.title) } }
+                    runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
+                }
+        }
+        // How many episodes the shows have, which says how much of them was watched.
+        val shows = stops.filter { it.isShow }.mapNotNull { _answers.value[it.titleKey]?.title }.distinctBy { it.id }
+        TitleFactsRepository.load(shows.map { WatchedTitle(it.id, it.type, 0) }) {}
+    }
+
+    /** Null when nobody answered: asked again next time. */
+    private suspend fun look(stop: SagaStop): SagaAnswer? = try {
+        val (match, answered) = TitleLookup.identify(stop.names, stop.isShow, stop.year, yearIsFirst = true)
+        if (match == null && !answered) null else SagaAnswer(match?.toSagaTitle(), LiveTvClock.nowMs())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun MetaPreview.toSagaTitle() = SagaTitle(id, type, name, poster, banner ?: landscapePoster, releaseInfo)
+}

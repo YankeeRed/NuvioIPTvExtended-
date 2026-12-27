@@ -1,0 +1,139 @@
+package com.nuvio.app.features.home.sagas
+
+import com.nuvio.app.features.insights.TitleFacts
+import com.nuvio.app.features.watched.WatchedItem
+import com.nuvio.app.features.watched.watchedItemKeys
+
+/** One title on a saga's line: a film, a show, or some [seasons] of a show. [year] is when it (the show) began. */
+internal data class SagaStop(val names: List<String>, val year: Int, val isShow: Boolean, val seasons: IntRange? = null) {
+    val name: String get() = names.first()
+
+    /** What it is looked up by: the seasons of a show are all the same title. */
+    val titleKey: String get() = "${plainTitle(name)}|$year|${if (isShow) "show" else "film"}"
+    val key: String get() = titleKey + seasons?.let { "|${it.first}-${it.last}" }.orEmpty()
+
+    /** The last season is open ("S2+"). */
+    val openEnded: Boolean get() = seasons?.last == LAST_SEASON
+
+    companion object {
+        const val LAST_SEASON = 99
+    }
+}
+
+internal data class SagaPart(val name: String, val stops: List<SagaStop>)
+
+/** One way to watch a saga: as released, as the story goes, or only the films. */
+internal data class SagaOrder(val name: String, val parts: List<SagaPart>) {
+    val stops: List<SagaStop> = parts.flatMap { it.stops }
+}
+
+/** [color] is the colour of its line, [short] what the line is called on its badge. */
+internal data class Saga(val id: String, val name: String, val short: String, val color: Long, val orders: List<SagaOrder>)
+
+private val STOP = Regex("""^(.+) \((\d{4})\)(?: (show)(?: S(\d+)(?:-(\d+)|(\+))?)?)?$""")
+
+/** "Loki (2021) show S1": several names for the same title are parted by " / ". */
+internal fun parseSagaStop(line: String): SagaStop {
+    val match = requireNotNull(STOP.matchEntire(line)) { "Not a stop: $line" }
+    val (names, year, show, from, to, open) = match.destructured
+    val first = from.toIntOrNull()
+    val last = if (open.isNotEmpty()) SagaStop.LAST_SEASON else to.toIntOrNull() ?: first
+    return SagaStop(names.split(" / "), year.toInt(), show.isNotEmpty(), first?.let { it..last!! })
+}
+
+/** Lines starting with "#" begin a new part. */
+internal fun sagaOrder(name: String, text: String): SagaOrder {
+    val parts = mutableListOf<Pair<String, MutableList<SagaStop>>>()
+    text.lines().map(String::trim).filter(String::isNotEmpty).forEach { line ->
+        if (line.startsWith("#")) parts += line.drop(1).trim() to mutableListOf() else parts.last().second += parseSagaStop(line)
+    }
+    return SagaOrder(name, parts.map { (part, stops) -> SagaPart(part, stops) })
+}
+
+internal fun plainTitle(name: String): String = name.lowercase().replace("&", "and").filter(Char::isLetterOrDigit)
+
+internal enum class StopState {
+    Done,
+    /** Some episodes watched. */
+    Started,
+    Ahead,
+    NotOut,
+    /** Nobody knows this title (yet): it doesn't count. */
+    Unknown,
+}
+
+internal data class StopStatus(val state: StopState, val seen: Int = 0, val episodes: Int = 0)
+
+internal data class SagaProgress(val statuses: Map<String, StopStatus>, val done: Int, val total: Int, val next: SagaStop?) {
+    val begun: Boolean get() = done > 0 || statuses.values.any { it.state == StopState.Started }
+    val finished: Boolean get() = done > 0 && next == null
+    val fraction: Float get() = if (total == 0) 0f else done.toFloat() / total
+
+    /** Watched stops of [part], and how many there are to watch. */
+    fun countOf(part: SagaPart): Pair<Int, Int> {
+        val states = part.stops.map { of(it).state }.filter { it != StopState.Unknown && it != StopState.NotOut }
+        return states.count { it == StopState.Done } to states.size
+    }
+
+    fun of(stop: SagaStop): StopStatus = statuses[stop.key] ?: StopStatus(StopState.Ahead)
+}
+
+/** Everything known about what was watched, for working out where on a line somebody is. */
+internal class SagaKnowledge(
+    private val answers: Map<String, SagaAnswer>,
+    private val facts: Map<String, TitleFacts>,
+    watched: List<WatchedItem>,
+    private val watchedKeys: Set<String>,
+    private val fullyWatchedKeys: Set<String>,
+    private val thisYear: Int,
+) {
+    /** Watched films by name, so they count before a title was looked up and under any id. */
+    private val filmYears: Map<String, Set<Int>> = watched.filter { it.type == "movie" && it.season == null }
+        .mapNotNull { item -> YEAR.find(item.releaseInfo.orEmpty())?.value?.toInt()?.let { plainTitle(item.name) to it } }
+        .groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+
+    fun status(stop: SagaStop): StopStatus {
+        if (!stop.isShow && stop.names.any { name -> filmYears[plainTitle(name)].orEmpty().any { kotlin.math.abs(it - stop.year) <= 1 } }) {
+            return StopStatus(StopState.Done)
+        }
+        val answer = answers[stop.titleKey]
+        val title = answer?.title
+        if (title == null) {
+            return StopStatus(if (stop.year > thisYear) StopState.NotOut else if (answer != null) StopState.Unknown else StopState.Ahead)
+        }
+        val keys = watchedItemKeys(title.type, title.id)
+        if (keys.any { it in watchedKeys || (stop.isShow && it in fullyWatchedKeys) }) return StopStatus(StopState.Done)
+        val out = (YEAR.find(title.year.orEmpty())?.value?.toInt() ?: stop.year) <= thisYear
+        if (!stop.isShow) return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
+        val known = facts["${title.type}:${title.id}"] ?.takeIf { it.seasons.isNotEmpty() }
+            ?: return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
+        val episodes = known.seasons.filterKeys { stop.seasons == null || it in stop.seasons }
+            .flatMap { (season, numbers) -> numbers.map { season to it } }
+        if (episodes.isEmpty()) return StopStatus(StopState.NotOut)
+        val seen = episodes.count { (season, episode) -> watchedItemKeys(title.type, title.id, season, episode).any(watchedKeys::contains) }
+        val state = if (seen == episodes.size) StopState.Done else if (seen > 0) StopState.Started else StopState.Ahead
+        return StopStatus(state, seen, episodes.size)
+    }
+
+    fun progress(order: SagaOrder): SagaProgress {
+        val statuses = order.stops.associate { it.key to status(it) }
+        val counted = statuses.values.filter { it.state != StopState.Unknown && it.state != StopState.NotOut }
+        return SagaProgress(
+            statuses = statuses,
+            done = counted.count { it.state == StopState.Done },
+            total = counted.size,
+            next = order.stops.firstOrNull { statuses.getValue(it.key).state.let { state -> state == StopState.Started || state == StopState.Ahead } },
+        )
+    }
+
+    private companion object {
+        val YEAR = Regex("""(?:19|20)\d{2}""")
+    }
+}
+
+/** Sagas somebody is in the middle of first (the furthest along before the others), then new ones, then finished ones. */
+internal fun <T> sortedForHome(sagas: List<Pair<T, SagaProgress>>): List<Pair<T, SagaProgress>> =
+    sagas.sortedWith(
+        compareBy<Pair<T, SagaProgress>> { (_, progress) -> if (progress.finished) 2 else if (progress.begun) 0 else 1 }
+            .thenByDescending { (_, progress) -> if (progress.finished) 0f else progress.fraction },
+    )

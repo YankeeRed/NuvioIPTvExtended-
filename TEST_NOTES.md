@@ -25,6 +25,12 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sagas: big franchises as a train line.** Home has a new row, Sagas, with 41 franchises: Marvel, Star Wars, James Bond, Harry Potter, Dragon Ball, Demon Slayer, Fate and more. Each one is a line with its own colour, and every film or show is a stop. Open one to see which stops you've done, where you are, and the next stop with Play and Details.
+  - Most sagas can be watched in release or story order (Marvel, Star Wars and Star Trek also films only). Your choice is remembered on this device.
+  - What you already watched counts. Films are recognised by name and year straight away; shows count once you have opened the saga, because their episodes have to be looked up first.
+  - Titles are looked up in your own add-ons with search, then TMDB, the first time you open a saga. A title that isn't found or isn't out yet doesn't count towards the total, and is tried again after three days.
+  - Sagas you're in the middle of come first in the row. To hide the row: Settings › Home screen › Sagas on Home.
+  - The lists are written into the app, so a brand new film shows up after an app update.
 - **Episodes left is right again.** The number in Continue Watching now includes the episode on the card, so a show with one new episode says 1 EP left instead of 0.
   - It used to count only the episodes after the one on the card. The episode list is now also read again every 6 hours, so new episodes show up when the app stays open for days.
 - **New episodes are easier to notice.** A card you've just started keeps saying New for a week, and new-episode alerts no longer get lost.

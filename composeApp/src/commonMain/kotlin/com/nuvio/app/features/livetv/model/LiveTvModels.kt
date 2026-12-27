@@ -569,6 +569,8 @@ data class LiveTvSettings(
     val calendarInMenu: Boolean = false,
     /** Calendar: your shows' next episodes in Home's Upcoming row. */
     val calendarUpcomingRow: Boolean = true,
+    /** Sagas on Home: franchises as lines with their titles as stops. */
+    val sagasRow: Boolean = true,
     /** Calendar: a "new episode" card in Continue Watching for shows you rang the bell on. */
     val calendarNewEpisodeCards: Boolean = true,
     /** Calendar: hide titles and pictures of episodes you haven't reached yet. */

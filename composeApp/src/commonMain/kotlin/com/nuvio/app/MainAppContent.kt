@@ -1914,6 +1914,7 @@ internal fun MainAppContent(
                                 onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
                                 onInsightsClick = { navController.navigate(InsightsRoute()) },
+                                onSagaClick = { navController.navigate(SagaRoute(it)) },
                                 onDownloadPlay = ::openDownloadedItem,
                                 onDownloadedShowClick = { showId, title -> navController.navigate(DownloadShowRoute(showId, title)) },
                                 onContinueWatchingClick = onContinueWatchingClick,
@@ -2244,6 +2245,14 @@ internal fun MainAppContent(
                         onBack = rememberGuardedPopBackStack(navController, route),
                         onAddPastWatches = { navController.navigate(PastWatchesRoute()) },
                         onOpenTitle = { navController.navigate(DetailRoute(type = it.type, id = it.id, title = it.name)) },
+                    )
+                }
+                entry<SagaRoute> { route ->
+                    com.nuvio.app.features.home.sagas.SagaScreen(
+                        sagaId = route.sagaId,
+                        onBack = rememberGuardedPopBackStack(navController, route),
+                        onOpenTitle = { navController.navigate(DetailRoute(type = it.type, id = it.id, title = it.name)) },
+                        onPlay = { openContinueWatching(it, false, false) },
                     )
                 }
                 entry<PastWatchesRoute> { route ->
