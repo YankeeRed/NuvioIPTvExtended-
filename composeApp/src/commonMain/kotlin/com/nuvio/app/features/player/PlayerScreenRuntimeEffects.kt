@@ -944,6 +944,24 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
     }
 
+    // With shuffle on, the next episode says nothing about the end of a season.
+    val finishedForCurio = !isLiveTv && initialSeekApplied && playbackSnapshotKey == activePlaybackKey &&
+        !(isSeries && shuffleSettings.enabled) &&
+        com.nuvio.app.features.curio.finishedSomething(
+            kind = com.nuvio.app.features.curio.curioKindOf(parentMetaType),
+            positionMs = playbackSnapshot.positionMs,
+            durationMs = playbackSnapshot.durationMs,
+            season = activeSeasonNumber,
+            nextSeason = nextEpisodeInfo?.season,
+            episodesKnown = playerMetaVideos.isNotEmpty(),
+        )
+    LaunchedEffect(finishedForCurio, activePlaybackKey) {
+        if (!finishedForCurio) return@LaunchedEffect
+        // Not for a jump along the timeline.
+        delay(5_000)
+        com.nuvio.app.features.curio.CurioAsk.finished(profileId, parentMetaType, parentMetaId, title, activeSeasonNumber)
+    }
+
     LaunchedEffect(stillWatchingCountdown != null, playbackSnapshot.isPlaying) {
         onStillWatchingPlaybackChanged(playbackSnapshot.isPlaying)
     }

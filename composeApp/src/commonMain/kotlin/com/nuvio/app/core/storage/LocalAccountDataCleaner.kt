@@ -90,6 +90,7 @@ internal object LocalAccountDataCleaner {
         com.nuvio.app.features.anilist.AniListAccounts.clearLocalState()
         com.nuvio.app.features.tracking.PrivateViewing.clearLocalState()
         com.nuvio.app.features.home.sagas.MySagas.clearLocalState()
+        com.nuvio.app.features.curio.engine.CurioData.clearLocalState()
         CatalogRepository.clear()
         StreamsRepository.clear()
         MetaDetailsRepository.clear()

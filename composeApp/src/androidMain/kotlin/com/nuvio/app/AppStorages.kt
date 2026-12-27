@@ -86,6 +86,7 @@ internal object AppStorages {
         DiscoverSelectionStorage.initialize(app)
         SearchHistoryStorage.initialize(app)
         com.nuvio.app.features.torrentsearch.TorrentSearchStorage.initialize(app)
+        com.nuvio.app.features.curio.CurioStorage.initialize(app)
         SeasonViewModeStorage.initialize(app)
         PosterCardStyleStorage.initialize(app)
         CustomPosterUrlStorage.initialize(app)

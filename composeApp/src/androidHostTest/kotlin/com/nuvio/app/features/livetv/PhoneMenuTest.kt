@@ -126,7 +126,7 @@ class PhoneMenuTest {
         showMenu()
         for ((page, label) in listOf(
             MenuPage.Search to "Search", MenuPage.Library to "Library", MenuPage.Calendar to "Calendar",
-            MenuPage.Recordings to "Recordings", MenuPage.Downloads to "Downloads",
+            MenuPage.Recordings to "Recordings", MenuPage.Downloads to "Downloads", MenuPage.Curio to "Curio",
         )) {
             click(page, label, "Off")
             assertTrue(page in PhoneMenu.current().hidden)

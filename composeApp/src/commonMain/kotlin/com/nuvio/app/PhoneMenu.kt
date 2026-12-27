@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
@@ -114,6 +115,7 @@ internal enum class MenuPage(val id: String, val tab: AppScreenTab?) {
     Calendar("calendar", null),
     Recordings("recordings", null),
     Downloads("downloads", null),
+    Curio("curio", null),
     NuTube("nutube", null),
     Music("music", null),
     Settings("settings", AppScreenTab.Settings),
@@ -123,7 +125,7 @@ internal enum class MenuPage(val id: String, val tab: AppScreenTab?) {
 
     /** Hiding these shortcuts must leave their other entry points and background work intact. */
     val localShortcut: Boolean get() = when (this) {
-        Search, Library, Calendar, Recordings, Downloads -> true
+        Search, Library, Calendar, Recordings, Downloads, Curio -> true
         else -> false
     }
 
@@ -332,6 +334,7 @@ internal fun MenuPage.label(): String = stringResource(
         MenuPage.Calendar -> Res.string.livetv_calendar
         MenuPage.Recordings -> Res.string.livetv_recordings
         MenuPage.Downloads -> Res.string.compose_settings_root_downloads_title
+        MenuPage.Curio -> Res.string.curio_title
         MenuPage.NuTube -> Res.string.mobile_videos_enabled
         MenuPage.Music -> Res.string.mobile_music_enabled
         MenuPage.Settings -> Res.string.compose_settings_page_root
@@ -357,6 +360,7 @@ internal val MenuPage.vector: ImageVector
         MenuPage.Calendar -> Icons.Filled.CalendarMonth
         MenuPage.Recordings -> Icons.Filled.FiberManualRecord
         MenuPage.Downloads -> Icons.Filled.Download
+        MenuPage.Curio -> Icons.Filled.AutoAwesome
         MenuPage.NuTube -> Icons.Filled.OndemandVideo
         MenuPage.Music -> Icons.Filled.MusicNote
         MenuPage.Settings -> Icons.Rounded.Settings
