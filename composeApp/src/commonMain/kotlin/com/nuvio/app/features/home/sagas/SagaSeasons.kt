@@ -40,6 +40,16 @@ private fun SagaStop.withoutNumberInName(shows: List<SagaStop>): SagaStop {
     return copy(names = names.map { name -> numberInName(name)?.takeIf { it.second == season }?.first ?: name }.distinct(), seasons = season..season)
 }
 
+/** Which of [shows] a later season written with another year belongs to, or null when its year is right already. */
+private fun showOf(stop: SagaStop, shows: List<SagaStop>): SagaStop? {
+    val same = shows.filter { sameShow(it, stop) }
+    val starts = same.filter { (it.seasons?.first ?: 1) <= 1 }
+    // A remake has the name of the old show, so its seasons may not end up there.
+    if (starts.any { it.year == stop.year }) return null
+    return starts.filter { it.year < stop.year }.maxByOrNull { it.year }
+        ?: same.filter { it.year < stop.year && (it.seasons?.first ?: 1) < (stop.seasons?.first ?: 1) }.minByOrNull { it.year }
+}
+
 /**
  * Seasons the way the app looks them up: every season of a show carries the name and first year of that show. An AI
  * can write "Title S3 (2024)", which no add-on knows. Where a later season has its own stop, the show itself stands
@@ -54,7 +64,7 @@ internal fun MySaga.withSeasonsSorted(): MySaga {
             part.stops.map { line ->
                 val stop = sagaStopOrNull(line)?.withoutSeasonInName()?.withoutNumberInName(named)
                 if (stop?.seasons == null || stop.seasons.first <= 1) return@map line to stop
-                val show = shows.filter { it.year < stop.year && (it.seasons?.first ?: 1) < stop.seasons.first && sameShow(it, stop) }.minByOrNull { it.year }
+                val show = showOf(stop, shows)
                 line to if (show == null) stop else stop.copy(names = show.names, year = show.year)
             }
         }

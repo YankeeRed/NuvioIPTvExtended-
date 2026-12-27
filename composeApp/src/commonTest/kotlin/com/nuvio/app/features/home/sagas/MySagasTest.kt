@@ -219,4 +219,14 @@ class MySagasTest {
         assertEquals(SagaAiProblem.Unreachable, problem.problem)
         assertEquals(1, asked)
     }
+
+    @Test
+    fun theSeasonsOfARemakeStayWithIt() {
+        fun sorted(vararg stops: String) =
+            MySaga(name = "Kenshin", orders = listOf(WrittenOrder("Release order", listOf(WrittenPart("All", stops.toList()))))).tidied().orders.single().parts.single().stops
+        val right = listOf("Rurouni Kenshin (1996) show", "Rurouni Kenshin (2023) show S1", "Rurouni Kenshin (2023) show S2")
+        assertEquals(right, sorted(*right.toTypedArray()))
+        // Dated by its own season.
+        assertEquals(right, sorted("Rurouni Kenshin (1996) show", "Rurouni Kenshin (2023) show S1", "Rurouni Kenshin (2024) show S2"))
+    }
 }

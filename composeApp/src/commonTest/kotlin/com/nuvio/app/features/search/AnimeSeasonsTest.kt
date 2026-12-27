@@ -75,4 +75,30 @@ class AnimeSeasonsTest {
         assertEquals(setOf<Int?>(2), kept.values.map { it.season }.toSet())
         assertEquals("tt28919914", kept["48348"]?.imdb)
     }
+
+    @Test
+    fun newSeasonsAndExtrasFindTheirShow() {
+        fun entry(mal: Int, slug: String, type: String, rest: String = "") = """{"mal_id":$mal,"anime-planet_id":"$slug","type":"$type"$rest}"""
+        val rows = CurioAnimeIds.parse(
+            listOf(
+                entry(45, "rurouni-kenshin", "TV", ""","tvdb_id":70863,"themoviedb_id":{"tv":28136}"""),
+                entry(50613, "rurouni-kenshin-2023", "TV", ""","tvdb_id":413578,"themoviedb_id":{"tv":210879},"season":{"tvdb":1}"""),
+                entry(57554, "rurouni-kenshin-kyoto-disturbance", "TV", ""","tvdb_id":413578,"themoviedb_id":{"tv":210879},"season":{"tvdb":2}"""),
+                entry(61292, "rurouni-kenshin-season-3", "TV"),
+                entry(11441, "rurouni-kenshin-new-kyoto-arc", "OVA", ""","tvdb_id":70863,"themoviedb_id":{"movie":[145675]},"season":{"tvdb":0}"""),
+                entry(10334, "rurouni-kenshin-recap", "SPECIAL"),
+                entry(1, "rurouni-kenshin-other-story", "OVA"),
+                entry(2, "rurouni-kenshin-stage-play", "MOVIE"),
+            ).joinToString(",", "[", "]"),
+        )
+        fun linkOf(mal: Int) = rows["mal:$mal"]?.let { it.show to it.season }
+        assertEquals(210879 to 3, linkOf(61292))
+        assertEquals(28136 to 0, linkOf(11441))
+        assertEquals(28136 to 0, linkOf(10334))
+        assertEquals(210879 to 2, linkOf(57554))
+        assertEquals(null, linkOf(1))
+        assertEquals(null, linkOf(2))
+        // Curio only gets ids that are the title's own.
+        assertEquals(null, rows["mal:11441"]?.tmdbTv)
+    }
 }
