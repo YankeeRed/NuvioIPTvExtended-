@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +68,7 @@ import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.insights.TitleFactsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -180,6 +182,12 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
         looking = true
         SagaTitles.find(stops)
         looking = false
+    }
+    // Two names can turn out to be the same title.
+    LaunchedEffect(draft, answers, looking) {
+        if (draft == null || looking || draft.stops.isEmpty()) return@LaunchedEffect
+        val clean = draft.withoutSameTitles { answers[it.titleKey]?.title?.ref }
+        if (clean.stops.size < draft.stops.size) change(clean)
     }
     fun notFound(stop: SagaStop) = answers[stop.titleKey]?.let { it.title == null } == true
 
@@ -310,7 +318,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                 part.stops.forEachIndexed { i, line ->
                     val stop = sagaStopOrNull(line) ?: return@forEachIndexed
                     EditRow(
-                        stop, listName(stop, names), answers[stop.titleKey]?.title?.poster, notFound(stop),
+                        stop, listName(stop, names), answers[stop.titleKey]?.title, notFound(stop),
                         canGoUp = i > 0 || partIndex > 0,
                         canGoDown = i < part.stops.lastIndex || partIndex < parts.lastIndex,
                         onMove = { by -> change(draft.moved(index, partIndex, i, by)) },
@@ -337,6 +345,14 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                 draft?.let { change(it.withEpisodes(stop, episodes)) }
             },
             onDismiss = { splitting = null },
+            listed = stops.mapNotNull { answers[it.titleKey]?.title?.ref }.toSet(),
+            onSpecial = { special, title ->
+                scope.launch {
+                    SagaTitles.know(special, title)
+                    // As it is by now: another one may have been added meanwhile.
+                    written?.let { draftJson.decodeFromString<MySaga>(it) }?.let { change(it.plusBehind(stop, special)) }
+                }
+            },
         )
     }
     if (adding && draft != null) {
@@ -448,7 +464,7 @@ private fun KeyCard(hasKey: Boolean, onDone: () -> Unit) {
 private fun EditRow(
     stop: SagaStop,
     name: String,
-    poster: String?,
+    title: SagaTitle?,
     missing: Boolean,
     canGoUp: Boolean,
     canGoDown: Boolean,
@@ -458,12 +474,12 @@ private fun EditRow(
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         AsyncImage(
-            model = poster, contentDescription = null, contentScale = ContentScale.Crop,
+            model = title?.poster, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Column(Modifier.weight(1f).then(if (onEpisodes == null) Modifier else Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onEpisodes)).padding(horizontal = 10.dp)) {
             Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Note(describe(stop, StopStatus(StopState.Ahead)))
+            Note(describe(stop, StopStatus(StopState.Ahead), title?.special != null))
             if (missing) Text(stringResource(Res.string.sagas_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
         }
         IconButton(enabled = canGoUp, onClick = { onMove(-1) }, modifier = Modifier.size(38.dp)) {
@@ -487,7 +503,14 @@ internal fun episodeRange(from: String, to: String): IntRange? {
 
 /** Which episodes of a show a stop stands for. */
 @Composable
-internal fun EpisodesDialog(stop: SagaStop, onDone: (IntRange?) -> Unit, onDismiss: () -> Unit) {
+internal fun EpisodesDialog(
+    stop: SagaStop,
+    onDone: (IntRange?) -> Unit,
+    onDismiss: () -> Unit,
+    /** The [SagaTitle.ref] of everything on the line. */
+    listed: Set<String> = emptySet(),
+    onSpecial: (SagaStop, SagaTitle) -> Unit = { _, _ -> },
+) {
     var from by rememberSaveable { mutableStateOf((stop.episodes?.first ?: 1).toString()) }
     var to by rememberSaveable { mutableStateOf(stop.episodes?.last?.takeIf { it != SagaStop.LAST_EPISODE }?.toString().orEmpty()) }
     val range = episodeRange(from, to)
@@ -508,6 +531,7 @@ internal fun EpisodesDialog(stop: SagaStop, onDone: (IntRange?) -> Unit, onDismi
                 }
             }
             if (out > 0) Note(stringResource(Res.string.sagas_part_out, out))
+            answers[stop.titleKey]?.title?.takeIf { it.type.isEpisodicType() }?.let { Specials(stop, it, listed, onSpecial) }
         }
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
@@ -515,6 +539,28 @@ internal fun EpisodesDialog(stop: SagaStop, onDone: (IntRange?) -> Unit, onDismi
             DialogButton(
                 text = stringResource(Res.string.action_save), style = DialogButtonStyle.Primary, enabled = range != null,
                 onClick = { onDone(range?.takeUnless { it.first == 1 && it.last == SagaStop.LAST_EPISODE }) },
+            )
+        }
+    }
+}
+
+/** The specials and OVAs of a [show] that aren't on the line, to put there with a tap. */
+@Composable
+private fun Specials(stop: SagaStop, show: SagaTitle, listed: Set<String>, onSpecial: (SagaStop, SagaTitle) -> Unit) {
+    val all by produceState(emptyList<MetaVideo>(), show.id) { value = showDetails(show)?.specials().orEmpty() }
+    val left = all.filter { specialRef(show.id, it.episode!!) !in listed }
+    if (left.isEmpty()) return
+    Text(stringResource(Res.string.sagas_specials), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+        left.forEach { special ->
+            val name = special.title.ifBlank { stringResource(Res.string.sagas_special) }
+            Text(
+                "+ " + listOfNotNull(name, special.releaseYear?.toString()).joinToString(" · "),
+                color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable {
+                    val new = special.asStop(stop)
+                    onSpecial(new, show.withSpecial(special, new.name))
+                }.padding(vertical = 9.dp),
             )
         }
     }

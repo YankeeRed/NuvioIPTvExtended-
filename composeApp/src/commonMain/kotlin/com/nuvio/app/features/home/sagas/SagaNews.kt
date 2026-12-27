@@ -195,7 +195,7 @@ internal object SagaNewsCheck {
     private suspend fun MySaga.onlyFound(own: MySaga): MySaga {
         val extra = own.additions(SagaNews(fresh = this))
         if (extra.isEmpty()) return this
-        SagaTitles.find(extra, episodes = false)
+        SagaTitles.find(extra, episodes = false, line = own.stops + extra)
         val lost = extra.filter { SagaTitles.answers.value[it.titleKey]?.title == null }
         return without(lost)
     }

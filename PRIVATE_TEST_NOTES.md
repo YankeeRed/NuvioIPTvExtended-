@@ -22,3 +22,13 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **OVAs and specials in sagas.** An OVA that is only listed as a special of its series, like KonoSuba's "God's Blessing on This Wonderful Choker!", is now found, with its own place in the watch order. It plays from there, is ticked off by itself, and the playlist goes through it too.
+  - Titles that said "Not found" are looked up once more by themselves. You can also add one by hand: open the saga with the pencil, tap a series, and pick from "Add a special or OVA of this series". It goes right behind that series, and the arrows move it.
+  - It is matched by name among the specials of the series in the same saga, so it depends on how your add-on or TMDB lists them. An OVA Gemini made up still isn't found; Gemini is now told not to guess.
+- **No more doubles in your sagas.** A title that Gemini wrote in two different ways, like "KonoSuba: An Explosion on This Wonderful World!" and the same without "KonoSuba:", is now listed once.
+  - The app kept them as two titles because the names weren't the same. Open a saga you already made with the pencil and tap Save, and its double is gone.
+- **Sagas play like a playlist.** Press Play in a saga and the player goes on with whatever comes next in the order you picked, release or story order: after Black Clover episode 157 comes the film, and after the film episode 158.
+  - It goes on by itself, after a countdown, when "Auto-play Next Episode" is on in the player settings. With it off you get a card with a Play button. The card also lets you skip to the next episode, and the X closes it.
+  - A film only moves on after its very end, so a scene after the credits isn't cut off. Titles you have already seen are skipped, and so are ones that aren't out or weren't found.
+  - If you start an episode somewhere else, the card also appears for sagas you made yourself, but nothing starts by itself. Built-in sagas have to be started from their own page once.
+  - It waits for you when "Still watching?" or the sleep timer says so, and while the video is in the small floating window. In the middle of a season that is still airing it waits for the next episode. It doesn't work in an external player, in the mini player, with shuffle on, or for guests of a watch party.

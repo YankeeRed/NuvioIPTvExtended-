@@ -29,6 +29,7 @@ internal fun PlayerDestination(
     launchPreparedExternalPlayer: suspend (PlayerLaunch, ExternalPlayerIntentResult.Success, Double?) -> Boolean,
     openExternalStreamUrl: (String) -> Boolean,
     onOpenPartyMedia: (PartyMedia) -> Unit,
+    onPlayOther: (com.nuvio.app.features.watchprogress.ContinueWatchingItem) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val onBack = rememberGuardedPopBackStack(navController, route)
@@ -142,6 +143,10 @@ internal fun PlayerDestination(
             openExternalStreamUrl(url)
         },
         onOpenPartyMedia = onOpenPartyMedia,
+        onPlayOther = { item ->
+            // Not when the player was left meanwhile.
+            if (navController.currentRoute === route) onPlayOther(item)
+        },
         modifier = Modifier.fillMaxSize(),
     )
 }

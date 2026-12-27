@@ -147,6 +147,10 @@ internal class SagaKnowledge(
         if (title == null) {
             return StopStatus(if (stop.year > thisYear) StopState.NotOut else if (answer != null) StopState.Unknown else StopState.Ahead)
         }
+        if (title.special != null) {
+            val seen = watchedItemKeys(title.type, title.id, 0, title.special).any(watchedKeys::contains)
+            return StopStatus(if (seen) StopState.Done else if ((title.year?.toIntOrNull() ?: stop.year) > thisYear) StopState.NotOut else StopState.Ahead)
+        }
         val keys = watchedItemKeys(title.type, title.id)
         val hasEpisodes = stop.isShow || title.type.isEpisodicType()
         if (keys.any { it in watchedKeys || (hasEpisodes && it in fullyWatchedKeys) }) return StopStatus(StopState.Done)
