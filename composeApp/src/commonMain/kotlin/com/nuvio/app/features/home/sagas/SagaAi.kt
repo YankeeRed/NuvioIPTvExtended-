@@ -1,0 +1,174 @@
+package com.nuvio.app.features.home.sagas
+
+import com.nuvio.app.features.addons.RawHttpResponse
+import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.torrentsearch.TorrentSearchStorage
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+
+internal enum class SagaAiProblem { Key, Limit, Busy, Unreachable, Answer, NoSuchSaga }
+
+internal class SagaAiException(val problem: SagaAiProblem) : Exception(problem.name)
+
+/** Asks Google's Gemini, with the user's own key, what belongs to a franchise and in which order. */
+internal object SagaAi {
+    const val KEY_PAGE = "https://aistudio.google.com/apikey"
+    private const val API = "https://generativelanguage.googleapis.com/v1beta"
+    private const val MAX_BYTES = 4 * 1024 * 1024
+    /** The key shares the encrypted storage of the torrent searches, in a place no profile has. */
+    private const val KEY_SLOT = -100
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val _key = MutableStateFlow<String?>(null)
+    private var loaded = false
+
+    /** The user's key, for every profile on this device. It is never synced. */
+    val key: StateFlow<String?> = _key.asStateFlow()
+
+    fun ensureLoaded() {
+        if (loaded) return
+        loaded = true
+        _key.value = runCatching { TorrentSearchStorage.load(KEY_SLOT) }.getOrNull()
+    }
+
+    fun saveKey(key: String?) {
+        loaded = true
+        _key.value = key?.trim()?.takeIf { it.isNotEmpty() }
+        runCatching { TorrentSearchStorage.save(KEY_SLOT, _key.value) }
+    }
+
+    fun clearLocalState() {
+        loaded = false
+        _key.value = null
+    }
+
+    /** [wish]: anything the user added, like "without the OVAs". Throws [SagaAiException]. */
+    suspend fun ask(name: String, wish: String): MySaga = withContext(Dispatchers.Default) {
+        val key = _key.value ?: throw SagaAiException(SagaAiProblem.Key)
+        val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate())
+        var problem = SagaAiProblem.Unreachable
+        var missing = 0
+        val tries = listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
+        for ((model, thoughts) in tries) {
+            val response = generate(model, key, prompt, thoughts)
+            if (response.status in 200..299) return@withContext readAnswer(response.body)
+            problem = problemOf(response)
+            if (problem == SagaAiProblem.Key) throw SagaAiException(problem)
+            if (response.status == 404) missing++
+        }
+        if (missing == tries.size) {
+            // Google renamed its models: whichever it offers now.
+            val model = newestFlash(key) ?: throw SagaAiException(SagaAiProblem.Busy)
+            val response = generate(model, key, prompt, thoughts = false)
+            if (response.status in 200..299) return@withContext readAnswer(response.body)
+            problem = problemOf(response)
+        }
+        throw SagaAiException(problem)
+    }
+
+    /** Streamed, so a long answer isn't taken for a dead connection. */
+    private suspend fun generate(model: String, key: String, prompt: String, thoughts: Boolean): RawHttpResponse {
+        val body = buildJsonObject {
+            put("contents", buildJsonArray { add(buildJsonObject { put("role", "user"); put("parts", buildJsonArray { add(buildJsonObject { put("text", prompt) }) }) }) })
+            put("generationConfig", buildJsonObject {
+                put("responseMimeType", "application/json")
+                put("temperature", 0.2)
+                if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true) })
+            })
+        }
+        return request("POST", "$API/models/$model:streamGenerateContent?alt=sse", key, body.toString())
+    }
+
+    private suspend fun newestFlash(key: String): String? {
+        val response = request("GET", "$API/models?pageSize=200", key, "")
+        if (response.status !in 200..299) return null
+        return flashModelOf(response.body)
+    }
+
+    internal fun flashModelOf(body: String): String? =
+        ((runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonObject)?.get("models") as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .filter { model -> (model["supportedGenerationMethods"] as? JsonArray).orEmpty().any { it.text == "generateContent" } }
+            .mapNotNull { it["name"].text?.removePrefix("models/") }
+            .filter { Regex("""gemini-[\d.]+-flash""").matches(it) }
+            .maxByOrNull { it.removePrefix("gemini-").removeSuffix("-flash").toDoubleOrNull() ?: 0.0 }
+
+    private suspend fun request(method: String, url: String, key: String, body: String): RawHttpResponse = try {
+        httpRequestRaw(
+            method = method,
+            url = url,
+            headers = mapOf("x-goog-api-key" to key, "Content-Type" to "application/json", "Cache-Control" to "no-store"),
+            body = body,
+            followRedirects = false,
+            maxResponseBodyBytes = MAX_BYTES,
+        )
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        throw SagaAiException(SagaAiProblem.Unreachable)
+    }
+
+    internal fun problemOf(response: RawHttpResponse): SagaAiProblem = when {
+        response.status == 401 || response.status == 403 || "API_KEY_INVALID" in response.body || "API key not valid" in response.body -> SagaAiProblem.Key
+        response.status == 429 -> SagaAiProblem.Limit
+        else -> SagaAiProblem.Busy
+    }
+
+    /** [body] is what the stream sent: one "data: {…}" line for every piece. */
+    internal fun readAnswer(body: String): MySaga {
+        val written = body.lineSequence().filter { it.startsWith("data:") }
+            .mapNotNull { line -> runCatching { json.parseToJsonElement(line.removePrefix("data:").trim()) }.getOrNull() as? JsonObject }
+            .flatMap { piece ->
+                val candidate = (piece["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
+                (((candidate?.get("content") as? JsonObject)?.get("parts") as? JsonArray).orEmpty()).asSequence()
+            }
+            .mapNotNull { it as? JsonObject }
+            .filter { it["thought"].text != "true" }
+            .mapNotNull { it["text"].text }
+            .joinToString("")
+        val from = written.indexOf('{')
+        val to = written.lastIndexOf('}')
+        if (from < 0 || to < from) throw SagaAiException(SagaAiProblem.Answer)
+        val saga = runCatching { json.decodeFromString<MySaga>(written.substring(from, to + 1)) }.getOrNull()
+            ?: throw SagaAiException(SagaAiProblem.Answer)
+        // The id and colour are the app's own, whatever was answered.
+        val tidy = MySaga(name = saga.name, short = saga.short, orders = saga.orders).tidied()
+        if (tidy.orders.isEmpty()) throw SagaAiException(if (saga.orders.isEmpty()) SagaAiProblem.NoSuchSaga else SagaAiProblem.Answer)
+        return tidy
+    }
+
+    private val JsonElement?.text: String? get() = (this as? JsonPrimitive)?.contentOrNull
+}
+
+internal fun sagaPrompt(name: String, wish: String, today: String): String = """
+You know films, TV series and anime very well. List everything that belongs to the franchise below, for somebody who wants to watch all of it.
+
+Franchise: ${name.trim().take(200)}
+${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
+
+Answer only with JSON of this shape:
+{"name":"Franchise name","short":"up to 4 letters","orders":[{"name":"Release order","parts":[{"name":"Part name","stops":["Title (2008)","Show (2011) show"]}]},{"name":"Story order","parts":[...]}]}
+
+Rules for every stop, which is one line of text:
+- A film, special or single OVA: Title (year)
+- A series: Title (year) show. The year is always the one the series began in, for every season.
+- Only when something else of the franchise is watched between its seasons, split a series: Title (year) show S1 or Title (year) show S2-4. Otherwise list a series once.
+- Use the title as listed on IMDb or TMDB, in English when there is one. If it is also well known under another title, add it after " / ": Title / Other title (year)
+- Only titles that really exist and are out or have a set release date. If you aren't sure one exists, leave it out. No games, books, stage shows or short clips.
+
+"Release order" is by first release. "Story order" is by when the story takes place, with side stories where they fit best; leave it out if it is the same as the release order. Both must hold the same titles, except retellings and stories outside the main timeline, which only go in the release order. Split each order into 1 to 8 parts with short names that spoil nothing.
+If the text above isn't a film, TV or anime franchise you know, answer {"name":"","short":"","orders":[]}.
+""".trim()

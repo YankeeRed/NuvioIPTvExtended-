@@ -131,6 +131,13 @@ data class SagaRoute(val sagaId: String, override val title: String = "") : AppR
         get() = "Home"
 }
 
+/** Making a saga ([sagaId] empty) or changing one of the user's own. */
+@Serializable
+data class SagaEditRoute(val sagaId: String = "", override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Home"
+}
+
 /** Marking films and shows watched before Nuvio. */
 @Serializable
 data class PastWatchesRoute(override val title: String = "") : AppRoute {

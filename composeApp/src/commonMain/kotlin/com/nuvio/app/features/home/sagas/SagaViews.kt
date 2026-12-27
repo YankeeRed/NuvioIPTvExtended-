@@ -2,6 +2,7 @@ package com.nuvio.app.features.home.sagas
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,8 +23,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -52,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,6 +73,7 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.insights.TitleFactsRepository
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watched.releasedMainSeasonEpisodes
 import com.nuvio.app.features.watching.application.WatchingState
@@ -113,19 +121,32 @@ private fun Saga.order(picked: Map<String, String>): SagaOrder = orders.firstOrN
 private val CardWidth = 252.dp
 private val CardHeight = 156.dp
 
-/** What the row showed last, so it doesn't come up empty each time Home is opened. */
-private var lastRow: List<Pair<Saga, SagaProgress>> = emptyList()
+/** What the row of a profile showed last, so it doesn't come up empty each time Home is opened. */
+private var lastRow: Pair<Int, List<Pair<Saga, SagaProgress>>>? = null
+
+/** The sagas made in the active profile; null until they were read. */
+@Composable
+private fun rememberMySagas(): List<Saga>? {
+    val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
+    val profileId = profiles.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
+    LaunchedEffect(profileId) { MySagas.open(profileId) }
+    val mine by MySagas.sagas.collectAsStateWithLifecycle()
+    return remember(mine) { mine?.mapNotNull { it.toSaga() } }
+}
 
 @Composable
 internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, modifier: Modifier = Modifier) {
     val knowledge = rememberSagaKnowledge()
     val picked by SagaTitles.orders.collectAsStateWithLifecycle()
-    val sagas by produceState(lastRow, knowledge, picked) {
-        if (knowledge == null) return@produceState
+    val mine = rememberMySagas()
+    val profileId = ProfileRepository.activeProfileId
+    val sagas by produceState(lastRow?.takeIf { it.first == profileId }?.second.orEmpty(), knowledge, picked, mine) {
+        if (knowledge == null || mine == null) return@produceState
         value = withContext(Dispatchers.Default) {
-            sortedForHome(SagaCatalog.all.map { it to knowledge.progress(it.order(picked)) })
+            // The user's own come before the ones that are built in.
+            listOf(mine, SagaCatalog.all).flatMap { sagas -> sortedForHome(sagas.map { it to knowledge.progress(it.order(picked)) }) }
         }
-        lastRow = value
+        lastRow = profileId to value
     }
     if (sagas.isEmpty()) {
         Spacer(modifier.height(CardHeight + 40.dp))
@@ -133,13 +154,27 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
     }
     NuvioShelfSection(
         title = stringResource(Res.string.sagas_title),
-        entries = sagas,
+        entries = listOf(null) + sagas,
         modifier = modifier,
         headerHorizontalPadding = sectionPadding,
         rowContentPadding = PaddingValues(horizontal = sectionPadding),
         itemSpacing = 12.dp,
-        key = { it.first.id },
-    ) { (saga, progress) -> SagaCard(saga, progress) { onOpen(saga.id) } }
+        key = { it?.first?.id ?: "create" },
+    ) { entry -> if (entry == null) CreateCard { onOpen("") } else SagaCard(entry.first, entry.second) { onOpen(entry.first.id) } }
+}
+
+@Composable
+private fun CreateCard(onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Column(
+        Modifier.size(112.dp, CardHeight).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, ink.copy(alpha = 0.18f), RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+    ) {
+        Icon(Icons.Rounded.Add, contentDescription = null, tint = ink, modifier = Modifier.size(30.dp))
+        Text(stringResource(Res.string.sagas_create), color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable
@@ -222,9 +257,14 @@ internal fun SagaScreen(
     onBack: () -> Unit,
     onOpenTitle: (SagaTitle) -> Unit,
     onPlay: (ContinueWatchingItem) -> Unit,
+    onEdit: () -> Unit,
 ) {
-    val saga = remember(sagaId) { SagaCatalog.byId(sagaId) }
+    val mine = rememberMySagas()
+    val own = mine?.firstOrNull { it.id == sagaId }
+    val saga = own ?: remember(sagaId) { SagaCatalog.byId(sagaId) }
     if (saga == null) {
+        // One of the user's own that wasn't read yet, or was just deleted.
+        if (mine == null) return
         LaunchedEffect(Unit) { onBack() }
         return
     }
@@ -253,7 +293,13 @@ internal fun SagaScreen(
     }
 
     NuvioScreen(modifier = Modifier.fillMaxSize(), titleAddsStatusBar = true) {
-        stickyHeader { NuvioScreenHeader(title = saga.name, onBack = onBack) }
+        stickyHeader {
+            NuvioScreenHeader(title = saga.name, onBack = onBack) {
+                if (own != null) IconButton(onClick = onEdit) {
+                    Icon(Icons.Rounded.Edit, stringResource(Res.string.sagas_edit), tint = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
         if (progress == null) return@NuvioScreen
         item(key = "overview") { Overview(saga, order, progress, looking) }
         if (saga.orders.size > 1) {
@@ -465,7 +511,7 @@ private fun DrawScope.drawStation(at: Offset, line: Color, ground: Color, ink: C
 
 /** "2021 · Season 1 · 3 of 6 episodes" */
 @Composable
-private fun describe(stop: SagaStop, status: StopStatus): String = listOfNotNull(
+internal fun describe(stop: SagaStop, status: StopStatus): String = listOfNotNull(
     stop.year.toString(),
     stop.seasons.let { seasons ->
         when {

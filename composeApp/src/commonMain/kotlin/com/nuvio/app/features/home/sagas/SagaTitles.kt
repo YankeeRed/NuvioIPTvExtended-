@@ -103,6 +103,14 @@ internal object SagaTitles {
         TitleFactsRepository.load(shows.map { WatchedTitle(it.id, it.type, 0) }) {}
     }
 
+    /** The user picked [title] for [stop], so it isn't looked up. */
+    suspend fun know(stop: SagaStop, title: MetaPreview) = withContext(Dispatchers.Default) {
+        load()
+        _answers.update { it + (stop.titleKey to SagaAnswer(title.toSagaTitle(), LiveTvClock.nowMs())) }
+        runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
+        Unit
+    }
+
     /** Null when nobody answered: asked again next time. */
     private suspend fun look(stop: SagaStop): SagaAnswer? = try {
         val (match, answered) = TitleLookup.identify(stop.names, stop.isShow, stop.year, yearIsFirst = true)
