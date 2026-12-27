@@ -43,6 +43,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** What the player has on. [number] counts a show's episodes from its very first one, without specials. */
 internal data class SagaPlaying(
+    /** The [SagaTitle.ref] of it. */
     val id: String,
     val name: String,
     val isShow: Boolean,
@@ -119,12 +120,12 @@ internal object SagaPlaylist {
         val own = MySagas.sagas.value.orEmpty().mapNotNull { it.toSaga() }
         val last = SagaTitles.playing.value[profileId.toString()]
         val sagas = ((own + SagaCatalog.all).filter { it.id == last } + own).distinctBy { it.id }
-        fun idOf(stop: SagaStop) = SagaTitles.answers.value[stop.titleKey]?.title?.id
+        fun idOf(stop: SagaStop) = SagaTitles.answers.value[stop.titleKey]?.title?.ref
         for (saga in sagas) {
             val order = saga.order(SagaTitles.orders.value)
             val place = order.placeOf(playing, ::idOf) ?: continue
             for (stop in order.after(playing, place)) {
-                SagaTitles.find(listOf(stop))
+                SagaTitles.find(listOf(stop), line = order.stops)
                 val title = SagaTitles.answers.value[stop.titleKey]?.title ?: continue
                 val status = sagaKnowledge(
                     SagaTitles.answers.value, TitleFactsRepository.facts.value, WatchedRepository.uiState.value, WatchedRepository.fullyWatchedSeriesKeys.value,

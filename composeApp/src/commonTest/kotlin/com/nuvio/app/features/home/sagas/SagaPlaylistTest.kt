@@ -60,7 +60,8 @@ class SagaPlaylistTest {
         // Waited for in a season that goes on, but not between seasons.
         assertEquals(2, sagaPlaying("a", "A", 2, 1, videos)?.nextSeason)
         assertNull(sagaPlaying("a", "A", 2, 2, videos)?.nextSeason)
-        assertNull(sagaPlaying("a", "A", 0, 1, videos))
+        assertEquals(specialRef("a", 1), sagaPlaying("a", "A", 0, 1, videos)?.id)
+        assertNull(sagaPlaying("a", "A", 0, 9, videos))
         assertNull(sagaPlaying("a", "A", 1, 1, emptyList()))
         assertEquals(SagaPlaying("a", "A", false), sagaPlaying("a", "A", null, null, emptyList()))
     }

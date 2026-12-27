@@ -159,7 +159,7 @@ private fun SagaStop.isSameTitleAs(other: SagaStop): Boolean {
 }
 
 /** "KonoSuba: An Explosion on This Wonderful World!" is often written without the "KonoSuba:". */
-private fun sameName(one: String, other: String): Boolean {
+internal fun sameName(one: String, other: String): Boolean {
     fun ends(long: String, short: String) = plainTitle(long.substringAfter(':', "")).let { it.length >= 8 && it == plainTitle(short) }
     return plainTitle(one) == plainTitle(other) || ends(one, other) || ends(other, one)
 }

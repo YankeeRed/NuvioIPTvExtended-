@@ -338,7 +338,7 @@ private fun TrackMap(saga: Saga, fraction: Float, modifier: Modifier = Modifier)
 /** Recommendations for the whole saga, like the ones on the page of a film or show. */
 @Composable
 private fun MoreLikeSaga(saga: Saga, order: SagaOrder, answers: Map<String, SagaAnswer>, onOpen: (MetaPreview) -> Unit) {
-    val titles = tasteStops(order) { answers[it.titleKey]?.title != null }.mapNotNull { answers[it.titleKey]?.title }
+    val titles = tasteStops(order) { answers[it.titleKey]?.title != null }.mapNotNull { answers[it.titleKey]?.title }.distinctBy { it.id }
     val found by produceState(emptyList<MetaPreview>() to null as MoreLikeThisSource?, titles.map { it.id }) {
         // While titles are still being found the choice changes: wait until it holds.
         delay(800)
@@ -440,7 +440,7 @@ internal fun SagaScreen(
         }
         if (progress == null) return@NuvioScreen
         item(key = "overview") { 
-            val covers = coverStops(order, progress, FAN) { answers[it.titleKey]?.title?.poster != null }
+            val covers = coverStops(order, progress, FAN) { stop -> answers[stop.titleKey]?.title?.let { it.poster != null && it.special == null } == true }
             Overview(saga, order, progress, looking, covers.mapNotNull { stop -> answers[stop.titleKey]?.title?.let { stop to it } }, onOpen = ::open)
         }
         if (news != null && newsItems.isNotEmpty()) item(key = "news") { SagaNewsCard(sagaId, news, written, newsItems) }
@@ -574,7 +574,7 @@ private fun NextStop(saga: Saga, stop: SagaStop, title: SagaTitle?, status: Stop
         }
         Spacer(Modifier.height(10.dp))
         Text(stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Text(describe(stop, status), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(describe(stop, status, title?.special != null), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         meta?.description?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.height(6.dp))
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -710,7 +710,7 @@ private fun StopRow(
                 listName(stop, names), color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Text(describe(stop, status), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(describe(stop, status, title?.special != null), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (isNext) {
                 Text(
                     stringResource(Res.string.sagas_here), color = MaterialTheme.colorScheme.primary,
@@ -761,10 +761,10 @@ private fun seasonsText(stop: SagaStop): String? {
 
 /** "2021 · Season 1 · 3 of 6 episodes" or "Episodes 1–157 · 3 of 157 watched" */
 @Composable
-internal fun describe(stop: SagaStop, status: StopStatus): String = listOfNotNull(
+internal fun describe(stop: SagaStop, status: StopStatus, isSpecial: Boolean = false): String = listOfNotNull(
     // The year is the show's first, which is wrong for a later season.
     stop.year.toString().takeIf { stop.isStart },
-    if (stop.isShow) seasonsText(stop) ?: stringResource(Res.string.sagas_show) else stringResource(Res.string.sagas_film),
+    if (stop.isShow) seasonsText(stop) ?: stringResource(Res.string.sagas_show) else stringResource(if (isSpecial) Res.string.sagas_special else Res.string.sagas_film),
     when (status.state) {
         StopState.Started -> stringResource(if (stop.episodes == null) Res.string.sagas_episodes else Res.string.sagas_part_seen, status.seen, status.episodes)
         StopState.NotOut -> stringResource(Res.string.sagas_not_out)
@@ -784,7 +784,9 @@ private suspend fun details(title: SagaTitle): MetaDetails? = try {
 /** The film, or the first episode of [stop] that wasn't watched, from where it was left. Null when that isn't known. */
 internal suspend fun playItem(stop: SagaStop, title: SagaTitle): ContinueWatchingItem? {
     val meta = details(title) ?: return null
-    val episode = if (stop.isShow || title.type.isEpisodicType()) {
+    val episode = if (title.special != null) {
+        meta.specials().firstOrNull { it.episode == title.special } ?: return null
+    } else if (stop.isShow || title.type.isEpisodicType()) {
         val keys = WatchedRepository.uiState.value.watchedKeys
         meta.releasedMainSeasonEpisodes(CurrentDateProvider.todayIsoDate())
             .filterIndexed { i, episode -> stop.has(episode.season, i + 1) }

@@ -1,0 +1,74 @@
+package com.nuvio.app.features.home.sagas
+
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.watched.watchedItemKeys
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SagaSpecialsTest {
+    private fun special(episode: Int, title: String, released: String?) = MetaVideo(id = "s$episode", title = title, released = released, season = 0, episode = episode)
+
+    private val specials = listOf(
+        special(1, "Promo", "2015-12-01"),
+        special(3, "God's Blessing on this Wonderful Choker!", "2016-06-24"),
+        special(4, "God's Blessing on This Wonderful Work of Art!", "2017-07-24"),
+    )
+    private val show = parseSagaStop("KonoSuba: God's Blessing on This Wonderful World! (2016) show")
+
+    @Test
+    fun anOvaIsFoundAmongTheSpecials() {
+        fun found(line: String) = specialFor(parseSagaStop(line), specials)?.episode
+        // Gemini had the year wrong.
+        assertEquals(3, found("God's Blessing on This Wonderful Choker! (2017)"))
+        assertEquals(3, found("KonoSuba: God's Blessing on This Wonderful Choker! (2016)"))
+        assertEquals(4, found("Gods Blessing on This Wonderful Work of the Art (2017)"))
+        assertNull(found("God's Blessing on These Wonderful Miners! (2016)"))
+        assertNull(found("God's Blessing on This Wonderful Choker! (2024)"))
+        assertNull(specialFor(show, emptyList()))
+    }
+
+    @Test
+    fun aSpecialIsWatchedByItself() {
+        val stop = specials[1].asStop(show)
+        assertEquals("God's Blessing on this Wonderful Choker! (2016)", stop.line)
+        assertEquals("${show.name}: OVA 2", special(5, "OVA 2", null).asStop(show).name)
+        val title = SagaTitle("tt1", "series", show.name).withSpecial(specials[1], stop.name)
+        assertEquals("tt1#special3", title.ref)
+        fun state(watched: Set<String>, thisYear: Int = 2026) =
+            SagaKnowledge(mapOf(stop.titleKey to SagaAnswer(title)), emptyMap(), emptyList(), watched, emptySet(), thisYear).status(stop).state
+        assertEquals(StopState.Ahead, state(emptySet()))
+        assertEquals(StopState.Done, state(watchedItemKeys("series", "tt1", 0, 3)))
+        // The show or another episode being watched says nothing about it.
+        assertEquals(StopState.Ahead, state(watchedItemKeys("series", "tt1") + watchedItemKeys("series", "tt1", 1, 3)))
+        assertEquals(StopState.NotOut, state(emptySet(), thisYear = 2015))
+    }
+
+    @Test
+    fun aSpecialGoesBehindTheSeasonItWasAddedFrom() {
+        val one = "KonoSuba (2016) show S1"
+        val two = "KonoSuba (2016) show S2"
+        val ova = parseSagaStop("Choker (2016)")
+        val saga = MySaga(id = "a", name = "KonoSuba", orders = listOf(WrittenOrder("Release order", listOf(WrittenPart("", listOf(one)), WrittenPart("", listOf(two)))), WrittenOrder("Films", listOf(WrittenPart("", listOf("Film (2019)"))))))
+        val added = saga.plusBehind(parseSagaStop(one), ova)
+        assertEquals(listOf(listOf(one, "Choker (2016)"), listOf(two)), added.orders[0].parts.map { it.stops })
+        assertEquals(listOf(listOf("Film (2019)", "Choker (2016)")), added.orders[1].parts.map { it.stops })
+        assertEquals(added, added.plusBehind(parseSagaStop(two), ova))
+    }
+
+    @Test
+    fun thePlaylistTellsASpecialFromItsShow() {
+        val order = sagaOrder("Release", "# All\nKonoSuba (2016) show S1\nChoker (2016)\nKonoSuba (2016) show S2")
+        fun ref(stop: SagaStop) = if (stop.isShow) "tt1" else specialRef("tt1", 3)
+        fun follow(playing: SagaPlaying) = order.placeOf(playing, ::ref)?.let { order.after(playing, it) }?.map { it.line }
+        assertEquals(listOf("Choker (2016)", "KonoSuba (2016) show S2"), follow(SagaPlaying("tt1", "KonoSuba", true, 1, 10, nextSeason = 2)))
+        assertEquals(listOf("KonoSuba (2016) show S2"), follow(SagaPlaying(specialRef("tt1", 3), "Choker", false)))
+        assertNull(follow(SagaPlaying(specialRef("tt1", 1), "Promo", false)))
+    }
+
+    @Test
+    fun geminiIsAskedForRealOvas() {
+        assertTrue("season 0" in sagaPrompt("KonoSuba", "", "2026-12-27"))
+    }
+}

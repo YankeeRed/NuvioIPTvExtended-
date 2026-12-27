@@ -36,6 +36,8 @@ internal data class SagaTitle(
     val year: String? = null,
     /** Empty when it has none, null while nobody looked. */
     val logo: String? = null,
+    /** For what is only a special of the show [id]: its number. */
+    val special: Int? = null,
 )
 
 /** [title] is null when nobody knew it. */
@@ -47,7 +49,7 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 3
+private const val SEARCH = 4
 
 /** Whether a series called [name] is this film: a short name without a year could just as well be the show it belongs to. */
 internal fun SagaStop.isEpisodic(name: String, releaseInfo: String?): Boolean =
@@ -59,6 +61,7 @@ internal object SagaTitles {
     private const val ORDERS_FILE = "saga_orders.json"
     private const val PLAYING_FILE = "saga_playing.json"
     private const val AT_ONCE = 4
+    private const val SPECIALS_OF = 12
     private const val ASK_AGAIN_MS = 3 * 24 * 3_600_000L
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
@@ -109,29 +112,49 @@ internal object SagaTitles {
         Unit
     }
 
-    /** Looks up what isn't known of [stops], in their order. Each shows as soon as a few are found. */
-    suspend fun find(stops: List<SagaStop>, episodes: Boolean = true) = withContext(Dispatchers.Default) {
+    /**
+     * Looks up what isn't known of [stops], in their order. Each shows as soon as a few are found.
+     * What has no page of its own is looked for among the specials of the shows in [line].
+     */
+    suspend fun find(stops: List<SagaStop>, episodes: Boolean = true, line: List<SagaStop> = stops) = withContext(Dispatchers.Default) {
         load()
         lock.withLock {
             val now = LiveTvClock.nowMs()
-            stops.distinctBy { it.titleKey }
+            val asked = stops.distinctBy { it.titleKey }
                 .filter { stop ->
                     val answer = _answers.value[stop.titleKey]
                     answer == null || (answer.title == null && answer.search < SEARCH) || (answer.title?.poster == null && now - answer.askedAt > ASK_AGAIN_MS)
                 }
-                .chunked(AT_ONCE).forEach { batch ->
-                    val found = coroutineScope { batch.map { async { it.titleKey to look(it) } }.awaitAll() }
-                    val new = found.mapNotNull { (key, answer) -> answer?.let { key to it } }
-                    if (new.isEmpty()) return@forEach
-                    // What was found before isn't lost when it can't be found this time.
-                    _answers.update { known -> known + new.map { (key, answer) -> key to answer.copy(title = answer.title ?: known[key]?.title) } }
-                    runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
-                }
+            asked.chunked(AT_ONCE).forEach { batch ->
+                val found = coroutineScope { batch.map { async { it.titleKey to look(it) } }.awaitAll() }
+                val new = found.mapNotNull { (key, answer) -> answer?.let { key to it } }
+                if (new.isEmpty()) return@forEach
+                // What was found before isn't lost when it can't be found this time.
+                _answers.update { known -> known + new.map { (key, answer) -> key to answer.copy(title = answer.title ?: known[key]?.title) } }
+                runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
+            }
+            findSpecials(asked, line)
         }
         if (!episodes) return@withContext
         // How many episodes the shows have, which says how much of them was watched.
         val shows = stops.mapNotNull { _answers.value[it.titleKey]?.title }.filter { it.type.isEpisodicType() }.distinctBy { it.id }
         TitleFactsRepository.load(shows.map { WatchedTitle(it.id, it.type, 0) }) {}
+    }
+
+    private suspend fun findSpecials(asked: List<SagaStop>, line: List<SagaStop>) {
+        val lost = asked.filter { stop -> !stop.isShow && _answers.value[stop.titleKey]?.let { it.title == null } == true }
+        if (lost.isEmpty()) return
+        val shows = line.filter { it.isShow }.mapNotNull { _answers.value[it.titleKey]?.title }
+            .filter { it.special == null && it.type.isEpisodicType() }.distinctBy { it.id }.take(SPECIALS_OF)
+        val details = coroutineScope { shows.map { show -> async { show to showDetails(show) } }.awaitAll() }
+        // A show that didn't answer may be the one: then these are looked up again next time.
+        val complete = details.all { it.second != null } && line.none { it.isShow && _answers.value[it.titleKey] == null }
+        val found = lost.associate { stop ->
+            val title = details.firstNotNullOfOrNull { (show, meta) -> meta?.let { specialFor(stop, it.specials()) }?.let { show.withSpecial(it, stop.name) } }
+            stop.titleKey to SagaAnswer(title, LiveTvClock.nowMs(), if (title != null || complete) SEARCH else SEARCH - 1)
+        }
+        _answers.update { it + found }
+        runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
     }
 
     /** Finds the logo of [stop], which only the details of a title have. */
@@ -157,9 +180,11 @@ internal object SagaTitles {
     }
 
     /** The user picked [title] for [stop], so it isn't looked up. */
-    suspend fun know(stop: SagaStop, title: MetaPreview) = withContext(Dispatchers.Default) {
+    suspend fun know(stop: SagaStop, title: MetaPreview) = know(stop, title.toSagaTitle())
+
+    suspend fun know(stop: SagaStop, title: SagaTitle) = withContext(Dispatchers.Default) {
         load()
-        _answers.update { it + (stop.titleKey to SagaAnswer(title.toSagaTitle(), LiveTvClock.nowMs())) }
+        _answers.update { it + (stop.titleKey to SagaAnswer(title, LiveTvClock.nowMs())) }
         runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
         Unit
     }

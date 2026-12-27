@@ -11,6 +11,7 @@ import com.nuvio.app.features.home.sagas.SagaNextCard
 import com.nuvio.app.features.home.sagas.SagaPlaying
 import com.nuvio.app.features.home.sagas.SagaPlaylist
 import com.nuvio.app.features.home.sagas.SagaTitles
+import com.nuvio.app.features.home.sagas.specialRef
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -21,9 +22,13 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val COUNTDOWN_SECONDS = 10
 
-/** Null for an episode that isn't one of the show's own, like a special. */
+/** Null for an episode the show doesn't list. */
 internal fun sagaPlaying(id: String, name: String, season: Int?, episode: Int?, videos: List<MetaVideo>): SagaPlaying? {
     if (season == null && episode == null) return SagaPlaying(id, name, isShow = false)
+    if (season == 0) {
+        val special = videos.firstOrNull { it.season == 0 && it.episode == episode } ?: return null
+        return SagaPlaying(specialRef(id, special.episode ?: return null), special.title, isShow = false)
+    }
     val episodes = videos.filter { (it.season ?: 1) > 0 && it.episode != null }
         .sortedWith(compareBy({ it.season ?: 1 }, { it.episode })).distinctBy { (it.season ?: 1) to it.episode }
     val at = episodes.indexOfFirst { (it.season ?: 1) == (season ?: 1) && it.episode == episode }
