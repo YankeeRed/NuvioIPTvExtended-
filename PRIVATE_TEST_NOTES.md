@@ -22,3 +22,5 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Tidier list of specials in anime search.** Tap an anime that was combined and its OVAs and specials are under one heading, by their own names. The ones with a story of their own come first, recaps and other small extras last.
+  - Which ones are small is worked out from words in the name, like "recap", "special" or "ending", so now and then one can be in the wrong half.

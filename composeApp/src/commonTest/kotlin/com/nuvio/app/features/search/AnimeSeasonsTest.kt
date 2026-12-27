@@ -53,6 +53,14 @@ class AnimeSeasonsTest {
     }
 
     @Test
+    fun smallExtrasComeLast() {
+        val names = listOf("Kenshin Recap", "Samurai X: Reflection", "Samurai X DVD-BOX Special Ending", "Kenshin: New Kyoto Arc", "Kenshin")
+        val items = titles(*names.toTypedArray())
+        val known = items.associate { it.id to AnimeListEntry("tmdb:1", if (it.name == "Kenshin") 1 else 0) }
+        assertEquals(listOf(listOf(4, 1, 3, 0, 2).map(names::get)), AnimeSeasons.group(items, known).names())
+    }
+
+    @Test
     fun otherTitlesStayAsTheyAre() {
         val items = listOf(
             MetaPreview(id = "tt1", type = "series", name = "Show"),
