@@ -28,5 +28,3 @@ Keep every item on one line.
   - The split goes in the story order. If your saga had no such order it is added, and your own order stays the way it is. Episode numbers you typed yourself aren't changed.
 - **Sagas find more OVAs and specials.** Titles like "Black Clover: Jump Festa 2016 Special" were "not found", because anime add-ons list them as a small series instead of a film.
   - They are looked up again by themselves, also in sagas you already saved. They count as watched once all their episodes are.
-- **Tidier list of specials in anime search.** Tap an anime that was combined and its OVAs and specials are under one heading, by their own names. The ones with a story of their own come first, recaps and other small extras last.
-  - Which ones are small is worked out from words in the name, like "recap", "special" or "ending", so now and then one can be in the wrong half.
