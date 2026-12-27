@@ -619,4 +619,16 @@
     <string name="search_anime_seasons">%1$d seasons</string>
     <string name="search_anime_specials">Specials and extras</string>
     <string name="search_anime_titles">%1$d titles</string>
+    <string name="sagas_part">Episodes %1$d–%2$d</string>
+    <string name="sagas_part_one">Episode %1$d</string>
+    <string name="sagas_part_from">Episode %1$d and later</string>
+    <string name="sagas_part_seen">%1$d of %2$d watched</string>
+    <string name="sagas_part_hint">Tap a series to split it by episodes, for a film that belongs in the middle of it.</string>
+    <string name="sagas_part_title">Which episodes?</string>
+    <string name="sagas_part_message">Count on from the very first episode of %1$s, through all seasons and without specials. The other episodes get a stop of their own, so you can move a film in between.</string>
+    <string name="sagas_part_first">From episode</string>
+    <string name="sagas_part_last">To episode</string>
+    <string name="sagas_part_end">The end</string>
+    <string name="sagas_part_out">%1$d episodes are out.</string>
+    <string name="sagas_part_all">Whole series</string>
 </resources>

@@ -183,4 +183,16 @@ class SagaTest {
         assertEquals(strange, distinctName(strange, listOf("Doctor Strange")))
         assertEquals(show, distinctName(show, listOf(show, "Another")))
     }
+
+    @Test
+    fun episodesCountThroughAllSeasons() {
+        val split = sagaOrder("Story", "# All\nShow (2005) show E1-3\nFilm (2006)\nShow (2005) show E4+\nShow (2005) show E6+")
+        val facts = mapOf("series:tt2" to TitleFacts(seasons = mapOf(2 to listOf(1, 2, 3), 0 to listOf(1), 1 to listOf(1, 2))))
+        val keys = setOf(1 to 1, 1 to 2, 2 to 1, 2 to 2).map { (season, episode) -> watchedItemKey("series", "tt2", season, episode) }.toSet()
+        val progress = SagaKnowledge(mapOf(split.stops[0].titleKey to show), facts, emptyList(), keys, emptySet(), thisYear = 2026).progress(split)
+        assertEquals(StopState.Done, progress.of(split.stops[0]).state)
+        assertEquals("Film", progress.next?.name)
+        assertEquals(StopStatus(StopState.Started, 1, 2), progress.of(split.stops[2]))
+        assertEquals(StopState.NotOut, progress.of(split.stops[3]).state)
+    }
 }

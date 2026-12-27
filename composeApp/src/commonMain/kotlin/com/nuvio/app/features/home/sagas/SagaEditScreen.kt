@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -47,12 +48,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioPrimaryButton
@@ -63,6 +68,7 @@ import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.insights.TitleFactsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.search.TitleLookup
 import kotlin.random.Random
@@ -125,6 +131,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
     var changingKey by rememberSaveable { mutableStateOf(false) }
     var orderIndex by rememberSaveable { mutableIntStateOf(0) }
     var adding by remember { mutableStateOf(false) }
+    var splitting by remember { mutableStateOf<SagaStop?>(null) }
     var leaving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var looking by remember { mutableStateOf(false) }
@@ -237,6 +244,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                 }
                 Spacer(Modifier.height(12.dp))
                 Note(stringResource(if (looking) Res.string.sagas_looking else Res.string.sagas_check_note))
+                if (!looking && stops.any { it.isShow }) Note(stringResource(Res.string.sagas_part_hint))
                 val missing = stops.filter(::notFound)
                 if (!looking && missing.isNotEmpty()) {
                     TextButton(onClick = { change(draft.without(missing)) }) { Text(stringResource(Res.string.sagas_remove_missing, missing.size)) }
@@ -301,6 +309,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                         canGoDown = i < part.stops.lastIndex || partIndex < parts.lastIndex,
                         onMove = { by -> change(draft.moved(index, partIndex, i, by)) },
                         onRemove = { change(draft.without(listOf(stop))) },
+                        onEpisodes = if (stop.isShow) { { splitting = stop } } else null,
                     )
                 }
             }
@@ -314,6 +323,16 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
         }
     }
 
+    splitting?.let { stop ->
+        EpisodesDialog(
+            stop = stop,
+            onDone = { episodes ->
+                splitting = null
+                draft?.let { change(it.withEpisodes(stop, episodes)) }
+            },
+            onDismiss = { splitting = null },
+        )
+    }
     if (adding && draft != null) {
         AddTitleDialog(
             onAdd = { stop, title ->
@@ -429,13 +448,14 @@ private fun EditRow(
     canGoDown: Boolean,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
+    onEpisodes: (() -> Unit)?,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         AsyncImage(
             model = poster, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         )
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+        Column(Modifier.weight(1f).then(if (onEpisodes == null) Modifier else Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onEpisodes)).padding(horizontal = 10.dp)) {
             Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Note(describe(stop, StopStatus(StopState.Ahead)))
             if (missing) Text(stringResource(Res.string.sagas_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
@@ -451,6 +471,48 @@ private fun EditRow(
 }
 
 private val YEAR = Regex("""(?:19|20)\d{2}""")
+
+/** Null when nothing sensible was typed. An empty [to] means until the end. */
+internal fun episodeRange(from: String, to: String): IntRange? {
+    val first = from.trim().toIntOrNull() ?: return null
+    val last = if (to.isBlank()) SagaStop.LAST_EPISODE else to.trim().toIntOrNull() ?: return null
+    return (first..last).takeIf { first >= 1 && last >= first && last <= SagaStop.LAST_EPISODE }
+}
+
+/** Which episodes of a show a stop stands for. */
+@Composable
+internal fun EpisodesDialog(stop: SagaStop, onDone: (IntRange?) -> Unit, onDismiss: () -> Unit) {
+    var from by rememberSaveable { mutableStateOf((stop.episodes?.first ?: 1).toString()) }
+    var to by rememberSaveable { mutableStateOf(stop.episodes?.last?.takeIf { it != SagaStop.LAST_EPISODE }?.toString().orEmpty()) }
+    val range = episodeRange(from, to)
+    val answers by SagaTitles.answers.collectAsStateWithLifecycle()
+    val facts by TitleFactsRepository.facts.collectAsStateWithLifecycle()
+    val out = answers[stop.titleKey]?.title?.let { facts["${it.type}:${it.id}"] }?.seasons?.filterKeys { it > 0 }?.values?.sumOf { it.size } ?: 0
+    val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.sagas_part_title), message = stringResource(Res.string.sagas_part_message, stop.name)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Note(stringResource(Res.string.sagas_part_first))
+                    NuvioInputField(value = from, onValueChange = { from = it }, placeholder = "1", keyboardOptions = numbers)
+                }
+                Column(Modifier.weight(1f)) {
+                    Note(stringResource(Res.string.sagas_part_last))
+                    NuvioInputField(value = to, onValueChange = { to = it }, placeholder = stringResource(Res.string.sagas_part_end), keyboardOptions = numbers)
+                }
+            }
+            if (out > 0) Note(stringResource(Res.string.sagas_part_out, out))
+        }
+        DialogButtons {
+            DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
+            if (stop.episodes != null) DialogButton(text = stringResource(Res.string.sagas_part_all), onClick = { onDone(null) })
+            DialogButton(
+                text = stringResource(Res.string.action_save), style = DialogButtonStyle.Primary, enabled = range != null,
+                onClick = { onDone(range?.takeUnless { it.first == 1 && it.last == SagaStop.LAST_EPISODE }) },
+            )
+        }
+    }
+}
 
 /** Searches the add-ons and TMDB for a film or show to put on the line. */
 @Composable

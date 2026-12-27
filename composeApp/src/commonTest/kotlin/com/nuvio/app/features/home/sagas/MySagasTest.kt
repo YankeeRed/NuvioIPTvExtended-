@@ -229,4 +229,34 @@ class MySagasTest {
         // Dated by its own season.
         assertEquals(right, sorted("Rurouni Kenshin (1996) show", "Rurouni Kenshin (2023) show S1", "Rurouni Kenshin (2024) show S2"))
     }
+
+    private val clover = saga("Release order" to listOf(listOf("Black Clover (2017) show"), listOf("Sword (2023)")))
+
+    @Test
+    fun aSeriesIsSplitByEpisodes() {
+        val split = clover.withEpisodes(clover.stops.first(), 1..157)
+        assertEquals(listOf(listOf("Black Clover (2017) show E1-157", "Black Clover (2017) show E158+"), listOf("Sword (2023)")), split.lines())
+        val again = split.withEpisodes(split.stops[1], 158..170)
+        // Every episode stays somewhere.
+        assertEquals(listOf("E1-157", "E158-170", "E171+").map { "Black Clover (2017) show $it" }, again.lines().first())
+        assertEquals(listOf("E1-160", "E161-170", "E171+").map { "Black Clover (2017) show $it" }, again.withEpisodes(again.stops[0], 1..160).lines().first())
+        assertEquals(listOf("E1-180", "E181+").map { "Black Clover (2017) show $it" }, again.withEpisodes(again.stops[0], 1..180).lines().first())
+        val moved = split.withEpisodes(split.stops[0], 1..150)
+        assertEquals(listOf("Black Clover (2017) show E1-150", "Black Clover (2017) show E151+"), moved.lines().first())
+        assertEquals(clover.lines(), split.withEpisodes(split.stops[1], null).lines())
+        // Gemini listing it as a whole again changes nothing.
+        assertEquals(split.lines(), split.updatedWith(clover).lines())
+        assertEquals(listOf("Black Clover (2017) show E1-9", "Black Clover (2017) show E10-20", "Black Clover (2017) show E21+"), clover.withEpisodes(clover.stops.first(), 10..20).lines().first())
+        assertEquals(split.lines(), split.tidied().lines())
+        assertEquals(emptyList(), split.additions(SagaNews(seasons = mapOf(clover.stops.first().titleKey to 7))))
+    }
+
+    @Test
+    fun episodesTypedWrongAreRefused() {
+        assertEquals(1..157, episodeRange(" 1", "157 "))
+        assertEquals(158..SagaStop.LAST_EPISODE, episodeRange("158", ""))
+        listOf("" to "", "0" to "5", "9" to "3", "a" to "", "1" to "b").forEach { (from, to) -> assertNull(episodeRange(from, to)) }
+        assertNull(sagaStopOrNull("Show (2017) show E9-3"))
+        assertEquals("Show (2017) show E5", sagaStopOrNull("Show (2017) show E5")?.line)
+    }
 }

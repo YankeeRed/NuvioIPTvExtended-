@@ -10,7 +10,7 @@ internal fun seasonInName(name: String): Pair<String, Int>? = SEASON_IN_NAME.mat
 }
 
 private fun SagaStop.withoutSeasonInName(): SagaStop {
-    if (!isShow || seasons != null) return this
+    if (!isShow || seasons != null || episodes != null) return this
     val season = names.firstNotNullOfOrNull(::seasonInName)?.second ?: return this
     return copy(names = names.map { seasonInName(it)?.first ?: it }.distinct(), seasons = season..season)
 }
@@ -31,7 +31,7 @@ internal fun numberInName(name: String): Pair<String, Int>? = NUMBER_IN_NAME.mat
 
 /** A number alone is only a season when the saga has the show without it, from an earlier year: "Mob Psycho 100" stays what it is. */
 private fun SagaStop.withoutNumberInName(shows: List<SagaStop>): SagaStop {
-    if (!isShow || seasons != null) return this
+    if (!isShow || seasons != null || episodes != null) return this
     val season = names.firstNotNullOfOrNull { name ->
         numberInName(name)?.takeIf { (base, number) ->
             shows.any { it.year < year && (it.seasons?.first ?: 1) < number && sameShow(it, copy(names = listOf(base))) }
@@ -43,7 +43,7 @@ private fun SagaStop.withoutNumberInName(shows: List<SagaStop>): SagaStop {
 /** Which of [shows] a later season written with another year belongs to, or null when its year is right already. */
 private fun showOf(stop: SagaStop, shows: List<SagaStop>): SagaStop? {
     val same = shows.filter { sameShow(it, stop) }
-    val starts = same.filter { (it.seasons?.first ?: 1) <= 1 }
+    val starts = same.filter { it.isStart }
     // A remake has the name of the old show, so its seasons may not end up there.
     if (starts.any { it.year == stop.year }) return null
     return starts.filter { it.year < stop.year }.maxByOrNull { it.year }
@@ -63,7 +63,7 @@ internal fun MySaga.withSeasonsSorted(): MySaga {
         val read = order.parts.map { part ->
             part.stops.map { line ->
                 val stop = sagaStopOrNull(line)?.withoutSeasonInName()?.withoutNumberInName(named)
-                if (stop?.seasons == null || stop.seasons.first <= 1) return@map line to stop
+                if (stop == null || stop.isStart) return@map line to stop
                 val show = showOf(stop, shows)
                 line to if (show == null) stop else stop.copy(names = show.names, year = show.year)
             }
@@ -73,7 +73,7 @@ internal fun MySaga.withSeasonsSorted(): MySaga {
             part.copy(stops = read[i].map { (line, stop) ->
                 if (stop == null) return@map line
                 val next = stops.filter { it.titleKey == stop.titleKey }.mapNotNull { it.seasons?.first }.minOrNull()
-                val new = if (stop.isShow && stop.seasons == null && next != null && next > 1) stop.copy(seasons = 1..next - 1) else stop
+                val new = if (stop.isShow && stop.seasons == null && stop.episodes == null && next != null && next > 1) stop.copy(seasons = 1..next - 1) else stop
                 if (new == sagaStopOrNull(line)) line else new.line.also { changed = true }
             })
         })

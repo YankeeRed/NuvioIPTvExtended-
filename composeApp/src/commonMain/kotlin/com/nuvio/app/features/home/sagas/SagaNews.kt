@@ -64,7 +64,7 @@ internal fun SagaNewsState.due(ids: List<String>, now: Long): List<String> {
 internal fun SagaNews.withSeasons(stops: List<SagaStop>, newest: Map<String, Int>): SagaNews {
     val new = stops.filter { it.isShow }.distinctBy { it.titleKey }.flatMap { show ->
         val before = seasons[show.titleKey] ?: return@flatMap emptyList()
-        (before + 1..(newest[show.titleKey] ?: before)).map { show.copy(seasons = it..it).line }
+        (before + 1..(newest[show.titleKey] ?: before)).map { show.copy(seasons = it..it, episodes = null).line }
     }
     return copy(seasons = seasons + newest, out = (out + new).distinct())
 }
@@ -72,7 +72,7 @@ internal fun SagaNews.withSeasons(stops: List<SagaStop>, newest: Map<String, Int
 /** Seasons that are out but not on the list, though the ones before are. A show listed as a whole has them all. */
 private fun MySaga.missingSeasons(news: SagaNews): List<SagaStop> = stops.filter { it.isShow }.groupBy { it.titleKey }.flatMap { (key, listed) ->
     val last = listed.maxOf { it.seasons?.last ?: SagaStop.LAST_SEASON }
-    (last + 1..(news.seasons[key] ?: 0)).map { listed.first().copy(seasons = it..it) }
+    (last + 1..(news.seasons[key] ?: 0)).map { listed.first().copy(seasons = it..it, episodes = null) }
 }.filter { it.key !in removed }
 
 private fun MySaga.withSeason(stop: SagaStop): MySaga = copy(orders = orders.map { order ->
