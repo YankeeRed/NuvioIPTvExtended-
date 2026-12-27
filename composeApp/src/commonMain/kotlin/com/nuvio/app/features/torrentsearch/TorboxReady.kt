@@ -6,11 +6,13 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
 import com.nuvio.app.features.cloud.CloudLibraryRepository
+import com.nuvio.app.features.cloud.CloudTitle
 import com.nuvio.app.features.cloud.toCloudLibraryItem
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.TorboxApiClient
 import com.nuvio.app.features.debrid.TorboxCloudItemDto
+import com.nuvio.app.features.downloads.CloudSeasonDownload
 import com.nuvio.app.features.downloads.DownloadsClock
 import com.nuvio.app.features.livetv.data.LiveTvDirs
 import com.nuvio.app.features.livetv.data.LiveTvFiles
@@ -31,6 +33,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.season_pack_started
 import nuvio.composeapp.generated.resources.torbox_ready_not_found
 import nuvio.composeapp.generated.resources.torbox_ready_text
 import nuvio.composeapp.generated.resources.torbox_ready_title
@@ -43,7 +46,13 @@ internal data class TorboxPending(
     val hash: String? = null,
     val title: String,
     val addedAtMs: Long,
+    /** Saved to the phone as soon as TorBox has it. */
+    val season: TorboxSeason? = null,
 )
+
+/** The season of a show a torrent was picked for. */
+@Serializable
+internal data class TorboxSeason(val show: CloudTitle, val season: Int)
 
 internal enum class TorboxProgress { Fetching, Ready, Gone }
 
@@ -96,10 +105,10 @@ internal object TorboxReady {
         checkInBackground(_pending.value.isNotEmpty())
     }
 
-    fun add(added: TorboxAddResult.Added, title: String) {
+    fun add(added: TorboxAddResult.Added, title: String, season: TorboxSeason? = null) {
         if (added.id == null && added.hash == null) return
         ensureLoaded()
-        val new = TorboxPending(added.id, added.hash, title, DownloadsClock.nowEpochMs())
+        val new = TorboxPending(added.id, added.hash, title, DownloadsClock.nowEpochMs(), season)
         store(_pending.value.filterNot { it.id == new.id && it.hash == new.hash } + new)
         scope.launch { runCatching { EpisodeReleaseNotificationPlatform.requestAuthorization() } }
     }
@@ -128,8 +137,15 @@ internal object TorboxReady {
                 TorboxProgress.Fetching -> Unit
                 TorboxProgress.Gone -> done += one
                 TorboxProgress.Ready -> {
+                    val files = item?.let(::cloudItem)
+                    val season = one.season
+                    val started = if (season == null || files == null) 0 else CloudSeasonDownload.saveFrom(files, season.show, season.season)
                     done += one
-                    tell(one, item?.let(::cloudItem)?.id ?: one.id)
+                    tell(
+                        one, files?.id ?: one.id,
+                        if (season != null && started > 0) getString(Res.string.season_pack_started, season.show.name, season.season, started)
+                        else getString(Res.string.torbox_ready_text, one.title),
+                    )
                 }
             }
         }
@@ -159,8 +175,7 @@ internal object TorboxReady {
         _opened.value = null
     }
 
-    private suspend fun tell(pending: TorboxPending, id: String?) {
-        val text = getString(Res.string.torbox_ready_text, pending.title)
+    private suspend fun tell(pending: TorboxPending, id: String?, text: String) {
         NuvioToastController.show(text)
         EpisodeReleaseNotificationPlatform.notifyNow(
             EpisodeReleaseNotificationRequest(

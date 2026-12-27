@@ -55,6 +55,8 @@ import com.nuvio.app.features.downloads.DownloadPicks
 import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.search.SeasonPackDialog
+import com.nuvio.app.features.torrentsearch.TorboxReady
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.Res
@@ -72,6 +74,8 @@ import nuvio.composeapp.generated.resources.download_picker_starting
 import nuvio.composeapp.generated.resources.downloads_status_failed
 import nuvio.composeapp.generated.resources.episodes_season
 import nuvio.composeapp.generated.resources.episodes_specials
+import nuvio.composeapp.generated.resources.season_pack_find
+import nuvio.composeapp.generated.resources.season_pack_waiting
 import nuvio.composeapp.generated.resources.streams_episode_fallback_title
 import org.jetbrains.compose.resources.stringResource
 
@@ -165,6 +169,22 @@ internal fun EpisodeDownloadPicker(
                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
                 ))
+            }
+        }
+        if (season != SPECIALS_SEASON_NUMBER) {
+            var findingPack by rememberSaveable(season) { mutableStateOf(false) }
+            LaunchedEffect(Unit) { TorboxReady.ensureLoaded() }
+            val pending by TorboxReady.pending.collectAsStateWithLifecycle()
+            val onItsWay = pending.any { it.season?.show?.id == currentMeta.id && it.season?.season == season }
+            TextButton(
+                onClick = { findingPack = true },
+                enabled = !onItsWay,
+                modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8),
+            ) {
+                Text(stringResource(if (onItsWay) Res.string.season_pack_waiting else Res.string.season_pack_find))
+            }
+            if (findingPack) {
+                SeasonPackDialog(currentMeta, season, episodesBySeason.getValue(season).first()) { findingPack = false }
             }
         }
         val profileId = ProfileRepository.activeProfileId
