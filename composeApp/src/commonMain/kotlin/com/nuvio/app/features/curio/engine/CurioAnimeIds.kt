@@ -5,6 +5,7 @@
 package com.nuvio.app.features.curio.engine
 
 import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.search.AnimeListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -20,14 +21,15 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
 /**
- * Turns a Kitsu anime into its TMDB and IMDb ids with Fribb's anime list.
+ * Turns a Kitsu anime into its TMDB and IMDb ids with Fribb's anime list, and tells the search which seasons belong to
+ * one show.
  *
- * The list is asked for only when a Kitsu title needs it, and at most once a week. Only the three ids Curio uses are
- * kept, one line per title. A failed download keeps the last list. The list has no licence, so it is fetched on the
- * device and never bundled.
+ * The list is asked for only when an anime needs it, and at most once a week. Only the ids used here and the season are
+ * kept, one line per id: a bare number is Kitsu's, the others are "mal:1" and "anilist:1". A failed download keeps the
+ * last list. The list has no licence, so it is fetched on the device and never bundled.
  */
 internal object CurioAnimeIds {
-    internal class Row(val tmdbTv: Int?, val tmdbMovie: Int?, val imdb: String?)
+    internal class Row(val tmdbTv: Int?, val tmdbMovie: Int?, val imdb: String?, val season: Int? = null)
 
     private val lock = Mutex()
     private var rows: Map<String, Row>? = null
@@ -39,11 +41,22 @@ internal object CurioAnimeIds {
         return if (tmdb == null && row.imdb == null) null else KitsuIds(tmdb, row.imdb)
     }
 
+    /** The show and season of the titles in [ids] ("kitsu:1", "mal:1", "anilist:1") that the list knows as a show. */
+    suspend fun showsOf(ids: List<String>): Map<String, AnimeListEntry> {
+        val list = lock.withLock { current() }
+        return ids.mapNotNull { id ->
+            val row = list[id.lowercase().split(':').take(2).joinToString(":").removePrefix("kitsu:")]
+            row?.tmdbTv?.let { id to AnimeListEntry("tmdb:$it", row.season) }
+        }.toMap()
+    }
+
     private suspend fun current(): Map<String, Row> = withContext(Dispatchers.Default) {
         if (rows == null) {
             CurioDeviceFolder.file(FILE).read()?.let { text ->
                 checkedAt = text.substringBefore('\n').toLongOrNull() ?: 0L
                 rows = decode(text.substringAfter('\n', ""))
+                // Written by an older version, without the seasons.
+                if (rows.isNullOrEmpty()) checkedAt = 0L
             }
         }
         val now = curioNowMs()
@@ -79,15 +92,21 @@ internal object CurioAnimeIds {
     internal fun parse(json: String): Map<String, Row> {
         val out = HashMap<String, Row>()
         curioJson.decodeFromString<List<Entry>>(json).forEach { entry ->
-            val kitsu = (entry.kitsu as? JsonPrimitive)?.intOrNull ?: return@forEach
+            val keys = listOfNotNull(
+                entry.kitsu.firstInt()?.toString(),
+                entry.mal.firstInt()?.let { "mal:$it" },
+                entry.anilist.firstInt()?.let { "anilist:$it" },
+            )
+            // TVDB first: TMDB often has all seasons of an anime as one.
+            val season = (entry.season as? JsonObject)?.let { it["tvdb"].firstInt() ?: it["tmdb"].firstInt() }
             val tmdb = entry.tmdb as? JsonObject
             val imdb = when (val ids = entry.imdb) {
                 is JsonArray -> ids.firstNotNullOfOrNull { (it as? JsonPrimitive)?.contentOrNull }
                 is JsonPrimitive -> ids.contentOrNull
                 else -> null
             }?.trim()?.lowercase()?.takeIf { TitleKeys.isImdb(it) }
-            val row = Row((tmdb?.get("tv")).firstInt(), (tmdb?.get("movie")).firstInt(), imdb)
-            if (row.tmdbTv != null || row.tmdbMovie != null || row.imdb != null) out[kitsu.toString()] = row
+            val row = Row((tmdb?.get("tv")).firstInt(), (tmdb?.get("movie")).firstInt(), imdb, season)
+            if (row.tmdbTv != null || row.tmdbMovie != null || row.imdb != null) keys.forEach { out[it] = row }
         }
         return out
     }
@@ -98,18 +117,23 @@ internal object CurioAnimeIds {
         else -> null
     }
 
-    private fun encode(rows: Map<String, Row>): String =
-        rows.entries.joinToString("\n") { (kitsu, row) -> "$kitsu,${row.tmdbTv ?: ""},${row.tmdbMovie ?: ""},${row.imdb ?: ""}" }
+    internal fun encode(rows: Map<String, Row>): String =
+        rows.entries.joinToString("\n") { (key, row) ->
+            "$key,${row.tmdbTv ?: ""},${row.tmdbMovie ?: ""},${row.imdb ?: ""},${row.season ?: ""}"
+        }
 
-    private fun decode(text: String): Map<String, Row> = text.lineSequence().mapNotNull { line ->
+    internal fun decode(text: String): Map<String, Row> = text.lineSequence().mapNotNull { line ->
         val parts = line.split(',')
-        if (parts.size != 4) null
-        else parts[0] to Row(parts[1].toIntOrNull(), parts[2].toIntOrNull(), parts[3].takeIf { it.isNotEmpty() })
+        if (parts.size != 5) null
+        else parts[0] to Row(parts[1].toIntOrNull(), parts[2].toIntOrNull(), parts[3].takeIf { it.isNotEmpty() }, parts[4].toIntOrNull())
     }.toMap()
 
     @Serializable
     private class Entry(
         @SerialName("kitsu_id") val kitsu: JsonElement? = null,
+        @SerialName("mal_id") val mal: JsonElement? = null,
+        @SerialName("anilist_id") val anilist: JsonElement? = null,
+        val season: JsonElement? = null,
         @SerialName("imdb_id") val imdb: JsonElement? = null,
         @SerialName("themoviedb_id") val tmdb: JsonElement? = null,
     )

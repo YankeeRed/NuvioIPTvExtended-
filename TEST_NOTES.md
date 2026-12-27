@@ -25,6 +25,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **An anime shows up once in search, not once per season.** The seasons are combined under the poster of season one, with "3 seasons" below it. Tap it to pick the season you want.
+  - Works for the anime rows in both "Movies & series" and "Search all". Specials are at the end of the list. When the search doesn't find season one, the earliest season it did find is on the poster.
+  - Which seasons belong together comes from a public anime list (about 1.3 MB, fetched at most once a week when you search for anime). It also knows seasons with their own names, and keeps a remake apart from the old show. Titles it doesn't know are combined by name.
+  - Holding a combined poster opens the seasons too. The watched tick shows once every season found is watched.
 - **An add-on's error no longer replaces a show's page.** Opening a title could show a page called "Flix-Streams" with "404 - Not Found". The app now skips such an answer and takes the details from your next add-on, or from TMDB.
   - Some add-ons send their error in the shape of a title, so the app took it for the real details. If nobody else knows the title, you get the normal "couldn't load" message.
 - **Make a saga from the page of a film or show.** Open a title and press "Make a saga" under the Play button. Gemini starts looking for everything that belongs to it right away.
