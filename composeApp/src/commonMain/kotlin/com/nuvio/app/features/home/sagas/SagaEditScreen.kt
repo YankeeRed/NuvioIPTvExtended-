@@ -132,14 +132,14 @@ internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId
     fun leave() { if (changed) leaving = true else onBack() }
     PlatformBackHandler(enabled = changed) { leaving = true }
 
-    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, wish) }
+    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, draft?.wish ?: wish) }
     LaunchedEffect(problem) { if (problem == SagaAiProblem.Key) changingKey = true }
     val answer = question?.answer
     LaunchedEffect(answer, draft == null) {
         if (answer == null || (draft == null && sagaId.isNotEmpty())) return@LaunchedEffect
         orderIndex = 0
         if (draft == null) {
-            change(answer.copy(id = newId(), name = answer.name.ifBlank { question?.title.orEmpty().trim() }, color = SagaColors.random()))
+            change(answer.copy(id = newId(), name = answer.name.ifBlank { question?.title.orEmpty().trim() }, color = SagaColors.random(), wish = question?.wish.orEmpty()))
             SagaAsking.clear()
             return@LaunchedEffect
         }

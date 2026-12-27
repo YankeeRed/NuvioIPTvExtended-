@@ -39,6 +39,16 @@ class SagaTest {
         }
     }
 
+    @Test
+    fun fateStartsWithoutSpoilers() {
+        val fate = SagaCatalog.byId("fate")!!
+        val names = fate.orders.first().stops.map { it.name }
+        assertTrue(names.indexOf("Fate/Zero") > names.indexOf("Fate/stay night: Heaven's Feel III. Spring Song"))
+        assertTrue(names.indexOf("Fate/Apocrypha") > names.indexOf("Fate/Zero"))
+        assertEquals(names.toSet(), fate.orders[1].stops.map { it.name }.toSet())
+        assertEquals(fate.orders[1].stops.map { it.year }, fate.orders[1].stops.map { it.year }.sorted())
+    }
+
     private val order = sagaOrder("Release", "# One\nFirst (2001)\nShow (2005) show S1\nShow (2005) show S2\n# Two\nLast (2010)\nLater (2030)")
     private val show = SagaAnswer(SagaTitle("tt2", "series", "Show", year = "2005-2008"))
 

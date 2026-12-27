@@ -21,6 +21,7 @@ internal data class SagaQuestion(
     val profileId: Int,
     val sagaId: String,
     val title: String,
+    val wish: String = "",
     val answer: MySaga? = null,
     val problem: SagaAiProblem? = null,
     val detail: String? = null,
@@ -40,7 +41,7 @@ internal object SagaAsking {
 
     fun start(profileId: Int, sagaId: String, title: String, wish: String) {
         job?.cancel()
-        val asked = SagaQuestion(profileId, sagaId, title)
+        val asked = SagaQuestion(profileId, sagaId, title, wish)
         _question.value = asked
         runCatching { keepGoing() }
         job = scope.launch {

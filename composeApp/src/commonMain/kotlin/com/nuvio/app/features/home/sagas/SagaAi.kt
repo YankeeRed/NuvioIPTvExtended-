@@ -59,13 +59,13 @@ internal object SagaAi {
         _key.value = null
     }
 
-    /** [wish]: anything the user added, like "without the OVAs". Throws [SagaAiException]. */
-    suspend fun ask(name: String, wish: String): MySaga = withContext(Dispatchers.Default) {
+    /** [wish]: anything the user added, like "without the OVAs". [once]: a single try. Throws [SagaAiException]. */
+    suspend fun ask(name: String, wish: String, once: Boolean = false): MySaga = withContext(Dispatchers.Default) {
         val key = _key.value ?: throw SagaAiException(SagaAiProblem.Key)
         val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate())
         var problem = SagaAiProblem.Unreachable
         var missing = 0
-        val tries = listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
+        val tries = if (once) listOf("gemini-flash-latest" to false) else listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
         var detail: String? = null
         var tooSlow: String? = null
         for ((model, thoughts) in tries) {
@@ -190,6 +190,7 @@ internal object SagaAi {
 
 internal fun sagaPrompt(name: String, wish: String, today: String): String = """
 You know films, TV series and anime very well. List everything that belongs to the franchise below, for somebody who wants to watch all of it.
+The name may be that of a single film, show or season. Then the franchise is everything around it, not just that one: for "Fate/stay night: Unlimited Blade Works" it is all of Fate. Include the prequels, sequels, spin-offs and stories in other universes${if (wish.isBlank()) "" else ", unless the viewer's wishes say otherwise"}.
 
 Franchise: ${name.trim().take(200)}
 ${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
@@ -203,8 +204,8 @@ Rules for every stop, which is one line of text:
 - Never write a season into the title. Wrong: "Title S3 (2024) show" or "Title Season 3 (2024) show". Right: "Title (2016) show S3", with the year the series began in.
 - Only when something else of the franchise is watched between its seasons, split a series: Title (year) show S1 or Title (year) show S2-4. Otherwise list a series once. The stops of a split series must cover all its seasons.
 - Use the title as listed on IMDb or TMDB, in English when there is one. If it is also well known under another title, add it after " / ": Title / Other title (year)
-- Only titles that really exist and are out or have a set release date. If you aren't sure one exists, leave it out. No games, books, stage shows or short clips.
+- Only titles that really exist and are out or have a set release date. If you aren't sure one exists, leave it out. The same goes for a special or OVA that has no page of its own on IMDb or TMDB, but is listed under its show. No games, books, stage shows or short clips.
 
-"Release order" is by first release. "Story order" is by when the story takes place: a prequel goes before what it leads up to, and side stories go where they fit best; leave it out if it is the same as the release order. Both must hold the same titles, except retellings and stories outside the main timeline, which only go in the release order. Split each order into 1 to 8 parts with short names that spoil nothing.
+"Release order" is by first release. "Story order" is by when the story takes place: a prequel goes before what it leads up to, and side stories go where they fit best; leave it out if it is the same as the release order. Add a third order named "No spoilers" only if fans clearly recommend newcomers another order than these two, for example because a prequel gives away what comes later; spin-offs go last there. All must hold the same titles, except retellings and stories outside the main timeline, which only go in the release order and in "No spoilers". Split each order into 1 to 8 parts with short names that spoil nothing.
 If the text above isn't a film, TV or anime franchise you know, answer {"name":"","short":"","orders":[]}.
 """.trim()

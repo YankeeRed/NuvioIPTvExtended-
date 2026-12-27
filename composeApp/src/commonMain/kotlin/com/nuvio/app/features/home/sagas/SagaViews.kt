@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -172,6 +173,20 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
         Spacer(modifier.height(CardHeight + 40.dp))
         return
     }
+    val onHome by rememberUpdatedState(sagas)
+    LaunchedEffect(profileId) {
+        SagaNewsCheck.open(profileId)
+        while (true) {
+            // Does nothing until a day has passed; the app can stay open for longer.
+            SagaNewsCheck.start(profileId, onHome.map { it.first })
+            delay(3_600_000L)
+        }
+    }
+    val news by SagaNewsCheck.state.collectAsStateWithLifecycle()
+    val written by MySagas.sagas.collectAsStateWithLifecycle()
+    val withNews = remember(news, written) {
+        news.sagas.filter { (id, saga) -> saga.items(written?.firstOrNull { it.id == id }).isNotEmpty() }.keys
+    }
     NuvioShelfSection(
         title = stringResource(Res.string.sagas_title),
         entries = listOf(null) + sagas,
@@ -187,7 +202,7 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
                 ToolCard(Icons.Rounded.Checklist, stringResource(Res.string.sagas_choose), Modifier.weight(1f)) { choosing = true }
             }
         } else {
-            SagaCard(entry.first, entry.first.order(picked), entry.second, onHold = { held = entry.first }) { onOpen(entry.first.id) }
+            SagaCard(entry.first, entry.first.order(picked), entry.second, isNew = entry.first.id in withNews, onHold = { held = entry.first }) { onOpen(entry.first.id) }
         }
     }
     held?.let { saga -> SagaHeldSheet(saga, onChoose = { choosing = true }) { held = null } }
@@ -210,7 +225,7 @@ private fun ToolCard(icon: ImageVector, label: String, modifier: Modifier, onCli
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SagaCard(saga: Saga, order: SagaOrder, progress: SagaProgress, onHold: () -> Unit, onClick: () -> Unit) {
+private fun SagaCard(saga: Saga, order: SagaOrder, progress: SagaProgress, isNew: Boolean, onHold: () -> Unit, onClick: () -> Unit) {
     val answers by SagaTitles.answers.collectAsStateWithLifecycle()
     val covers = remember(order, progress) { coverStops(order, progress, COVERS) }
     LaunchedEffect(covers) {
@@ -232,6 +247,11 @@ private fun SagaCard(saga: Saga, order: SagaOrder, progress: SagaProgress, onHol
             Box(
                 Modifier.fillMaxWidth().height(44.dp).align(Alignment.BottomStart)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF14161C).copy(alpha = 0.75f)))),
+            )
+            if (isNew) Text(
+                stringResource(Res.string.sagas_news_badge),
+                Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 8.dp, vertical = 3.dp),
+                color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
             )
         }
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -390,6 +410,12 @@ internal fun SagaScreen(
         if (knowledge != null) value = withContext(Dispatchers.Default) { order to knowledge.progress(order) }
     }
     val progress = computed?.takeIf { it.first === order }?.second
+    LaunchedEffect(Unit) { SagaNewsCheck.open(ProfileRepository.activeProfileId) }
+    val newsState by SagaNewsCheck.state.collectAsStateWithLifecycle()
+    val writtenSagas by MySagas.sagas.collectAsStateWithLifecycle()
+    val written = writtenSagas?.firstOrNull { it.id == sagaId }
+    val news = newsState.sagas[sagaId]
+    val newsItems = remember(news, written) { news?.items(written).orEmpty() }
     var looking by remember { mutableStateOf(false) }
     LaunchedEffect(order, progress != null) {
         if (progress == null) return@LaunchedEffect
@@ -414,6 +440,7 @@ internal fun SagaScreen(
         }
         if (progress == null) return@NuvioScreen
         item(key = "overview") { Overview(saga, order, progress, looking) }
+        if (news != null && newsItems.isNotEmpty()) item(key = "news") { SagaNewsCard(sagaId, news, written, newsItems) }
         if (saga.orders.size > 1) {
             item(key = "orders") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -512,6 +539,44 @@ private fun NextStop(saga: Saga, stop: SagaStop, title: SagaTitle?, status: Stop
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
             ) { Text(stringResource(Res.string.sagas_play)) }
             OutlinedButton(onClick = onDetails, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.sagas_details)) }
+        }
+    }
+}
+
+/** What the weekly check found. Nothing is put on the list without the user. */
+@Composable
+private fun SagaNewsCard(sagaId: String, news: SagaNews, own: MySaga?, items: List<SagaStop>) {
+    val additions = remember(news, own) { own?.additions(news).orEmpty() }
+    val scope = rememberCoroutineScope()
+    val failed = stringResource(Res.string.sagas_save_failed)
+    fun save(saga: MySaga) {
+        scope.launch {
+            try {
+                MySagas.save(saga)
+                SagaNewsCheck.seen(sagaId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                NuvioToastController.show(failed)
+            }
+        }
+    }
+    NuvioSurfaceCard {
+        Text(stringResource(Res.string.sagas_news_title), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        items.forEach { stop ->
+            Text(
+                stop.seasons?.let { stringResource(Res.string.sagas_news_season, stop.name, it.first) } ?: "${stop.name} (${stop.year})",
+                Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        if (own == null || additions.isEmpty()) {
+            Button(onClick = { SagaNewsCheck.seen(sagaId) }) { Text(stringResource(Res.string.action_ok)) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { save(own.withNews(news)) }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.sagas_news_add)) }
+                OutlinedButton(onClick = { save(own.without(additions)) }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.sagas_news_ignore)) }
+            }
         }
     }
 }
