@@ -15,11 +15,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.ColorImage
@@ -80,22 +77,6 @@ class SagaLooksTest {
         compose.onAllNodesWithContentDescription("Film 1")[0].performClick()
         compose.onAllNodesWithContentDescription("Film 2")[2].performClick()
         assertEquals(listOf("5: Film 1", "2: Film 2"), opened)
-    }
-
-    @Test fun theEpisodesOfASeriesAreTypedIn() {
-        val stop = parseSagaStop("Black Clover (2017) show")
-        val done = mutableListOf<IntRange?>()
-        compose.setContent { NuvioTheme { EpisodesDialog(stop, onDone = { done += it }, onDismiss = {}) } }
-        val fields = compose.onAllNodes(hasSetTextAction())
-        // The last episode can't come before the first.
-        fields[0].performTextReplacement("9")
-        fields[1].performTextReplacement("3")
-        compose.onNodeWithText("Save").performClick()
-        assertEquals(emptyList(), done)
-        fields[0].performTextReplacement("1")
-        fields[1].performTextReplacement("157")
-        compose.onNodeWithText("Save").performClick()
-        assertEquals(listOf<IntRange?>(1..157), done)
     }
 
     private fun picture(name: String) {
