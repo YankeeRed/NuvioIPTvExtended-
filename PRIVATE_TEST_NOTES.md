@@ -22,14 +22,3 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Clearer names in sagas.** Long names now start with the part that differs, like "Season 3" or "Legend of Crimson", so the rows of a saga no longer look the same.
-  - Only names too long for the list are changed. Tap a title in a saga to see its full name.
-  - Later seasons no longer show the year the show began.
-- **Create with Gemini gives up less easily.** If Gemini's first model is too slow, the app now tries another one. If it still fails, it shows what went wrong.
-  - It used to stop at the first connection problem and always say that Gemini couldn't be reached.
-  - Invisible characters that came along when copying the key are removed. They could make every request fail.
-- **Suggestions when you create a saga.** Type a name and matching films and shows appear with their posters. Tap one to fill in its full name.
-  - They come from your add-ons, or TMDB when those find nothing. You can ignore them: a franchise name that is no title itself works too.
-- **Gemini key check.** When you save a Gemini key, the app asks Google right away if it works, and tells you.
-  - A key Google refuses isn't saved. If Google can't be reached, the key is saved and the app says it couldn't be checked.
-  - The check only asks for Google's list of models. Nothing about you or your sagas is sent.
