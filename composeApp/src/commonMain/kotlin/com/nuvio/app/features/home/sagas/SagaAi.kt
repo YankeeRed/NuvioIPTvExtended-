@@ -190,7 +190,7 @@ internal object SagaAi {
 
 internal fun sagaPrompt(name: String, wish: String, today: String): String = """
 You know films, TV series and anime very well. List everything that belongs to the franchise below, for somebody who wants to watch all of it.
-The name may be that of a single film, show or season. Then the franchise is everything around it, not just that one: for "Fate/stay night: Unlimited Blade Works" it is all of Fate. Include the prequels, sequels, spin-offs and stories in other universes, unless the viewer wishes otherwise.
+The name may be that of a single film, show or season. Then the franchise is everything around it, not just that one: for "Fate/stay night: Unlimited Blade Works" it is all of Fate. Include the prequels, sequels, spin-offs and stories in other universes${if (wish.isBlank()) "" else ", unless the viewer's wishes say otherwise"}.
 
 Franchise: ${name.trim().take(200)}
 ${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
