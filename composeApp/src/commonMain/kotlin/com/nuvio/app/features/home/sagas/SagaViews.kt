@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -52,6 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -271,7 +276,7 @@ private fun SagaCard(saga: Saga, order: SagaOrder, progress: SagaProgress, isNew
 
 /** The saga's logo, or its sign and name when it has none. */
 @Composable
-private fun SagaName(saga: Saga, modifier: Modifier = Modifier) {
+private fun SagaName(saga: Saga, modifier: Modifier = Modifier, alignment: Alignment = Alignment.CenterStart) {
     val answers by SagaTitles.answers.collectAsStateWithLifecycle()
     val stop = saga.logoStop
     LaunchedEffect(stop) {
@@ -283,7 +288,7 @@ private fun SagaName(saga: Saga, modifier: Modifier = Modifier) {
     var broken by remember(logo) { mutableStateOf(false) }
     if (logo != null && !broken) {
         AsyncImage(
-            model = logo, contentDescription = saga.name, contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
+            model = logo, contentDescription = saga.name, contentScale = ContentScale.Fit, alignment = alignment,
             onError = { broken = true }, modifier = modifier,
         )
         return
@@ -430,16 +435,22 @@ internal fun SagaScreen(
         answers[stop.titleKey]?.title?.let(onOpenTitle) ?: NuvioToastController.show(unknownText)
     }
 
-    NuvioScreen(modifier = Modifier.fillMaxSize(), titleAddsStatusBar = true) {
+    val list = rememberLazyListState()
+    // The name is on the overview; the bar only repeats it once that is scrolled away.
+    val pastOverview by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 1 } }
+    NuvioScreen(modifier = Modifier.fillMaxSize(), titleAddsStatusBar = true, listState = list) {
         stickyHeader {
-            NuvioScreenHeader(title = saga.name, onBack = onBack) {
+            NuvioScreenHeader(title = if (pastOverview) saga.name else "", onBack = onBack, singleLineTitle = true) {
                 if (own != null) IconButton(onClick = onEdit) {
                     Icon(Icons.Rounded.Edit, stringResource(Res.string.sagas_edit), tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
         if (progress == null) return@NuvioScreen
-        item(key = "overview") { Overview(saga, order, progress, looking) }
+        item(key = "overview") { 
+            val covers = coverStops(order, progress, FAN) { answers[it.titleKey]?.title?.poster != null }
+            Overview(saga, order, progress, looking, covers.mapNotNull { stop -> answers[stop.titleKey]?.title?.let { stop to it } }, onOpen = ::open)
+        }
         if (news != null && newsItems.isNotEmpty()) item(key = "news") { SagaNewsCard(sagaId, news, written, newsItems) }
         if (saga.orders.size > 1) {
             item(key = "orders") {
@@ -469,13 +480,53 @@ internal fun SagaScreen(
     }
 }
 
+private const val FAN = 5
+private val FanHeight = 236.dp
+
+/** Posters held like a hand of cards, over the artwork of the first one that has any. */
 @Composable
-private fun Overview(saga: Saga, order: SagaOrder, progress: SagaProgress, looking: Boolean) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(saga.ground).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SagaName(saga, Modifier.fillMaxWidth().height(52.dp))
+private fun PosterFan(saga: Saga, covers: List<Pair<SagaStop, SagaTitle>>, onOpen: (SagaStop) -> Unit) {
+    Box(Modifier.fillMaxWidth().height(FanHeight), contentAlignment = Alignment.Center) {
+        covers.firstNotNullOfOrNull { it.second.banner }?.let { art ->
+            AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.5f))
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF14161C).copy(alpha = 0.8f)))))
+        // The outer ones first: the one in the middle is the next stop, and lies on top. Two are held next to each other.
+        val places = if (covers.size == 2) listOf(-0.5f, 0.5f) else listOf(0f, -1f, 1f, -2f, 2f)
+        covers.zip(places).reversed().forEach { (cover, place) ->
+            val away = kotlin.math.abs(place)
+            val height = 188.dp - 24.dp * away
+            val shape = RoundedCornerShape(10.dp)
+            AsyncImage(
+                model = cover.second.poster, contentDescription = cover.first.name, contentScale = ContentScale.Crop,
+                modifier = Modifier.offset(x = (if (covers.size == 2) 132.dp else 86.dp) * place, y = 7.dp * away).rotate(6f * place)
+                    .size(width = height * 2 / 3, height = height).shadow(10.dp, shape).clip(shape).background(saga.ground)
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), shape).clickable { onOpen(cover.first) },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun Overview(
+    saga: Saga,
+    order: SagaOrder,
+    progress: SagaProgress,
+    looking: Boolean,
+    covers: List<Pair<SagaStop, SagaTitle>>,
+    onOpen: (SagaStop) -> Unit,
+    name: @Composable () -> Unit = { SagaName(saga, Modifier.fillMaxWidth().height(64.dp), Alignment.Center) },
+) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(saga.ground)) {
+        if (covers.isNotEmpty()) PosterFan(saga, covers, onOpen)
+        OverviewText(saga, order, progress, looking, name)
+    }
+}
+
+@Composable
+private fun OverviewText(saga: Saga, order: SagaOrder, progress: SagaProgress, looking: Boolean, name: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        name()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(
