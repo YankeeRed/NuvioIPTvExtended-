@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **No more doubles in your sagas.** A title that Gemini wrote in two different ways, like "KonoSuba: An Explosion on This Wonderful World!" and the same without "KonoSuba:", is now listed once.
+  - The app kept them as two titles because the names weren't the same. Open a saga you already made with the pencil and tap Save, and its double is gone.
 - **Sagas play like a playlist.** Press Play in a saga and the player goes on with whatever comes next in the order you picked, release or story order: after Black Clover episode 157 comes the film, and after the film episode 158.
   - It goes on by itself, after a countdown, when "Auto-play Next Episode" is on in the player settings. With it off you get a card with a Play button. The card also lets you skip to the next episode, and the X closes it.
   - A film only moves on after its very end, so a scene after the credits isn't cut off. Titles you have already seen are skipped, and so are ones that aren't out or weren't found.

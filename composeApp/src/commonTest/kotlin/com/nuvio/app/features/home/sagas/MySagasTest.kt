@@ -261,6 +261,21 @@ class MySagasTest {
     }
 
     @Test
+    fun aTitleUnderTwoNamesIsListedOnce() {
+        val short = "An Explosion on This Wonderful World! (2023) show"
+        val long = "KonoSuba: $short"
+        val mine = saga("Release order" to listOf(listOf("KonoSuba (2016) show S1", "Legend of Crimson (2019)"), listOf(long, "KonoSuba (2016) show S3")))
+        val once = listOf("KonoSuba (2016) show S1", "Legend of Crimson (2019)", long, "KonoSuba (2016) show S3")
+        val fresh = saga("Release order" to listOf(listOf("KonoSuba (2016) show S1", "Legend of Crimson (2019)", short, "KonoSuba (2016) show S3")))
+        assertEquals(once, mine.updatedWith(fresh).lines().flatten())
+        assertEquals(once, saga("Release order" to listOf(once + short)).tidied().lines().flatten())
+        // Names that have nothing in common, but were found to be the same; not when the year or the season differs.
+        val other = saga("Release order" to listOf(listOf("Megumin (2023) show", "Bakuen (2023) show", "Bakuen (2024) show", "Bakuen (2023) show S2")))
+        assertEquals(listOf("Megumin (2023) show", "Bakuen (2024) show", "Bakuen (2023) show S2"), other.withoutSameTitles { "tt1" }.lines().flatten())
+        assertEquals(other.lines(), other.withoutSameTitles().lines())
+    }
+
+    @Test
     fun geminiSplitsAShowThatWasWhole() {
         val show = "Black Clover (2017) show"
         val fresh = saga(

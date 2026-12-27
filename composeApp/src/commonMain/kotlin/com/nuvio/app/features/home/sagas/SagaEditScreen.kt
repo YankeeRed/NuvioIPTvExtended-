@@ -181,6 +181,12 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
         SagaTitles.find(stops)
         looking = false
     }
+    // Two names can turn out to be the same title.
+    LaunchedEffect(draft, answers, looking) {
+        if (draft == null || looking || draft.stops.isEmpty()) return@LaunchedEffect
+        val clean = draft.withoutSameTitles { answers[it.titleKey]?.title?.id }
+        if (clean.stops.size < draft.stops.size) change(clean)
+    }
     fun notFound(stop: SagaStop) = answers[stop.titleKey]?.let { it.title == null } == true
 
     NuvioScreen(modifier = Modifier.fillMaxSize(), titleAddsStatusBar = true) {

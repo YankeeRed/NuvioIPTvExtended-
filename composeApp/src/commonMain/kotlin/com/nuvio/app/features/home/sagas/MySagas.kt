@@ -65,7 +65,7 @@ internal fun shortName(name: String): String {
  * What came from an AI, made safe to use: stops it wrote wrong and doubles are left out, and an order that
  * is the same as an earlier one too.
  */
-internal fun MySaga.tidied(): MySaga = withSeasonsSorted().withoutDoubles()
+internal fun MySaga.tidied(): MySaga = withSeasonsSorted().withoutSameTitles().withoutDoubles()
 
 private fun MySaga.withoutDoubles(): MySaga {
     val seenOrders = mutableSetOf<List<String>>()
@@ -155,9 +155,29 @@ internal fun MySaga.plus(stop: SagaStop): MySaga = copy(
 /** The same title can be dated a year apart, and shows can be cut into seasons differently. */
 private fun SagaStop.isSameTitleAs(other: SagaStop): Boolean {
     if (isShow != other.isShow || kotlin.math.abs(year - other.year) > 1) return false
-    val wanted = other.names.map(::plainTitle)
-    return names.any { plainTitle(it) in wanted }
+    return names.any { name -> other.names.any { sameName(name, it) } }
 }
+
+/** "KonoSuba: An Explosion on This Wonderful World!" is often written without the "KonoSuba:". */
+private fun sameName(one: String, other: String): Boolean {
+    fun ends(long: String, short: String) = plainTitle(long.substringAfter(':', "")).let { it.length >= 8 && it == plainTitle(short) }
+    return plainTitle(one) == plainTitle(other) || ends(one, other) || ends(other, one)
+}
+
+/** Leaves out what an order lists twice under two names. [titleId]: what a stop was found to be. */
+internal fun MySaga.withoutSameTitles(titleId: (SagaStop) -> String? = { null }): MySaga = copy(orders = orders.map { order ->
+    val seen = mutableListOf<SagaStop>()
+    fun isSeen(stop: SagaStop) = seen.any { other ->
+        other.isShow == stop.isShow && other.year == stop.year && other.seasons == stop.seasons && other.episodes == stop.episodes &&
+            (other.isSameTitleAs(stop) || titleId(stop).let { it != null && it == titleId(other) })
+    }
+    order.copy(parts = order.parts.map { part ->
+        part.copy(stops = part.stops.filter { line ->
+            val stop = sagaStopOrNull(line) ?: return@filter true
+            !isSeen(stop).also { seen += stop }
+        })
+    }.filter { it.stops.isNotEmpty() })
+})
 
 /** What was taken out by hand, as far as its key tells. */
 private fun MySaga.removedStops(): List<SagaStop> = removed.mapNotNull { key ->
