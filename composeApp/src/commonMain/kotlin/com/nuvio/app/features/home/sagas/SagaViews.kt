@@ -574,8 +574,9 @@ private fun StopRow(
             modifier = Modifier.size(width = 48.dp, height = 72.dp).clip(RoundedCornerShape(6.dp)).background(saga.ground).alpha(if (away) 0.4f else 1f),
         )
         Column(Modifier.weight(1f)) {
+            val names = remember(saga) { saga.orders.flatMap { it.stops }.map { it.name }.distinct() }
             Text(
-                stop.name, color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
+                listName(stop, names), color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Text(describe(stop, status), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -603,19 +604,29 @@ private fun DrawScope.drawStation(at: Offset, line: Color, ground: Color, ink: C
     if (isNext) drawCircle(ink, radius * 0.38f, at)
 }
 
+/** What [stop] is called in a list, with what sets it apart from the other [names] where it isn't cut off. */
+@Composable
+internal fun listName(stop: SagaStop, names: List<String>): String {
+    if (!isLongName(stop.name)) return stop.name
+    return seasonsText(stop)?.let { "$it · ${stop.name}" } ?: remember(stop, names) { distinctName(stop.name, names) }
+}
+
+@Composable
+private fun seasonsText(stop: SagaStop): String? {
+    val seasons = stop.seasons ?: return null
+    return when {
+        stop.openEnded -> stringResource(Res.string.sagas_seasons_from, seasons.first)
+        seasons.first == seasons.last -> stringResource(Res.string.sagas_season, seasons.first)
+        else -> stringResource(Res.string.sagas_seasons, seasons.first, seasons.last)
+    }
+}
+
 /** "2021 · Season 1 · 3 of 6 episodes" */
 @Composable
 internal fun describe(stop: SagaStop, status: StopStatus): String = listOfNotNull(
-    stop.year.toString(),
-    stop.seasons.let { seasons ->
-        when {
-            !stop.isShow -> stringResource(Res.string.sagas_film)
-            seasons == null -> stringResource(Res.string.sagas_show)
-            stop.openEnded -> stringResource(Res.string.sagas_seasons_from, seasons.first)
-            seasons.first == seasons.last -> stringResource(Res.string.sagas_season, seasons.first)
-            else -> stringResource(Res.string.sagas_seasons, seasons.first, seasons.last)
-        }
-    },
+    // The year is the show's first, which is wrong for a later season.
+    stop.year.toString().takeIf { (stop.seasons?.first ?: 1) <= 1 },
+    if (stop.isShow) seasonsText(stop) ?: stringResource(Res.string.sagas_show) else stringResource(Res.string.sagas_film),
     when (status.state) {
         StopState.Started -> stringResource(Res.string.sagas_episodes, status.seen, status.episodes)
         StopState.NotOut -> stringResource(Res.string.sagas_not_out)

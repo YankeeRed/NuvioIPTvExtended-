@@ -137,4 +137,23 @@ class SagaTest {
         assertEquals(listOf("First", "Last", "Later"), tasteStops(order) { true }.map { it.name })
         assertEquals(emptyList(), tasteStops(order) { false })
     }
+
+    @Test
+    fun longNamesStartWithWhatSetsThemApart() {
+        val show = "KonoSuba: God's Blessing on This Wonderful World!"
+        val film = "$show Legend of Crimson"
+        val other = "KonoSuba: An Explosion on This Wonderful World!"
+        val names = listOf(show, film, other)
+        assertEquals("Legend of Crimson", distinctName(film, names))
+        assertEquals("An Explosion on This Wonderful World!", distinctName(other, names))
+        assertEquals(
+            "The Movie: Mugen Train",
+            distinctName("Demon Slayer: Kimetsu no Yaiba - The Movie: Mugen Train", listOf("Demon Slayer: Kimetsu no Yaiba")),
+        )
+        // Short enough, no new part, or nothing shared: whole.
+        assertEquals("Rocky Balboa", distinctName("Rocky Balboa", listOf("Rocky")))
+        val strange = "Doctor Strange in the Multiverse of Madness and More"
+        assertEquals(strange, distinctName(strange, listOf("Doctor Strange")))
+        assertEquals(show, distinctName(show, listOf(show, "Another")))
+    }
 }

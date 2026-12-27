@@ -369,10 +369,15 @@
     <string name="sagas_ai_key_desc">Gemini is Google&apos;s AI. It needs your own key: open the page below, sign in with Google, create a key and paste it here. It is stored encrypted on this device and never synced.</string>
     <string name="sagas_ai_key_get">Get a key from Google</string>
     <string name="sagas_ai_key_enter">Paste the key</string>
+    <string name="sagas_ai_key_checking">Checking…</string>
+    <string name="sagas_ai_key_works">The key works</string>
+    <string name="sagas_ai_key_limit">The key is saved, but its limit is used up for now</string>
+    <string name="sagas_ai_key_unchecked">The key is saved, but Google couldn&apos;t be asked if it works</string>
     <string name="sagas_ai_key_change">Change the Gemini key</string>
     <string name="sagas_ai_key_forget">Remove key</string>
     <string name="sagas_ai_privacy">Only the name and your wishes are sent to Google, not what you watch.</string>
     <string name="sagas_ai_asking">Asking Gemini. A big franchise can take a minute or two.</string>
+    <string name="sagas_ai_problem_detail">Details: %1$s</string>
     <string name="sagas_ai_problem_key">Google didn&apos;t accept the key. Check it and try again.</string>
     <string name="sagas_ai_problem_limit">Your key&apos;s limit is used up for now. Try again later.</string>
     <string name="sagas_ai_problem_busy">Gemini couldn&apos;t answer right now. Try again in a moment.</string>
