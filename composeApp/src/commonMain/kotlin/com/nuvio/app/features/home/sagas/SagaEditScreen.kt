@@ -1,0 +1,457 @@
+package com.nuvio.app.features.home.sagas
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.nuvio.app.core.media.isEpisodicType
+import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.NuvioPrimaryButton
+import com.nuvio.app.core.ui.NuvioScreen
+import com.nuvio.app.core.ui.NuvioScreenHeader
+import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.search.TitleLookup
+import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+
+private val draftJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+private val SagaAiProblem.text: StringResource
+    get() = when (this) {
+        SagaAiProblem.Key -> Res.string.sagas_ai_problem_key
+        SagaAiProblem.Limit -> Res.string.sagas_ai_problem_limit
+        SagaAiProblem.Busy -> Res.string.sagas_ai_problem_busy
+        SagaAiProblem.Unreachable -> Res.string.sagas_ai_problem_unreachable
+        SagaAiProblem.Answer -> Res.string.sagas_ai_problem_answer
+        SagaAiProblem.NoSuchSaga -> Res.string.sagas_ai_problem_unknown
+    }
+
+/** Makes a saga ([sagaId] empty) or changes one the user made. */
+@Composable
+internal fun SagaEditScreen(sagaId: String, onBack: () -> Unit, onSaved: (sagaId: String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
+    val profileId = profiles.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
+    LaunchedEffect(profileId) { SagaAi.ensureLoaded(); MySagas.open(profileId) }
+    val mine by MySagas.sagas.collectAsStateWithLifecycle()
+    val aiKey by SagaAi.key.collectAsStateWithLifecycle()
+    val answers by SagaTitles.answers.collectAsStateWithLifecycle()
+    val original = mine?.firstOrNull { it.id == sagaId && sagaId.isNotEmpty() }
+
+    // Kept as text, so turning the phone doesn't lose it.
+    var written by rememberSaveable { mutableStateOf<String?>(null) }
+    val draft = remember(written) { written?.let { runCatching { draftJson.decodeFromString<MySaga>(it) }.getOrNull() } }
+    fun change(saga: MySaga) { written = draftJson.encodeToString(saga) }
+    LaunchedEffect(mine, sagaId) {
+        if (sagaId.isEmpty() || written != null || mine == null) return@LaunchedEffect
+        if (original == null) onBack() else change(original)
+    }
+
+    var name by rememberSaveable { mutableStateOf("") }
+    var wish by rememberSaveable { mutableStateOf("") }
+    var changingKey by rememberSaveable { mutableStateOf(false) }
+    var orderIndex by rememberSaveable { mutableIntStateOf(0) }
+    var asking by remember { mutableStateOf<Job?>(null) }
+    var problem by remember { mutableStateOf<SagaAiProblem?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var looking by remember { mutableStateOf(false) }
+
+    val changed = draft != null && draft != original
+    fun leave() { if (changed) leaving = true else onBack() }
+    PlatformBackHandler(enabled = changed) { leaving = true }
+
+    fun ask(title: String, onAnswer: suspend (MySaga) -> Unit) {
+        if (asking != null) return
+        problem = null
+        asking = scope.launch {
+            try {
+                onAnswer(SagaAi.ask(title, wish))
+            } catch (error: SagaAiException) {
+                problem = error.problem
+                if (error.problem == SagaAiProblem.Key) changingKey = true
+            } finally {
+                asking = null
+            }
+        }
+    }
+
+    val stops = remember(draft) { draft?.stops.orEmpty() }
+    LaunchedEffect(stops.map { it.titleKey }.toSet()) {
+        if (stops.isEmpty()) return@LaunchedEffect
+        looking = true
+        SagaTitles.find(stops)
+        looking = false
+    }
+    fun notFound(stop: SagaStop) = answers[stop.titleKey]?.let { it.title == null } == true
+
+    NuvioScreen(modifier = Modifier.fillMaxSize(), titleAddsStatusBar = true) {
+        stickyHeader {
+            NuvioScreenHeader(title = stringResource(if (sagaId.isEmpty()) Res.string.sagas_create else Res.string.sagas_edit), onBack = ::leave)
+        }
+        if (draft == null) {
+            if (sagaId.isNotEmpty()) return@NuvioScreen
+            item(key = "name") {
+                NuvioSurfaceCard {
+                    Note(stringResource(Res.string.sagas_create_intro))
+                    Spacer(Modifier.height(12.dp))
+                    NuvioInputField(value = name, onValueChange = { name = it }, placeholder = stringResource(Res.string.sagas_create_name))
+                    Spacer(Modifier.height(8.dp))
+                    NuvioInputField(value = wish, onValueChange = { wish = it }, placeholder = stringResource(Res.string.sagas_create_wish))
+                }
+            }
+            if (aiKey == null || changingKey) {
+                item(key = "key") { KeyCard(hasKey = aiKey != null, onDone = { changingKey = false; problem = null }) }
+            }
+            item(key = "go") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (asking != null) {
+                        Asking(onCancel = { asking?.cancel() })
+                    } else {
+                        NuvioPrimaryButton(
+                            text = stringResource(Res.string.sagas_create_go),
+                            enabled = aiKey != null && name.isNotBlank(),
+                            onClick = {
+                                ask(name) { answer ->
+                                    orderIndex = 0
+                                    change(answer.copy(id = newId(), name = answer.name.ifBlank { name.trim() }, color = SagaColors.random()))
+                                }
+                            },
+                        )
+                        OutlinedButton(
+                            enabled = name.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { change(MySaga(id = newId(), name = name.trim(), color = SagaColors.random())) },
+                        ) { Text(stringResource(Res.string.sagas_create_by_hand)) }
+                    }
+                    problem?.let { Text(stringResource(it.text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                    Note(stringResource(Res.string.sagas_ai_privacy))
+                    if (aiKey != null && !changingKey) {
+                        TextButton(onClick = { changingKey = true }) { Text(stringResource(Res.string.sagas_ai_key_change)) }
+                    }
+                }
+            }
+            return@NuvioScreen
+        }
+
+        item(key = "about") {
+            NuvioSurfaceCard {
+                NuvioInputField(value = draft.name, onValueChange = { change(draft.copy(name = it, short = "")) }, placeholder = stringResource(Res.string.sagas_create_name))
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SagaColors.forEach { color ->
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape).background(Color(color))
+                                .border(3.dp, if (color == draft.color) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                                .clickable { change(draft.copy(color = color)) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Note(stringResource(if (looking) Res.string.sagas_looking else Res.string.sagas_check_note))
+                val missing = stops.filter(::notFound)
+                if (!looking && missing.isNotEmpty()) {
+                    TextButton(onClick = { change(draft.without(missing)) }) { Text(stringResource(Res.string.sagas_remove_missing, missing.size)) }
+                }
+            }
+        }
+        item(key = "actions") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NuvioPrimaryButton(
+                    text = stringResource(Res.string.action_save),
+                    enabled = draft.name.isNotBlank() && stops.isNotEmpty() && asking == null,
+                    onClick = {
+                        scope.launch {
+                            val saved = draft.tidied()
+                            try {
+                                MySagas.save(saved)
+                                onSaved(saved.id)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                NuvioToastController.show(getString(Res.string.sagas_save_failed))
+                            }
+                        }
+                    },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { adding = true }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.sagas_add_title)) }
+                    if (asking == null) {
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            enabled = draft.name.isNotBlank(),
+                            onClick = {
+                                if (aiKey == null) changingKey = true else ask(draft.name) { answer ->
+                                    // Asked with the list as it is now: it may have been changed meanwhile.
+                                    val now = written?.let { draftJson.decodeFromString<MySaga>(it) } ?: return@ask
+                                    val new = if (now.stops.isEmpty()) now.copy(orders = answer.orders) else now.updatedWith(answer)
+                                    change(new)
+                                    orderIndex = 0
+                                    val added = new.stops.size - now.stops.size
+                                    NuvioToastController.show(if (added > 0) getString(Res.string.sagas_update_added, added) else getString(Res.string.sagas_update_none))
+                                }
+                            },
+                        ) { Text(stringResource(Res.string.sagas_update)) }
+                    }
+                }
+                if (asking != null) Asking(onCancel = { asking?.cancel() })
+                problem?.let { Text(stringResource(it.text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+        if (changingKey) item(key = "key") { KeyCard(hasKey = aiKey != null, onDone = { changingKey = false; problem = null }) }
+        val index = orderIndex.coerceIn(0, draft.orders.lastIndex.coerceAtLeast(0))
+        if (draft.orders.size > 1) {
+            item(key = "orders") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    draft.orders.forEachIndexed { i, order -> Chip(label = order.name, selected = i == index, onClick = { orderIndex = i }) }
+                }
+            }
+        }
+        val parts = draft.orders.getOrNull(index)?.parts.orEmpty()
+        itemsIndexed(parts, key = { i, _ -> "part:$index:$i" }) { partIndex, part ->
+            NuvioSurfaceCard {
+                Text(
+                    part.name.ifBlank { draft.name }, color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                )
+                part.stops.forEachIndexed { i, line ->
+                    val stop = sagaStopOrNull(line) ?: return@forEachIndexed
+                    EditRow(
+                        stop, answers[stop.titleKey]?.title?.poster, notFound(stop),
+                        canGoUp = i > 0 || partIndex > 0,
+                        canGoDown = i < part.stops.lastIndex || partIndex < parts.lastIndex,
+                        onMove = { by -> change(draft.moved(index, partIndex, i, by)) },
+                        onRemove = { change(draft.without(listOf(stop))) },
+                    )
+                }
+            }
+        }
+        if (original != null) {
+            item(key = "delete") {
+                OutlinedButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.sagas_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+
+    if (adding && draft != null) {
+        AddTitleDialog(
+            onAdd = { stop, title ->
+                adding = false
+                scope.launch {
+                    SagaTitles.know(stop, title)
+                    change(draft.plus(stop))
+                }
+            },
+            onDismiss = { adding = false },
+        )
+    }
+    NuvioStatusModal(
+        title = stringResource(Res.string.sagas_leave),
+        message = stringResource(Res.string.sagas_leave_message),
+        isVisible = leaving,
+        destructive = true,
+        confirmText = stringResource(Res.string.sagas_leave_confirm),
+        dismissText = stringResource(Res.string.action_cancel),
+        onConfirm = { leaving = false; onBack() },
+        onDismiss = { leaving = false },
+    )
+    NuvioStatusModal(
+        title = stringResource(Res.string.sagas_delete),
+        message = stringResource(Res.string.sagas_delete_message),
+        isVisible = deleting,
+        destructive = true,
+        confirmText = stringResource(Res.string.sagas_delete),
+        dismissText = stringResource(Res.string.action_cancel),
+        onConfirm = {
+            deleting = false
+            scope.launch {
+                runCatching { MySagas.remove(sagaId) }.onFailure { if (it is CancellationException) throw it }
+                onBack()
+            }
+        },
+        onDismiss = { deleting = false },
+    )
+}
+
+private fun newId() = "mine_" + Random.nextLong().toULong().toString(16)
+
+@Composable
+private fun Note(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun Asking(onCancel: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Note(stringResource(Res.string.sagas_ai_asking))
+        TextButton(onClick = onCancel) { Text(stringResource(Res.string.action_cancel)) }
+    }
+}
+
+@Composable
+private fun KeyCard(hasKey: Boolean, onDone: () -> Unit) {
+    val links = LocalUriHandler.current
+    var entered by remember { mutableStateOf("") }
+    NuvioSurfaceCard {
+        Text(
+            stringResource(Res.string.sagas_ai_key), color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+        )
+        Note(stringResource(Res.string.sagas_ai_key_desc))
+        TextButton(onClick = { runCatching { links.openUri(SagaAi.KEY_PAGE) } }) { Text(stringResource(Res.string.sagas_ai_key_get)) }
+        NuvioInputField(value = entered, onValueChange = { entered = it }, placeholder = stringResource(Res.string.sagas_ai_key_enter))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(enabled = entered.isNotBlank(), onClick = { SagaAi.saveKey(entered); onDone() }) { Text(stringResource(Res.string.action_save)) }
+            if (hasKey) {
+                TextButton(onClick = { SagaAi.saveKey(null); onDone() }) { Text(stringResource(Res.string.sagas_ai_key_forget)) }
+                TextButton(onClick = onDone) { Text(stringResource(Res.string.action_cancel)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditRow(
+    stop: SagaStop,
+    poster: String?,
+    missing: Boolean,
+    canGoUp: Boolean,
+    canGoDown: Boolean,
+    onMove: (Int) -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        AsyncImage(
+            model = poster, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Note(describe(stop, StopStatus(StopState.Ahead)))
+            if (missing) Text(stringResource(Res.string.sagas_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+        }
+        IconButton(enabled = canGoUp, onClick = { onMove(-1) }, modifier = Modifier.size(38.dp)) {
+            Icon(Icons.Rounded.KeyboardArrowUp, stringResource(Res.string.sagas_move_up))
+        }
+        IconButton(enabled = canGoDown, onClick = { onMove(1) }, modifier = Modifier.size(38.dp)) {
+            Icon(Icons.Rounded.KeyboardArrowDown, stringResource(Res.string.sagas_move_down))
+        }
+        IconButton(onClick = onRemove, modifier = Modifier.size(38.dp)) { Icon(Icons.Rounded.Close, stringResource(Res.string.action_remove)) }
+    }
+}
+
+private val YEAR = Regex("""(?:19|20)\d{2}""")
+
+/** Searches the add-ons and TMDB for a film or show to put on the line. */
+@Composable
+private fun AddTitleDialog(onAdd: (SagaStop, MetaPreview) -> Unit, onDismiss: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var found by remember { mutableStateOf<List<Pair<SagaStop, MetaPreview>>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    LaunchedEffect(query) {
+        found = null
+        searching = false
+        if (query.trim().length < 2) return@LaunchedEffect
+        delay(600)
+        searching = true
+        val titles = try {
+            TitleLookup.find(query.trim(), series = null).titles
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+        found = titles.mapNotNull { title ->
+            val year = YEAR.find(title.releaseInfo.orEmpty())?.value?.toInt() ?: return@mapNotNull null
+            SagaStop(listOf(title.name), year, title.type.isEpisodicType()) to title
+        }.distinctBy { it.first.key }.take(20)
+        searching = false
+    }
+    DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.sagas_add_title)) {
+        NuvioInputField(value = query, onValueChange = { query = it }, placeholder = stringResource(Res.string.sagas_add_search))
+        if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (found?.isEmpty() == true) Note(stringResource(Res.string.sagas_add_none))
+        Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+            found.orEmpty().forEach { (stop, title) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onAdd(stop, title) }.padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AsyncImage(
+                        model = title.poster, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                        Note(describe(stop, StopStatus(StopState.Ahead)))
+                    }
+                }
+            }
+        }
+    }
+}

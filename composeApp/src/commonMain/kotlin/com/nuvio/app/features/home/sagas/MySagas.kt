@@ -1,0 +1,203 @@
+package com.nuvio.app.features.home.sagas
+
+import com.nuvio.app.features.livetv.data.LiveTvDirs
+import com.nuvio.app.features.livetv.data.LiveTvFiles
+import com.nuvio.app.features.profiles.ProfileRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** A part and its stops, each written as "Title (2008)" or "Show (2011) show S1-2". */
+@Serializable
+internal data class WrittenPart(val name: String = "", val stops: List<String> = emptyList())
+
+@Serializable
+internal data class WrittenOrder(val name: String = "", val parts: List<WrittenPart> = emptyList())
+
+/** A saga the user made: with Gemini's help, by hand, or both. */
+@Serializable
+internal data class MySaga(
+    val id: String = "",
+    val name: String = "",
+    val short: String = "",
+    val color: Long = SagaColors.first(),
+    val orders: List<WrittenOrder> = emptyList(),
+    /** Titles taken out by hand, so an update doesn't bring them back. */
+    val removed: Set<String> = emptySet(),
+)
+
+internal val SagaColors = listOf(0xFFE5484D, 0xFFE8743B, 0xFFE2B93B, 0xFF55B76A, 0xFF2FB5C7, 0xFF3E8EF7, 0xFF9C6ADE, 0xFFC2556B)
+
+internal fun sagaStopOrNull(line: String): SagaStop? = runCatching { parseSagaStop(line.trim()) }.getOrNull()
+
+/** The way [parseSagaStop] reads it. */
+internal val SagaStop.line: String
+    get() = names.joinToString(" / ") + " ($year)" + (if (isShow) " show" else "") + seasons?.let {
+        " S${it.first}" + if (openEnded) "+" else if (it.last != it.first) "-${it.last}" else ""
+    }.orEmpty()
+
+/** Null while there is nothing on its line. */
+internal fun MySaga.toSaga(): Saga? {
+    val lines = orders.map { order ->
+        SagaOrder(order.name, order.parts.map { part -> SagaPart(part.name.ifBlank { name }, part.stops.mapNotNull(::sagaStopOrNull)) }.filter { it.stops.isNotEmpty() })
+    }.filter { it.stops.isNotEmpty() }
+    return if (lines.isEmpty()) null else Saga(id, name, short.ifBlank { shortName(name) }, color, lines)
+}
+
+/** "Universal Century" → "UC", "Monogatari" → "MON" */
+internal fun shortName(name: String): String {
+    val words = name.split(' ', '-', ':').filter { word -> word.any(Char::isLetterOrDigit) }
+    return (if (words.size > 1) words.take(4).joinToString("") { word -> word.first(Char::isLetterOrDigit).toString() } else words.firstOrNull().orEmpty().take(3)).uppercase()
+}
+
+/**
+ * What came from an AI, made safe to use: stops it wrote wrong and doubles are left out, and an order that
+ * is the same as an earlier one too.
+ */
+internal fun MySaga.tidied(): MySaga {
+    val seenOrders = mutableSetOf<List<String>>()
+    val names = mutableSetOf<String>()
+    val tidy = orders.mapNotNull { order ->
+        val seen = mutableSetOf<String>()
+        val parts = order.parts.map { part ->
+            part.copy(name = part.name.trim(), stops = part.stops.mapNotNull(::sagaStopOrNull).filter { seen.add(it.key) }.map { it.line })
+        }.filter { it.stops.isNotEmpty() }
+        val name = order.name.trim().ifEmpty { "Release order" }
+        if (parts.isEmpty() || !names.add(name) || !seenOrders.add(parts.flatMap { it.stops })) null else WrittenOrder(name, parts)
+    }
+    return copy(name = name.trim(), short = short.trim().take(5), orders = tidy)
+}
+
+internal val MySaga.stops: List<SagaStop> get() = orders.flatMap { it.parts }.flatMap { it.stops }.mapNotNull(::sagaStopOrNull).distinctBy { it.key }
+
+private fun MySaga.mapOrder(index: Int, change: (WrittenOrder) -> WrittenOrder) =
+    copy(orders = orders.mapIndexed { i, order -> if (i == index) change(order) else order })
+
+/** Moves a stop one place up (-1) or down (1) in one order; past the end of a part it goes to the next. */
+internal fun MySaga.moved(order: Int, part: Int, stop: Int, by: Int): MySaga = mapOrder(order) { written ->
+    val parts = written.parts.map { it.stops.toMutableList() }
+    val line = parts[part].removeAt(stop)
+    when {
+        stop + by in 0..parts[part].size -> parts[part].add(stop + by, line)
+        by < 0 && part > 0 -> parts[part - 1].add(line)
+        by > 0 && part < parts.lastIndex -> parts[part + 1].add(0, line)
+        else -> parts[part].add(stop, line)
+    }
+    written.copy(parts = written.parts.mapIndexed { i, old -> old.copy(stops = parts[i]) })
+}
+
+/** Takes stops off the line, out of every order. */
+internal fun MySaga.without(stops: Collection<SagaStop>): MySaga {
+    val keys = stops.map { it.key }.toSet()
+    return copy(
+        orders = orders.map { order ->
+            order.copy(parts = order.parts.map { part -> part.copy(stops = part.stops.filterNot { sagaStopOrNull(it)?.key in keys }) })
+        },
+        removed = removed + keys,
+    )
+}
+
+/** Puts [stop] at the end of every order that doesn't have it. */
+internal fun MySaga.plus(stop: SagaStop): MySaga = copy(
+    orders = orders.ifEmpty { listOf(WrittenOrder("My order", listOf(WrittenPart()))) }.map { order ->
+        if (order.parts.any { part -> part.stops.any { sagaStopOrNull(it)?.key == stop.key } }) return@map order
+        val parts = order.parts.ifEmpty { listOf(WrittenPart()) }
+        order.copy(parts = parts.dropLast(1) + parts.last().let { it.copy(stops = it.stops + stop.line) })
+    },
+    removed = removed - stop.key,
+)
+
+/**
+ * Adds the titles of [fresh] that aren't here yet, each behind the one it follows there. What was changed or
+ * taken out by hand stays that way.
+ */
+internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
+    // The same title can be dated a year apart, and shows can be cut into seasons differently.
+    val known = stops.map { it.names.map(::plainTitle) to it } + removed.mapNotNull { key ->
+        val (name, year, kind) = key.split('|').takeIf { it.size >= 3 } ?: return@mapNotNull null
+        year.toIntOrNull()?.let { listOf(name) to SagaStop(listOf(name), it, kind == "show") }
+    }
+    fun isNew(stop: SagaStop) = known.none { (names, other) ->
+        other.isShow == stop.isShow && kotlin.math.abs(other.year - stop.year) <= 1 && stop.names.any { plainTitle(it) in names }
+    }
+    fun key(line: String) = sagaStopOrNull(line)?.key
+    return copy(
+        orders = orders.map { order ->
+            val source = fresh.orders.firstOrNull { it.name.equals(order.name, ignoreCase = true) } ?: fresh.orders.firstOrNull() ?: return@map order
+            val parts = order.parts.map { it.stops.toMutableList() }
+            if (parts.isEmpty()) return@map order
+            var before: String? = null
+            source.parts.flatMap { it.stops }.mapNotNull(::sagaStopOrNull).forEach { stop ->
+                val here = parts.any { stops -> stops.any { key(it) == stop.key } }
+                if (!here && isNew(stop)) {
+                    val part = parts.firstOrNull { stops -> stops.any { key(it) == before } }
+                    if (part != null) part.add(part.indexOfFirst { key(it) == before } + 1, stop.line) else parts.first().add(0, stop.line)
+                    before = stop.key
+                } else if (here) {
+                    before = stop.key
+                }
+            }
+            order.copy(parts = order.parts.mapIndexed { i, old -> old.copy(stops = parts[i]) })
+        },
+    )
+}
+
+/** The sagas made in the active profile, kept on this device. */
+internal object MySagas {
+    private const val PREFIX = "my_sagas_"
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val lock = Mutex()
+    private var openProfile: Int? = null
+    private val _sagas = MutableStateFlow<List<MySaga>?>(null)
+
+    /** Null until they were read. */
+    val sagas: StateFlow<List<MySaga>?> = _sagas.asStateFlow()
+
+    suspend fun open(profileId: Int) = withContext(Dispatchers.Default) { lock.withLock { read(profileId) } }
+
+    suspend fun save(saga: MySaga) = change { known -> if (known.any { it.id == saga.id }) known.map { if (it.id == saga.id) saga else it } else listOf(saga) + known }
+
+    suspend fun remove(id: String) = change { known -> known.filterNot { it.id == id } }
+
+    private fun read(profileId: Int) {
+        if (openProfile == profileId) return
+        _sagas.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, file(profileId))
+            ?.let { runCatching { json.decodeFromString<List<MySaga>>(it) }.getOrNull() }.orEmpty()
+        openProfile = profileId
+    }
+
+    private suspend fun change(edit: (List<MySaga>) -> List<MySaga>) = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val profileId = ProfileRepository.activeProfileId
+            read(profileId)
+            val new = edit(_sagas.value.orEmpty())
+            LiveTvFiles.writeSmall(LiveTvDirs.STATE, file(profileId), json.encodeToString(new))
+            _sagas.value = new
+        }
+    }
+
+    fun removeProfile(profileId: Int) {
+        runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, file(profileId)) }
+        if (openProfile == profileId) forget()
+    }
+
+    fun clearLocalState() {
+        runCatching { LiveTvFiles.list(LiveTvDirs.STATE).filter { it.startsWith(PREFIX) }.forEach { LiveTvFiles.delete(LiveTvDirs.STATE, it) } }
+        forget()
+        SagaAi.clearLocalState()
+    }
+
+    private fun forget() {
+        openProfile = null
+        _sagas.value = null
+    }
+
+    private fun file(profileId: Int) = "$PREFIX$profileId.json"
+}

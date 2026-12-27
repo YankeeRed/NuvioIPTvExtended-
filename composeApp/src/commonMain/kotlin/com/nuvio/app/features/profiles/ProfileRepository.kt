@@ -361,6 +361,7 @@ object ProfileRepository {
             ServerRepository.removeProfile(profileIndex)
             UsenetRepository.removeProfile(profileIndex)
             TorrentSearchRepository.removeProfile(profileIndex)
+            com.nuvio.app.features.home.sagas.MySagas.removeProfile(profileIndex)
             _state.value = _state.value.copy(
                 profiles = remaining,
                 activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) remaining.firstOrNull() else _state.value.activeProfile,
@@ -381,6 +382,7 @@ object ProfileRepository {
             ServerRepository.removeProfile(profileIndex)
             UsenetRepository.removeProfile(profileIndex)
             TorrentSearchRepository.removeProfile(profileIndex)
+            com.nuvio.app.features.home.sagas.MySagas.removeProfile(profileIndex)
             pullProfiles()
         } catch (e: Throwable) {
             if (AuthRepository.signOutIfSessionInvalid(e, "Profile delete")) return
