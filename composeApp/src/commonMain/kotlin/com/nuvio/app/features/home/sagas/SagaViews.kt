@@ -75,6 +75,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MoreLikeThisSource
+import com.nuvio.app.features.details.SimilarTitles
 import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.insights.TitleFactsRepository
@@ -310,7 +311,9 @@ private fun MoreLikeSaga(saga: Saga, order: SagaOrder, answers: Map<String, Saga
                 titles.map { title ->
                     async {
                         try {
-                            MetaDetailsRepository.fetchWithMoreLikeThis(title.type, title.id)
+                            MetaDetailsRepository.fetchWithMoreLikeThis(title.type, title.id)?.let { meta ->
+                                if (meta.moreLikeThis.isEmpty()) meta.copy(moreLikeThis = SimilarTitles.find(meta), moreLikeThisSource = null) else meta
+                            }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
@@ -320,7 +323,7 @@ private fun MoreLikeSaga(saga: Saga, order: SagaOrder, answers: Map<String, Saga
                 }.awaitAll().filterNotNull()
             }
         }
-        value = moreLikeSaga(saga, details.map { it.moreLikeThis }) to details.mapNotNull { it.moreLikeThisSource }.distinct().singleOrNull()
+        value = moreLikeSaga(saga, details.map { it.moreLikeThis }) to details.filter { it.moreLikeThis.isNotEmpty() }.map { it.moreLikeThisSource }.distinct().singleOrNull()
     }
     val watched by WatchedRepository.uiState.collectAsStateWithLifecycle()
     val fullyWatched by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()

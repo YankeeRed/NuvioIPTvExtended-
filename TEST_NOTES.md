@@ -28,9 +28,11 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - **Sagas with posters and logos.** The cards in the Sagas row now show posters, starting with your next stop, and the franchise's logo where there is one. The logo is also at the top of a saga's page.
   - Posters come from your add-ons or TMDB and appear as you scroll to a card. After that they are remembered.
   - There is no single logo for some franchises, like Marvel or James Bond. Those keep their sign and name.
-- **More Like This in more places.** A saga's page now ends with recommendations. On films and shows, the row no longer goes missing when Trakt or Simkl has nothing: TMDB's recommendations are shown instead.
+- **More Like This without an account.** Films and shows now get recommendations at the bottom even if you have no Trakt account. A saga's page ends with them too.
+  - Until now the row needed Trakt, Simkl or TMDB (which is off at first). Without them, it now shows titles from your add-ons' catalogs that share the most genres and come from around the same time.
+  - Trakt, Simkl or TMDB recommendations are still used when they are set up, and are a closer match. If Trakt or Simkl has nothing for a title, the next source is tried.
+  - It needs an add-on with catalogs sorted by genre, like Cinemeta.
   - For a saga, recommendations for titles from its beginning, middle and end are mixed, without the titles of the saga itself.
-  - TMDB has to be turned on in Settings, with its own More Like This switch, for it to step in.
 - **Create your own saga with Gemini.** The first card in the Sagas row makes a line for any franchise you name. Google's AI lists its films and shows in release and story order, you check the list, and it then works like every other saga.
   - It needs your own Gemini key. The app has a button that opens Google's page for it, and you paste the key once. It is stored encrypted on this device and never synced.
   - Only the name and wishes you type are sent to Google, not what you watch.
