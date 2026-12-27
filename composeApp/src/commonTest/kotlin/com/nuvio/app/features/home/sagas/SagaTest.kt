@@ -195,4 +195,15 @@ class SagaTest {
         assertEquals(StopStatus(StopState.Started, 1, 2), progress.of(split.stops[2]))
         assertEquals(StopState.NotOut, progress.of(split.stops[3]).state)
     }
+
+    @Test
+    fun anOvaListedAsASeriesIsDoneAfterItsEpisodes() {
+        val ova = sagaOrder("Release", "# All\nLong Name Of Ova (2005)")
+        val answers = mapOf(ova.stops[0].titleKey to SagaAnswer(SagaTitle("kitsu:1", "series", "Long Name Of Ova")))
+        val facts = mapOf("series:kitsu:1" to TitleFacts(seasons = mapOf(1 to listOf(1, 2))))
+        fun state(vararg seen: Int) = SagaKnowledge(
+            answers, facts, emptyList(), seen.flatMap { listOf(watchedItemKey("series", "kitsu:1", 1, it)) }.toSet(), emptySet(), thisYear = 2026,
+        ).status(ova.stops[0]).state
+        assertEquals(listOf(StopState.Ahead, StopState.Started, StopState.Done), listOf(state(), state(1), state(1, 2)))
+    }
 }

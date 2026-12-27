@@ -30,11 +30,13 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.features.curio.engine.CurioAnimeIds
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watching.application.WatchingState
+import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.search_anime_season
 import nuvio.composeapp.generated.resources.search_anime_seasons
@@ -231,6 +233,12 @@ private fun SeasonsSheet(show: AnimeShow, onDismiss: () -> Unit, onPick: (MetaPr
 @Composable
 private fun SeasonRow(season: AnimeSeason, onPick: (MetaPreview) -> Unit) {
     val number = season.season?.takeIf { it > 0 }
+    val item = season.item
+    // Anime catalogs mostly leave the year out, but the details of a title have it.
+    val year by produceState(yearOf(item.releaseInfo), item.stableKey()) {
+        if (value == null) value = firstYear(item)
+    }
+    val name = nameWithYear(item.name, year)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -247,21 +255,37 @@ private fun SeasonRow(season: AnimeSeason, onPick: (MetaPreview) -> Unit) {
         )
         Column(Modifier.weight(1f)) {
             Text(
-                text = if (number == null) season.item.name else stringResource(Res.string.search_anime_season, number),
+                text = if (number == null) name else stringResource(Res.string.search_anime_season, number),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            listOfNotNull(season.item.name.takeIf { number != null }, season.item.releaseInfo?.takeIf { it.isNotBlank() })
-                .joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            if (number != null) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
+}
+
+private val YEAR = Regex("""(?:19|20)\d{2}""")
+
+private fun yearOf(text: String?): String? = YEAR.find(text.orEmpty())?.value
+
+/** "Kenshin (1996)"; a name that already has the year stays as it is. */
+internal fun nameWithYear(name: String, year: String?): String = if (year == null || year in name) name else "$name ($year)"
+
+private suspend fun firstYear(item: MetaPreview): String? = try {
+    MetaDetailsRepository.fetch(type = item.type, id = item.id)?.let { meta ->
+        yearOf(meta.releaseInfo) ?: meta.videos.mapNotNull { yearOf(it.released) }.minOrNull()
+    }
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
 }

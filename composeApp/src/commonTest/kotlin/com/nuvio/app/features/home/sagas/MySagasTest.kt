@@ -259,4 +259,46 @@ class MySagasTest {
         assertNull(sagaStopOrNull("Show (2017) show E9-3"))
         assertEquals("Show (2017) show E5", sagaStopOrNull("Show (2017) show E5")?.line)
     }
+
+    @Test
+    fun geminiSplitsAShowThatWasWhole() {
+        val show = "Black Clover (2017) show"
+        val fresh = saga(
+            "Release order" to listOf(listOf(show, "Sword (2023)")),
+            "Story order" to listOf(listOf("$show E1-157", "Sword (2023)", "$show E158-170")),
+        )
+        // The order with the film in the middle is new; the release order stays.
+        val added = clover.splitLike(fresh).updatedWith(fresh)
+        assertEquals(clover.lines(), added.lines())
+        assertEquals("Story order", added.orders[1].name)
+        // One that was there is split in place, with the film between its parts.
+        val story = saga("Story order" to listOf(listOf("Extra (2016)", show, "Mini (2019) show"), listOf("Sword (2023)")))
+        val split = story.splitLike(fresh)
+        assertEquals(listOf(listOf("Extra (2016)", "$show E1-157", "Mini (2019) show"), listOf("Sword (2023)", "$show E158+")), split.lines())
+        // Numbers somebody typed themselves aren't changed.
+        val mine = story.withEpisodes(sagaStopOrNull(show)!!, 1..150)
+        assertEquals(mine.lines(), mine.splitLike(fresh).lines())
+        // Episodes that don't add up are left alone.
+        val wrong = saga("Story order" to listOf(listOf("$show E1-157", "Sword (2023)", "$show E160+")))
+        assertEquals(story.lines(), story.splitLike(wrong).lines())
+        // A film that was taken out doesn't come back with a new order.
+        val without = clover.without(listOf(sagaStopOrNull("Sword (2023)")!!)).splitLike(fresh)
+        assertEquals(listOf(listOf("$show E1-157", "$show E158-170")), without.lines(1))
+    }
+
+    @Test
+    fun newerEpisodesAreNotLeftOut() {
+        val answer = saga("Story order" to listOf(listOf("Show (2017) show E1-157", "Film (2023)", "Show (2017) show E158-170", "Other (2019) show")))
+        assertEquals(listOf("Show (2017) show E1-157", "Film (2023)", "Show (2017) show E158+", "Other (2019) show"), answer.withOpenEnds().lines().flatten())
+    }
+
+    @Test
+    fun anOvaCanBeListedAsASeries() {
+        val special = sagaStopOrNull("Black Clover: Jump Festa 2016 Special (2016)")!!
+        assertTrue(special.isEpisodic("Black Clover: Jump Festa 2016 Special", null))
+        assertTrue(!special.isEpisodic("Black Clover", null))
+        // The film of that name isn't the show of that name.
+        assertTrue(!sagaStopOrNull("Rurouni Kenshin (2012)")!!.isEpisodic("Rurouni Kenshin", null))
+        assertTrue(sagaStopOrNull("Short OVA (2012)")!!.isEpisodic("Short OVA", "2012"))
+    }
 }

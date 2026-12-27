@@ -631,4 +631,5 @@
     <string name="sagas_part_end">The end</string>
     <string name="sagas_part_out">%1$d episodes are out.</string>
     <string name="sagas_part_all">Whole series</string>
+    <string name="sagas_update_split">Updated. A series is split by episodes now, so look through every order.</string>
 </resources>
