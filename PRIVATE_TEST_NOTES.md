@@ -22,3 +22,5 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Anime search combines more.** Brand-new seasons, recaps and bonus episodes now go with their show too: for Rurouni Kenshin that is the third season of the remake, New Kyoto Arc and the specials.
+  - The anime list doesn't link these to a show yet, so the app works it out from their names in the list. That was right for 99% of the seasons and 95% of the extras it was tried on. Standalone spin-offs keep their own poster.

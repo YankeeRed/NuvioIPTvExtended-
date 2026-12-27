@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Anime search combines more.** Brand-new seasons, recaps and bonus episodes now go with their show too: for Rurouni Kenshin that is the third season of the remake, New Kyoto Arc and the specials.
+  - The anime list doesn't link these to a show yet, so the app works it out from their names in the list. That was right for 99% of the seasons and 95% of the extras it was tried on. Standalone spin-offs keep their own poster.
 - **A nicer top for a saga's page.** Instead of the name in huge letters you see the posters fanned out over the artwork, with the logo and your progress below. Tap a poster to open that title.
   - The poster in the middle is your next stop, up to five titles are shown. The name comes back in the bar at the top, on one line, when you scroll down. The logo is the one your add-on or TMDB has for the title.
 - **An anime shows up once in search, not once per season.** The seasons are combined under the poster of season one, with "3 seasons" below it. Tap it to pick the season you want.
