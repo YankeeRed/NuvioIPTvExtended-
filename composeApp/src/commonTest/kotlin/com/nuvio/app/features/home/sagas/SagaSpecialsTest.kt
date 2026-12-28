@@ -84,9 +84,8 @@ class SagaSpecialsTest {
         val line = listOf("KonoSuba (2016) show S1", "Red Stream (2016)", "KonoSuba (2016) show S2", "Impostors (2017)", "Crimson (2019)", "Megumin (2023) show", "KonoSuba (2016) show S3", "Impostors! (2025)").map(::parseSagaStop)
         fun after(at: Int) = comesAfter(line[at], line)?.line
         assertEquals("KonoSuba (2016) show S2", after(3))
-        assertEquals("KonoSuba (2016) show S3", after(7))
-        // Their names are their own.
-        assertEquals(listOf(null, null, null), listOf(0, 1, 4).map(::after))
+        // Their names are their own, also that of the newest.
+        assertEquals(listOf(null, null, null, null), listOf(0, 1, 4, 7).map(::after))
         assertNull(comesAfter(parseSagaStop("Impostors (2017)"), listOf("Impostors (2017)", "Impostors! (2025)").map(::parseSagaStop)))
     }
 

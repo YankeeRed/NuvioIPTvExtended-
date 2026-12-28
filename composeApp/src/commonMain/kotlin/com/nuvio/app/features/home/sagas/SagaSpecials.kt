@@ -17,11 +17,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 
 /**
- * Add-ons can give two OVAs of different years the same name. For such a [stop] this is the season or part of a show it
- * comes after on the [line], to tell them apart by. Null when its name is its own.
+ * Add-ons can give an old OVA the name, picture and text of a new one. For such a [stop] this is the season or part of a
+ * show it comes after on the [line], to call it by. Null when the name is its own, as it is for the newest.
  */
 internal fun comesAfter(stop: SagaStop, line: List<SagaStop>): SagaStop? {
-    if (stop.isShow || line.none { !it.isShow && it.year != stop.year && plainTitle(it.name) == plainTitle(stop.name) }) return null
+    if (stop.isShow || line.none { !it.isShow && it.year > stop.year && plainTitle(it.name) == plainTitle(stop.name) }) return null
     return line.take(line.indexOfFirst { it.key == stop.key }.coerceAtLeast(0)).lastOrNull { it.isShow && (it.seasons != null || it.episodes != null) }
 }
 

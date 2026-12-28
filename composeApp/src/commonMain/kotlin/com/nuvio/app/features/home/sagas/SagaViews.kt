@@ -742,18 +742,17 @@ private fun DrawScope.drawStation(at: Offset, line: Color, ground: Color, ink: C
 /** The first order [stop] is in, which is mostly that of the releases. */
 private fun Saga.lineOf(stop: SagaStop): List<SagaStop> = orders.map { it.stops }.firstOrNull { line -> line.any { it.key == stop.key } }.orEmpty()
 
-/** "OVA after season 2 · Watch Out for Impostors!" when another OVA has the same name, see [comesAfter]. */
+/** "OVA after season 2" when the name is really that of a newer OVA, see [comesAfter]. */
 @Composable
 internal fun placedName(stop: SagaStop, line: List<SagaStop>): String? {
     val show = remember(stop, line) { comesAfter(stop, line) } ?: return null
     val episode = show.episodes?.last?.takeIf { it != SagaStop.LAST_EPISODE }
     val season = show.seasons?.last?.takeIf { !show.openEnded }
-    val place = when {
+    return when {
         episode != null -> stringResource(Res.string.sagas_ova_after_episode, episode)
         season != null -> stringResource(Res.string.sagas_ova_after_season, season)
-        else -> stringResource(Res.string.sagas_ova_after_all)
+        else -> stringResource(Res.string.sagas_ova_older)
     }
-    return "$place · ${stop.name}"
 }
 
 /** What [stop] is called in a list, with what sets it apart from the other [names] first. */

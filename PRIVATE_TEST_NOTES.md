@@ -22,8 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Sagas: OVAs with the same name are easy to tell apart.** They now say where they belong, like "OVA after season 2" and "OVA after season 3" for the two called Watch Out for Impostors!.
-  - Your add-on gives them the same name, although they are different episodes. OVAs with a name of their own look as before.
+- **Sagas: no more doubled OVA names.** An older OVA that your add-on lists under the name of a newer one is now called by its place, like "OVA after season 2".
+  - For KonoSuba, add-ons give the OVAs of 2016 and 2017 the name, picture and text of the ones from 2025. The newest one keeps the name. The page of the show still looks the way your add-on sends it.
 - **Sagas: Gemini answers much sooner.** The app asks the quick Gemini model first, instead of waiting up to two and a half minutes for one that hardly ever answered.
   - The quick model gets more room to think. The other one is only asked when the quick one is busy, and for one minute at most.
   - The weekly check for new titles uses the quick model, too.
