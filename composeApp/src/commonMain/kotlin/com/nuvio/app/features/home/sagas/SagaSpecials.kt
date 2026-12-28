@@ -78,6 +78,9 @@ private fun MetaVideo.hasNameOfNewer(specials: List<MetaVideo>): Boolean {
     return plainTitle(title).isNotEmpty() && specials.any { (it.releaseYear ?: 0) > year && plainTitle(it.title) == plainTitle(title) }
 }
 
+/** So it is on a list from when the app itself mixed them up. */
+private fun SagaStop.hasNameOfNewer(specials: List<MetaVideo>): Boolean = specials.any { (it.releaseYear ?: 0) > year && plainTitle(it.title) == plainTitle(name) }
+
 /**
  * Add-ons can list an OVA under a name that has nothing to do with its own. When [show] has a single OVA of a year and
  * [lost] a single film of it whose name plays on that of the show, they are the same. So they are when the OVA has the
@@ -90,7 +93,7 @@ internal fun specialsByYear(lost: List<SagaStop>, specials: List<MetaVideo>, sho
     // The only OVA of its year can also be on the line under its listed name: then it is there twice.
     fun ovaOf(year: Int) = specials.filter { it.isOva && it.releaseYear == year }
         .let { ovas -> ovas.filterNot { it.isListed() }.ifEmpty { ovas.filter { (it.runtime ?: 0) < FILM_MINUTES } }.singleOrNull() }
-    return lost.filter { stop -> !stop.isShow && (ovaOf(stop.year)?.let { it.hasNameOfNewer(specials) } == true || TitleLookup.wordsOf(stop.name).toSet().intersect(its).size >= 3) }.distinctBy { it.titleKey }.groupBy { it.year }
+    return lost.filter { stop -> !stop.isShow && (ovaOf(stop.year)?.let { it.hasNameOfNewer(specials) } == true || stop.hasNameOfNewer(specials) || TitleLookup.wordsOf(stop.name).toSet().intersect(its).size >= 3) }.distinctBy { it.titleKey }.groupBy { it.year }
         .mapNotNull { (year, stops) -> ovaOf(year)?.let { special -> stops.singleOrNull()?.let { it.titleKey to special } } }.toMap()
 }
 
