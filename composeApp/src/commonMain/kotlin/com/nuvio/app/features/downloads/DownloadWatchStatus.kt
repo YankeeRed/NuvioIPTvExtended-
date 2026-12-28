@@ -12,7 +12,17 @@ internal data class DownloadWatchStatus(
     val remainingMs: Long = 0L,
 )
 
-internal fun DownloadItem.watchStatus(progressState: WatchProgressUiState): DownloadWatchStatus {
+internal fun DownloadItem.watchStatus(progressState: WatchProgressUiState): DownloadWatchStatus =
+    watchStatusOf(progressState, videoId, parentMetaId, parentMetaType, seasonNumber, episodeNumber)
+
+internal fun watchStatusOf(
+    progressState: WatchProgressUiState,
+    videoId: String,
+    parentMetaId: String,
+    parentMetaType: String,
+    seasonNumber: Int?,
+    episodeNumber: Int?,
+): DownloadWatchStatus {
     val entry = progressState.progressForVideo(
         videoId = videoId,
         parentMetaId = parentMetaId,

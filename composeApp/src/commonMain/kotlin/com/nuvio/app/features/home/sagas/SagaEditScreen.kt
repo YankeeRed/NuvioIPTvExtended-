@@ -136,6 +136,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
     var leaving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var looking by remember { mutableStateOf(false) }
+    var showsLog by remember { mutableStateOf(false) }
 
     val changed = draft != null && draft != original
     fun leave() { if (changed) leaving = true else onBack() }
@@ -256,6 +257,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                     if (aiKey != null && !changingKey) {
                         TextButton(onClick = { changingKey = true }) { Text(stringResource(Res.string.sagas_ai_key_change)) }
                     }
+                    TextButton(onClick = { showsLog = true }) { Text(stringResource(Res.string.sagas_log)) }
                 }
             }
             return@NuvioScreen
@@ -316,6 +318,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                 }
                 if (asking) Asking(onCancel = SagaAsking::clear)
                 problem?.let { Text(stringResource(it.text), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                TextButton(onClick = { showsLog = true }) { Text(stringResource(Res.string.sagas_log)) }
             }
         }
         if (changingKey) item(key = "key") { KeyCard(hasKey = aiKey != null, onDone = { changingKey = false; if (!asking) SagaAsking.clear() }) }
@@ -356,6 +359,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
         }
     }
 
+    if (showsLog) SagaLogDialog(profileId, onDismiss = { showsLog = false })
     splitting?.let { stop ->
         EpisodesDialog(
             stop = stop,

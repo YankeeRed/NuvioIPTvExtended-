@@ -107,5 +107,7 @@ class CloudStreamsTest {
         assertEquals(listOf("Show.S01E01.2160p.mkv", "Show.S01E02.mkv"), picks(smallest = false))
         assertEquals(listOf("Show.S01E01.mkv", "Show.S01E02.mkv"), picks(smallest = true))
         assertEquals(listOf("Show.S01E02.mkv"), picks(smallest = false, saved = setOf(1 to 1)))
+        // Only unwatched: the second one was seen.
+        assertEquals(listOf(1), cloudSeasonPicks(episodes, 1, emptySet(), smallest = false, skipped = setOf(2)).map { it.episode })
     }
 }

@@ -49,7 +49,7 @@ internal object SagaAsking {
         job = scope.launch {
             val done = try {
                 asked.copy(answer = askAgainAfterLeaving(AppForegroundMonitor.events()) {
-                    SagaAi.ask(title, wish, told = findToldEpisodes(title, line))
+                    SagaAi.ask(title, wish, told = findToldEpisodes(title, line), profileId = profileId)
                 })
             } catch (cancelled: CancellationException) {
                 throw cancelled

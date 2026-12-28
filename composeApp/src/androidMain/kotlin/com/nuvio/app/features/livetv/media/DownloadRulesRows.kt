@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import com.nuvio.app.R
+import com.nuvio.app.features.downloads.ActiveDownloadsRow
 import com.nuvio.app.features.downloads.DownloadRules
 import com.nuvio.app.features.downloads.MediaDownloads
 import com.nuvio.app.features.settings.SettingsGroupDivider
@@ -19,6 +20,9 @@ internal fun installDownloadRows(app: Context) {
     MediaDownloads.whenRows = { isTablet ->
         val wifi by DownloadRules.wifiOnly.collectAsState()
         val keep by DownloadRules.keepGoing.collectAsState()
+        val activeLimit by DownloadRules.activeLimit.collectAsState()
+        ActiveDownloadsRow(limit = activeLimit, isTablet = isTablet, onChange = { DownloadRules.setActiveLimit(app, it) })
+        SettingsGroupDivider(isTablet = isTablet)
         SettingsSwitchRow(
             title = stringResource(R.string.dl_wifi),
             description = stringResource(R.string.dl_wifi_desc),

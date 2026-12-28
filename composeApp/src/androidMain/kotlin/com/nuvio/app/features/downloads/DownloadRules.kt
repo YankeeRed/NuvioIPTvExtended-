@@ -18,6 +18,8 @@ internal object DownloadRules {
     val wifiOnly: StateFlow<Boolean> = _wifiOnly.asStateFlow()
     private val _keepGoing = MutableStateFlow(true)
     val keepGoing: StateFlow<Boolean> = _keepGoing.asStateFlow()
+    /** Settings › Downloads › Downloads at the same time; 0 is no limit. */
+    val activeLimit: StateFlow<Int> = DownloadQueue.limit.asStateFlow()
     private var loaded = false
 
     fun load(context: Context) {
@@ -26,6 +28,7 @@ internal object DownloadRules {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         _wifiOnly.value = p.getBoolean("wifi_only", false)
         _keepGoing.value = p.getBoolean("keep_going", true)
+        DownloadQueue.limit.value = p.getInt("active_limit", 0).coerceIn(0, MAX_ACTIVE_DOWNLOADS)
     }
 
     fun setWifiOnly(context: Context, on: Boolean) {
@@ -33,6 +36,12 @@ internal object DownloadRules {
         _wifiOnly.value = on
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("wifi_only", on).apply()
         onWifiChanged(on)
+    }
+
+    fun setActiveLimit(context: Context, limit: Int) {
+        load(context)
+        DownloadQueue.limit.value = limit.coerceIn(0, MAX_ACTIVE_DOWNLOADS)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("active_limit", DownloadQueue.limit.value).apply()
     }
 
     fun setKeepGoing(context: Context, on: Boolean) {

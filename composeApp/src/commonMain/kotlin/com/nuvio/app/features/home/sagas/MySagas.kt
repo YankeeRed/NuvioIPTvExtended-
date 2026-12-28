@@ -398,6 +398,7 @@ internal object MySagas {
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, newsFile(profileId)) }
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, draftFile(profileId)) }
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, deletedFile(profileId)) }
+        SagaLog.clear(profileId)
         if (openProfile == profileId) forget()
     }
 
@@ -405,6 +406,7 @@ internal object MySagas {
         runCatching { LiveTvFiles.list(LiveTvDirs.STATE).filter { it.startsWith(PREFIX) }.forEach { LiveTvFiles.delete(LiveTvDirs.STATE, it) } }
         forget()
         SagaAi.clearLocalState()
+        SagaLog.clearAll()
     }
 
     private fun forget() {

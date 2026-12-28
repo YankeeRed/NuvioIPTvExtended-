@@ -13,6 +13,7 @@ import com.nuvio.app.features.cloud.episodes
 import com.nuvio.app.features.cloud.namesSeveralSeasons
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.watched.WatchedRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,14 +31,15 @@ import org.jetbrains.compose.resources.getString
 /** One episode to save, with the copy of it to use. */
 internal data class CloudSeasonPick(val season: Int, val episode: Int, val item: CloudLibraryItem, val file: CloudLibraryFile)
 
-/** The episodes of [season] that aren't in [saved] yet, each from its best copy or its [smallest] one. */
+/** The episodes of [season] that aren't in [saved] or [skipped] (episode numbers), each from its best copy or its [smallest] one. */
 internal fun cloudSeasonPicks(
     episodes: List<CloudEpisode>,
     season: Int,
     saved: Set<Pair<Int?, Int?>>,
     smallest: Boolean,
+    skipped: Set<Int?> = emptySet(),
 ): List<CloudSeasonPick> = episodes
-    .filter { it.season == season && it.episode != null && (it.season to it.episode) !in saved }
+    .filter { it.season == season && it.episode != null && (it.season to it.episode) !in saved && it.episode !in skipped }
     .map { entry ->
         // The copies come best first.
         val (item, file) = if (smallest) entry.copies.minBy { it.second.sizeBytes ?: Long.MAX_VALUE } else entry.copies.first()
@@ -49,6 +51,11 @@ internal fun savedEpisodes(downloads: List<DownloadItem>, showId: String): Set<P
     .filter { it.parentMetaId == showId && it.status != DownloadStatus.Failed }
     .map { it.seasonNumber to it.episodeNumber }
     .toSet()
+
+/** Whether this episode of [showId] is saved and ready to play. */
+internal fun List<DownloadItem>.isEpisodeDownloaded(showId: String, season: Int?, episode: Int?): Boolean = episode != null && any {
+    it.status == DownloadStatus.Completed && it.parentMetaId == showId && it.seasonNumber == season && it.episodeNumber == episode
+}
 
 /**
  * The episodes in [item], a torrent that was picked as [season] of a show. Where neither it nor its files name a
@@ -94,6 +101,7 @@ internal object CloudSeasonDownload {
         CloudStreams.know(item)
         val saved = savedEpisodes(DownloadsRepository.uiState.value.items, title.id)
         val picks = cloudSeasonPicks(packEpisodes(item, title, season), season, saved, smallest = false)
+            .filterNot { DownloadsRepository.smartSettings.value.onlyUnwatched && WatchedRepository.isWatched(title.id, title.type, it.season, it.episode) }
         return if (picks.isEmpty()) 0 else begin(title, picks)
     }
 
