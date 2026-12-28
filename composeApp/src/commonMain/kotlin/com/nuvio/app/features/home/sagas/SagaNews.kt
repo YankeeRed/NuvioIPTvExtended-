@@ -167,7 +167,7 @@ internal object SagaNewsCheck {
         val fresh = if (own == null || old.checkedAt == 0L) null else {
             SagaAi.ensureLoaded()
             if (SagaAi.key.value == null) null else try {
-                SagaAi.ask(own.name, own.wish, once = true, specials = findToldSpecials(own.name, own.stops)).onlyFound(own)
+                SagaAi.ask(own.name, own.wish, once = true, told = findToldEpisodes(own.name, own.stops)).onlyFound(own)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: SagaAiException) {
@@ -196,7 +196,10 @@ internal object SagaNewsCheck {
         val extra = own.additions(SagaNews(fresh = this))
         if (extra.isEmpty()) return this
         SagaTitles.find(extra, episodes = false, line = own.stops + extra)
-        val lost = extra.filter { SagaTitles.answers.value[it.titleKey]?.title == null }
+        fun titleOf(stop: SagaStop) = SagaTitles.answers.value[stop.titleKey]?.title
+        // An OVA that is on the line already can be written with another year.
+        val here = own.stops.filter { !it.isShow }.mapNotNull { titleOf(it)?.ref }.toSet()
+        val lost = extra.filter { stop -> titleOf(stop).let { it == null || (!stop.isShow && it.ref in here) } }
         return without(lost)
     }
 

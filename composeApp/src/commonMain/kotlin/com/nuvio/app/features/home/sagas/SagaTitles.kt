@@ -49,7 +49,7 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 5
+private const val SEARCH = 6
 
 /** Whether a series called [name] is this film: a short name without a year could just as well be the show it belongs to. */
 internal fun SagaStop.isEpisodic(name: String, releaseInfo: String?): Boolean =
