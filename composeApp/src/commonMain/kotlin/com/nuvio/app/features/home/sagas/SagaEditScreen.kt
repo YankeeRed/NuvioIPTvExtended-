@@ -50,7 +50,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -507,6 +506,7 @@ private fun EditRow(
         Column(Modifier.weight(1f).then(if (onEpisodes == null) Modifier else Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onEpisodes)).padding(horizontal = 10.dp)) {
             Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
             Note(describe(stop, StopStatus(StopState.Ahead), title?.special != null))
+            title?.let { foundAs(stop, it) }?.let { Note(stringResource(Res.string.sagas_found_as, it)) }
             if (missing) Text(stringResource(Res.string.sagas_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
         }
         IconButton(enabled = canGoUp, onClick = { onMove(-1) }, modifier = Modifier.size(38.dp)) {
@@ -518,6 +518,10 @@ private fun EditRow(
         IconButton(onClick = onRemove, modifier = Modifier.size(38.dp)) { Icon(Icons.Rounded.Close, stringResource(Res.string.action_remove)) }
     }
 }
+
+/** The name [title] has where it was found, when [stop] is called something else. */
+internal fun foundAs(stop: SagaStop, title: SagaTitle): String? =
+    title.name.takeIf { found -> found.isNotBlank() && stop.names.none { plainTitle(it) == plainTitle(found) } }
 
 private val YEAR = Regex("""(?:19|20)\d{2}""")
 

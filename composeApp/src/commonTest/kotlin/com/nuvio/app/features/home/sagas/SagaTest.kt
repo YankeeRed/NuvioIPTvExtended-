@@ -166,6 +166,14 @@ class SagaTest {
     }
 
     @Test
+    fun aTitleFoundUnderAnotherNameSaysSo() {
+        val stop = SagaStop(listOf("KonoSuba 3 OVA", "KonoSuba 3: Bonus Stage"), 2024, isShow = false)
+        assertEquals("KonoSuba Bonus", foundAs(stop, SagaTitle("tt1", "movie", "KonoSuba Bonus")))
+        assertEquals(null, foundAs(stop, SagaTitle("tt1", "movie", "Konosuba 3 - Bonus Stage")))
+        assertEquals(null, foundAs(stop, SagaTitle("tt1", "movie", "")))
+    }
+
+    @Test
     fun longNamesStartWithWhatSetsThemApart() {
         val show = "KonoSuba: God's Blessing on This Wonderful World!"
         val film = "$show Legend of Crimson"
