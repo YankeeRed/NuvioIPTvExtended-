@@ -403,7 +403,7 @@
     <string name="sagas_create_by_hand">Build it by hand</string>
     <string name="sagas_check_note">Check the list: AI can mix up an order or miss a title. Taking a title out removes it from every order; moving it only changes the order you see.</string>
     <string name="sagas_remove_missing">Take out the ones not found (%1$d)</string>
-    <string name="sagas_missing">Not found in your add-ons or TMDB</string>
+    <string name="sagas_missing">Not found in your add-ons or TMDB. The name may be wrong or made up.</string>
     <string name="sagas_add_title">Add a title</string>
     <string name="sagas_add_search">Search films and shows</string>
     <string name="sagas_add_none">Nothing found.</string>

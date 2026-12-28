@@ -329,7 +329,6 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
             }
         }
         val parts = draft.orders.getOrNull(index)?.parts.orEmpty()
-        val names = stops.map { it.name }.distinct()
         itemsIndexed(parts, key = { i, _ -> "part:$index:$i" }) { partIndex, part ->
             NuvioSurfaceCard {
                 Text(
@@ -339,7 +338,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                 part.stops.forEachIndexed { i, line ->
                     val stop = sagaStopOrNull(line) ?: return@forEachIndexed
                     EditRow(
-                        stop, listName(stop, names), answers[stop.titleKey]?.title, notFound(stop),
+                        stop, seasonsText(stop).let { if (it == null) stop.name else "$it · ${stop.name}" }, answers[stop.titleKey]?.title, notFound(stop),
                         canGoUp = i > 0 || partIndex > 0,
                         canGoDown = i < part.stops.lastIndex || partIndex < parts.lastIndex,
                         onMove = { by -> change(draft.moved(index, partIndex, i, by)) },
@@ -506,7 +505,7 @@ private fun EditRow(
             modifier = Modifier.size(width = 36.dp, height = 54.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Column(Modifier.weight(1f).then(if (onEpisodes == null) Modifier else Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onEpisodes)).padding(horizontal = 10.dp)) {
-            Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
             Note(describe(stop, StopStatus(StopState.Ahead), title?.special != null))
             if (missing) Text(stringResource(Res.string.sagas_missing), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
         }

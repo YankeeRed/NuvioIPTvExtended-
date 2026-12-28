@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Full names in sagas.** Names are no longer cut off with "…" in a saga or while you edit one, so you can check what a title really is. A title that isn't found now also says that its name may be wrong or made up.
+  - The edit page always shows the whole name. The saga's own page still leaves out the beginning that all titles share, but only when what is left says enough: "Legend of Crimson" stays short, "3 OVA" now comes with its full name.
+  - Gemini sometimes invents a title, mostly for OVAs. To add the real one, tap the series on the edit page and pick it under Specials.
 - **Delete ready-made sagas.** The sagas that come with the app can now be deleted, not just taken off Home. Hold one on Home, open it and tap the bin, or go to "Choose sagas", where one tap also deletes all the unchecked ones.
   - A deleted saga is also gone from "Choose sagas" and from the pages of its films and shows. What you watched stays watched.
   - It goes for the profile you are using. "Bring back deleted ones" under "Choose sagas" undoes it. Your own sagas are still deleted with the pencil, for good.

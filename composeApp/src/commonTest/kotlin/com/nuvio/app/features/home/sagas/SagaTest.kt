@@ -182,6 +182,8 @@ class SagaTest {
         val strange = "Doctor Strange in the Multiverse of Madness and More"
         assertEquals(strange, distinctName(strange, listOf("Doctor Strange")))
         assertEquals(show, distinctName(show, listOf(show, "Another")))
+        // "3 OVA" says nothing on its own.
+        assertEquals("$show 3 OVA", distinctName("$show 3 OVA", names))
     }
 
     @Test

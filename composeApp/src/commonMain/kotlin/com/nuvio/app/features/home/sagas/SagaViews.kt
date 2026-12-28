@@ -712,7 +712,7 @@ private fun StopRow(
             val names = remember(saga) { saga.orders.flatMap { it.stops }.map { it.name }.distinct() }
             Text(
                 listName(stop, names), color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
             )
             Text(describe(stop, status, title?.special != null), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (isNext) {
@@ -739,7 +739,7 @@ private fun DrawScope.drawStation(at: Offset, line: Color, ground: Color, ink: C
     if (isNext) drawCircle(ink, radius * 0.38f, at)
 }
 
-/** What [stop] is called in a list, with what sets it apart from the other [names] where it isn't cut off. */
+/** What [stop] is called in a list, with what sets it apart from the other [names] first. */
 @Composable
 internal fun listName(stop: SagaStop, names: List<String>): String {
     if (!isLongName(stop.name)) return stop.name
@@ -747,7 +747,7 @@ internal fun listName(stop: SagaStop, names: List<String>): String {
 }
 
 @Composable
-private fun seasonsText(stop: SagaStop): String? {
+internal fun seasonsText(stop: SagaStop): String? {
     stop.episodes?.let { episodes ->
         return when (episodes.last) {
             SagaStop.LAST_EPISODE -> stringResource(Res.string.sagas_part_from, episodes.first)
