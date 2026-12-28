@@ -24,6 +24,9 @@ class SagaSpecialsTest {
         assertEquals(3, found("God's Blessing on This Wonderful Choker! (2017)"))
         assertEquals(3, found("KonoSuba: God's Blessing on This Wonderful Choker! (2016)"))
         assertEquals(4, found("Gods Blessing on This Wonderful Work of the Art (2017)"))
+        // As it is really listed, and as Gemini wrote it.
+        val listed = specials.dropLast(1) + special(4, "God's Blessing on These Works of Art!", "2017-07-24")
+        assertEquals(4, specialFor(parseSagaStop("God's Blessing on This Wonderful Works of Art! (2017)"), listed)?.episode)
         assertNull(found("God's Blessing on These Wonderful Miners! (2016)"))
         assertNull(found("God's Blessing on This Wonderful Choker! (2024)"))
         assertNull(specialFor(show, emptyList()))

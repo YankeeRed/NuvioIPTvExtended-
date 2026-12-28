@@ -22,6 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **OVAs that stayed "Not found" in a saga.** An OVA could stay "Not found" for good when the page was closed or changed while it was still being looked up. It is now looked up again, and if it is the same OVA under a slightly different name, the double goes away.
+  - The app remembered "nobody has it" before it had looked through the specials of the series. Now it only remembers that once it has really looked everywhere.
 - **OVAs and specials in sagas.** An OVA that is only listed as a special of its series, like KonoSuba's "God's Blessing on This Wonderful Choker!", is now found, with its own place in the watch order. It plays from there, is ticked off by itself, and the playlist goes through it too.
   - Titles that said "Not found" are looked up once more by themselves. You can also add one by hand: open the saga with the pencil, tap a series, and pick from "Add a special or OVA of this series". It goes right behind that series, and the arrows move it.
   - It is matched by name among the specials of the series in the same saga, so it depends on how your add-on or TMDB lists them. An OVA Gemini made up still isn't found; Gemini is now told not to guess.
