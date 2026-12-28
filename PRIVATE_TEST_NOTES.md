@@ -22,3 +22,7 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Sagas: seasons and OVAs are in the right order again.** For KonoSuba, each season is listed once, and the two OVAs from 2025 come after season 3.
+  - Gemini sometimes lists seasons as separate shows, like KonoSuba from 2016 and KonoSuba from 2017. The app now recognizes them by the years your add-on gives. A real remake stays a show of its own.
+  - A short name like "konosuba" now finds every show of the series, so Gemini is told about their seasons and OVAs. Before, the app could pick a spin-off and tell Gemini nothing about the main show.
+  - In the release order, an OVA the app adds goes behind everything that came out before it.

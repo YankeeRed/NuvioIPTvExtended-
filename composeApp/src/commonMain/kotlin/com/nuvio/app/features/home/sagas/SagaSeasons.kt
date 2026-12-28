@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.sagas
 
+import com.nuvio.app.features.details.MetaVideo
+
 /** "KonoSuba S3", "Overlord Season 4" or "Title 2nd Season": a season written as if it were part of the name. */
 private val SEASON_IN_NAME = Regex("""^(.*[^\s:,\-\u2013\u2014])[\s:,\-\u2013\u2014]+(?:S(\d{1,2})|Season (\d{1,2})|(\d{1,2})(?:st|nd|rd|th) Season)$""", RegexOption.IGNORE_CASE)
 
@@ -16,7 +18,7 @@ private fun SagaStop.withoutSeasonInName(): SagaStop {
 }
 
 /** One name may only have something in front: "KonoSuba: God's Blessing…". A longer end is another show: "Naruto Shippuden". */
-private fun sameShow(a: SagaStop, b: SagaStop): Boolean = a.names.map(::plainTitle).any { one ->
+internal fun sameShow(a: SagaStop, b: SagaStop): Boolean = a.names.map(::plainTitle).any { one ->
     b.names.map(::plainTitle).any { other -> one == other || (minOf(one.length, other.length) >= 12 && (one.endsWith(other) || other.endsWith(one))) }
 }
 
@@ -79,4 +81,42 @@ internal fun MySaga.withSeasonsSorted(): MySaga {
         })
     }
     return if (changed) copy(orders = sorted) else this
+}
+
+/**
+ * An AI can write the seasons of [show] as shows of their own: "KonoSuba (2016) show", then "KonoSuba (2017) show". Its
+ * [videos] tell which season began in that year. A remake isn't among them, so it stays a show.
+ */
+internal fun MySaga.withSeasonsOf(show: SagaStop, videos: List<MetaVideo>): MySaga {
+    val began = videos.filter { (it.season ?: 0) > 0 && it.releaseYear != null }.groupBy { it.season!! }.mapValues { (_, its) -> its.minOf { it.releaseYear!! } }
+    val firstYear = began[1] ?: return this
+    val same = stops.filter { it.isShow && sameShow(it, show) }
+    val first = same.filter { kotlin.math.abs(it.year - firstYear) <= 1 && it.isStart }.minByOrNull { it.year } ?: return this
+    /** The season [stop] really begins with, when its year is that of a later one. */
+    fun seasonOf(stop: SagaStop): Int? = if (stop.year == first.year || stop.episodes != null || !stop.isShow || !sameShow(stop, show)) null else {
+        began.filter { (season, year) -> season > 1 && year == stop.year }.keys.minOrNull()
+    }
+    if (same.none { seasonOf(it) != null }) return this
+    return copy(orders = orders.map { order ->
+        val read = order.parts.map { part -> part.stops.map { line -> line to sagaStopOrNull(line) } }
+        val starts = read.flatten().mapNotNull { it.second }.mapNotNull { stop ->
+            seasonOf(stop)?.let { maxOf(it, stop.seasons?.first ?: 1) } ?: stop.seasons?.first?.takeIf { stop.titleKey == first.titleKey }
+        }
+        fun until(season: Int): Int = starts.filter { it > season }.minOrNull()?.let { it - 1 } ?: maxOf(season, began.keys.max())
+        order.copy(parts = order.parts.mapIndexed { i, part ->
+            part.copy(stops = read[i].map { (line, stop) ->
+                val its = stop?.let(::seasonOf)
+                when {
+                    stop == null -> line
+                    its != null -> {
+                        val from = maxOf(its, stop.seasons?.first ?: 1)
+                        val last = if (stop.openEnded) SagaStop.LAST_SEASON else stop.seasons?.last?.takeIf { it >= from } ?: until(from)
+                        first.copy(seasons = from..last).line
+                    }
+                    stop.titleKey == first.titleKey && stop.seasons == null && stop.episodes == null && starts.any { it > 1 } -> stop.copy(seasons = 1..until(1)).line
+                    else -> line
+                }
+            }.distinct())
+        })
+    })
 }

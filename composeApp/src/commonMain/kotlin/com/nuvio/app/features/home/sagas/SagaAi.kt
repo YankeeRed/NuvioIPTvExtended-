@@ -81,7 +81,7 @@ internal object SagaAi {
         try {
             val answer = askModels(key, prompt, once, book)
             // It can skip titles it was told, and it was told none when the name alone led to no show with them.
-            (if (!once && wish.isBlank()) withListedOvas(answer, told) else answer).also { saga = it }
+            (if (!once && wish.isBlank()) withListedOvas(answer, told) else told.shows.fold(answer) { its, (show, videos) -> its.withSeasonsOf(show, videos) }).also { saga = it }
         } catch (error: SagaAiException) {
             failure = listOfNotNull(error.problem.name, error.detail).joinToString(": ")
             throw error
@@ -258,6 +258,7 @@ Rules for every stop, which is one line of text:
 - A film, special or single OVA: Title (year)
 - A series: Title (year) show. The year is always the one the series began in, for every season.
 - Never write a season into the title. Wrong: "Title S3 (2024) show" or "Title Season 3 (2024) show". Right: "Title (2016) show S3", with the year the series began in.
+- A later season isn't a series of its own with its own year. Wrong: "KonoSuba (2016) show", then "KonoSuba (2017) show". Right: "KonoSuba (2016) show S1", then "KonoSuba (2016) show S2".
 - Only when something else of the franchise is watched between its seasons, split a series: Title (year) show S1 or Title (year) show S2-4. Otherwise list a series once. The stops of a split series must cover all its seasons.
 - Check every film and OVA that belongs to a series: between which of its episodes does it take place, or do fans watch it? When that is in the middle of the series, split the series by episodes there, in the story order and in "No spoilers": Black Clover (2017) show E1-157, then Black Clover: Sword of the Wizard King (2023), then Black Clover (2017) show E158+. One before the last of its episodes doesn't go behind the whole series. The release order keeps the series in one piece or in seasons. Count on from its very first episode through all seasons, without specials. Then every stop of that series in that order has episodes and none has seasons, and together they cover all of it. If you don't know between which episodes something goes, don't split for it.
 - Use the title as listed on IMDb or TMDB, in English when there is one, and in full with its subtitle, also for the first of several films: "Rurouni Kenshin Part I: Origins (2012)". If it is also well known under another title, add it after " / ": Title / Other title (year)
