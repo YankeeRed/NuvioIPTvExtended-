@@ -49,7 +49,7 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 6
+private const val SEARCH = 7
 
 /** Whether a series called [name] is this film: a short name without a year could just as well be the show it belongs to. */
 internal fun SagaStop.isEpisodic(name: String, releaseInfo: String?): Boolean =
@@ -158,8 +158,10 @@ internal object SagaTitles {
         val details = coroutineScope { shows.map { (stop, show) -> async { Triple(stop, show, showDetails(show)) } }.awaitAll() }
         // A show that didn't answer may be the one: then these are looked up again next time.
         val complete = details.all { it.third != null } && line.none { it.isShow && _answers.value[it.titleKey] == null }
+        val byYear = details.map { (its, show, meta) -> show to specialsByYear(lost, meta?.specials().orEmpty(), its, line) }
         return lost.associate { stop ->
             val title = details.firstNotNullOfOrNull { (its, show, meta) -> meta?.let { specialFor(stop, it.specials(), its) }?.let { show.withSpecial(it, stop.name) } }
+                ?: byYear.firstNotNullOfOrNull { (show, found) -> found[stop.titleKey]?.let { show.withSpecial(it, stop.name) } }
             stop.titleKey to SagaAnswer(title, LiveTvClock.nowMs(), if (title != null || complete) SEARCH else SEARCH - 1)
         }
     }

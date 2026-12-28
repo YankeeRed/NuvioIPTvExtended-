@@ -288,7 +288,8 @@ actual suspend fun httpRequestRaw(
     followRedirects: Boolean,
     maxResponseBodyBytes: Int,
     bodyBytes: ByteArray?,
-): RawHttpResponse = executeRawRequest(method, url, headers, body, followRedirects, maxResponseBodyBytes, bodyBytes)
+    silenceMs: Long?,
+): RawHttpResponse = executeRawRequest(method, url, headers, body, followRedirects, maxResponseBodyBytes, bodyBytes, silenceMs = silenceMs)
 
 internal actual suspend fun httpGetRawForPlaylistRefresh(
     url: String,
@@ -305,6 +306,7 @@ private suspend fun executeRawRequest(
     maxResponseBodyBytes: Int,
     bodyBytes: ByteArray?,
     playlistRefresh: Boolean = false,
+    silenceMs: Long? = null,
 ): RawHttpResponse =
     withContext(Dispatchers.IO) {
         val normalizedMethod = method.uppercase()
@@ -329,9 +331,10 @@ private suspend fun executeRawRequest(
             AddonHttpClientProvider.forPlaylistRefresh().newCall(request)
         } else {
             val client = AddonHttpClientProvider.get()
-            val route = if (followRedirects) client else client.newBuilder()
-                .followRedirects(false)
-                .followSslRedirects(false)
+            val route = if (followRedirects && silenceMs == null) client else client.newBuilder()
+                .followRedirects(followRedirects)
+                .followSslRedirects(followRedirects)
+                .apply { silenceMs?.let { readTimeout(it, TimeUnit.MILLISECONDS) } }
                 .build()
             route.newCall(request)
         }

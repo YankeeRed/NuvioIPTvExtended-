@@ -44,6 +44,8 @@ expect suspend fun httpRequestRaw(
     maxResponseBodyBytes: Int = DefaultRawHttpResponseMaxBytes,
     /** When present, sends these bytes verbatim instead of UTF-8 encoding [body]. */
     bodyBytes: ByteArray? = null,
+    /** How long the server may be silent, instead of the usual minute. */
+    silenceMs: Long? = null,
 ): RawHttpResponse
 
 /** Fetches an imported Live TV catalog or guide using the platform's playlist refresh route. */

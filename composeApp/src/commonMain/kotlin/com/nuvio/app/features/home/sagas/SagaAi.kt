@@ -7,6 +7,7 @@ import com.nuvio.app.features.torrentsearch.TorrentSearchStorage
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +31,11 @@ internal class SagaAiException(val problem: SagaAiProblem, val detail: String? =
 internal object SagaAi {
     const val KEY_PAGE = "https://aistudio.google.com/apikey"
     private const val API = "https://generativelanguage.googleapis.com/v1beta"
+    private const val BEST = "gemini-flash-latest"
+    private const val LIGHT = "gemini-flash-lite-latest"
+    /** A busy model can think for minutes before its first word. */
+    private const val SILENCE_MS = 150_000L
+    private const val PAUSE_MS = 3_000L
     private const val MAX_BYTES = 4 * 1024 * 1024
     /** The key shares the encrypted storage of the torrent searches, in a place no profile has. */
     private const val KEY_SLOT = -100
@@ -68,7 +74,9 @@ internal object SagaAi {
         var saga: MySaga? = null
         var failure: String? = null
         try {
-            askModels(key, prompt, once, book).also { saga = it }
+            val (answer, light) = askModels(key, prompt, once, book)
+            // The light model skips titles it was told, and nobody was told any when the name alone led to no show with them.
+            (if (!once && wish.isBlank() && (light || told.specials.isEmpty())) withListedOvas(answer) else answer).also { saga = it }
         } catch (error: SagaAiException) {
             failure = listOfNotNull(error.problem.name, error.detail).joinToString(": ")
             throw error
@@ -77,14 +85,21 @@ internal object SagaAi {
         }
     }
 
-    private suspend fun askModels(key: String, prompt: String, once: Boolean, book: SagaLogBook): MySaga {
+    /** The answer, and whether it is only from the light model. */
+    private suspend fun askModels(key: String, prompt: String, once: Boolean, book: SagaLogBook): Pair<MySaga, Boolean> {
         var problem = SagaAiProblem.Unreachable
         var missing = 0
-        val tries = if (once) listOf("gemini-flash-latest" to false) else listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
+        val tries = if (once) listOf(BEST) else listOf(BEST, BEST, LIGHT, LIGHT)
+        // Not every model takes the setting for its thoughts.
+        var thoughts = !once
+        var before: String? = null
         var detail: String? = null
         var tooSlow: String? = null
-        for ((model, thoughts) in tries) {
+        for (model in tries) {
             if (model == tooSlow) continue
+            if (model == before && problem == SagaAiProblem.Busy && thoughts) delay(PAUSE_MS)
+            if (model != before) thoughts = !once
+            before = model
             val response = try {
                 generate(model, key, prompt, thoughts, book)
             } catch (error: SagaAiException) {
@@ -94,9 +109,10 @@ internal object SagaAi {
                 detail = error.detail
                 continue
             }
-            if (response.status in 200..299) return readAnswer(response.body)
+            if (response.status in 200..299) return readAnswer(response.body) to (model == LIGHT)
             problem = problemOf(response)
             detail = detailOf(response)
+            if (response.status == 400) thoughts = false
             if (problem == SagaAiProblem.Key) throw SagaAiException(problem, detail)
             if (response.status == 404) missing++
         }
@@ -104,7 +120,7 @@ internal object SagaAi {
             // Google renamed its models: whichever it offers now.
             val model = newestFlash(key) ?: throw SagaAiException(SagaAiProblem.Busy)
             val response = generate(model, key, prompt, thoughts = false, book)
-            if (response.status in 200..299) return readAnswer(response.body)
+            if (response.status in 200..299) return readAnswer(response.body) to false
             problem = problemOf(response)
             detail = detailOf(response)
         }
@@ -124,7 +140,7 @@ internal object SagaAi {
         val since = LiveTvClock.nowMs()
         var answer = "Stopped before an answer came."
         try {
-            val response = request("POST", "$API/models/$model:streamGenerateContent?alt=sse", key, body.toString())
+            val response = request("POST", "$API/models/$model:streamGenerateContent?alt=sse", key, body.toString(), SILENCE_MS)
             answer = if (response.status in 200..299) writtenIn(response.body).ifBlank { "Empty answer: ${response.body.takeLast(500)}" } else detailOf(response)
             return response
         } catch (error: SagaAiException) {
@@ -159,7 +175,7 @@ internal object SagaAi {
             .filter { Regex("""gemini-[\d.]+-flash""").matches(it) }
             .maxByOrNull { it.removePrefix("gemini-").removeSuffix("-flash").toDoubleOrNull() ?: 0.0 }
 
-    private suspend fun request(method: String, url: String, key: String, body: String): RawHttpResponse = try {
+    private suspend fun request(method: String, url: String, key: String, body: String, silenceMs: Long? = null): RawHttpResponse = try {
         httpRequestRaw(
             method = method,
             url = url,
@@ -167,6 +183,7 @@ internal object SagaAi {
             body = body,
             followRedirects = false,
             maxResponseBodyBytes = MAX_BYTES,
+            silenceMs = silenceMs,
         )
     } catch (cancelled: CancellationException) {
         throw cancelled

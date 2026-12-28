@@ -36,6 +36,49 @@ class SagaSpecialsTest {
         assertNull(specialFor(parseSagaStop("God's Blessing on These Wonderful Miners! (2016)"), works, show))
     }
 
+    /** As the user's add-on lists KonoSuba. */
+    private val listed = listOf(
+        special(1, "Red Stream Explosion", "2016-06-24").copy(runtime = 24),
+        special(2, "Watch Out for Impostors!", "2017-07-24").copy(runtime = 26),
+        special(3, "Movie: Legend of Crimson", "2019-08-30").copy(runtime = 90),
+        special(4, "Red Stream Explosion!", "2025-03-14").copy(runtime = 25),
+        special(5, "Watch Out for Impostors!", "2025-04-25").copy(runtime = 27),
+        special(6, "Series Recap", "2024-01-01").copy(runtime = 24),
+        special(7, "Clip", "2023-01-01").copy(runtime = 3),
+    )
+
+    @Test
+    fun anOvaUnderAnotherNameIsFoundByItsYear() {
+        val choker = parseSagaStop("God's Blessing on This Wonderful Choker! (2016)")
+        val art = parseSagaStop("God's Blessing on This Wonderful Work of Art! (2017)")
+        val film = parseSagaStop("KonoSuba: God's Blessing on This Wonderful World! - Legend of Crimson (2019)")
+        val line = listOf(show, choker, art, film)
+        assertEquals(mapOf(choker.titleKey to 1, art.titleKey to 2), specialsByYear(listOf(choker, art), listed, show, line).mapValues { it.value.episode })
+        fun none(vararg lost: String) = lost.map(::parseSagaStop).let { assertTrue(specialsByYear(it, listed, show, line + it).isEmpty()) }
+        // Two of a year on either side, the film's own year, and a name that has nothing of the show.
+        none("God's Blessing on This Wonderful Miners! (2016)", "God's Blessing on This Wonderful Choker! (2016)")
+        none("God's Blessing on This Wonderful Bonus! (2025)")
+        none("God's Blessing on This Wonderful Bonus! (2019)")
+        none("Something Else (2017)")
+    }
+
+    @Test
+    fun ovasTheAnswerLeftOutAreAdded() {
+        val (one, two, three) = (1..3).map { "${show.line} S$it" }
+        val choker = "God's Blessing on This Wonderful Choker! (2016)"
+        val art = "God's Blessing on This Wonderful Work of Art! (2017)"
+        val film = "KonoSuba: God's Blessing on This Wonderful World! - Legend of Crimson (2019)"
+        fun episode(season: Int, day: String) = MetaVideo(id = "$season", title = "", released = day, season = season, episode = 1)
+        val videos = listed + episode(1, "2016-01-14") + episode(2, "2017-01-12") + episode(3, "2024-04-10")
+        fun added(vararg lines: String) = MySaga(id = "a", name = "KonoSuba", orders = listOf(WrittenOrder("Release order", listOf(WrittenPart("", lines.toList())))))
+            .withOvasOf(show, videos, "2026-12-28").orders.single().parts.single().stops
+        val new = listOf("Red Stream Explosion! (2025)", "Watch Out for Impostors! (2025)")
+        assertEquals(listOf(one, choker, two, art, film, three) + new, added(one, choker, two, art, film, three))
+        // Nothing is behind a season that came later.
+        assertEquals(listOf(one, "Red Stream Explosion (2016)", two, art, film, three) + new, added(one, two, art, film, three))
+        assertEquals(listOf(film), added(film).take(1))
+    }
+
     @Test
     fun aSpecialIsWatchedByItself() {
         val stop = specials[1].asStop(show)
