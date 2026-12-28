@@ -279,6 +279,9 @@ private fun List<String>.placeFor(film: SagaStop, wanted: Int, order: String): I
     return place
 }
 
+/** The built-in sagas without the [deleted] ones. */
+internal fun builtInSagas(deleted: Set<String>): List<Saga> = SagaCatalog.all.filterNot { it.id in deleted }
+
 /** What the row on Home shows: everything but the [hidden] ones. */
 internal fun <T> shownSagas(sagas: List<Pair<Saga, T>>, hidden: Set<String>): List<Pair<Saga, T>> = sagas.filterNot { it.first.id in hidden }
 
@@ -304,6 +307,10 @@ internal object MySagas {
     private val _hidden = MutableStateFlow<Set<String>>(emptySet())
     /** Ids of the sagas taken off Home, built in or not. Read before [sagas]. */
     val hidden: StateFlow<Set<String>> = _hidden.asStateFlow()
+
+    private val _deleted = MutableStateFlow<Set<String>>(emptySet())
+    /** Ids of the built-in sagas the user deleted: they are nowhere in the app until brought back. Read before [sagas]. */
+    val deleted: StateFlow<Set<String>> = _deleted.asStateFlow()
 
     suspend fun open(profileId: Int) = withContext(Dispatchers.Default) { lock.withLock { read(profileId) } }
 
@@ -337,8 +344,21 @@ internal object MySagas {
         Unit
     }
 
+    /** Deletes sagas that are built in, or brings them back. */
+    suspend fun setDeleted(ids: Collection<String>, delete: Boolean) = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val profileId = ProfileRepository.activeProfileId
+            read(profileId)
+            val new = if (delete) _deleted.value + ids else _deleted.value - ids.toSet()
+            LiveTvFiles.writeSmall(LiveTvDirs.STATE, deletedFile(profileId), json.encodeToString(new))
+            _deleted.value = new
+        }
+    }
+
     private fun read(profileId: Int) {
         if (openProfile == profileId) return
+        _deleted.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, deletedFile(profileId))
+            ?.let { runCatching { json.decodeFromString<Set<String>>(it) }.getOrNull() }.orEmpty()
         _hidden.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, hiddenFile(profileId))
             ?.let { runCatching { json.decodeFromString<Set<String>>(it) }.getOrNull() }.orEmpty()
         _sagas.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, file(profileId))
@@ -363,6 +383,7 @@ internal object MySagas {
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, hiddenFile(profileId)) }
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, newsFile(profileId)) }
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, draftFile(profileId)) }
+        runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, deletedFile(profileId)) }
         if (openProfile == profileId) forget()
     }
 
@@ -376,12 +397,15 @@ internal object MySagas {
         openProfile = null
         _sagas.value = null
         _hidden.value = emptySet()
+        _deleted.value = emptySet()
         SagaNewsCheck.forget()
     }
 
     internal fun newsFile(profileId: Int) = "${PREFIX}news_$profileId.json"
 
     private fun file(profileId: Int) = "$PREFIX$profileId.json"
+
+    private fun deletedFile(profileId: Int) = "${PREFIX}deleted_$profileId.json"
 
     private fun draftFile(profileId: Int) = "${PREFIX}draft_$profileId.json"
 

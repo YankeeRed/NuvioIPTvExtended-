@@ -261,6 +261,14 @@ class MySagasTest {
     }
 
     @Test
+    fun deletedBuiltInSagasAreGoneEverywhere() {
+        val left = builtInSagas(setOf("fate", "mine_1"))
+        assertEquals(SagaCatalog.all.size - 1, left.size)
+        assertEquals(emptyList(), sagasWith(left, emptyMap(), "x", "Fate/Zero", isShow = true, year = 2011))
+        assertEquals(SagaCatalog.all, builtInSagas(emptySet()))
+    }
+
+    @Test
     fun anUnsavedSagaIsGoneOnWith() {
         val draft = SagaDraft("KonoSuba (2016)", saga("Release order" to listOf(listOf("A (2001)"))).copy(id = "mine_1"))
         assertEquals(draft.saga, draft.goesOnFor("KonoSuba (2016)"))

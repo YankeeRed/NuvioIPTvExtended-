@@ -73,7 +73,8 @@ internal fun SagaDetailButtons(meta: MetaDetails) {
     val answers by SagaTitles.answers.collectAsStateWithLifecycle()
     val mine = rememberMySagas() ?: return
     val own = remember(mine, answers, title, meta.id) { sagasWith(mine, answers, meta.id, meta.name, isShow, yearIn(title)) }
-    val builtIn = remember(answers, title, meta.id) { sagasWith(SagaCatalog.all, answers, meta.id, meta.name, isShow, yearIn(title)) }
+    val deleted by MySagas.deleted.collectAsStateWithLifecycle()
+    val builtIn = remember(answers, title, meta.id, deleted) { sagasWith(builtInSagas(deleted), answers, meta.id, meta.name, isShow, yearIn(title)) }
     FlowRow(
         modifier = Modifier.padding(top = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),

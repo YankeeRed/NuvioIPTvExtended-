@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -156,6 +157,7 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
     val mine = rememberMySagas()
     val profileId = ProfileRepository.activeProfileId
     val hidden by MySagas.hidden.collectAsStateWithLifecycle()
+    val deleted by MySagas.deleted.collectAsStateWithLifecycle()
     var choosing by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf<Saga?>(null) }
     val all by produceState(lastRow?.takeIf { it.first == profileId }?.second, knowledge, picked, mine) {
@@ -165,7 +167,7 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
             listOf(mine, SagaCatalog.all).flatMap { sagas -> sortedForHome(sagas.map { it to knowledge.progress(it.order(picked)) }) }
         }.also { lastRow = profileId to it }
     }
-    val sagas = remember(all, hidden) { all?.let { shownSagas(it, hidden) } }
+    val sagas = remember(all, hidden, deleted) { all?.let { shownSagas(it, hidden + deleted) } }
     if (sagas == null) {
         Spacer(modifier.height(CardHeight + 40.dp))
         return
@@ -435,6 +437,8 @@ internal fun SagaScreen(
             NuvioScreenHeader(title = if (pastOverview) saga.name else "", onBack = onBack, singleLineTitle = true) {
                 if (own != null) IconButton(onClick = onEdit) {
                     Icon(Icons.Rounded.Edit, stringResource(Res.string.sagas_edit), tint = MaterialTheme.colorScheme.onSurface)
+                } else IconButton(onClick = { deleteBuiltIn(listOf(sagaId)); onBack() }) {
+                    Icon(Icons.Rounded.Delete, stringResource(Res.string.sagas_delete), tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -708,7 +712,7 @@ private fun StopRow(
             val names = remember(saga) { saga.orders.flatMap { it.stops }.map { it.name }.distinct() }
             Text(
                 listName(stop, names), color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
             )
             Text(describe(stop, status, title?.special != null), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (isNext) {
@@ -735,7 +739,7 @@ private fun DrawScope.drawStation(at: Offset, line: Color, ground: Color, ink: C
     if (isNext) drawCircle(ink, radius * 0.38f, at)
 }
 
-/** What [stop] is called in a list, with what sets it apart from the other [names] where it isn't cut off. */
+/** What [stop] is called in a list, with what sets it apart from the other [names] first. */
 @Composable
 internal fun listName(stop: SagaStop, names: List<String>): String {
     if (!isLongName(stop.name)) return stop.name
@@ -743,7 +747,7 @@ internal fun listName(stop: SagaStop, names: List<String>): String {
 }
 
 @Composable
-private fun seasonsText(stop: SagaStop): String? {
+internal fun seasonsText(stop: SagaStop): String? {
     stop.episodes?.let { episodes ->
         return when (episodes.last) {
             SagaStop.LAST_EPISODE -> stringResource(Res.string.sagas_part_from, episodes.first)

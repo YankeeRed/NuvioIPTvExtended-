@@ -403,7 +403,8 @@
     <string name="sagas_create_by_hand">Build it by hand</string>
     <string name="sagas_check_note">Check the list: AI can mix up an order or miss a title. Taking a title out removes it from every order; moving it only changes the order you see.</string>
     <string name="sagas_remove_missing">Take out the ones not found (%1$d)</string>
-    <string name="sagas_missing">Not found in your add-ons or TMDB</string>
+    <string name="sagas_found_as">Found as: %1$s</string>
+    <string name="sagas_missing">Not found in your add-ons or TMDB. The name may be wrong or made up.</string>
     <string name="sagas_add_title">Add a title</string>
     <string name="sagas_add_search">Search films and shows</string>
     <string name="sagas_add_none">Nothing found.</string>
@@ -639,4 +640,7 @@
     <string name="sagas_special">Special</string>
     <string name="sagas_specials">Add a special or OVA of this series</string>
     <string name="sagas_draft_back">Your unsaved saga is back. To start over, go back and leave without saving.</string>
+    <string name="sagas_deleted">Deleted. You can bring it back under Choose sagas.</string>
+    <string name="sagas_delete_unchecked">Delete the unchecked ready-made ones (%1$d)</string>
+    <string name="sagas_bring_back">Bring back deleted ones (%1$d)</string>
 </resources>

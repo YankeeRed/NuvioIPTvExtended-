@@ -11,9 +11,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,10 +48,18 @@ import org.jetbrains.compose.resources.stringResource
 /** Outlives the sheet, which closes at the same tap. */
 private val saving = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-private fun setHidden(ids: Collection<String>, hide: Boolean) {
+private fun setHidden(ids: Collection<String>, hide: Boolean) = save { MySagas.setHidden(ids, hide) }
+
+/** Without asking first, because they can be brought back. */
+internal fun deleteBuiltIn(ids: Collection<String>) = save {
+    MySagas.setDeleted(ids, delete = true)
+    NuvioToastController.show(getString(Res.string.sagas_deleted))
+}
+
+private fun save(change: suspend () -> Unit) {
     saving.launch {
         try {
-            MySagas.setHidden(ids, hide)
+            change()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -75,6 +86,10 @@ internal fun SagaHeldSheet(saga: Saga, onChoose: () -> Unit, onDone: () -> Unit)
                 title = stringResource(Res.string.sagas_choose), icon = Icons.Rounded.Checklist,
                 onClick = { onDone(); onChoose() },
             )
+            if (SagaCatalog.byId(saga.id) != null) NuvioBottomSheetActionRow(
+                title = stringResource(Res.string.sagas_delete), icon = Icons.Rounded.Delete,
+                onClick = { deleteBuiltIn(listOf(saga.id)); onDone() },
+            )
         }
     }
 }
@@ -85,9 +100,10 @@ internal fun SagaHeldSheet(saga: Saga, onChoose: () -> Unit, onDone: () -> Unit)
 internal fun SagaChooser(onDone: () -> Unit) {
     val hidden by MySagas.hidden.collectAsStateWithLifecycle()
     val mine = rememberMySagas()
-    val sagas by produceState(emptyList<Saga>(), mine) {
+    val deleted by MySagas.deleted.collectAsStateWithLifecycle()
+    val sagas by produceState(emptyList<Saga>(), mine, deleted) {
         // Waits for the user's own, and with them for what is hidden.
-        if (mine != null) value = withContext(Dispatchers.Default) { listOf(mine, SagaCatalog.all).flatMap { list -> list.sortedBy { it.name.lowercase() } } }
+        if (mine != null) value = withContext(Dispatchers.Default) { listOf(mine, builtInSagas(deleted)).flatMap { list -> list.sortedBy { it.name.lowercase() } } }
     }
     NuvioModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -99,6 +115,16 @@ internal fun SagaChooser(onDone: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { setHidden(sagas.map { it.id }, hide = false) }) { Text(stringResource(Res.string.sagas_choose_all)) }
                 TextButton(onClick = { setHidden(sagas.map { it.id }, hide = true) }) { Text(stringResource(Res.string.sagas_choose_none)) }
+            }
+            val unchecked = sagas.filter { it.id in hidden && SagaCatalog.byId(it.id) != null }.map { it.id }
+            if (unchecked.isNotEmpty()) {
+                TextButton(onClick = { deleteBuiltIn(unchecked) }) {
+                    Text(stringResource(Res.string.sagas_delete_unchecked, unchecked.size), color = MaterialTheme.colorScheme.error)
+                }
+            }
+            val gone = deleted.filter { SagaCatalog.byId(it) != null }
+            if (gone.isNotEmpty()) {
+                TextButton(onClick = { save { MySagas.setDeleted(gone, delete = false) } }) { Text(stringResource(Res.string.sagas_bring_back, gone.size)) }
             }
         }
         val news by SagaNewsCheck.state.collectAsStateWithLifecycle()
@@ -121,6 +147,9 @@ internal fun SagaChooser(onDone: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(saga.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    if (SagaCatalog.byId(saga.id) != null) IconButton(onClick = { deleteBuiltIn(listOf(saga.id)) }) {
+                        Icon(Icons.Rounded.Delete, stringResource(Res.string.sagas_delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Checkbox(checked = shown, onCheckedChange = null)
                 }
             }
