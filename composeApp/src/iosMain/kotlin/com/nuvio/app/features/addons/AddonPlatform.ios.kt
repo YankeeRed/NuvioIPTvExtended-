@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
@@ -183,10 +184,17 @@ actual suspend fun httpRequestRaw(
     followRedirects: Boolean,
     maxResponseBodyBytes: Int,
     bodyBytes: ByteArray?,
+    silenceMs: Long?,
 ): RawHttpResponse =
     addonHttpClient
         .request {
             url(url)
+            silenceMs?.let { silence ->
+                timeout {
+                    requestTimeoutMillis = 2 * silence
+                    socketTimeoutMillis = silence
+                }
+            }
             this.method = HttpMethod.parse(method.uppercase())
             headers.forEach { (key, value) ->
                 header(key, value)

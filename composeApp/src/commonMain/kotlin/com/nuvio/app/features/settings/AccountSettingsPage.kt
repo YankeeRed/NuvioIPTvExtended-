@@ -28,6 +28,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
@@ -50,6 +54,8 @@ import nuvio.composeapp.generated.resources.settings_account_sign_out_confirm_ti
 import nuvio.composeapp.generated.resources.settings_account_status
 import nuvio.composeapp.generated.resources.settings_account_status_anonymous
 import nuvio.composeapp.generated.resources.settings_account_status_signed_in
+import nuvio.composeapp.generated.resources.sign_out_keep
+import nuvio.composeapp.generated.resources.sign_out_keep_desc
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.accountSettingsContent(
@@ -133,18 +139,34 @@ private fun AccountSettingsBody(
         }
     }
 
-    NuvioStatusModal(
-        title = stringResource(Res.string.settings_account_sign_out_confirm_title),
-        message = stringResource(Res.string.settings_account_sign_out_confirm_message),
-        isVisible = showSignOutConfirm,
-        confirmText = stringResource(Res.string.settings_account_sign_out),
-        dismissText = stringResource(Res.string.action_cancel),
-        onConfirm = {
-            showSignOutConfirm = false
-            scope.launch { AuthRepository.signOut() }
-        },
-        onDismiss = { showSignOutConfirm = false },
-    )
+    if (showSignOutConfirm) {
+        var keepSetup by remember { mutableStateOf(true) }
+        DialogSurface(
+            onDismissRequest = { showSignOutConfirm = false },
+            title = stringResource(Res.string.settings_account_sign_out_confirm_title),
+            message = stringResource(Res.string.settings_account_sign_out_confirm_message),
+        ) {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.sign_out_keep),
+                description = stringResource(Res.string.sign_out_keep_desc),
+                checked = keepSetup,
+                isTablet = isTablet,
+                horizontalPadding = 0.dp,
+                onCheckedChange = { keepSetup = it },
+            )
+            DialogButtons {
+                DialogButton(text = stringResource(Res.string.action_cancel), onClick = { showSignOutConfirm = false })
+                DialogButton(
+                    text = stringResource(Res.string.settings_account_sign_out),
+                    onClick = {
+                        showSignOutConfirm = false
+                        scope.launch { AuthRepository.signOut(keepSetup) }
+                    },
+                    style = DialogButtonStyle.Primary,
+                )
+            }
+        }
+    }
 
     NuvioStatusModal(
         title = stringResource(Res.string.settings_account_delete_confirm_title),

@@ -61,6 +61,25 @@ class LocalAccountDataCleanerTest {
     }
 
     @Test
+    fun whatNoServerHasStaysWhenTheSetupIsKept() {
+        val context = RuntimeEnvironment.getApplication()
+        val home = context.getSharedPreferences("nuvio_home_catalog_settings", Context.MODE_PRIVATE)
+        val library = context.getSharedPreferences("nuvio_library", Context.MODE_PRIVATE)
+        val picks = context.filesDir.resolve("curio/picks_1.json").apply { parentFile!!.mkdirs(); writeText("{}") }
+        home.edit().putString("rows", "mine").commit()
+        library.edit().putString("list", "account").commit()
+
+        PlatformLocalAccountDataCleaner.wipe(keepSetup = true)
+        assertEquals("mine", home.getString("rows", null))
+        assertTrue(picks.exists())
+        assertFalse(library.contains("list"))
+
+        PlatformLocalAccountDataCleaner.wipe()
+        assertFalse(home.contains("rows"))
+        assertFalse(picks.exists())
+    }
+
+    @Test
     fun failedStorageWipeStillInvalidatesReloadedSnapshotsAndResolverGenerations() {
         assertTrue(save("old account", ContinueWatchingEnrichmentCache.generation.value))
         ContinueWatchingEnrichmentCache.clearLocalState()

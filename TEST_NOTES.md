@@ -25,6 +25,15 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Create your own saga: better answers and fewer missing OVAs.** The app now gives Gemini's better model enough time, and finds OVAs your add-ons list under another name.
+  - The better model was cut off after one minute without a word, and then the light one answered with a shorter list. It now gets two and a half minutes, so making a saga can take longer.
+  - When Gemini is busy, the app waits a moment and tries again. The light model now thinks before it answers, too.
+  - An OVA under another name is found by its year, when your add-on lists only one for that year. The KonoSuba OVA of 2017 is one.
+  - When the light model has to answer, OVAs it left out are added from your add-on, but only for years without another film on the list. If you wrote a wish, nothing is added.
+- **Being signed out no longer erases your setup.** Your sagas, the ones you deleted, the Gemini key, torrent sites, AniList, Curio, watch history and Home rows stay on the phone.
+  - These are only kept on the phone, so no server could bring them back. The app used to erase them each time it was signed out, also when the login was lost by itself.
+  - Signing out yourself now asks whether to keep them. Turn that off when someone else will use the phone. Deleting your account still removes everything.
+  - A single odd error from a server no longer signs you out: the app first checks that the login is really gone.
 - **Sagas: see what was asked and what Gemini answered.** Create your own and the edit page of a saga have a "Gemini log" button. Tap a question to read it, and Copy to send it to someone.
   - It holds the last 10 questions: the full text Gemini got, its answer word for word, what the app kept of it, and what each title was found as in your add-ons.
   - The log stays on this device, only shows the active profile's questions, and never contains your Gemini key. Clear empties it.

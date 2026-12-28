@@ -21,7 +21,7 @@ class SagaAskingWorker(context: Context, parameters: WorkerParameters) : Corouti
 
     companion object {
         internal const val WORK = "saga_question"
-        private const val LONGEST_MS = 5 * 60_000L
+        private const val LONGEST_MS = 8 * 60_000L
 
         fun install(context: Context) {
             val app = context.applicationContext

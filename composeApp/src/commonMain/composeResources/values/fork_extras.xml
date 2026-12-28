@@ -430,7 +430,7 @@
     <string name="sagas_ai_key_change">Change the Gemini key</string>
     <string name="sagas_ai_key_forget">Remove key</string>
     <string name="sagas_ai_privacy">Only the name and your wishes are sent to Google, not what you watch.</string>
-    <string name="sagas_ai_asking">Asking Gemini. A big franchise can take a minute or two. You can use another app or page meanwhile and come back.</string>
+    <string name="sagas_ai_asking">Asking Gemini. A big franchise can take a few minutes. You can use another app or page meanwhile and come back.</string>
     <string name="sagas_ai_problem_detail">Details: %1$s</string>
     <string name="sagas_ai_problem_key">Google didn&apos;t accept the key. Check it and try again.</string>
     <string name="sagas_ai_problem_limit">Your key&apos;s limit is used up for now. Try again later.</string>
@@ -669,4 +669,6 @@
     <string name="sagas_log_back">Back</string>
     <string name="sagas_log_copy">Copy</string>
     <string name="sagas_log_copied">Copied</string>
+    <string name="sign_out_keep">Keep my setup on this phone</string>
+    <string name="sign_out_keep_desc">Sagas, your Gemini key, torrent sites, AniList, Curio, watch history and Home rows. Turn it off if someone else will use this phone.</string>
 </resources>

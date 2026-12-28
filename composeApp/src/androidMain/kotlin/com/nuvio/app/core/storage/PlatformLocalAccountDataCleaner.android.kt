@@ -43,21 +43,24 @@ internal actual object PlatformLocalAccountDataCleaner {
         "nuvio_curio",
     )
 
+    /** Only on this device, at least in part: no server could bring it back. */
+    private val setupNames = setOf("nuvio_home_catalog_settings", "nuvio_curio")
+
     private var appContext: Context? = null
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
     }
 
-    actual fun wipe() {
+    actual fun wipe(keepSetup: Boolean) {
         val context = appContext ?: return
-        preferenceNames.forEach { name ->
+        preferenceNames.filterNot { keepSetup && it in setupNames }.forEach { name ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE)
                 .edit()
                 .clear()
                 .apply()
         }
         context.filesDir.resolve("nuvio_plugin_scrapers").deleteRecursively()
-        context.filesDir.resolve("curio").deleteRecursively()
+        if (!keepSetup) context.filesDir.resolve("curio").deleteRecursively()
     }
 }
