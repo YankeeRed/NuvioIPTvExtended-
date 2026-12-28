@@ -639,4 +639,7 @@
     <string name="sagas_special">Special</string>
     <string name="sagas_specials">Add a special or OVA of this series</string>
     <string name="sagas_draft_back">Your unsaved saga is back. To start over, go back and leave without saving.</string>
+    <string name="sagas_deleted">Deleted. You can bring it back under Choose sagas.</string>
+    <string name="sagas_delete_unchecked">Delete the unchecked ready-made ones (%1$d)</string>
+    <string name="sagas_bring_back">Bring back deleted ones (%1$d)</string>
 </resources>

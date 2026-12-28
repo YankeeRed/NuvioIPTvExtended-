@@ -22,6 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Delete ready-made sagas.** The sagas that come with the app can now be deleted, not just taken off Home. Hold one on Home, open it and tap the bin, or go to "Choose sagas", where one tap also deletes all the unchecked ones.
+  - A deleted saga is also gone from "Choose sagas" and from the pages of its films and shows. What you watched stays watched.
+  - It goes for the profile you are using. "Bring back deleted ones" under "Choose sagas" undoes it. Your own sagas are still deleted with the pencil, for good.
 - **Upcoming shows each series once.** The Upcoming row on Home now lists only the next episode of a show, not all the ones after it too.
   - When several episodes come out on the same day, the first of them is shown. As soon as it is out, the next one takes its place. The calendar still has every episode.
 - **An unsaved saga is no longer lost.** If your phone closes the app before you tapped Save, your new saga is still there when you open "Create your own" again. Before, the list was gone, and the button on a title's page asked Gemini for a new one without telling you.

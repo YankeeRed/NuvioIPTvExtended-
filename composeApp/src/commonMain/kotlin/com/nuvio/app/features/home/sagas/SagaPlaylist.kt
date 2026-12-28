@@ -119,7 +119,7 @@ internal object SagaPlaylist {
         MySagas.open(profileId)
         val own = MySagas.sagas.value.orEmpty().mapNotNull { it.toSaga() }
         val last = SagaTitles.playing.value[profileId.toString()]
-        val sagas = ((own + SagaCatalog.all).filter { it.id == last } + own).distinctBy { it.id }
+        val sagas = ((own + builtInSagas(MySagas.deleted.value)).filter { it.id == last } + own).distinctBy { it.id }
         fun idOf(stop: SagaStop) = SagaTitles.answers.value[stop.titleKey]?.title?.ref
         for (saga in sagas) {
             val order = saga.order(SagaTitles.orders.value)

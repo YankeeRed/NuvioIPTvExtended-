@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -156,6 +157,7 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
     val mine = rememberMySagas()
     val profileId = ProfileRepository.activeProfileId
     val hidden by MySagas.hidden.collectAsStateWithLifecycle()
+    val deleted by MySagas.deleted.collectAsStateWithLifecycle()
     var choosing by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf<Saga?>(null) }
     val all by produceState(lastRow?.takeIf { it.first == profileId }?.second, knowledge, picked, mine) {
@@ -165,7 +167,7 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
             listOf(mine, SagaCatalog.all).flatMap { sagas -> sortedForHome(sagas.map { it to knowledge.progress(it.order(picked)) }) }
         }.also { lastRow = profileId to it }
     }
-    val sagas = remember(all, hidden) { all?.let { shownSagas(it, hidden) } }
+    val sagas = remember(all, hidden, deleted) { all?.let { shownSagas(it, hidden + deleted) } }
     if (sagas == null) {
         Spacer(modifier.height(CardHeight + 40.dp))
         return
@@ -435,6 +437,8 @@ internal fun SagaScreen(
             NuvioScreenHeader(title = if (pastOverview) saga.name else "", onBack = onBack, singleLineTitle = true) {
                 if (own != null) IconButton(onClick = onEdit) {
                     Icon(Icons.Rounded.Edit, stringResource(Res.string.sagas_edit), tint = MaterialTheme.colorScheme.onSurface)
+                } else IconButton(onClick = { deleteBuiltIn(listOf(sagaId)); onBack() }) {
+                    Icon(Icons.Rounded.Delete, stringResource(Res.string.sagas_delete), tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
