@@ -74,14 +74,14 @@ internal object SagaAi {
     /** [wish]: anything the user added, like "without the OVAs". [told]: from [findToldEpisodes]. [once]: only the light model. Throws [SagaAiException]. */
     suspend fun ask(name: String, wish: String, once: Boolean = false, told: ToldEpisodes = ToldEpisodes(), profileId: Int): MySaga = withContext(Dispatchers.Default) {
         val key = _key.value ?: throw SagaAiException(SagaAiProblem.Key)
-        val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate(), told.specials, told.seasons)
+        val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate(), told.specials, told.seasons, told.titles)
         val book = SagaLogBook(profileId, name, prompt, key)
         var saga: MySaga? = null
         var failure: String? = null
         try {
             val answer = askModels(key, prompt, once, book)
             // It can skip titles it was told, and it was told none when the name alone led to no show with them.
-            (if (!once && wish.isBlank()) withListedOvas(answer, told) else answer).also { saga = it }
+            (if (!once && wish.isBlank()) withListedOvas(answer, told) else told.shows.fold(answer) { its, (show, videos) -> its.withSeasonsOf(show, videos) }).also { saga = it }
         } catch (error: SagaAiException) {
             failure = listOfNotNull(error.problem.name, error.detail).joinToString(": ")
             throw error
@@ -242,13 +242,13 @@ internal object SagaAi {
     private val JsonElement?.text: String? get() = (this as? JsonPrimitive)?.contentOrNull
 }
 
-internal fun sagaPrompt(name: String, wish: String, today: String, specials: List<String> = emptyList(), seasons: List<String> = emptyList()): String = """
+internal fun sagaPrompt(name: String, wish: String, today: String, specials: List<String> = emptyList(), seasons: List<String> = emptyList(), titles: List<String> = emptyList()): String = """
 You know films, TV series and anime very well. List everything that belongs to the franchise below, for somebody who wants to watch all of it.
 The name may be that of a single film, show or season. Then the franchise is everything around it, not just that one: for "Fate/stay night: Unlimited Blade Works" it is all of Fate. Include the prequels, sequels, spin-offs and stories in other universes${if (wish.isBlank()) "" else ", unless the viewer's wishes say otherwise"}.
 
 Franchise: ${name.trim().take(200)}
 ${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
-${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. The newer one that really has that name is a stop of its own, too. OVAs that came out together are each a stop of their own, never one for all of them. Each goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
+${if (titles.isEmpty()) "" else "\nA search in the viewer's app finds these films and shows of that name:\n${titles.joinToString("\n") { "- $it" }}\nEach that belongs to the franchise is a stop: films, sequels and spin-offs. Leave out what only has a similar name, and documentaries about it. One listed here with a later year can be a season of a show, which stays a season. The search doesn't find everything: add what you know is missing, also under quite different names.\n"}${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. The newer one that really has that name is a stop of its own, too. OVAs that came out together are each a stop of their own, never one for all of them. Each goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
 Answer only with JSON of this shape:
 {"name":"Franchise name","short":"up to 4 letters","orders":[{"name":"Release order","parts":[{"name":"Part name","stops":["Title (2008)","Show (2011) show"]}]},{"name":"Story order","parts":[...]}]}
 
@@ -258,6 +258,7 @@ Rules for every stop, which is one line of text:
 - A film, special or single OVA: Title (year)
 - A series: Title (year) show. The year is always the one the series began in, for every season.
 - Never write a season into the title. Wrong: "Title S3 (2024) show" or "Title Season 3 (2024) show". Right: "Title (2016) show S3", with the year the series began in.
+- A later season isn't a series of its own with its own year. Wrong: "KonoSuba (2016) show", then "KonoSuba (2017) show". Right: "KonoSuba (2016) show S1", then "KonoSuba (2016) show S2".
 - Only when something else of the franchise is watched between its seasons, split a series: Title (year) show S1 or Title (year) show S2-4. Otherwise list a series once. The stops of a split series must cover all its seasons.
 - Check every film and OVA that belongs to a series: between which of its episodes does it take place, or do fans watch it? When that is in the middle of the series, split the series by episodes there, in the story order and in "No spoilers": Black Clover (2017) show E1-157, then Black Clover: Sword of the Wizard King (2023), then Black Clover (2017) show E158+. One before the last of its episodes doesn't go behind the whole series. The release order keeps the series in one piece or in seasons. Count on from its very first episode through all seasons, without specials. Then every stop of that series in that order has episodes and none has seasons, and together they cover all of it. If you don't know between which episodes something goes, don't split for it.
 - Use the title as listed on IMDb or TMDB, in English when there is one, and in full with its subtitle, also for the first of several films: "Rurouni Kenshin Part I: Origins (2012)". If it is also well known under another title, add it after " / ": Title / Other title (year)

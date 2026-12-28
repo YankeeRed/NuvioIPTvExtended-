@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home.sagas
 
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watched.watchedItemKeys
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -129,6 +130,86 @@ class SagaSpecialsTest {
         // One film of that year may be a film.
         assertTrue("Another Film (2025)" in completed(one, three, "Another Film (2025)"))
         assertEquals(listOf("Something Else (2016) show"), completed("Something Else (2016) show"))
+    }
+
+    /** What Gemini answered to "konosuba" without having been told anything. */
+    @Test
+    fun seasonsWrittenAsShowsArePutRight() {
+        val name = "KonoSuba: God's Blessing on This Wonderful World!"
+        val spinOff = "KonoSuba: An Explosion on This Wonderful World! (2023) show"
+        val choker = "God's Blessing on This Wonderful Choker! (2016)"
+        val art = "God's Blessing on These Wonderful Works of Art! (2017)"
+        val film = "$name - Legend of Crimson (2019)"
+        fun order(title: String, vararg parts: List<String>) = WrittenOrder(title, parts.map { WrittenPart("Part", it) })
+        val answer = MySaga(
+            id = "a", name = "KonoSuba",
+            orders = listOf(
+                order("Release order", listOf("$name (2016) show", choker, "$name (2017) show", art), listOf(film, spinOff, "$name 3 (2024) show")),
+                order("Story order", listOf(spinOff, "$name (2016) show", choker), listOf("$name (2017) show", art, film, "$name 3 (2024) show")),
+            ),
+        ).tidied()
+        fun episode(season: Int, day: String) = MetaVideo(id = "$season", title = "", released = day, season = season, episode = 1)
+        val videos = listOf(
+            special(3, "God's Blessings On This Wonderful Choker!", "2016-06-24").copy(runtime = 25),
+            special(4, "God's Blessings on These Wonderful Works of Art!", "2017-07-24").copy(runtime = 30),
+            special(5, "Movie: Legend of Crimson", "2019-08-30").copy(runtime = 90),
+            special(6, "Red Stream Explosion!", "2025-04-25").copy(runtime = 25),
+            special(7, "Watch Out for Impostors!", "2025-04-25").copy(runtime = 27),
+            episode(1, "2016-01-14"), episode(2, "2017-01-12"), episode(3, "2024-04-10"),
+        )
+        val listedAs = SagaStop(listOf("KonoSuba \u2013 God\u2019s blessing on this wonderful world!!"), 2016, isShow = true)
+        val (one, two, three) = (1..3).map { "$name (2016) show S$it" }
+        val new = listOf("Red Stream Explosion! (2025)", "Watch Out for Impostors! (2025)")
+        val right = answer.withToldOvas(ToldEpisodes(shows = listOf(listedAs to videos)), "2026-12-28")
+        assertEquals(
+            listOf(
+                listOf(listOf(one, choker, two, art), listOf(film, spinOff, three) + new),
+                listOf(listOf(spinOff, one, choker), listOf(two, art, film, three) + new),
+            ),
+            right.orders.map { its -> its.parts.map { it.stops } },
+        )
+        assertEquals(right, right.withSeasonsOf(listedAs, videos))
+        // A remake isn't a season of the old show.
+        val remake = MySaga(id = "a", name = "Kenshin", orders = listOf(order("Release order", listOf("Kenshin (1996) show", "Kenshin (2023) show"))))
+        assertEquals(remake, remake.withSeasonsOf(parseSagaStop("Kenshin (1996) show"), listOf(episode(1, "1996-01-10"), episode(2, "1997-01-01"))))
+    }
+
+    @Test
+    fun anOvaGoesBehindEverythingOlderInTheReleaseOrder() {
+        val lines = listOf("KonoSuba (2016) show", "Crimson (2019)", "Megumin (2023) show")
+        val saga = MySaga(id = "a", name = "KonoSuba", orders = listOf(WrittenOrder("Release order", listOf(WrittenPart("", lines))), WrittenOrder("Story order", listOf(WrittenPart("", lines.reversed())))))
+        val ova = special(6, "Red Stream Explosion!", "2025-04-25").copy(runtime = 25)
+        val added = saga.withOvasOf(parseSagaStop(lines[0]), listOf(ova, MetaVideo(id = "1", title = "", released = "2016-01-14", season = 1, episode = 1)), "2026-12-28")
+        assertEquals(listOf(lines + "Red Stream Explosion! (2025)", lines.reversed() + "Red Stream Explosion! (2025)"), added.orders.map { it.parts.single().stops })
+    }
+
+    @Test
+    fun aShortNameFindsEveryShowOfIt() {
+        fun show(id: String, name: String, type: String = "series") = MetaPreview(id = id, type = type, name = name)
+        val spinOff = show("tt2", "KonoSuba: An Explosion on This Wonderful World!")
+        val main = show("tt1", "KonoSuba \u2013 God\u2019s blessing on this wonderful world!!")
+        val found = listOf(show("tt3", "Something KonoSuba"), main, spinOff, show("kitsu:1", "KonoSuba 2"), show("tt4", "KonoSuba: Crimson", "movie"))
+        assertEquals(listOf("tt2", "tt1"), showsOf("konosuba", spinOff, found).map { it.id })
+        assertEquals(listOf("kitsu:1"), showsOf("konosuba", null, listOf(show("kitsu:1", "KonoSuba 2"))).map { it.id })
+    }
+
+    @Test
+    fun geminiIsToldTheFilmsAndSpinOffsASearchFinds() {
+        fun title(name: String, year: String?, type: String) = MetaPreview(id = name, type = type, name = name, releaseInfo = year)
+        val told = toldTitles(
+            "konosuba",
+            listOf(
+                title("KonoSuba: An Explosion on This Wonderful World!", "2023", "series"),
+                title("KONOSUBA \u2013 Legend of Crimson", "2019", "movie"),
+                title("KonoSuba", "2016-2024", "series"),
+                title("Konosuba", "2016-2024", "series"),
+                title("Without a year: KonoSuba", "2020", "movie"),
+                title("KonoSuba Extra", null, "movie"),
+            ),
+        )
+        assertEquals(listOf("KonoSuba (2016) show", "KONOSUBA \u2013 Legend of Crimson (2019)", "KonoSuba: An Explosion on This Wonderful World! (2023) show"), told)
+        assertTrue("- ${told[1]}\n" in sagaPrompt("konosuba", "", "2026-12-28", titles = told))
+        assertTrue("A search in" !in sagaPrompt("konosuba", "", "2026-12-28"))
     }
 
     @Test
