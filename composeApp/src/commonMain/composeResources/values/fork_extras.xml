@@ -669,4 +669,6 @@
     <string name="sagas_log_back">Back</string>
     <string name="sagas_log_copy">Copy</string>
     <string name="sagas_log_copied">Copied</string>
+    <string name="sign_out_keep">Keep my setup on this phone</string>
+    <string name="sign_out_keep_desc">Sagas, your Gemini key, torrent sites, AniList, Curio, watch history and Home rows. Turn it off if someone else will use this phone.</string>
 </resources>

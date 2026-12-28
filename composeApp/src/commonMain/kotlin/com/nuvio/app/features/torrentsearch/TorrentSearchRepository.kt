@@ -58,6 +58,11 @@ internal object TorrentSearchRepository {
 
     fun clearLocalState() {
         runCatching { TorrentSearchStorage.clear() }
+        forget()
+    }
+
+    /** Reads them again the next time. What is stored stays. */
+    fun forget() {
         loadedProfile = null
         _sources.value = emptyList()
     }

@@ -44,7 +44,11 @@ import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.watched.WatchedRepository
 
 internal object LocalAccountDataCleaner {
-    fun wipe() {
+    /**
+     * Removes the account's data from this device. With [keepSetup], what no server has a copy of stays: sagas, the
+     * Gemini key, torrent sites, AniList, Curio, the watch history and the rows of Home.
+     */
+    fun wipe(keepSetup: Boolean = false) {
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.removeStoredProfiles(1..MAX_PROFILES)
         SyncManager.cancelAccountSync()
@@ -53,10 +57,10 @@ internal object LocalAccountDataCleaner {
         ContinueWatchingEnrichmentCache.clearLocalState()
         WatchProgressRepository.clearLocalState()
         com.nuvio.app.features.watchstats.WatchStatsRepository.clearAccountData()
-        com.nuvio.app.features.insights.WatchHistoryRepository.forgetAll()
+        if (!keepSetup) com.nuvio.app.features.insights.WatchHistoryRepository.forgetAll()
         WatchedRepository.clearLocalState()
         LibraryRepository.runAccountStorageWipe {
-            wipePlatformStorage()
+            wipePlatformStorage { PlatformLocalAccountDataCleaner.wipe(keepSetup) }
         }
 
         ProfileRepository.clearInMemory()
@@ -86,10 +90,10 @@ internal object LocalAccountDataCleaner {
         StreamBadgeSettingsRepository.clearLocalState()
         P2pSettingsRepository.clearLocalState()
         UsenetRepository.clearLocalState()
-        TorrentSearchRepository.clearLocalState()
+        if (keepSetup) TorrentSearchRepository.forget() else TorrentSearchRepository.clearLocalState()
         com.nuvio.app.features.anilist.AniListAccounts.clearLocalState()
         com.nuvio.app.features.tracking.PrivateViewing.clearLocalState()
-        com.nuvio.app.features.home.sagas.MySagas.clearLocalState()
+        if (keepSetup) com.nuvio.app.features.home.sagas.MySagas.forget() else com.nuvio.app.features.home.sagas.MySagas.clearLocalState()
         com.nuvio.app.features.curio.engine.CurioData.clearLocalState()
         CatalogRepository.clear()
         StreamsRepository.clear()
@@ -101,7 +105,7 @@ internal object LocalAccountDataCleaner {
         StreamContextStore.clear()
     }
 
-    internal fun wipePlatformStorage(wipeStorage: () -> Unit = PlatformLocalAccountDataCleaner::wipe) {
+    internal fun wipePlatformStorage(wipeStorage: () -> Unit) {
         try {
             wipeStorage()
         } finally {
@@ -111,5 +115,5 @@ internal object LocalAccountDataCleaner {
 }
 
 internal expect object PlatformLocalAccountDataCleaner {
-    fun wipe()
+    fun wipe(keepSetup: Boolean = false)
 }

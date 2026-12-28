@@ -409,7 +409,8 @@ internal object MySagas {
         SagaLog.clearAll()
     }
 
-    private fun forget() {
+    /** Reads everything again the next time. What is stored stays. */
+    fun forget() {
         openProfile = null
         _sagas.value = null
         _hidden.value = emptySet()

@@ -73,7 +73,7 @@ internal actual object PlatformLocalAccountDataCleaner {
         "collections_payload",
     )
 
-    actual fun wipe() {
+    actual fun wipe(keepSetup: Boolean) {
         val defaults = NSUserDefaults.standardUserDefaults
 
         plainKeys.forEach(defaults::removeObjectForKey)
@@ -85,7 +85,7 @@ internal actual object PlatformLocalAccountDataCleaner {
             profilePinCachePrefixes.forEach { prefix ->
                 defaults.removeObjectForKey("$prefix$profileId")
             }
-            profileScopedBaseKeys.forEach { baseKey ->
+            profileScopedBaseKeys.filterNot { keepSetup && it == "catalog_settings_payload" }.forEach { baseKey ->
                 defaults.removeObjectForKey("${baseKey}_$profileId")
             }
         }

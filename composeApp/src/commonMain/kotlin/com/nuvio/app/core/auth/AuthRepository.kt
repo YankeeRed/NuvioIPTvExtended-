@@ -101,7 +101,7 @@ object AuthRepository {
             validatedRemoteUserId = userId
             true
         }.getOrElse { e ->
-            val invalid = if (e.isJwtExpiredError()) refreshRejected() else e.isInvalidSessionError()
+            val invalid = (e.isJwtExpiredError() || e.isInvalidSessionError()) && refreshRejected()
             if (invalid) {
                 log.w(e) { "Stored Supabase session no longer belongs to an active account; clearing local auth" }
                 clearLocalSessionAfterRemoteInvalidation()
@@ -150,7 +150,8 @@ object AuthRepository {
             ?: getString(Res.string.auth_sign_in_failed)
     }
 
-    suspend fun signOut(): Result<Unit> {
+    /** [keepSetup]: what only this device has stays, see [LocalAccountDataCleaner.wipe]. */
+    suspend fun signOut(keepSetup: Boolean = false): Result<Unit> {
         _error.value = null
         val anonymousRead = runCatching { AuthStorage.loadAnonymousUserId() }
         val wasAnonymous = anonymousRead.getOrNull() != null
@@ -170,7 +171,7 @@ object AuthRepository {
         } else {
             Result.success(Unit)
         }
-        val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
+        val localCleanup = runCatching { LocalAccountDataCleaner.wipe(keepSetup) }
         _state.value = AuthState.Unauthenticated
 
         val failure = anonymousRead.exceptionOrNull()
@@ -215,7 +216,7 @@ object AuthRepository {
     }
 
     suspend fun signOutIfSessionInvalid(error: Throwable, source: String): Boolean {
-        val invalid = if (error.isJwtExpiredError()) refreshRejected() else error.isDeletedAccountError()
+        val invalid = (error.isJwtExpiredError() || error.isDeletedAccountError()) && refreshRejected()
         if (!invalid) return false
 
         log.w(error) { "$source failed because the current Supabase account/session is no longer valid; clearing local auth" }
@@ -223,6 +224,10 @@ object AuthRepository {
         return true
     }
 
+    /**
+     * Whether the server really gave the session up. An error alone doesn't say so: one from a proxy or a server
+     * without some function can read the same, and signing out for it would throw away what is on this device.
+     */
     private suspend fun refreshRejected(): Boolean = refreshMutex.withLock {
         try {
             SupabaseProvider.client.auth.refreshCurrentSession()
@@ -249,7 +254,8 @@ object AuthRepository {
         val notice = runCatching { getString(Res.string.auth_notice_signed_out) }.getOrNull()
         AuthStorage.clearAnonymousUserId()
         validatedRemoteUserId = null
-        val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
+        // Nobody chose to leave: signing in again has to find everything as it was.
+        val localCleanup = runCatching { LocalAccountDataCleaner.wipe(keepSetup = true) }
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, true)
         _error.value = notice
