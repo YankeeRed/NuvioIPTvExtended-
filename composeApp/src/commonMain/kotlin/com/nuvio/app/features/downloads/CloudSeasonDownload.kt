@@ -31,14 +31,15 @@ import org.jetbrains.compose.resources.getString
 /** One episode to save, with the copy of it to use. */
 internal data class CloudSeasonPick(val season: Int, val episode: Int, val item: CloudLibraryItem, val file: CloudLibraryFile)
 
-/** The episodes of [season] that aren't in [saved] yet, each from its best copy or its [smallest] one. */
+/** The episodes of [season] that aren't in [saved] or [skipped] (episode numbers), each from its best copy or its [smallest] one. */
 internal fun cloudSeasonPicks(
     episodes: List<CloudEpisode>,
     season: Int,
     saved: Set<Pair<Int?, Int?>>,
     smallest: Boolean,
+    skipped: Set<Int?> = emptySet(),
 ): List<CloudSeasonPick> = episodes
-    .filter { it.season == season && it.episode != null && (it.season to it.episode) !in saved }
+    .filter { it.season == season && it.episode != null && (it.season to it.episode) !in saved && it.episode !in skipped }
     .map { entry ->
         // The copies come best first.
         val (item, file) = if (smallest) entry.copies.minBy { it.second.sizeBytes ?: Long.MAX_VALUE } else entry.copies.first()

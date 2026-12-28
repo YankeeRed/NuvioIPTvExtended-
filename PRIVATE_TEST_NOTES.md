@@ -22,6 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Cloud: download the whole season or only what you haven't watched.** Download season in Library › Cloud now asks which one you want, and episodes you've seen say Watched.
+  - The numbers and sizes follow your choice. Episodes already in Downloads are still skipped.
+  - It is the same choice as the "Only unwatched episodes" switch where you pick a season's sources, so changing one changes the other.
 - **Choose how many downloads run at the same time.** A slider in Settings › Downloads goes from 1 to 10, and all the way to the right is No limit.
   - It is for movies, shows and files, and starts at No limit, as before. The rest say "Waiting for its turn" and start by themselves in the order you added them.
   - A lower number doesn't stop downloads that are already running. NuTube videos and songs keep their own rules.
