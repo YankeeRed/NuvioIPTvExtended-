@@ -25,6 +25,11 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sagas: OVAs with the same name are easy to tell apart.** They now say where they belong, like "OVA after season 2" and "OVA after season 3" for the two called Watch Out for Impostors!.
+  - Your add-on gives them the same name, although they are different episodes. OVAs with a name of their own look as before.
+- **Sagas: Gemini answers much sooner.** The app asks the quick Gemini model first, instead of waiting up to two and a half minutes for one that hardly ever answered.
+  - The quick model gets more room to think. The other one is only asked when the quick one is busy, and for one minute at most.
+  - The weekly check for new titles uses the quick model, too.
 - **Create your own saga: one question to Gemini does it all.** A new saga comes complete and in order, so it no longer has a Fill in with Gemini button. **Start over** throws the list away and lets you ask again.
   - The old button only added what was missing, so a mixed-up list stayed mixed up, whatever Gemini answered.
   - Sagas you saved or build by hand have **Sort with Gemini** instead. It adds what is missing and takes over Gemini's order. Titles you added stay, and titles you took out stay out.

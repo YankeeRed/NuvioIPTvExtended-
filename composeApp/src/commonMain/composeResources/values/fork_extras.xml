@@ -639,6 +639,9 @@
     <string name="sagas_next_episode">S%1$d E%2$d</string>
     <string name="sagas_next_countdown">Starts in %1$d s</string>
     <string name="sagas_next_skip">Skip to %1$s</string>
+    <string name="sagas_ova_after_season">OVA after season %1$d</string>
+    <string name="sagas_ova_after_episode">OVA after episode %1$d</string>
+    <string name="sagas_ova_after_all">Latest OVA</string>
     <string name="sagas_special">Special</string>
     <string name="sagas_specials">Add a special or OVA of this series</string>
     <string name="sagas_draft_back">Your unsaved saga is back. Save it, or start over for a new one.</string>

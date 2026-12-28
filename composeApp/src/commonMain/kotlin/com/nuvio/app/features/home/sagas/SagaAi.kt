@@ -33,10 +33,12 @@ internal object SagaAi {
     private const val API = "https://generativelanguage.googleapis.com/v1beta"
     private const val BEST = "gemini-flash-latest"
     private const val LIGHT = "gemini-flash-lite-latest"
-    /** A busy model can think for minutes before its first word. */
-    private const val SILENCE_MS = 150_000L
-    /** Which model to ask, and how long to wait before it when Google was too busy. */
-    private val TRIES = listOf(0L to BEST, 3_000L to BEST, 0L to LIGHT, 3_000L to LIGHT, 20_000L to BEST, 0L to LIGHT, 40_000L to BEST, 0L to LIGHT)
+    private const val SILENCE_MS = 60_000L
+    /**
+     * Which model to ask, and how long to wait before it when Google was too busy. The light one goes first: with the
+     * seasons and OVAs it is told it answers as well, and the other is hardly ever free for a key that costs nothing.
+     */
+    private val TRIES = listOf(0L to LIGHT, 3_000L to LIGHT, 0L to BEST, 20_000L to LIGHT, 40_000L to LIGHT)
     /** From here on it is only worth waiting for a busy one. */
     private const val LONG_MS = 20_000L
     private const val MAX_BYTES = 4 * 1024 * 1024
@@ -69,7 +71,7 @@ internal object SagaAi {
         _key.value = null
     }
 
-    /** [wish]: anything the user added, like "without the OVAs". [told]: from [findToldEpisodes]. [once]: a single try. Throws [SagaAiException]. */
+    /** [wish]: anything the user added, like "without the OVAs". [told]: from [findToldEpisodes]. [once]: only the light model. Throws [SagaAiException]. */
     suspend fun ask(name: String, wish: String, once: Boolean = false, told: ToldEpisodes = ToldEpisodes(), profileId: Int): MySaga = withContext(Dispatchers.Default) {
         val key = _key.value ?: throw SagaAiException(SagaAiProblem.Key)
         val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate(), told.specials, told.seasons)
@@ -99,7 +101,7 @@ internal object SagaAi {
         val withoutThoughts = mutableSetOf<String>()
         var detail: String? = null
         var tooSlow: String? = null
-        for ((pause, model) in if (once) TRIES.take(1) else TRIES) {
+        for ((pause, model) in if (once) TRIES.take(2) else TRIES) {
             if (pause >= LONG_MS && !busy) break
             wait += pause
             if (model == tooSlow) continue
@@ -107,11 +109,10 @@ internal object SagaAi {
             wait = 0
             asked++
             val response = try {
-                generate(model, key, prompt, !once && model !in withoutThoughts, book)
+                generate(model, key, prompt, model !in withoutThoughts, book)
             } catch (error: SagaAiException) {
-                // No use waiting for the same model again, but a lighter one may be quick.
+                // No use waiting for the same model again, but the other one may be quick.
                 tooSlow = model
-                busy = false
                 problem = error.problem
                 detail = error.detail
                 continue
@@ -142,7 +143,7 @@ internal object SagaAi {
             put("generationConfig", buildJsonObject {
                 put("responseMimeType", "application/json")
                 put("temperature", 0.2)
-                if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true); put("thinkingBudget", 4096) })
+                if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true); put("thinkingBudget", 8192) })
             })
         }
         val since = LiveTvClock.nowMs()
