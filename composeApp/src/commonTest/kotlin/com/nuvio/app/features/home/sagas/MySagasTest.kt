@@ -14,6 +14,19 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonPrimitive
 
 class MySagasTest {
+    @Test
+    fun theLogShowsBothSidesWithoutTheKey() {
+        val saga = MySaga(id = "a", name = "Test", orders = listOf(WrittenOrder("Release order", listOf(WrittenPart("P", listOf("Show (2016) show S1", "Lost (2017)"))))))
+        val show = saga.stops.first()
+        val entry = SagaLogEntry(1, 0, "Test", "the question", listOf(SagaLogTry("flash", 4, "403 Consumer AIzaKey is suspended"), SagaLogTry("lite", 9, "the answer")), saga)
+        val tidy = with(SagaLog) { entry.tidied("AIzaKey") }
+        val text = tidy.asText("today", mapOf(show.titleKey to SagaAnswer(SagaTitle("tt1", "series", "The Show", year = "2016"))))
+        assertTrue("AIzaKey" !in text)
+        listOf("the question", "403 Consumer [key] is suspended", "the answer", "- Show (2016) show S1", "-> The Show (2016), series tt1", "- Lost (2017) -> not looked up")
+            .forEach { assertTrue(it in text, it) }
+        assertTrue("Result: Limit: 429" in entry.copy(saga = null, problem = "Limit: 429").asText("today", emptyMap()))
+    }
+
     private fun saga(vararg orders: Pair<String, List<List<String>>>) =
         MySaga(id = "a", name = "Test", orders = orders.map { (name, parts) -> WrittenOrder(name, parts.map { WrittenPart("P", it) }) })
 

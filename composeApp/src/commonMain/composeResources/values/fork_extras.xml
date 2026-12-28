@@ -660,4 +660,13 @@
     <string name="active_downloads_waiting">Waiting for its turn</string>
     <string name="cloud_season_whole">Whole season (%1$d)</string>
     <string name="cloud_season_unwatched">Only unwatched (%1$d)</string>
+    <string name="sagas_log">Gemini log</string>
+    <string name="sagas_log_desc">The last questions to Gemini and its answers. Tap one to read or copy it. Kept on this device only, without your key.</string>
+    <string name="sagas_log_empty">Nothing was asked yet.</string>
+    <string name="sagas_log_titles">Titles: %1$d</string>
+    <string name="sagas_log_stopped">Stopped</string>
+    <string name="sagas_log_clear">Clear</string>
+    <string name="sagas_log_back">Back</string>
+    <string name="sagas_log_copy">Copy</string>
+    <string name="sagas_log_copied">Copied</string>
 </resources>

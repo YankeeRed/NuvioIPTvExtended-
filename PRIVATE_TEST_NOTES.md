@@ -22,6 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Sagas: see what was asked and what Gemini answered.** Create your own and the edit page of a saga have a "Gemini log" button. Tap a question to read it, and Copy to send it to someone.
+  - It holds the last 10 questions: the full text Gemini got, its answer word for word, what the app kept of it, and what each title was found as in your add-ons.
+  - The log stays on this device, only shows the active profile's questions, and never contains your Gemini key. Clear empties it.
 - **Downloaded episodes have a badge.** On a show's page, an episode saved on your phone now has a green Downloaded badge next to its number.
   - It appears when the download is finished and goes away when you delete the episode.
   - In the list layout the badge is only the icon, because the picture is small.

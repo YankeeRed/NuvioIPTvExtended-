@@ -2,6 +2,7 @@ package com.nuvio.app.features.home.sagas
 
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.livetv.model.LiveTvClock
 import com.nuvio.app.features.torrentsearch.TorrentSearchStorage
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.CancellationException
@@ -60,9 +61,23 @@ internal object SagaAi {
     }
 
     /** [wish]: anything the user added, like "without the OVAs". [told]: from [findToldEpisodes]. [once]: a single try. Throws [SagaAiException]. */
-    suspend fun ask(name: String, wish: String, once: Boolean = false, told: ToldEpisodes = ToldEpisodes()): MySaga = withContext(Dispatchers.Default) {
+    suspend fun ask(name: String, wish: String, once: Boolean = false, told: ToldEpisodes = ToldEpisodes(), profileId: Int): MySaga = withContext(Dispatchers.Default) {
         val key = _key.value ?: throw SagaAiException(SagaAiProblem.Key)
         val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate(), told.specials, told.seasons)
+        val book = SagaLogBook(profileId, name, prompt, key)
+        var saga: MySaga? = null
+        var failure: String? = null
+        try {
+            askModels(key, prompt, once, book).also { saga = it }
+        } catch (error: SagaAiException) {
+            failure = listOfNotNull(error.problem.name, error.detail).joinToString(": ")
+            throw error
+        } finally {
+            book.close(saga, failure)
+        }
+    }
+
+    private suspend fun askModels(key: String, prompt: String, once: Boolean, book: SagaLogBook): MySaga {
         var problem = SagaAiProblem.Unreachable
         var missing = 0
         val tries = if (once) listOf("gemini-flash-latest" to false) else listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
@@ -71,7 +86,7 @@ internal object SagaAi {
         for ((model, thoughts) in tries) {
             if (model == tooSlow) continue
             val response = try {
-                generate(model, key, prompt, thoughts)
+                generate(model, key, prompt, thoughts, book)
             } catch (error: SagaAiException) {
                 // No use waiting for the same model again, but a lighter one may be quick.
                 tooSlow = model
@@ -79,7 +94,7 @@ internal object SagaAi {
                 detail = error.detail
                 continue
             }
-            if (response.status in 200..299) return@withContext readAnswer(response.body)
+            if (response.status in 200..299) return readAnswer(response.body)
             problem = problemOf(response)
             detail = detailOf(response)
             if (problem == SagaAiProblem.Key) throw SagaAiException(problem, detail)
@@ -88,8 +103,8 @@ internal object SagaAi {
         if (missing == tries.size) {
             // Google renamed its models: whichever it offers now.
             val model = newestFlash(key) ?: throw SagaAiException(SagaAiProblem.Busy)
-            val response = generate(model, key, prompt, thoughts = false)
-            if (response.status in 200..299) return@withContext readAnswer(response.body)
+            val response = generate(model, key, prompt, thoughts = false, book)
+            if (response.status in 200..299) return readAnswer(response.body)
             problem = problemOf(response)
             detail = detailOf(response)
         }
@@ -97,7 +112,7 @@ internal object SagaAi {
     }
 
     /** Streamed, so a long answer isn't taken for a dead connection. */
-    private suspend fun generate(model: String, key: String, prompt: String, thoughts: Boolean): RawHttpResponse {
+    private suspend fun generate(model: String, key: String, prompt: String, thoughts: Boolean, book: SagaLogBook): RawHttpResponse {
         val body = buildJsonObject {
             put("contents", buildJsonArray { add(buildJsonObject { put("role", "user"); put("parts", buildJsonArray { add(buildJsonObject { put("text", prompt) }) }) }) })
             put("generationConfig", buildJsonObject {
@@ -106,7 +121,18 @@ internal object SagaAi {
                 if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true); put("thinkingBudget", 4096) })
             })
         }
-        return request("POST", "$API/models/$model:streamGenerateContent?alt=sse", key, body.toString())
+        val since = LiveTvClock.nowMs()
+        var answer = "Stopped before an answer came."
+        try {
+            val response = request("POST", "$API/models/$model:streamGenerateContent?alt=sse", key, body.toString())
+            answer = if (response.status in 200..299) writtenIn(response.body).ifBlank { "Empty answer: ${response.body.takeLast(500)}" } else detailOf(response)
+            return response
+        } catch (error: SagaAiException) {
+            answer = "No answer: ${error.detail ?: error.problem.name}"
+            throw error
+        } finally {
+            book.tried(model, since, answer)
+        }
     }
 
     /** What is wrong with [key]; null when Google takes it. Only asks for the models, which counts towards no limit. */
@@ -162,9 +188,9 @@ internal object SagaAi {
         return "${response.status} ${error?.get("message").text.orEmpty().take(200)}".trim()
     }
 
-    /** [body] is what the stream sent: one "data: {…}" line for every piece. */
-    internal fun readAnswer(body: String): MySaga {
-        val written = body.lineSequence().filter { it.startsWith("data:") }
+    /** What Gemini wrote, without its thoughts. [body] is what the stream sent: one "data: {…}" line for every piece. */
+    internal fun writtenIn(body: String): String =
+        body.lineSequence().filter { it.startsWith("data:") }
             .mapNotNull { line -> runCatching { json.parseToJsonElement(line.removePrefix("data:").trim()) }.getOrNull() as? JsonObject }
             .flatMap { piece ->
                 val candidate = (piece["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
@@ -174,6 +200,9 @@ internal object SagaAi {
             .filter { it["thought"].text != "true" }
             .mapNotNull { it["text"].text }
             .joinToString("")
+
+    internal fun readAnswer(body: String): MySaga {
+        val written = writtenIn(body)
         val from = written.indexOf('{')
         val to = written.lastIndexOf('}')
         if (from < 0 || to < from) throw SagaAiException(SagaAiProblem.Answer)
