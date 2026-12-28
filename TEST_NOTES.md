@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Downloaded episodes have a badge.** On a show's page, an episode saved on your phone now has a green Downloaded badge next to its number.
+  - It appears when the download is finished and goes away when you delete the episode.
+  - In the list layout the badge is only the icon, because the picture is small.
 - **Cloud: download the whole season or only what you haven't watched.** Download season in Library › Cloud now asks which one you want, and episodes you've seen say Watched.
   - The numbers and sizes follow your choice. Episodes already in Downloads are still skipped.
   - It is the same choice as the "Only unwatched episodes" switch where you pick a season's sources, so changing one changes the other.

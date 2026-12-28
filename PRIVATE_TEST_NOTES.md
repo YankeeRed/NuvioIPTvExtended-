@@ -22,6 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Downloaded episodes have a badge.** On a show's page, an episode saved on your phone now has a green Downloaded badge next to its number.
+  - It appears when the download is finished and goes away when you delete the episode.
+  - In the list layout the badge is only the icon, because the picture is small.
 - **Cloud: download the whole season or only what you haven't watched.** Download season in Library › Cloud now asks which one you want, and episodes you've seen say Watched.
   - The numbers and sizes follow your choice. Episodes already in Downloads are still skipped.
   - It is the same choice as the "Only unwatched episodes" switch where you pick a season's sources, so changing one changes the other.

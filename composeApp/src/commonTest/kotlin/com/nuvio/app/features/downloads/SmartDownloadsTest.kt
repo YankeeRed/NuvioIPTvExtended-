@@ -97,6 +97,14 @@ class SmartDownloadsTest {
     )
 
     @Test
+    fun `only a finished episode of this show counts as downloaded`() {
+        val items = listOf(item("a", 1), item("a", 2, status = DownloadStatus.Downloading), item("b", 3), item("a", null))
+        assertEquals(listOf(1), (1..3).filter { items.isEpisodeDownloaded("a", 1, it) })
+        assertEquals(false, items.isEpisodeDownloaded("a", 2, 1))
+        assertEquals(false, items.isEpisodeDownloaded("a", null, null))
+    }
+
+    @Test
     fun `locked shows and episodes stay after watching`() {
         val items = listOf(item("a", 1), item("a", 2), item("b", 1), item("b", 2, smart = false), item("b", 3, status = DownloadStatus.Downloading))
         fun removed(settings: SmartDownloadSettings) = settings.removable(items) { 0L }.map { it.id }

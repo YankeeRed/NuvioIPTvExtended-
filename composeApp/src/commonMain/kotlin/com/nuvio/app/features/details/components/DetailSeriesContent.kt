@@ -257,6 +257,7 @@ fun DetailSeriesContent(
                                     fallbackVideoId = episode.id,
                                 )
                                 EpisodeListCard(
+                                    parentMetaId = meta.id,
                                     video = episode,
                                     fallbackImage = meta.background ?: meta.poster,
                                     progressEntry = progressByVideoId[episodeVideoId],
@@ -345,6 +346,7 @@ internal fun DetailSeriesListEpisode(
             fallbackVideoId = episode.id,
         )
         EpisodeListCard(
+            parentMetaId = meta.id,
             video = episode,
             fallbackImage = meta.background ?: meta.poster,
             progressEntry = progressByVideoId[episodeVideoId],
@@ -771,6 +773,7 @@ private fun EpisodeHorizontalRow(
                 fallbackVideoId = episode.id,
             )
             EpisodeHorizontalCard(
+                parentMetaId = parentMetaId,
                 video = episode,
                 fallbackImage = fallbackImage,
                 progressEntry = progressByVideoId[episodeVideoId],
@@ -797,6 +800,7 @@ private fun EpisodeHorizontalRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EpisodeHorizontalCard(
+    parentMetaId: String,
     video: MetaVideo,
     fallbackImage: String?,
     progressEntry: WatchProgressEntry?,
@@ -905,14 +909,28 @@ private fun EpisodeHorizontalCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (isEpisodic) {
-                EpisodeCodeBadge(
-                    text = video.episodeBadge(),
-                    textSize = metrics.badgeTextSize,
-                    radius = metrics.badgeRadius,
-                    horizontalPadding = metrics.badgeHorizontalPadding,
-                    verticalPadding = metrics.badgeVerticalPadding,
-                    backgroundAlpha = 0.42f,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EpisodeCodeBadge(
+                        text = video.episodeBadge(),
+                        textSize = metrics.badgeTextSize,
+                        radius = metrics.badgeRadius,
+                        horizontalPadding = metrics.badgeHorizontalPadding,
+                        verticalPadding = metrics.badgeVerticalPadding,
+                        backgroundAlpha = 0.42f,
+                    )
+                    EpisodeDownloadedBadge(
+                        parentMetaId = parentMetaId,
+                        video = video,
+                        textSize = metrics.badgeTextSize,
+                        radius = metrics.badgeRadius,
+                        horizontalPadding = metrics.badgeHorizontalPadding,
+                        verticalPadding = metrics.badgeVerticalPadding,
+                        showsText = true,
+                    )
+                }
             }
 
             Text(
@@ -1200,6 +1218,7 @@ private fun ImdbEpisodeRatingBadge(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EpisodeListCard(
+    parentMetaId: String,
     video: MetaVideo,
     fallbackImage: String?,
     progressEntry: WatchProgressEntry?,
@@ -1268,17 +1287,30 @@ private fun EpisodeListCard(
                 }
 
                 if (isEpisodic) {
-                    EpisodeCodeBadge(
-                        text = video.episodeBadge(),
-                        textSize = sizing.badgeTextSize,
-                        radius = sizing.badgeRadius,
-                        horizontalPadding = sizing.badgeHorizontalPadding,
-                        verticalPadding = sizing.badgeVerticalPadding,
-                        backgroundAlpha = 0.85f,
+                    Column(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(start = 8.dp, top = 8.dp),
-                    )
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        EpisodeCodeBadge(
+                            text = video.episodeBadge(),
+                            textSize = sizing.badgeTextSize,
+                            radius = sizing.badgeRadius,
+                            horizontalPadding = sizing.badgeHorizontalPadding,
+                            verticalPadding = sizing.badgeVerticalPadding,
+                            backgroundAlpha = 0.85f,
+                        )
+                        EpisodeDownloadedBadge(
+                            parentMetaId = parentMetaId,
+                            video = video,
+                            textSize = sizing.badgeTextSize,
+                            radius = sizing.badgeRadius,
+                            horizontalPadding = sizing.badgeHorizontalPadding,
+                            verticalPadding = sizing.badgeVerticalPadding,
+                            showsText = false,
+                        )
+                    }
                 }
 
                 // The check marks any watched episode. The rewatch marker beside it only appears when
