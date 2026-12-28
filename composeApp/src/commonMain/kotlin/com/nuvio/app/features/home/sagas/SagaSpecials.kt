@@ -51,6 +51,7 @@ private fun sameButForShow(one: String, other: String, show: String): Boolean {
 }
 
 private const val OVA_MINUTES = 15
+private const val FILM_MINUTES = 60
 private const val MOST_OVAS = 12
 private const val ADD_MS = 20_000L
 private val NO_STORY = Regex("""\b(recap|summary|digest|compilation|making|interview|behind the scenes|preview|promo|trailer|commentary|concert|event)\b""", RegexOption.IGNORE_CASE)
@@ -58,7 +59,7 @@ private val NO_STORY = Regex("""\b(recap|summary|digest|compilation|making|inter
 /** As long as an episode, so not a clip. One without a length could be anything. */
 private val MetaVideo.isOva: Boolean get() = (runtime ?: 0) >= OVA_MINUTES && releaseYear != null && !NO_STORY.containsMatchIn(title)
 
-/** Whether [stop] is this special by its name. "Movie: Legend of Crimson" is how a show lists its film. */
+/** Whether [stop] is this special by its name. */
 private fun MetaVideo.isNamed(stop: SagaStop, show: SagaStop): Boolean = specialFor(stop, listOf(this), show) != null ||
     plainTitle(title.substringAfter(':')).let { its -> its.length >= 8 && kotlin.math.abs(stop.year - (releaseYear ?: stop.year)) <= 1 && stop.names.any { plainTitle(it).endsWith(its) } }
 
@@ -69,9 +70,12 @@ private fun MetaVideo.isNamed(stop: SagaStop, show: SagaStop): Boolean = special
 internal fun specialsByYear(lost: List<SagaStop>, specials: List<MetaVideo>, show: SagaStop, line: List<SagaStop>): Map<String, MetaVideo> {
     val its = TitleLookup.wordsOf(show.name).toSet()
     val films = line.filterNot { it.isShow }
-    val free = specials.filter { special -> special.isOva && films.none { special.isNamed(it, show) } }.groupBy { it.releaseYear }
+    fun MetaVideo.isListed() = films.any { isNamed(it, show) }
+    // The only OVA of its year can also be on the line under its listed name: then it is there twice.
+    fun ovaOf(year: Int) = specials.filter { it.isOva && it.releaseYear == year }
+        .let { ovas -> ovas.filterNot { it.isListed() }.ifEmpty { ovas.filter { (it.runtime ?: 0) < FILM_MINUTES } }.singleOrNull() }
     return lost.filter { stop -> !stop.isShow && TitleLookup.wordsOf(stop.name).toSet().intersect(its).size >= 3 }.distinctBy { it.titleKey }.groupBy { it.year }
-        .mapNotNull { (year, stops) -> free[year]?.singleOrNull()?.let { special -> stops.singleOrNull()?.let { it.titleKey to special } } }.toMap()
+        .mapNotNull { (year, stops) -> ovaOf(year)?.let { special -> stops.singleOrNull()?.let { it.titleKey to special } } }.toMap()
 }
 
 /** Adds the OVAs of [show] from years this list has no film of. Those of other years could be on it under another name. */
@@ -142,7 +146,8 @@ internal fun toldSeasons(show: SagaStop, videos: List<MetaVideo>): List<String> 
     return began.map { (season, day) -> "${show.copy(seasons = season..season, episodes = null).line}: $day".filterNot { it == '\n' || it == '\r' } }
 }
 
-private val FILM = Regex("""^(movie|film)\s*\d*\s*[:\-–]""", RegexOption.IGNORE_CASE)
+/** "Movie: Legend of Crimson" is how a show lists its film. */
+internal val FILM = Regex("""^(movie|film)\s*\d*\s*[:\-–]""", RegexOption.IGNORE_CASE)
 
 /** The specials of [shows] the way the user's add-ons list them, for Gemini to put in their place. */
 internal fun toldSpecials(shows: List<Pair<SagaStop, List<MetaVideo>>>, today: String): List<String> = shows.flatMap { (show, specials) ->

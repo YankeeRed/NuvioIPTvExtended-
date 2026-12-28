@@ -63,6 +63,8 @@ class SagaSpecialsTest {
         // One of the same name from years later doesn't take it.
         val relief = parseSagaStop("God's Blessing on This Wonderful Relief! (2017)")
         assertEquals(2, specialsByYear(listOf(relief), listed, show, line - art + relief + parseSagaStop("Watch Out for Impostors! (2025)"))[relief.titleKey]?.episode)
+        // It is on the line under both names, so it is the same.
+        assertEquals(2, specialsByYear(listOf(relief), listed, show, line - art + relief + parseSagaStop("Watch Out for Impostors! (2017)"))[relief.titleKey]?.episode)
     }
 
     @Test

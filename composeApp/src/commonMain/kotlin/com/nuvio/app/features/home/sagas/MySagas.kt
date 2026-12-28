@@ -166,7 +166,9 @@ private fun SagaStop.isSameTitleAs(other: SagaStop): Boolean {
 /** "KonoSuba: An Explosion on This Wonderful World!" is often written without the "KonoSuba:". */
 internal fun sameName(one: String, other: String): Boolean {
     fun ends(long: String, short: String) = plainTitle(long.substringAfter(':', "")).let { it.length >= 8 && it == plainTitle(short) }
-    return plainTitle(one) == plainTitle(other) || ends(one, other) || ends(other, one)
+    // "Movie: Legend of Crimson" is the film that is called "KonoSuba: … Legend of Crimson".
+    fun isFilm(listed: String, film: String) = FILM.containsMatchIn(listed) && plainTitle(listed.replace(FILM, "")).let { it.length >= 8 && plainTitle(film).endsWith(it) }
+    return plainTitle(one) == plainTitle(other) || ends(one, other) || ends(other, one) || isFilm(one, other) || isFilm(other, one)
 }
 
 /**
@@ -187,6 +189,9 @@ internal fun MySaga.withoutSameTitles(titleOf: (SagaStop) -> SagaTitle? = { null
     order.copy(parts = order.parts.map { part ->
         part.copy(stops = part.stops.filter { line ->
             val stop = sagaStopOrNull(line) ?: return@filter true
+            // The film's own page is better than the special a show lists it as.
+            fun isListedFilm(it: SagaStop) = !it.isShow && FILM.containsMatchIn(it.name)
+            if (isListedFilm(stop) && order.stops.any { !isListedFilm(it) && it.year == stop.year && it.isSameTitleAs(stop) }) return@filter false
             if (!stop.isShow && best[titleId(stop)]?.let { it.key != stop.key } == true) return@filter false
             !isSeen(stop).also { seen += stop }
         })
@@ -269,9 +274,19 @@ internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
             val parts = order.parts.map { it.stops.toMutableList() }
             if (parts.isEmpty()) return@map order
             var before: String? = null
-            source.parts.flatMap { it.stops }.mapNotNull(::sagaStopOrNull).forEach { stop ->
+            val listed = source.stops
+            /** The one in this order that is [stop]. A show can be split differently here: then the part that ends about where it does. */
+            fun hereAs(stop: SagaStop): SagaStop? {
+                val here = parts.flatten().mapNotNull(::sagaStopOrNull).filter { it.isSameTitleAs(stop) }
+                if (!stop.isShow || here.size < 2) return here.firstOrNull()
+                stop.seasons?.let { its -> here.firstOrNull { it.seasons?.contains(its.last) == true } }?.let { return it }
+                val pieces = listed.filter { it.isSameTitleAs(stop) }
+                val end = pieces.indexOf(stop) + 1
+                return here[((end * here.size + pieces.size - 1) / pieces.size - 1).coerceIn(here.indices)]
+            }
+            listed.forEach { stop ->
                 fun placeOf(key: String?) = parts.firstOrNull { stops -> stops.any { key(it) == key } }
-                val old = if (placeOf(stop.key) != null) stop else knownAs(stop)
+                val old = if (placeOf(stop.key) != null) stop else hereAs(stop) ?: knownAs(stop)
                 if (old == null) {
                     val part = placeOf(before)
                     if (part != null) part.add(part.placeFor(stop, part.indexOfFirst { key(it) == before } + 1, order.name), stop.line) else parts.first().add(0, stop.line)

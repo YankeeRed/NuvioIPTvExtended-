@@ -322,6 +322,21 @@ class MySagasTest {
     }
 
     @Test
+    fun fillingInFindsItsPlaceInAShowSplitByEpisodes() {
+        val show = "KonoSuba (2016) show"
+        val film = "KonoSuba: Legend of Crimson (2019)"
+        val mine = saga("Story order" to listOf(listOf("Megumin (2023) show"), listOf("$show E1-10", "$show E11-20", film, "$show E21+")))
+        val fresh = saga(
+            "Release order" to listOf(listOf("$show S1-2", "Megumin (2023) show", "$show S3")),
+            "Story order" to listOf(listOf("Megumin (2023) show"), listOf("$show S1", "Red Stream (2016)", "$show S2", "Impostors (2017)", "Movie: Legend of Crimson (2019)", "$show S3", "Red Stream! (2025)")),
+        )
+        val right = listOf("$show E1-10", "Red Stream (2016)", "$show E11-20", "Impostors (2017)", film, "$show E21+", "Red Stream! (2025)")
+        assertEquals(listOf(listOf("Megumin (2023) show"), right), mine.updatedWith(fresh).lines())
+        // A list that has the film under both names keeps its own.
+        assertEquals(listOf(show, film), saga("Release order" to listOf(listOf(show, "Movie: Legend of Crimson (2019)", film))).withoutSameTitles().lines().flatten())
+    }
+
+    @Test
     fun allSpecialsOfAShowAreNoStop() {
         val answer = saga("Release order" to listOf(listOf("KonoSuba (2016) show S1", "KonoSuba (2016) show S0", "KonoSuba! 3 (2024) show S0 (2024)", "Crimson (2019)")))
         assertEquals(listOf("KonoSuba (2016) show S1", "Crimson (2019)"), answer.tidied().lines().flatten())
