@@ -22,7 +22,3 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Create your own saga: one question to Gemini does it all.** A new saga comes complete and in order, so it no longer has a Fill in with Gemini button. **Start over** throws the list away and lets you ask again.
-  - The old button only added what was missing, so a mixed-up list stayed mixed up, whatever Gemini answered.
-  - Sagas you saved or build by hand have **Sort with Gemini** instead. It adds what is missing and takes over Gemini's order. Titles you added stay, and titles you took out stay out.
-  - The weekly check still only adds new titles and leaves your order alone.
