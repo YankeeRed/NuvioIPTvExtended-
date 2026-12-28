@@ -194,6 +194,25 @@ class SagaSpecialsTest {
     }
 
     @Test
+    fun geminiIsToldTheFilmsAndSpinOffsASearchFinds() {
+        fun title(name: String, year: String?, type: String) = MetaPreview(id = name, type = type, name = name, releaseInfo = year)
+        val told = toldTitles(
+            "konosuba",
+            listOf(
+                title("KonoSuba: An Explosion on This Wonderful World!", "2023", "series"),
+                title("KONOSUBA \u2013 Legend of Crimson", "2019", "movie"),
+                title("KonoSuba", "2016-2024", "series"),
+                title("Konosuba", "2016-2024", "series"),
+                title("Without a year: KonoSuba", "2020", "movie"),
+                title("KonoSuba Extra", null, "movie"),
+            ),
+        )
+        assertEquals(listOf("KonoSuba (2016) show", "KONOSUBA \u2013 Legend of Crimson (2019)", "KonoSuba: An Explosion on This Wonderful World! (2023) show"), told)
+        assertTrue("- ${told[1]}\n" in sagaPrompt("konosuba", "", "2026-12-28", titles = told))
+        assertTrue("A search in" !in sagaPrompt("konosuba", "", "2026-12-28"))
+    }
+
+    @Test
     fun aSpecialIsWatchedByItself() {
         val stop = specials[1].asStop(show)
         assertEquals("God's Blessing on this Wonderful Choker! (2016)", stop.line)

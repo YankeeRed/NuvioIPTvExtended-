@@ -200,6 +200,8 @@ internal data class ToldEpisodes(
     val specials: List<String> = emptyList(),
     val seasons: List<String> = emptyList(),
     val shows: List<Pair<SagaStop, List<MetaVideo>>> = emptyList(),
+    /** Films, shows and spin-offs whose names begin like that of the franchise. */
+    val titles: List<String> = emptyList(),
 )
 
 /** When each season of [show] began, if it has several. */
@@ -232,20 +234,24 @@ internal suspend fun findToldEpisodes(title: String, line: List<SagaStop>): Told
         SagaTitles.load()
         val known = line.filter { it.isShow }.mapNotNull { stop -> SagaTitles.answers.value[stop.titleKey]?.title?.let { stop to it } }
             .filter { (_, show) -> show.special == null }.distinctBy { (_, show) -> show.id }
+        val year = Regex("""\((\d{4})\)\s*$""").find(title)
+        val name = title.substring(0, year?.range?.first ?: title.length).trim()
+        // "KonoSuba: An Explosion on This Wonderful World!" is a spin-off, and the OVAs are those of KonoSuba.
+        val franchise = mainNameOf(name) ?: name
+        val (all, asked) = coroutineScope {
+            val all = async { if (plainTitle(franchise).length < SHORT_NAME) emptyList() else searched(franchise) }
+            val asked = async { if (known.isNotEmpty()) null else TitleLookup.identify(listOf(name), series = true, year = year?.groupValues?.get(1)?.toInt()).first }
+            all.await() to asked.await()
+        }
         val shows = known.ifEmpty {
-            val year = Regex("""\((\d{4})\)\s*$""").find(title)
-            val name = title.substring(0, year?.range?.first ?: title.length).trim()
-            val found = TitleLookup.identify(listOf(name), series = true, year = year?.groupValues?.get(1)?.toInt()).first
-            // "KonoSuba: An Explosion on This Wonderful World!" is a spin-off, and the OVAs are those of KonoSuba.
-            val franchise = mainNameOf(name) ?: name
-            val all = if (plainTitle(franchise).length < SHORT_NAME) emptyList() else TitleLookup.find(franchise, series = true).titles
-            showsOf(franchise, found, all).map { SagaStop(listOf(it.name), releaseYearOf(it.releaseInfo) ?: 0, isShow = true) to SagaTitle(it.id, it.type, it.name) }
+            showsOf(franchise, asked, all).map { SagaStop(listOf(it.name), releaseYearOf(it.releaseInfo) ?: 0, isShow = true) to SagaTitle(it.id, it.type, it.name) }
         }
         val details = coroutineScope { shows.take(TOLD_SHOWS).map { (stop, show) -> async { stop to withTimeoutOrNull(DETAILS_MS) { showDetails(show) } } }.awaitAll() }
         ToldEpisodes(
             specials = toldSpecials(details.map { (stop, meta) -> stop to meta?.specials().orEmpty() }, CurrentDateProvider.todayIsoDate()),
             seasons = details.flatMap { (stop, meta) -> toldSeasons(stop, meta?.videos.orEmpty()) }.distinct().take(TOLD_SPECIALS),
             shows = details.mapNotNull { (stop, meta) -> meta?.let { stop to it.videos } },
+            titles = toldTitles(franchise, all),
         )
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -253,6 +259,25 @@ internal suspend fun findToldEpisodes(title: String, line: List<SagaStop>): Told
         ToldEpisodes()
     }
 } ?: ToldEpisodes()
+
+private suspend fun searched(franchise: String): List<MetaPreview> = try {
+    TitleLookup.find(franchise, series = null).titles
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    emptyList()
+}
+
+private const val TOLD_TITLES = 60
+
+/** The films and shows of [franchise] among [titles], for Gemini to pick from: something else can have that name, too. */
+internal fun toldTitles(franchise: String, titles: List<MetaPreview>): List<String> {
+    val wanted = plainTitle(franchise).ifEmpty { return emptyList() }
+    return titles.filter { plainTitle(it.name).startsWith(wanted) }.mapNotNull { title ->
+        val year = releaseYearOf(title.releaseInfo) ?: return@mapNotNull null
+        SagaStop(listOf(title.name.replace(" / ", " - ").filterNot { it == '\n' || it == '\r' }.trim().take(TOLD_NAME)), year, title.type.isEpisodicType())
+    }.distinctBy { it.titleKey }.sortedBy { it.year }.take(TOLD_TITLES).map { it.line }
+}
 
 /**
  * Every show of [franchise] among [titles]: "konosuba" alone is the name of none, and could be the show or its spin-off.
