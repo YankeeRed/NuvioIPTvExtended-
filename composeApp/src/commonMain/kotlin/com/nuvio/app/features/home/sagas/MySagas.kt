@@ -147,9 +147,15 @@ internal fun MySaga.withEpisodes(stop: SagaStop, episodes: IntRange?): MySaga = 
     order.copy(parts = order.parts.map { part -> part.copy(stops = part.stops.flatMap { line -> read(line)?.let(::pieceOf) ?: listOf(line) }) })
 })
 
+/** The order of a list made by hand. */
+private const val MY_ORDER = "My order"
+
+/** Gemini put this in order already, so there is nothing to ask it for. */
+internal val MySaga.isOrdered: Boolean get() = orders.any { it.name != MY_ORDER }
+
 /** Puts [stop] at the end of every order that doesn't have it. */
 internal fun MySaga.plus(stop: SagaStop): MySaga = copy(
-    orders = orders.ifEmpty { listOf(WrittenOrder("My order", listOf(WrittenPart()))) }.map { order ->
+    orders = orders.ifEmpty { listOf(WrittenOrder(MY_ORDER, listOf(WrittenPart()))) }.map { order ->
         if (order.parts.any { part -> part.stops.any { sagaStopOrNull(it)?.key == stop.key } }) return@map order
         val parts = order.parts.ifEmpty { listOf(WrittenPart()) }
         order.copy(parts = parts.dropLast(1) + parts.last().let { it.copy(stops = it.stops + stop.line) })
@@ -298,6 +304,23 @@ internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
             order.copy(parts = order.parts.mapIndexed { i, old -> old.copy(stops = parts[i]) })
         },
     )
+}
+
+/**
+ * This list in the orders of [fresh], with everything new from there. Titles only this list has are kept behind the one
+ * they followed, a show split by episodes here stays split, and what was taken out by hand stays out.
+ */
+internal fun MySaga.orderedLike(fresh: MySaga): MySaga {
+    if (stops.isEmpty()) return copy(orders = fresh.orders)
+    val gone = removedStops().filter { taken -> stops.none { it.isSameTitleAs(taken) } }
+    val kept = fresh.orders.map { order ->
+        order.copy(parts = order.parts.map { part ->
+            part.copy(stops = part.stops.filter { line -> sagaStopOrNull(line)?.let { stop -> gone.none(stop::isSameTitleAs) } == true })
+        }.filter { it.stops.isNotEmpty() })
+    }.filter { it.parts.isNotEmpty() }
+    if (kept.isEmpty()) return this
+    val mine = copy(orders = orders.filter { old -> kept.any { it.name.equals(old.name, ignoreCase = true) } })
+    return copy(orders = kept).splitLike(mine).updatedWith(this)
 }
 
 /** In a release order a film doesn't go behind one that came out in a later year. A later season only has the year of its show. */

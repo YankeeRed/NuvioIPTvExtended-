@@ -25,6 +25,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Create your own saga: one question to Gemini does it all.** A new saga comes complete and in order, so it no longer has a Fill in with Gemini button. **Start over** throws the list away and lets you ask again.
+  - The old button only added what was missing, so a mixed-up list stayed mixed up, whatever Gemini answered.
+  - Sagas you saved or build by hand have **Sort with Gemini** instead. It adds what is missing and takes over Gemini's order. Titles you added stay, and titles you took out stay out.
+  - The weekly check still only adds new titles and leaves your order alone.
 - **Sagas: Fill in with Gemini puts titles in the right place.** New OVAs landed at the top of the story order, and the movie was listed twice. Both are fixed.
   - It went wrong when a show was split by episodes in your list and by seasons in the new answer. A list that is already mixed up has to be made again.
 - **Sagas: OVAs with the same name are told apart.** The KonoSuba OVAs of 2025 opened the ones from 2016 and 2017. Now each opens the right one, also in sagas you already made.
