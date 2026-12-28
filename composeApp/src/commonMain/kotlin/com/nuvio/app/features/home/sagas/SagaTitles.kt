@@ -153,13 +153,13 @@ internal object SagaTitles {
 
     private suspend fun specialsFor(lost: List<SagaStop>, line: List<SagaStop>): Map<String, SagaAnswer> {
         if (lost.isEmpty()) return emptyMap()
-        val shows = line.filter { it.isShow }.mapNotNull { _answers.value[it.titleKey]?.title }
-            .filter { it.special == null && it.type.isEpisodicType() }.distinctBy { it.id }.take(SPECIALS_OF)
-        val details = coroutineScope { shows.map { show -> async { show to showDetails(show) } }.awaitAll() }
+        val shows = line.filter { it.isShow }.mapNotNull { stop -> _answers.value[stop.titleKey]?.title?.let { stop to it } }
+            .filter { (_, show) -> show.special == null && show.type.isEpisodicType() }.distinctBy { (_, show) -> show.id }.take(SPECIALS_OF)
+        val details = coroutineScope { shows.map { (stop, show) -> async { Triple(stop, show, showDetails(show)) } }.awaitAll() }
         // A show that didn't answer may be the one: then these are looked up again next time.
-        val complete = details.all { it.second != null } && line.none { it.isShow && _answers.value[it.titleKey] == null }
+        val complete = details.all { it.third != null } && line.none { it.isShow && _answers.value[it.titleKey] == null }
         return lost.associate { stop ->
-            val title = details.firstNotNullOfOrNull { (show, meta) -> meta?.let { specialFor(stop, it.specials()) }?.let { show.withSpecial(it, stop.name) } }
+            val title = details.firstNotNullOfOrNull { (its, show, meta) -> meta?.let { specialFor(stop, it.specials(), its) }?.let { show.withSpecial(it, stop.name) } }
             stop.titleKey to SagaAnswer(title, LiveTvClock.nowMs(), if (title != null || complete) SEARCH else SEARCH - 1)
         }
     }

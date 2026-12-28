@@ -260,7 +260,7 @@ internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
                 val old = if (placeOf(stop.key) != null) stop else knownAs(stop)
                 if (old == null) {
                     val part = placeOf(before)
-                    if (part != null) part.add(part.indexOfFirst { key(it) == before } + 1, stop.line) else parts.first().add(0, stop.line)
+                    if (part != null) part.add(part.placeFor(stop, part.indexOfFirst { key(it) == before } + 1, order.name), stop.line) else parts.first().add(0, stop.line)
                 }
                 // One that was taken out isn't there to follow.
                 val now = (old ?: stop).key
@@ -269,6 +269,14 @@ internal fun MySaga.updatedWith(fresh: MySaga): MySaga {
             order.copy(parts = order.parts.mapIndexed { i, old -> old.copy(stops = parts[i]) })
         },
     )
+}
+
+/** In a release order a film doesn't go behind one that came out in a later year. A later season only has the year of its show. */
+private fun List<String>.placeFor(film: SagaStop, wanted: Int, order: String): Int {
+    if (film.isShow || !order.startsWith("release", ignoreCase = true)) return wanted
+    var place = wanted
+    while (place > 0 && sagaStopOrNull(this[place - 1])?.let { !it.isShow && it.year > film.year } == true) place--
+    return place
 }
 
 /** What the row on Home shows: everything but the [hidden] ones. */

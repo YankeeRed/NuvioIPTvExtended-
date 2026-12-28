@@ -59,10 +59,10 @@ internal object SagaAi {
         _key.value = null
     }
 
-    /** [wish]: anything the user added, like "without the OVAs". [once]: a single try. Throws [SagaAiException]. */
-    suspend fun ask(name: String, wish: String, once: Boolean = false): MySaga = withContext(Dispatchers.Default) {
+    /** [wish]: anything the user added, like "without the OVAs". [specials]: from [findToldSpecials]. [once]: a single try. Throws [SagaAiException]. */
+    suspend fun ask(name: String, wish: String, once: Boolean = false, specials: List<String> = emptyList()): MySaga = withContext(Dispatchers.Default) {
         val key = _key.value ?: throw SagaAiException(SagaAiProblem.Key)
-        val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate())
+        val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate(), specials)
         var problem = SagaAiProblem.Unreachable
         var missing = 0
         val tries = if (once) listOf("gemini-flash-latest" to false) else listOf("gemini-flash-latest" to true, "gemini-flash-latest" to false, "gemini-flash-lite-latest" to false)
@@ -188,13 +188,13 @@ internal object SagaAi {
     private val JsonElement?.text: String? get() = (this as? JsonPrimitive)?.contentOrNull
 }
 
-internal fun sagaPrompt(name: String, wish: String, today: String): String = """
+internal fun sagaPrompt(name: String, wish: String, today: String, specials: List<String> = emptyList()): String = """
 You know films, TV series and anime very well. List everything that belongs to the franchise below, for somebody who wants to watch all of it.
 The name may be that of a single film, show or season. Then the franchise is everything around it, not just that one: for "Fate/stay night: Unlimited Blade Works" it is all of Fate. Include the prequels, sequels, spin-offs and stories in other universes${if (wish.isBlank()) "" else ", unless the viewer's wishes say otherwise"}.
 
 Franchise: ${name.trim().take(200)}
 ${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
-
+${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. It goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}
 Answer only with JSON of this shape:
 {"name":"Franchise name","short":"up to 4 letters","orders":[{"name":"Release order","parts":[{"name":"Part name","stops":["Title (2008)","Show (2011) show"]}]},{"name":"Story order","parts":[...]}]}
 

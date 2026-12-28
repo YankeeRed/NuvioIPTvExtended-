@@ -142,7 +142,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
     fun leave() { if (changed) leaving = true else onBack() }
     PlatformBackHandler(enabled = changed) { leaving = true }
 
-    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, draft?.wish ?: wish, from) }
+    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, draft?.wish ?: wish, from, draft?.stops.orEmpty()) }
     var begun by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (from.isEmpty() || begun) return@LaunchedEffect

@@ -73,5 +73,25 @@ class SagaSpecialsTest {
     @Test
     fun geminiIsAskedForRealOvas() {
         assertTrue("season 0" in sagaPrompt("KonoSuba", "", "2026-12-27"))
+        assertTrue("app lists" !in sagaPrompt("KonoSuba", "", "2026-12-27"))
+        val listed = specials + special(5, "OVA 2", "2025-03-14").copy(runtime = 24) + special(6, "Later", "2027-01-01") + special(7, "", "2016-01-01")
+        val told = toldSpecials(listOf(show to listed), "2026-12-27")
+        assertEquals(
+            listOf("${show.name}: Promo (2015)", "God's Blessing on this Wonderful Choker! (2016)", "God's Blessing on This Wonderful Work of Art! (2017)", "${show.name}: OVA 2 (2025), 24 minutes"),
+            told,
+        )
+        assertTrue("- ${told[1]}\n" in sagaPrompt("KonoSuba", "", "2026-12-27", told))
+        // What was told is found again.
+        assertEquals(listOf(1, 3, 4, 5), told.map { specialFor(parseSagaStop(it.substringBefore(", 24")), listed, show)?.episode })
+    }
+
+    @Test
+    fun aFilledInFilmKeepsTheReleaseOrder() {
+        fun saga(name: String, vararg lines: String) = MySaga(id = "a", name = "KonoSuba", orders = listOf(WrittenOrder(name, listOf(WrittenPart("", lines.toList())))))
+        val two = "KonoSuba (2016) show S2"
+        val fresh = arrayOf(two, "Legend of Crimson (2019)", "Works of Art (2017)")
+        fun filled(name: String) = saga(name, two, "Legend of Crimson (2019)").updatedWith(saga(name, *fresh)).orders.single().parts.single().stops
+        assertEquals(listOf(two, "Works of Art (2017)", "Legend of Crimson (2019)"), filled("Release order"))
+        assertEquals(fresh.toList(), filled("Story order"))
     }
 }
