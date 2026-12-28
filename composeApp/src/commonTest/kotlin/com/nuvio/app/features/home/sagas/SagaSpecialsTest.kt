@@ -59,7 +59,9 @@ class SagaSpecialsTest {
         none("God's Blessing on This Wonderful Miners! (2016)", "God's Blessing on This Wonderful Choker! (2016)")
         none("God's Blessing on This Wonderful Bonus! (2025)")
         none("God's Blessing on This Wonderful Bonus! (2019)")
-        none("Something Else (2017)")
+        // The listed name is that of a newer OVA, so the real one can be any.
+        assertEquals(2, specialsByYear(listOf(parseSagaStop("Something Else (2017)")), listed, show, line - art).values.single().episode)
+        assertTrue(specialsByYear(listOf(parseSagaStop("Something Else (2017)")), listed.filter { it.releaseYear != 2025 }, show, line - art).isEmpty())
         // One of the same name from years later doesn't take it.
         val relief = parseSagaStop("God's Blessing on This Wonderful Relief! (2017)")
         assertEquals(2, specialsByYear(listOf(relief), listed, show, line - art + relief + parseSagaStop("Watch Out for Impostors! (2025)"))[relief.titleKey]?.episode)
@@ -93,7 +95,10 @@ class SagaSpecialsTest {
     fun geminiIsToldAboutTheMainShowButNotItsFilms() {
         assertEquals("KonoSuba", mainNameOf("KonoSuba: An Explosion on This Wonderful World!"))
         assertNull(mainNameOf("KonoSuba"))
-        assertTrue(toldSpecials(listOf(show to listed), "2026-12-28").none { "Crimson" in it })
+        val told = toldSpecials(listOf(show to listed), "2026-12-28")
+        assertTrue(told.none { "Crimson" in it })
+        assertEquals(listOf("Red Stream Explosion (2016), 24 minutes", "Watch Out for Impostors! (2017), 26 minutes"), told.filter { "wrong name" in it }.map { it.substringBefore(", wrong name") })
+        assertTrue("write the real title" in sagaPrompt("KonoSuba", "", "2026-12-28", told))
     }
 
     @Test
