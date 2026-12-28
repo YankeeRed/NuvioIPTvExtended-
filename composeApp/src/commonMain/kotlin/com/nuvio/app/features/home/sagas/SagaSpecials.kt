@@ -34,7 +34,19 @@ internal fun specialFor(stop: SagaStop, specials: List<MetaVideo>, show: SagaSto
     fun apart(special: MetaVideo) = special.releaseYear?.let { kotlin.math.abs(it - stop.year) } ?: 0
     val same = specials.filter { special -> apart(special) <= 2 && plainTitle(special.title).isNotEmpty() && stop.names.any { sameName(it, special.title) } }
     if (same.isNotEmpty()) return same.minByOrNull(::apart)
-    return specials.filter { special -> apart(special) <= 1 && stop.names.any { TitleLookup.nearlySame(it, special.title) } }.singleOrNull()
+    val near = specials.filter { special -> apart(special) <= 1 }
+    return near.filter { special -> stop.names.any { TitleLookup.nearlySame(it, special.title) } }.singleOrNull()
+        ?: show?.let { near.filter { special -> stop.names.any { name -> sameButForShow(name, special.title, it.name) } }.singleOrNull() }
+}
+
+/**
+ * "God's Blessing on This Wonderful Work of Art!" is listed as "…These Wonderful Works of Art!". Both play on the name of
+ * their show, so what they have besides it is compared: "work of art".
+ */
+private fun sameButForShow(one: String, other: String, show: String): Boolean {
+    fun words(name: String) = TitleLookup.wordsOf(name).map { if (it == "these") "this" else if (it.length > 3) it.removeSuffix("s") else it }.map { if (it == "thi") "this" else it }.toSet()
+    val (a, b, its) = listOf(one, other, show).map(::words)
+    return (a - its).let { own -> own == b - its && own.any { it.length >= 4 } } && a.intersect(its).size >= 3 && b.intersect(its).size >= 3
 }
 
 /** A special of [show] as a stop: under its own name, or with the show's in front when that says too little ("OVA 2"). */
@@ -52,17 +64,29 @@ private const val TOLD_SPECIALS = 60
 private const val TOLD_NAME = 150
 private const val LOOK_MS = 15_000L
 
+/** What the user's add-ons list, for Gemini. */
+internal data class ToldEpisodes(val specials: List<String> = emptyList(), val seasons: List<String> = emptyList())
+
+/** When each season of [show] began, if it has several. */
+internal fun toldSeasons(show: SagaStop, videos: List<MetaVideo>): List<String> {
+    val began = videos.filter { (it.season ?: 0) > 0 }.groupBy { it.season!! }
+        .mapNotNull { (season, episodes) -> episodes.mapNotNull { it.released?.take(10)?.takeIf(SagaVideoYear::containsMatchIn) }.minOrNull()?.let { season to it } }
+        .sortedBy { it.first }
+    if (began.size < 2 || show.year == 0) return emptyList()
+    return began.map { (season, day) -> "${show.copy(seasons = season..season, episodes = null).line}: $day".filterNot { it == '\n' || it == '\r' } }
+}
+
 /** The specials of [shows] the way the user's add-ons list them, for Gemini to put in their place. */
 internal fun toldSpecials(shows: List<Pair<SagaStop, List<MetaVideo>>>, today: String): List<String> = shows.flatMap { (show, specials) ->
     specials.filter { it.title.isNotBlank() && (it.released?.take(10) ?: "") <= today }.map { special ->
         val stop = special.asStop(show)
         val name = stop.name.filterNot { it == '\n' || it == '\r' }.take(TOLD_NAME)
-        "$name (${stop.year})" + special.runtime?.takeIf { it > 0 }?.let { ", $it minutes" }.orEmpty()
+        "$name (${special.releaseYear ?: "year not known"})" + special.runtime?.takeIf { it > 0 }?.let { ", $it minutes" }.orEmpty()
     }
 }.distinct().take(TOLD_SPECIALS)
 
-/** Looks the specials up: of the shows on the [line], or of the one called [title] when there are none yet. */
-internal suspend fun findToldSpecials(title: String, line: List<SagaStop>): List<String> = withTimeoutOrNull(LOOK_MS) {
+/** Looks the specials and seasons up: of the shows on the [line], or of the one called [title] when there are none yet. */
+internal suspend fun findToldEpisodes(title: String, line: List<SagaStop>): ToldEpisodes = withTimeoutOrNull(LOOK_MS) {
     try {
         SagaTitles.load()
         val known = line.filter { it.isShow }.mapNotNull { stop -> SagaTitles.answers.value[stop.titleKey]?.title?.let { stop to it } }
@@ -73,14 +97,17 @@ internal suspend fun findToldSpecials(title: String, line: List<SagaStop>): List
             val found = TitleLookup.identify(listOf(name), series = true, year = year?.groupValues?.get(1)?.toInt()).first
             listOfNotNull(found?.let { SagaStop(listOf(it.name), releaseYearOf(it.releaseInfo) ?: 0, isShow = true) to SagaTitle(it.id, it.type, it.name) })
         }
-        val details = coroutineScope { shows.take(TOLD_SHOWS).map { (stop, show) -> async { stop to showDetails(show)?.specials().orEmpty() } }.awaitAll() }
-        toldSpecials(details, CurrentDateProvider.todayIsoDate())
+        val details = coroutineScope { shows.take(TOLD_SHOWS).map { (stop, show) -> async { stop to showDetails(show) } }.awaitAll() }
+        ToldEpisodes(
+            specials = toldSpecials(details.map { (stop, meta) -> stop to meta?.specials().orEmpty() }, CurrentDateProvider.todayIsoDate()),
+            seasons = details.flatMap { (stop, meta) -> toldSeasons(stop, meta?.videos.orEmpty()) }.distinct().take(TOLD_SPECIALS),
+        )
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
-        emptyList()
+        ToldEpisodes()
     }
-}.orEmpty()
+} ?: ToldEpisodes()
 
 private fun releaseYearOf(releaseInfo: String?): Int? = Regex("""(?:19|20)\d{2}""").find(releaseInfo.orEmpty())?.value?.toInt()
 

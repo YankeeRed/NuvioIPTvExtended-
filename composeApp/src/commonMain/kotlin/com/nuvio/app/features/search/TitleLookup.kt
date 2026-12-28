@@ -142,7 +142,7 @@ internal object TitleLookup {
     /** The same long name, spelled a little differently. */
     internal fun nearlySame(one: String, other: String): Boolean = wordsOf(one).let { it.size >= 5 && alike(it, wordsOf(other)) }
 
-    private fun wordsOf(name: String): Set<String> =
+    internal fun wordsOf(name: String): Set<String> =
         name.replace("'", "").replace("\u2019", "").split(Regex("""[\s:;,.!?/_-]+""")).map(::plain).filter(String::isNotEmpty).toSet()
 
     private fun alike(one: Set<String>, other: Set<String>): Boolean {

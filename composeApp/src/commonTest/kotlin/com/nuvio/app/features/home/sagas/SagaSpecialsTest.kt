@@ -30,6 +30,10 @@ class SagaSpecialsTest {
         assertNull(found("God's Blessing on These Wonderful Miners! (2016)"))
         assertNull(found("God's Blessing on This Wonderful Choker! (2024)"))
         assertNull(specialFor(show, emptyList()))
+        // What it plays on is the name of the show, so only the rest tells it apart.
+        val works = specials.dropLast(1) + special(4, "God's Blessing on These Wonderful Works of Art!", "2017-07-24")
+        assertEquals(4, specialFor(parseSagaStop("God's Blessing on This Wonderful Work of Art! (2017)"), works, show)?.episode)
+        assertNull(specialFor(parseSagaStop("God's Blessing on These Wonderful Miners! (2016)"), works, show))
     }
 
     @Test
@@ -81,6 +85,12 @@ class SagaSpecialsTest {
             told,
         )
         assertTrue("- ${told[1]}\n" in sagaPrompt("KonoSuba", "", "2026-12-27", told))
+        // The year of the show isn't that of the special.
+        assertEquals(listOf("Red Stream Explosion! (year not known)"), toldSpecials(listOf(show to listOf(special(8, "Red Stream Explosion!", null))), "2026-12-27"))
+        fun episode(season: Int, number: Int, day: String?) = MetaVideo(id = "$season:$number", title = "", released = day, season = season, episode = number)
+        val seasons = toldSeasons(show, specials + episode(3, 1, "2024-04-10T00:00:00Z") + episode(3, 2, "2024-04-17") + episode(1, 1, "2016-01-14") + episode(4, 1, null))
+        assertEquals(listOf("${show.line} S1: 2016-01-14", "${show.line} S3: 2024-04-10"), seasons)
+        assertTrue("- ${seasons.last()}\n" in sagaPrompt("KonoSuba", "", "2026-12-27", told, seasons))
         // What was told is found again.
         assertEquals(listOf(1, 3, 4, 5), told.map { specialFor(parseSagaStop(it.substringBefore(", 24")), listed, show)?.episode })
     }

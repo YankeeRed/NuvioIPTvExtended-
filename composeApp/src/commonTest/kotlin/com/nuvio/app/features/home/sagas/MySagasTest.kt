@@ -289,8 +289,29 @@ class MySagasTest {
         assertEquals(once, saga("Release order" to listOf(once + short)).tidied().lines().flatten())
         // Names that have nothing in common, but were found to be the same; not when the year or the season differs.
         val other = saga("Release order" to listOf(listOf("Megumin (2023) show", "Bakuen (2023) show", "Bakuen (2024) show", "Bakuen (2023) show S2")))
-        assertEquals(listOf("Megumin (2023) show", "Bakuen (2024) show", "Bakuen (2023) show S2"), other.withoutSameTitles { "tt1" }.lines().flatten())
+        assertEquals(listOf("Megumin (2023) show", "Bakuen (2024) show", "Bakuen (2023) show S2"), other.withoutSameTitles { SagaTitle("tt1", "series", "Bakuen") }.lines().flatten())
         assertEquals(other.lines(), other.withoutSameTitles().lines())
+    }
+
+    @Test
+    fun anOvaWrittenWithTwoYearsIsListedOnce() {
+        val mine = saga("Release order" to listOf(
+            listOf("KonoSuba (2016) show S1", "Choker (2016)", "Red Stream Explosion (2016)", "Impostors! (2017)"),
+            listOf("KonoSuba (2016) show S3", "Red Stream Explosion! (2025)", "Impostors! (2025)"),
+        ))
+        fun once(year: String?) = mine.withoutSameTitles { stop ->
+            if (stop.isShow) SagaTitle("tt1", "series", "KonoSuba") else SagaTitle("tt1", "series", stop.name, year = year, special = stop.name.length)
+        }.lines()
+        assertEquals("Impostors! (2025)", once(null).flatten().last())
+        assertEquals(1, once(null).flatten().count { "Impostors" in it })
+        assertEquals(1, once("2017").flatten().count { "Impostors! (2017)" in it })
+        assertEquals(0, once("2017").flatten().count { "Impostors! (2025)" in it })
+    }
+
+    @Test
+    fun allSpecialsOfAShowAreNoStop() {
+        val answer = saga("Release order" to listOf(listOf("KonoSuba (2016) show S1", "KonoSuba (2016) show S0", "KonoSuba! 3 (2024) show S0 (2024)", "Crimson (2019)")))
+        assertEquals(listOf("KonoSuba (2016) show S1", "Crimson (2019)"), answer.tidied().lines().flatten())
     }
 
     @Test

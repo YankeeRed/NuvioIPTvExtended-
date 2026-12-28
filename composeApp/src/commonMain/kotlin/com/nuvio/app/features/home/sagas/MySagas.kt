@@ -67,13 +67,18 @@ internal fun shortName(name: String): String {
  */
 internal fun MySaga.tidied(): MySaga = withSeasonsSorted().withoutSameTitles().withoutDoubles()
 
+/** "Title (2024) show S0" stands for all the extras of a show, and what an AI wrote behind a finished stop isn't a name. */
+private val SagaStop.isLeftover: Boolean get() = seasons?.last == 0 || names.any(LEFTOVER::containsMatchIn)
+
+private val LEFTOVER = Regex("""\(\d{4}\) show\b""")
+
 private fun MySaga.withoutDoubles(): MySaga {
     val seenOrders = mutableSetOf<List<String>>()
     val names = mutableSetOf<String>()
     val tidy = orders.mapNotNull { order ->
         val seen = mutableSetOf<String>()
         val parts = order.parts.map { part ->
-            part.copy(name = part.name.trim(), stops = part.stops.mapNotNull(::sagaStopOrNull).filter { seen.add(it.key) }.map { it.line })
+            part.copy(name = part.name.trim(), stops = part.stops.mapNotNull(::sagaStopOrNull).filter { !it.isLeftover && seen.add(it.key) }.map { it.line })
         }.filter { it.stops.isNotEmpty() }
         val name = order.name.trim().ifEmpty { "Release order" }
         if (parts.isEmpty() || !names.add(name) || !seenOrders.add(parts.flatMap { it.stops })) null else WrittenOrder(name, parts)
@@ -164,8 +169,16 @@ internal fun sameName(one: String, other: String): Boolean {
     return plainTitle(one) == plainTitle(other) || ends(one, other) || ends(other, one)
 }
 
-/** Leaves out what an order lists twice under two names. [titleId]: what a stop was found to be. */
-internal fun MySaga.withoutSameTitles(titleId: (SagaStop) -> String? = { null }): MySaga = copy(orders = orders.map { order ->
+/**
+ * Leaves out what an order lists twice under two names. [titleOf]: what a stop was found to be. A film or OVA found
+ * twice is one whatever years it was written with: the one closer to its real year stays, or the later one when no add-on dates it.
+ */
+internal fun MySaga.withoutSameTitles(titleOf: (SagaStop) -> SagaTitle? = { null }): MySaga = copy(orders = orders.map { order ->
+    fun titleId(stop: SagaStop) = titleOf(stop)?.ref
+    val best = order.stops.filter { !it.isShow }.groupBy(::titleId).filterKeys { it != null }.mapValues { (_, same) ->
+        val year = titleOf(same.first())?.year?.take(4)?.toIntOrNull()
+        if (year == null) same.maxBy { it.year } else same.minBy { kotlin.math.abs(it.year - year) }
+    }
     val seen = mutableListOf<SagaStop>()
     fun isSeen(stop: SagaStop) = seen.any { other ->
         other.isShow == stop.isShow && other.year == stop.year && other.seasons == stop.seasons && other.episodes == stop.episodes &&
@@ -174,6 +187,7 @@ internal fun MySaga.withoutSameTitles(titleId: (SagaStop) -> String? = { null })
     order.copy(parts = order.parts.map { part ->
         part.copy(stops = part.stops.filter { line ->
             val stop = sagaStopOrNull(line) ?: return@filter true
+            if (!stop.isShow && best[titleId(stop)]?.let { it.key != stop.key } == true) return@filter false
             !isSeen(stop).also { seen += stop }
         })
     }.filter { it.stops.isNotEmpty() })
