@@ -282,6 +282,13 @@ private fun List<String>.placeFor(film: SagaStop, wanted: Int, order: String): I
 /** What the row on Home shows: everything but the [hidden] ones. */
 internal fun <T> shownSagas(sagas: List<Pair<Saga, T>>, hidden: Set<String>): List<Pair<Saga, T>> = sagas.filterNot { it.first.id in hidden }
 
+/** A new saga that wasn't saved yet. [from]: the title whose page it was made from. */
+@Serializable
+internal data class SagaDraft(val from: String = "", val saga: MySaga = MySaga())
+
+/** The one to go on with on a page that was opened for the title [from], or for any with an empty one. */
+internal fun SagaDraft?.goesOnFor(from: String): MySaga? = this?.takeIf { (from.isEmpty() || it.from == from) && it.saga.id.isNotEmpty() }?.saga
+
 /** The sagas made in the active profile, and the ones it took off Home, kept on this device. */
 internal object MySagas {
     private const val PREFIX = "my_sagas_"
@@ -315,6 +322,21 @@ internal object MySagas {
         }
     }
 
+    /** The unsaved new saga, which would be lost when the phone closes the app in the background. */
+    suspend fun draft(profileId: Int): SagaDraft? = withContext(Dispatchers.Default) {
+        lock.withLock { LiveTvFiles.readSmall(LiveTvDirs.STATE, draftFile(profileId)) }?.let { runCatching { json.decodeFromString<SagaDraft>(it) }.getOrNull() }
+    }
+
+    /** Null when it was saved or thrown away. */
+    suspend fun keepDraft(profileId: Int, draft: SagaDraft?) = withContext(Dispatchers.Default) {
+        lock.withLock {
+            runCatching {
+                if (draft == null) LiveTvFiles.delete(LiveTvDirs.STATE, draftFile(profileId)) else LiveTvFiles.writeSmall(LiveTvDirs.STATE, draftFile(profileId), json.encodeToString(draft))
+            }
+        }
+        Unit
+    }
+
     private fun read(profileId: Int) {
         if (openProfile == profileId) return
         _hidden.value = LiveTvFiles.readSmall(LiveTvDirs.STATE, hiddenFile(profileId))
@@ -340,6 +362,7 @@ internal object MySagas {
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, file(profileId)) }
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, hiddenFile(profileId)) }
         runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, newsFile(profileId)) }
+        runCatching { LiveTvFiles.delete(LiveTvDirs.STATE, draftFile(profileId)) }
         if (openProfile == profileId) forget()
     }
 
@@ -359,6 +382,8 @@ internal object MySagas {
     internal fun newsFile(profileId: Int) = "${PREFIX}news_$profileId.json"
 
     private fun file(profileId: Int) = "$PREFIX$profileId.json"
+
+    private fun draftFile(profileId: Int) = "${PREFIX}draft_$profileId.json"
 
     private fun hiddenFile(profileId: Int) = "$HIDDEN_PREFIX$profileId.json"
 }
