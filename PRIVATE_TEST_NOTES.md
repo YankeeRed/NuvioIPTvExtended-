@@ -22,3 +22,6 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Sagas: no OVA gets left out anymore.** When Gemini skips an OVA your add-on lists, or writes two that came out together as one title, the app now adds them itself.
+  - For KonoSuba, one title from 2025 was enough for the app to think both OVAs of that year were there. It now checks each by its name.
+  - It does this with what your add-on said before Gemini was asked, so a slow add-on doesn't matter. What you took out by hand stays out: use Start over to get it back.

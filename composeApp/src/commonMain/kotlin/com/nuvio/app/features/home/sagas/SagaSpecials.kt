@@ -94,18 +94,31 @@ internal fun specialsByYear(lost: List<SagaStop>, specials: List<MetaVideo>, sho
         .mapNotNull { (year, stops) -> ovaOf(year)?.let { special -> stops.singleOrNull()?.let { it.titleKey to special } } }.toMap()
 }
 
-/** Adds the OVAs of [show] from years this list has no film of. Those of other years could be on it under another name. */
-internal fun MySaga.withOvasOf(show: SagaStop, videos: List<MetaVideo>, today: String): MySaga {
+/**
+ * Adds the OVAs of [show] that aren't on this list. One that Gemini was [told] with its own name is missing when that name
+ * is. Any other could be on it under another name, so it is only added from a year this list has no film of.
+ */
+internal fun MySaga.withOvasOf(show: SagaStop, videos: List<MetaVideo>, today: String, told: List<String> = emptyList()): MySaga {
     val films = stops.filterNot { it.isShow }
     val episodes = videos.filter { (it.season ?: 0) > 0 && !it.released.isNullOrBlank() }
-    return videos.filter { it.season == 0 && it.episode != null }.distinctBy { it.episode }
-        .filter { special -> special.isOva && special.released.orEmpty().take(10) <= today && films.none { it.year == special.releaseYear || special.isNamed(it, show) } }
-        .sortedBy { it.released }.take(MOST_OVAS)
-        .fold(this) { saga, special ->
-            val before = episodes.filter { it.released!!.take(10) <= special.released!!.take(10) }
-            saga.withOva(show, special.asStop(show), before.maxOfOrNull { it.season!! } ?: 1, before.size)
+    val specials = videos.filter { it.season == 0 && it.episode != null }.distinctBy { it.episode }
+    fun MetaVideo.wasTold() = !hasNameOfNewer(specials) && !FILM.containsMatchIn(title) && (runtime ?: 0) < FILM_MINUTES &&
+        asStop(show).let { stop -> told.any { it.startsWith("${stop.name} (${stop.year})") } }
+    // One of 2016 with the name of one from 2025 is found by its year only, which doesn't make it the newer one.
+    val new = specials.filter { special ->
+        special.isOva && special.released.orEmpty().take(10) <= today && films.none { film ->
+            special.isNamed(film, show) || (film.year == special.releaseYear && !special.wasTold())
         }
+    }.sortedBy { it.released }.take(MOST_OVAS)
+    // "KonoSuba 3: Bonus Stage (2025)" stands for the two OVAs that came out together.
+    val together = films.filter { film -> TOGETHER.containsMatchIn(film.name) && new.count { it.wasTold() && it.releaseYear == film.year } > 1 && specials.none { it.isNamed(film, show) } }
+    return new.fold(this) { saga, special ->
+        val before = episodes.filter { it.released!!.take(10) <= special.released!!.take(10) }
+        saga.withOva(show, special.asStop(show), before.maxOfOrNull { it.season!! } ?: 1, before.size)
+    }.let { if (together.isEmpty()) it else it.without(together).copy(removed = removed).withoutSameTitles() }
 }
+
+private val TOGETHER = Regex("""\b(ovas?|oads?|specials|bonus)\b""", RegexOption.IGNORE_CASE)
 
 /** Puts [ova] behind [season] of [show], or behind the part with its [episode]th episode, and behind older films that follow. */
 private fun MySaga.withOva(show: SagaStop, ova: SagaStop, season: Int, episode: Int): MySaga = copy(orders = orders.map { order ->
@@ -119,21 +132,32 @@ private fun MySaga.withOva(show: SagaStop, ova: SagaStop, season: Int, episode: 
     order.copy(parts = order.parts.mapIndexed { i, its -> if (i == part) its.copy(stops = stops.take(at) + ova.line + stops.drop(at)) else its })
 }).plus(ova)
 
-/** [saga] with the OVAs the user's add-ons list for its shows. The same as it was when nobody answers in time. */
-internal suspend fun withListedOvas(saga: MySaga): MySaga = withTimeoutOrNull(ADD_MS) {
+/** [saga] with the OVAs of the shows Gemini was [told] about, which needs nobody to answer again. */
+internal fun MySaga.withToldOvas(told: ToldEpisodes, today: String): MySaga = told.shows.fold(this) { saga, (show, videos) ->
+    val here = saga.stops.filter { it.isShow }.let { shows -> shows.firstOrNull { it.titleKey == show.titleKey } ?: shows.firstOrNull { it.isSameTitleAs(show) } }
+    if (here == null) saga else saga.withOvasOf(here, videos, today, told.specials)
+}
+
+/** [answer] with the OVAs the user's add-ons list for its shows, as far as they answer in time. */
+internal suspend fun withListedOvas(answer: MySaga, told: ToldEpisodes): MySaga {
+    val today = CurrentDateProvider.todayIsoDate()
+    val saga = answer.withToldOvas(told, today)
+    return withTimeoutOrNull(ADD_MS) { withFoundOvas(saga, told, today) } ?: saga
+}
+
+private suspend fun withFoundOvas(saga: MySaga, told: ToldEpisodes, today: String): MySaga =
     try {
         val shows = saga.stops.filter { it.isShow }.distinctBy { it.titleKey }.take(TOLD_SHOWS)
         SagaTitles.find(shows, episodes = false)
         val known = shows.mapNotNull { stop -> SagaTitles.answers.value[stop.titleKey]?.title?.let { stop to it } }
             .filter { (_, show) -> show.special == null }.distinctBy { (_, show) -> show.id }
         val details = coroutineScope { known.map { (stop, show) -> async { stop to showDetails(show) } }.awaitAll() }
-        details.fold(saga) { it, (stop, meta) -> it.withOvasOf(stop, meta?.videos.orEmpty(), CurrentDateProvider.todayIsoDate()) }
+        details.fold(saga) { it, (stop, meta) -> it.withOvasOf(stop, meta?.videos.orEmpty(), today, told.specials) }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         saga
     }
-} ?: saga
 
 /** A special of [show] as a stop: under its own name, or with the show's in front when that says too little ("OVA 2"). */
 internal fun MetaVideo.asStop(show: SagaStop): SagaStop {
@@ -151,7 +175,11 @@ private const val TOLD_NAME = 150
 private const val LOOK_MS = 15_000L
 
 /** What the user's add-ons list, for Gemini. */
-internal data class ToldEpisodes(val specials: List<String> = emptyList(), val seasons: List<String> = emptyList())
+internal data class ToldEpisodes(
+    val specials: List<String> = emptyList(),
+    val seasons: List<String> = emptyList(),
+    val shows: List<Pair<SagaStop, List<MetaVideo>>> = emptyList(),
+)
 
 /** When each season of [show] began, if it has several. */
 internal fun toldSeasons(show: SagaStop, videos: List<MetaVideo>): List<String> {
@@ -165,7 +193,7 @@ internal fun toldSeasons(show: SagaStop, videos: List<MetaVideo>): List<String> 
 /** "Movie: Legend of Crimson" is how a show lists its film. */
 internal val FILM = Regex("""^(movie|film)\s*\d*\s*[:\-–]""", RegexOption.IGNORE_CASE)
 
-private const val WRONG_NAME = ", wrong name: it is that of the newer one"
+private const val WRONG_NAME = ", wrong name: this one is older than the other with that name, and not the same"
 
 /** The specials of [shows] the way the user's add-ons list them, for Gemini to put in their place. */
 internal fun toldSpecials(shows: List<Pair<SagaStop, List<MetaVideo>>>, today: String): List<String> = shows.flatMap { (show, specials) ->
@@ -195,6 +223,7 @@ internal suspend fun findToldEpisodes(title: String, line: List<SagaStop>): Told
         ToldEpisodes(
             specials = toldSpecials(details.map { (stop, meta) -> stop to meta?.specials().orEmpty() }, CurrentDateProvider.todayIsoDate()),
             seasons = details.flatMap { (stop, meta) -> toldSeasons(stop, meta?.videos.orEmpty()) }.distinct().take(TOLD_SPECIALS),
+            shows = details.mapNotNull { (stop, meta) -> meta?.let { stop to it.videos } },
         )
     } catch (cancelled: CancellationException) {
         throw cancelled

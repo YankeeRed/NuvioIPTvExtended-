@@ -164,7 +164,7 @@ internal fun MySaga.plus(stop: SagaStop): MySaga = copy(
 )
 
 /** The same title can be dated a year apart, and shows can be cut into seasons differently. */
-private fun SagaStop.isSameTitleAs(other: SagaStop): Boolean {
+internal fun SagaStop.isSameTitleAs(other: SagaStop): Boolean {
     if (isShow != other.isShow || kotlin.math.abs(year - other.year) > 1) return false
     return names.any { name -> other.names.any { sameName(name, it) } }
 }

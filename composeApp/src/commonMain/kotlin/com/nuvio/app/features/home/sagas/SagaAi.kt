@@ -79,9 +79,9 @@ internal object SagaAi {
         var saga: MySaga? = null
         var failure: String? = null
         try {
-            val (answer, light) = askModels(key, prompt, once, book)
-            // The light model skips titles it was told, and nobody was told any when the name alone led to no show with them.
-            (if (!once && wish.isBlank() && (light || told.specials.isEmpty())) withListedOvas(answer) else answer).also { saga = it }
+            val answer = askModels(key, prompt, once, book)
+            // It can skip titles it was told, and it was told none when the name alone led to no show with them.
+            (if (!once && wish.isBlank()) withListedOvas(answer, told) else answer).also { saga = it }
         } catch (error: SagaAiException) {
             failure = listOfNotNull(error.problem.name, error.detail).joinToString(": ")
             throw error
@@ -90,8 +90,7 @@ internal object SagaAi {
         }
     }
 
-    /** The answer, and whether it is only from the light model. */
-    private suspend fun askModels(key: String, prompt: String, once: Boolean, book: SagaLogBook): Pair<MySaga, Boolean> {
+    private suspend fun askModels(key: String, prompt: String, once: Boolean, book: SagaLogBook): MySaga {
         var problem = SagaAiProblem.Unreachable
         var missing = 0
         var asked = 0
@@ -117,7 +116,7 @@ internal object SagaAi {
                 detail = error.detail
                 continue
             }
-            if (response.status in 200..299) return readAnswer(response.body) to (model == LIGHT)
+            if (response.status in 200..299) return readAnswer(response.body)
             problem = problemOf(response)
             detail = detailOf(response)
             busy = response.status >= 500
@@ -129,7 +128,7 @@ internal object SagaAi {
             // Google renamed its models: whichever it offers now.
             val model = newestFlash(key) ?: throw SagaAiException(SagaAiProblem.Busy)
             val response = generate(model, key, prompt, thoughts = false, book)
-            if (response.status in 200..299) return readAnswer(response.body) to false
+            if (response.status in 200..299) return readAnswer(response.body)
             problem = problemOf(response)
             detail = detailOf(response)
         }
@@ -249,7 +248,7 @@ The name may be that of a single film, show or season. Then the franchise is eve
 
 Franchise: ${name.trim().take(200)}
 ${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
-${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. It goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
+${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. The newer one that really has that name is a stop of its own, too. OVAs that came out together are each a stop of their own, never one for all of them. Each goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
 Answer only with JSON of this shape:
 {"name":"Franchise name","short":"up to 4 letters","orders":[{"name":"Release order","parts":[{"name":"Part name","stops":["Title (2008)","Show (2011) show"]}]},{"name":"Story order","parts":[...]}]}
 
