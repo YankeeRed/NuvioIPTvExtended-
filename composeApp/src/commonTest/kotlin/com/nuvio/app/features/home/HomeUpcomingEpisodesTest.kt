@@ -29,21 +29,21 @@ class HomeUpcomingEpisodesTest {
     private fun state(vararg entries: CalendarEntry) = CalendarUiState(days = listOf(CalendarDay(1L, entries.toList())))
 
     @Test
-    fun `every future episode is listed soonest first`() {
+    fun `only the next episode of each show is listed soonest first`() {
         val result = homeUpcomingEpisodes(
-            calendar = state(own("tt1", "A", 3, now + 300), own("tt1", "A", 2, now + 100), own("tt1", "A", 1, now - 1)),
+            calendar = state(own("tt1", "A", 3, now + 100), own("tt1", "A", 2, now + 100), own("tt1", "A", 4, now + 300), own("tt1", "A", 1, now - 1)),
             followed = listOf(live("tt2", "B", 1, now + 200)),
             continueWatching = emptyList(),
             nowMs = now,
         )
-        assertEquals(listOf("tt1|1|2", "tt2|1|1", "tt1|1|3"), result.map { it.key })
+        assertEquals(listOf("tt1|1|2", "tt2|1|1"), result.map { it.key })
     }
 
     @Test
     fun `an episode in both calendars is listed once even under another id`() {
         val result = homeUpcomingEpisodes(
-            calendar = state(own("tmdb:9", "Show", 4, now + 100)),
-            followed = listOf(live("tt9", "show ", 4, now + 150)),
+            calendar = state(own("tmdb:9", "Show", 4, now + 100), own("tmdb:9", "Show", 5, now + 200)),
+            followed = listOf(live("tt9", "show ", 4, now + 150), live("tt9", "show ", 5, now + 250)),
             continueWatching = emptyList(),
             nowMs = now,
         )

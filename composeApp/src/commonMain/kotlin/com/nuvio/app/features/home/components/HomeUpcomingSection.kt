@@ -61,9 +61,10 @@ internal data class HomeUpcomingEpisode(
 }
 
 /**
- * Every episode still to come, soonest first: Nuvio's own calendar (library and shows being watched),
+ * The next episode of each show, soonest first: Nuvio's own calendar (library and shows being watched),
  * then the shows followed in the Live TV calendar, then the cards Continue Watching would have shown.
- * The same episode from two of them is listed once, also when they use different ids for the show.
+ * The same episode from two of them is listed once, also when they use different ids for the show. Two shows that
+ * only share their name both stay.
  */
 internal fun homeUpcomingEpisodes(
     calendar: CalendarUiState,
@@ -120,9 +121,10 @@ internal fun homeUpcomingEpisodes(
     }
     return (own + live + watching)
         .filter { it.releasedAtMs > nowMs }
-        .distinctBy { it.key }
-        .distinctBy { "${it.name.trim().lowercase()}|${it.season}|${it.episode}" }
         .sortedWith(compareBy({ it.releasedAtMs }, { it.name }, { it.season }, { it.episode }))
+        // Before the names: or the show would come back under its other id with the episode after that.
+        .distinctBy { it.contentId }
+        .distinctBy { "${it.name.trim().lowercase()}|${it.season}|${it.episode}" }
         .toList()
 }
 
