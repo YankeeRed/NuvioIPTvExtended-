@@ -577,7 +577,7 @@ private fun NextStop(saga: Saga, stop: SagaStop, title: SagaTitle?, status: Stop
             )
         }
         Spacer(Modifier.height(10.dp))
-        Text(stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(placedName(stop, saga.lineOf(stop)) ?: stop.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text(describe(stop, status, title?.special != null), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         meta?.description?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.height(6.dp))
@@ -711,7 +711,7 @@ private fun StopRow(
         Column(Modifier.weight(1f)) {
             val names = remember(saga) { saga.orders.flatMap { it.stops }.map { it.name }.distinct() }
             Text(
-                listName(stop, names), color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
+                placedName(stop, remember(saga, stop) { saga.lineOf(stop) }) ?: listName(stop, names), color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
             )
             Text(describe(stop, status, title?.special != null), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -737,6 +737,22 @@ private fun DrawScope.drawStation(at: Offset, line: Color, ground: Color, ink: C
     drawCircle(ground, radius, at)
     drawCircle(if (isNext) line else quiet, radius - 1.5.dp.toPx(), at, style = Stroke(3.dp.toPx()))
     if (isNext) drawCircle(ink, radius * 0.38f, at)
+}
+
+/** The first order [stop] is in, which is mostly that of the releases. */
+private fun Saga.lineOf(stop: SagaStop): List<SagaStop> = orders.map { it.stops }.firstOrNull { line -> line.any { it.key == stop.key } }.orEmpty()
+
+/** "OVA after season 2" when the name is really that of a newer OVA, see [comesAfter]. */
+@Composable
+internal fun placedName(stop: SagaStop, line: List<SagaStop>): String? {
+    val show = remember(stop, line) { comesAfter(stop, line) } ?: return null
+    val episode = show.episodes?.last?.takeIf { it != SagaStop.LAST_EPISODE }
+    val season = show.seasons?.last?.takeIf { !show.openEnded }
+    return when {
+        episode != null -> stringResource(Res.string.sagas_ova_after_episode, episode)
+        season != null -> stringResource(Res.string.sagas_ova_after_season, season)
+        else -> stringResource(Res.string.sagas_ova_older)
+    }
 }
 
 /** What [stop] is called in a list, with what sets it apart from the other [names] first. */

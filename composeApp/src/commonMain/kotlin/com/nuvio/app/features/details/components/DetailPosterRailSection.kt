@@ -29,6 +29,10 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.features.library.LibraryMembershipLookup
+import com.nuvio.app.features.library.LocalLibraryMembershipLookup
+import com.nuvio.app.features.library.rememberLibraryTitles
+import com.nuvio.app.features.library.rememberSavedAs
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
@@ -49,6 +53,8 @@ fun DetailPosterRailSection(
 ) {
     if (items.isEmpty()) return
     val posterCardStyle = rememberPosterCardStyleUiState()
+    val libraryTitles = rememberLibraryTitles()
+    val showsLibraryBadge = LocalLibraryMembershipLookup.current !== LibraryMembershipLookup.NONE
     val tmdbSettings by remember {
         TmdbSettingsRepository.ensureLoaded()
         TmdbSettingsRepository.uiState
@@ -83,6 +89,7 @@ fun DetailPosterRailSection(
                 val cardItem = remember(item, localizedBackdrop.url) {
                     localizedBackdrop.url?.let { item.copy(banner = it) } ?: item
                 }
+                val savedAs = rememberSavedAs(item, libraryTitles)
                 HomePosterCard(
                     item = cardItem,
                     useLandscapeBackdropMode = landscape,
@@ -92,8 +99,12 @@ fun DetailPosterRailSection(
                         item = item,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     ),
+                    isInLibrary = showsLibraryBadge && savedAs != null,
                     onClick = onPosterClick?.let { { it(item) } },
-                    onLongClick = onPosterLongClick?.let { { it(item) } },
+                    onLongClick = onPosterLongClick?.let { open ->
+                        // With the id it is saved under, so that the menu offers to remove it, not to add it twice.
+                        { open(savedAs?.let { item.copy(id = it.id, type = it.type) } ?: item) }
+                    },
                 )
             }
         }

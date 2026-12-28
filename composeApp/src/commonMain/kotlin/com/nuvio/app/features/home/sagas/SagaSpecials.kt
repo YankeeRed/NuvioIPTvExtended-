@@ -16,6 +16,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  * like any film; what it was found to be is the show together with the number of the special.
  */
 
+/**
+ * Add-ons can give an old OVA the name, picture and text of a new one. For such a [stop] this is the season or part of a
+ * show it comes after on the [line], to call it by. Null when the name is its own, as it is for the newest.
+ */
+internal fun comesAfter(stop: SagaStop, line: List<SagaStop>): SagaStop? {
+    if (stop.isShow || line.none { !it.isShow && it.year > stop.year && plainTitle(it.name) == plainTitle(stop.name) }) return null
+    return line.take(line.indexOfFirst { it.key == stop.key }.coerceAtLeast(0)).lastOrNull { it.isShow && (it.seasons != null || it.episodes != null) }
+}
+
 /** What tells a special from its show and from the other ones. */
 internal fun specialRef(showId: String, episode: Int): String = "$showId#special$episode"
 
@@ -63,9 +72,16 @@ private val MetaVideo.isOva: Boolean get() = (runtime ?: 0) >= OVA_MINUTES && re
 private fun MetaVideo.isNamed(stop: SagaStop, show: SagaStop): Boolean = specialFor(stop, listOf(this), show) != null ||
     plainTitle(title.substringAfter(':')).let { its -> its.length >= 8 && kotlin.math.abs(stop.year - (releaseYear ?: stop.year)) <= 1 && stop.names.any { plainTitle(it).endsWith(its) } }
 
+/** An add-on can give an old OVA the name of a new one by mistake. */
+private fun MetaVideo.hasNameOfNewer(specials: List<MetaVideo>): Boolean {
+    val year = releaseYear ?: return false
+    return plainTitle(title).isNotEmpty() && specials.any { (it.releaseYear ?: 0) > year && plainTitle(it.title) == plainTitle(title) }
+}
+
 /**
  * Add-ons can list an OVA under a name that has nothing to do with its own. When [show] has a single OVA of a year and
- * [lost] a single film of it whose name plays on that of the show, they are the same. By [SagaStop.titleKey].
+ * [lost] a single film of it whose name plays on that of the show, they are the same. So they are when the OVA has the
+ * name of a newer one. By [SagaStop.titleKey].
  */
 internal fun specialsByYear(lost: List<SagaStop>, specials: List<MetaVideo>, show: SagaStop, line: List<SagaStop>): Map<String, MetaVideo> {
     val its = TitleLookup.wordsOf(show.name).toSet()
@@ -74,7 +90,7 @@ internal fun specialsByYear(lost: List<SagaStop>, specials: List<MetaVideo>, sho
     // The only OVA of its year can also be on the line under its listed name: then it is there twice.
     fun ovaOf(year: Int) = specials.filter { it.isOva && it.releaseYear == year }
         .let { ovas -> ovas.filterNot { it.isListed() }.ifEmpty { ovas.filter { (it.runtime ?: 0) < FILM_MINUTES } }.singleOrNull() }
-    return lost.filter { stop -> !stop.isShow && TitleLookup.wordsOf(stop.name).toSet().intersect(its).size >= 3 }.distinctBy { it.titleKey }.groupBy { it.year }
+    return lost.filter { stop -> !stop.isShow && (ovaOf(stop.year)?.let { it.hasNameOfNewer(specials) } == true || TitleLookup.wordsOf(stop.name).toSet().intersect(its).size >= 3) }.distinctBy { it.titleKey }.groupBy { it.year }
         .mapNotNull { (year, stops) -> ovaOf(year)?.let { special -> stops.singleOrNull()?.let { it.titleKey to special } } }.toMap()
 }
 
@@ -149,13 +165,15 @@ internal fun toldSeasons(show: SagaStop, videos: List<MetaVideo>): List<String> 
 /** "Movie: Legend of Crimson" is how a show lists its film. */
 internal val FILM = Regex("""^(movie|film)\s*\d*\s*[:\-–]""", RegexOption.IGNORE_CASE)
 
+private const val WRONG_NAME = ", wrong name: it is that of the newer one"
+
 /** The specials of [shows] the way the user's add-ons list them, for Gemini to put in their place. */
 internal fun toldSpecials(shows: List<Pair<SagaStop, List<MetaVideo>>>, today: String): List<String> = shows.flatMap { (show, specials) ->
     // Gemini knows the films, and by the name they have a page of their own under.
     specials.filter { it.title.isNotBlank() && !FILM.containsMatchIn(it.title) && (it.released?.take(10) ?: "") <= today }.map { special ->
         val stop = special.asStop(show)
         val name = stop.name.filterNot { it == '\n' || it == '\r' }.take(TOLD_NAME)
-        "$name (${special.releaseYear ?: "year not known"})" + special.runtime?.takeIf { it > 0 }?.let { ", $it minutes" }.orEmpty()
+        "$name (${special.releaseYear ?: "year not known"})" + special.runtime?.takeIf { it > 0 }?.let { ", $it minutes" }.orEmpty() + if (special.hasNameOfNewer(specials)) WRONG_NAME else ""
     }
 }.distinct().take(TOLD_SPECIALS)
 

@@ -336,16 +336,17 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
             }
         }
         val parts = draft.orders.getOrNull(index)?.parts.orEmpty()
+        val line = parts.flatMap { it.stops }.mapNotNull(::sagaStopOrNull)
         itemsIndexed(parts, key = { i, _ -> "part:$index:$i" }) { partIndex, part ->
             NuvioSurfaceCard {
                 Text(
                     part.name.ifBlank { draft.name }, color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 )
-                part.stops.forEachIndexed { i, line ->
-                    val stop = sagaStopOrNull(line) ?: return@forEachIndexed
+                part.stops.forEachIndexed { i, written ->
+                    val stop = sagaStopOrNull(written) ?: return@forEachIndexed
                     EditRow(
-                        stop, seasonsText(stop).let { if (it == null) stop.name else "$it · ${stop.name}" }, answers[stop.titleKey]?.title, notFound(stop),
+                        stop, seasonsText(stop)?.let { "$it · ${stop.name}" } ?: placedName(stop, line) ?: stop.name, answers[stop.titleKey]?.title, notFound(stop),
                         canGoUp = i > 0 || partIndex > 0,
                         canGoDown = i < part.stops.lastIndex || partIndex < parts.lastIndex,
                         onMove = { by -> change(draft.moved(index, partIndex, i, by)) },

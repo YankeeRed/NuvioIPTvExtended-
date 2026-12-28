@@ -33,10 +33,12 @@ internal object SagaAi {
     private const val API = "https://generativelanguage.googleapis.com/v1beta"
     private const val BEST = "gemini-flash-latest"
     private const val LIGHT = "gemini-flash-lite-latest"
-    /** A busy model can think for minutes before its first word. */
-    private const val SILENCE_MS = 150_000L
-    /** Which model to ask, and how long to wait before it when Google was too busy. */
-    private val TRIES = listOf(0L to BEST, 3_000L to BEST, 0L to LIGHT, 3_000L to LIGHT, 20_000L to BEST, 0L to LIGHT, 40_000L to BEST, 0L to LIGHT)
+    private const val SILENCE_MS = 60_000L
+    /**
+     * Which model to ask, and how long to wait before it when Google was too busy. The light one goes first: with the
+     * seasons and OVAs it is told it answers as well, and the other is hardly ever free for a key that costs nothing.
+     */
+    private val TRIES = listOf(0L to LIGHT, 3_000L to LIGHT, 0L to BEST, 20_000L to LIGHT, 40_000L to LIGHT)
     /** From here on it is only worth waiting for a busy one. */
     private const val LONG_MS = 20_000L
     private const val MAX_BYTES = 4 * 1024 * 1024
@@ -69,7 +71,7 @@ internal object SagaAi {
         _key.value = null
     }
 
-    /** [wish]: anything the user added, like "without the OVAs". [told]: from [findToldEpisodes]. [once]: a single try. Throws [SagaAiException]. */
+    /** [wish]: anything the user added, like "without the OVAs". [told]: from [findToldEpisodes]. [once]: only the light model. Throws [SagaAiException]. */
     suspend fun ask(name: String, wish: String, once: Boolean = false, told: ToldEpisodes = ToldEpisodes(), profileId: Int): MySaga = withContext(Dispatchers.Default) {
         val key = _key.value ?: throw SagaAiException(SagaAiProblem.Key)
         val prompt = sagaPrompt(name, wish, CurrentDateProvider.todayIsoDate(), told.specials, told.seasons)
@@ -99,7 +101,7 @@ internal object SagaAi {
         val withoutThoughts = mutableSetOf<String>()
         var detail: String? = null
         var tooSlow: String? = null
-        for ((pause, model) in if (once) TRIES.take(1) else TRIES) {
+        for ((pause, model) in if (once) TRIES.take(2) else TRIES) {
             if (pause >= LONG_MS && !busy) break
             wait += pause
             if (model == tooSlow) continue
@@ -107,11 +109,10 @@ internal object SagaAi {
             wait = 0
             asked++
             val response = try {
-                generate(model, key, prompt, !once && model !in withoutThoughts, book)
+                generate(model, key, prompt, model !in withoutThoughts, book)
             } catch (error: SagaAiException) {
-                // No use waiting for the same model again, but a lighter one may be quick.
+                // No use waiting for the same model again, but the other one may be quick.
                 tooSlow = model
-                busy = false
                 problem = error.problem
                 detail = error.detail
                 continue
@@ -142,7 +143,7 @@ internal object SagaAi {
             put("generationConfig", buildJsonObject {
                 put("responseMimeType", "application/json")
                 put("temperature", 0.2)
-                if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true); put("thinkingBudget", 4096) })
+                if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true); put("thinkingBudget", 8192) })
             })
         }
         val since = LiveTvClock.nowMs()
@@ -248,7 +249,7 @@ The name may be that of a single film, show or season. Then the franchise is eve
 
 Franchise: ${name.trim().take(200)}
 ${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
-${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. It goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
+${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. It goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
 Answer only with JSON of this shape:
 {"name":"Franchise name","short":"up to 4 letters","orders":[{"name":"Release order","parts":[{"name":"Part name","stops":["Title (2008)","Show (2011) show"]}]},{"name":"Story order","parts":[...]}]}
 
@@ -262,7 +263,7 @@ Rules for every stop, which is one line of text:
 - Check every film and OVA that belongs to a series: between which of its episodes does it take place, or do fans watch it? When that is in the middle of the series, split the series by episodes there, in the story order and in "No spoilers": Black Clover (2017) show E1-157, then Black Clover: Sword of the Wizard King (2023), then Black Clover (2017) show E158+. One before the last of its episodes doesn't go behind the whole series. The release order keeps the series in one piece or in seasons. Count on from its very first episode through all seasons, without specials. Then every stop of that series in that order has episodes and none has seasons, and together they cover all of it. If you don't know between which episodes something goes, don't split for it.
 - Use the title as listed on IMDb or TMDB, in English when there is one, and in full with its subtitle, also for the first of several films: "Rurouni Kenshin Part I: Origins (2012)". If it is also well known under another title, add it after " / ": Title / Other title (year)
 - Only titles that really exist and are out or have a set release date. If you aren't sure one exists, leave it out: never guess the title of an OVA.
-- An OVA or special that IMDb or TMDB only list as an extra episode (season 0) of its show is a stop too, with the title and year of that very episode: "God's Blessing on This Wonderful Choker! (2016)" for the first OVA of KonoSuba. Leave out recaps, promotional clips and shorts of a few minutes.
+- An OVA or special that IMDb or TMDB only list as an extra episode (season 0) of its show is a stop too, with the title and year of that very episode: "God's Blessing on This Wonderful Choker! (2016)" for the first OVA of KonoSuba and "God's Blessing on These Wonderful Works of Art! (2017)" for the second. Leave out recaps, promotional clips and shorts of a few minutes.
 - Never write "show S0", and no stop for "the specials" or "the OVAs" of a show as a whole: every OVA is a stop of its own, under its own title.
 - No games, books, stage shows or short clips.
 
