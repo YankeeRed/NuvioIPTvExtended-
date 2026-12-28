@@ -20,11 +20,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,21 +50,41 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.downloads.BestSourceDialog
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadPick
 import com.nuvio.app.features.downloads.DownloadPickState
 import com.nuvio.app.features.downloads.DownloadPicks
+import com.nuvio.app.features.downloads.DownloadSearchState
 import com.nuvio.app.features.downloads.DownloadStatus
+import com.nuvio.app.features.downloads.DownloadWatchStatus
 import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.watchStatusOf
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.search.SeasonPackDialog
+import com.nuvio.app.features.settings.SettingsSwitchRow
+import com.nuvio.app.features.streams.StreamLaunch
 import com.nuvio.app.features.torrentsearch.TorboxReady
+import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.WatchProgressUiState
+import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_remove
 import nuvio.composeapp.generated.resources.action_retry
+import nuvio.composeapp.generated.resources.auto_source_choices
+import nuvio.composeapp.generated.resources.auto_source_looking
+import nuvio.composeapp.generated.resources.auto_source_none
+import nuvio.composeapp.generated.resources.auto_source_pick
+import nuvio.composeapp.generated.resources.auto_source_stop
+import nuvio.composeapp.generated.resources.auto_source_unwatched
+import nuvio.composeapp.generated.resources.auto_source_unwatched_desc
 import nuvio.composeapp.generated.resources.download_picker_choose_episode
+import nuvio.composeapp.generated.resources.download_picker_not_watched
+import nuvio.composeapp.generated.resources.download_picker_watched
+import nuvio.composeapp.generated.resources.smart_downloads_next_at_percent
 import nuvio.composeapp.generated.resources.download_picker_choose_source
 import nuvio.composeapp.generated.resources.download_picker_download_all
 import nuvio.composeapp.generated.resources.download_picker_episode_load_failed
@@ -187,6 +209,17 @@ internal fun EpisodeDownloadPicker(
                 SeasonPackDialog(currentMeta, season, episodesBySeason.getValue(season).first()) { findingPack = false }
             }
         }
+        val watchProgress by remember {
+            WatchProgressRepository.ensureLoaded()
+            WatchProgressRepository.uiState
+        }.collectAsStateWithLifecycle()
+        val watchedItems by remember {
+            WatchedRepository.ensureLoaded()
+            WatchedRepository.uiState
+        }.collectAsStateWithLifecycle()
+        val watchStates = remember(currentMeta, season, watchProgress, watchedItems) {
+            episodesBySeason.getValue(season).associate { it.episode to episodeWatchStatus(currentMeta, it, watchProgress) }
+        }
         val profileId = ProfileRepository.activeProfileId
         val picks = DownloadPicks.of(profileId, currentMeta.id)
         val downloads by remember {
@@ -196,14 +229,60 @@ internal fun EpisodeDownloadPicker(
         val saved = remember(downloads, currentMeta.id) {
             downloads.items.filter { it.parentMetaId == currentMeta.id }.associateBy { it.seasonNumber to it.episodeNumber }
         }
+        val choices by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
+        fun searchOf(episode: MetaVideo) = DownloadPicks.searchOf(profileId, currentMeta.id, episode.season, episode.episode)
+        fun pickBest(episodes: List<MetaVideo>) = DownloadPicks.pickBest(currentMeta, episodes.map { downloadLaunch(currentMeta, it) to it })
+        val seasonEpisodes = episodesBySeason.getValue(season)
+        val looking = seasonEpisodes.any { searchOf(it) == DownloadSearchState.LOOKING }
+        val open = episodesToPick(
+            seasonEpisodes,
+            picked = picks.filter { it.episode.seasonNumber == season }.map { it.episode.episodeNumber }.toSet(),
+            saved = seasonEpisodes.filter { episode -> saved[episode.season to episode.episode]?.let { it.status != DownloadStatus.Failed } == true }.map { it.episode }.toSet(),
+            watched = watchStates.filterValues { it.isWatched }.keys,
+            onlyUnwatched = choices.onlyUnwatched,
+        )
+        var choosing by rememberSaveable { mutableStateOf(false) }
+        SettingsSwitchRow(
+            title = stringResource(Res.string.auto_source_unwatched),
+            description = stringResource(Res.string.auto_source_unwatched_desc),
+            checked = choices.onlyUnwatched,
+            isTablet = false,
+            horizontalPadding = tokens.spacing.screenHorizontal,
+            onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(onlyUnwatched = on) } },
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.spacing.screenHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = { if (looking) DownloadPicks.stopSearching() else pickBest(open) },
+                enabled = looking || open.isNotEmpty(),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(if (looking) stringResource(Res.string.auto_source_stop) else stringResource(Res.string.auto_source_pick, open.size))
+            }
+            IconButton(onClick = { choosing = true }) {
+                Icon(Icons.Default.Tune, contentDescription = stringResource(Res.string.auto_source_choices), tint = tokens.colors.textPrimary)
+            }
+        }
+        if (choosing) BestSourceDialog { choosing = false }
         key(season) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                items(episodesBySeason.getValue(season)) { episode ->
+                items(seasonEpisodes) { episode ->
+                    val pick = picks.firstOrNull { it.episode.seasonNumber == episode.season && it.episode.episodeNumber == episode.episode }
+                    val search = searchOf(episode)
                     EpisodeRow(
                         episode = episode,
-                        pick = picks.firstOrNull { it.episode.seasonNumber == episode.season && it.episode.episodeNumber == episode.episode },
+                        pick = pick,
                         saved = saved[episode.season to episode.episode],
-                        onChoose = { onChoose(currentMeta, episode) },
+                        watch = watchStates[episode.episode] ?: DownloadWatchStatus(),
+                        search = search,
+                        onChoose = {
+                            // One that has a source, is saved, or for which nothing fits: from the list.
+                            if (choices.pickOnTap && pick == null && search == null && saved[episode.season to episode.episode] == null) pickBest(listOf(episode))
+                            else onChoose(currentMeta, episode)
+                        },
                     )
                 }
             }
@@ -221,9 +300,48 @@ internal fun EpisodeDownloadPicker(
     }
 }
 
+/** What picking a source for [episode] of [meta] starts from. */
+internal fun downloadLaunch(meta: MetaDetails, episode: MetaVideo) = StreamLaunch(
+    profileId = ProfileRepository.activeProfileId,
+    type = meta.type,
+    videoId = episode.id.ifBlank { buildPlaybackVideoId(meta.id, episode.season, episode.episode) },
+    parentMetaId = meta.id,
+    parentMetaType = meta.type,
+    title = meta.name,
+    logo = meta.logo,
+    poster = meta.poster,
+    background = meta.background,
+    seasonNumber = episode.season,
+    episodeNumber = episode.episode,
+    episodeTitle = episode.title,
+    episodeThumbnail = episode.thumbnail,
+    manualSelection = true,
+    downloadMode = true,
+    pickForLater = true,
+)
+
+private fun episodeWatchStatus(meta: MetaDetails, episode: MetaVideo, progress: WatchProgressUiState): DownloadWatchStatus =
+    watchStatusOf(progress, episode.id.ifBlank { buildPlaybackVideoId(meta.id, episode.season, episode.episode) }, meta.id, meta.type, episode.season, episode.episode)
+
+/** The episodes of a season Pick best sources looks for; the sets hold episode numbers. */
+internal fun episodesToPick(
+    season: List<MetaVideo>,
+    picked: Set<Int?>,
+    saved: Set<Int?>,
+    watched: Set<Int?>,
+    onlyUnwatched: Boolean,
+): List<MetaVideo> = season.filter { it.episode !in picked && it.episode !in saved && !(onlyUnwatched && it.episode in watched) }
+
 /** An episode with the source picked for it. Tapping it picks one, or another. */
 @Composable
-private fun EpisodeRow(episode: MetaVideo, pick: DownloadPick?, saved: DownloadItem?, onChoose: () -> Unit) {
+private fun EpisodeRow(
+    episode: MetaVideo,
+    pick: DownloadPick?,
+    saved: DownloadItem?,
+    watch: DownloadWatchStatus,
+    search: DownloadSearchState?,
+    onChoose: () -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     val starting = pick?.state == DownloadPickState.STARTING
     Row(
@@ -248,7 +366,7 @@ private fun EpisodeRow(episode: MetaVideo, pick: DownloadPick?, saved: DownloadI
             Text(
                 text = localizedEpisodeTitle(episode.title, episode.episode)
                     ?: stringResource(Res.string.streams_episode_fallback_title),
-                color = tokens.colors.textPrimary,
+                color = if (watch.isWatched) tokens.colors.textSecondary else tokens.colors.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -258,11 +376,23 @@ private fun EpisodeRow(episode: MetaVideo, pick: DownloadPick?, saved: DownloadI
                 DownloadStatus.Failed -> stringResource(Res.string.downloads_status_failed)
                 else -> stringResource(Res.string.download_picker_in_downloads)
             }
+            val watched = when {
+                watch.isWatched -> stringResource(Res.string.download_picker_watched)
+                watch.progress > 0f -> stringResource(Res.string.smart_downloads_next_at_percent, "${(watch.progress * 100).toInt().coerceIn(1, 99)}%")
+                else -> stringResource(Res.string.download_picker_not_watched)
+            }
             Text(
-                text = listOfNotNull(localizedSeasonEpisodeCode(episode.season, episode.episode), status).joinToString(" · "),
+                text = listOfNotNull(localizedSeasonEpisodeCode(episode.season, episode.episode), watched, status).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textSecondary,
             )
+            if (pick == null && search != null) {
+                Text(
+                    text = stringResource(if (search == DownloadSearchState.LOOKING) Res.string.auto_source_looking else Res.string.auto_source_none),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (search == DownloadSearchState.LOOKING) tokens.colors.accent else tokens.colors.danger,
+                )
+            }
             if (pick != null) {
                 Text(
                     text = listOf(pick.stream.streamLabel.replace("\n", " "), pick.stream.addonName).distinct().joinToString(" · "),

@@ -22,6 +22,12 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Best sources for a whole season.** On "Choose an episode to download", **Pick best sources** finds a source for each episode by itself. Look them over, then tap Download all.
+  - The button next to it sets your preferred sources (English dub, codec, quality and more) and the biggest file. Smart downloads use the same choices.
+  - Turn on "Pick when I tap an episode" there to get the best source with one tap. If a picked source doesn't start, up to three others are tried.
+  - Episodes that are in Downloads already are skipped. When nothing fits your choices, the episode says so and you can pick one yourself.
+- **Watched or not when you download.** Each episode in that list says if you've watched it, or how far you got. **Only unwatched episodes** skips the watched ones.
+  - The switch works for Pick best sources and for the episodes saved from a season pack. You can still tap a watched episode to download it.
 - **Tidier sagas from Gemini.** The same OVA no longer shows up twice with different years, leftovers like "show S0" are gone, and more OVAs are found.
   - When your add-on gave no date for an OVA, Gemini was told the year of the show instead. It now writes the real year, and two entries that turn out to be the same OVA become one.
   - Gemini is now told when each season began, so a 2024 season should no longer end up behind a 2025 OVA. The order is still Gemini's, so look it over before you save.

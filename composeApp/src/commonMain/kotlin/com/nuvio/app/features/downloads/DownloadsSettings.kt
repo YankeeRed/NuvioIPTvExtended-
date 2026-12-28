@@ -37,6 +37,11 @@ import com.nuvio.app.features.streams.streamFilterLabel
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.action_done
+import nuvio.composeapp.generated.resources.auto_source_choices
+import nuvio.composeapp.generated.resources.auto_source_choices_desc
+import nuvio.composeapp.generated.resources.auto_source_tap
+import nuvio.composeapp.generated.resources.auto_source_tap_desc
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
 import nuvio.composeapp.generated.resources.dlp_backup
 import nuvio.composeapp.generated.resources.dlp_movies
@@ -155,17 +160,7 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
                 )
                 if (smart.isOn) {
                     SettingsGroupDivider(isTablet = isTablet)
-                    DownloadChoiceRow(
-                        title = stringResource(Res.string.smart_downloads_size),
-                        description = stringResource(Res.string.smart_downloads_size_desc),
-                        choices = SmartSizeChoices.map { gb ->
-                            if (gb == 0) stringResource(Res.string.smart_downloads_no_limit)
-                            else stringResource(Res.string.smart_downloads_gb, gb)
-                        },
-                        selected = SmartSizeChoices.indexOf(smart.maxGb),
-                        isTablet = isTablet,
-                        onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(maxGb = SmartSizeChoices[index]) } },
-                    )
+                    SmartSizeRow(smart, isTablet)
                     SettingsGroupDivider(isTablet = isTablet)
                     if (!isIos) {
                         DownloadChoiceRow(
@@ -261,6 +256,48 @@ private fun RemoveWatchedRow(smart: SmartDownloadSettings, isTablet: Boolean) {
             dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
+}
+
+@Composable
+private fun SmartSizeRow(smart: SmartDownloadSettings, isTablet: Boolean) {
+    DownloadChoiceRow(
+        title = stringResource(Res.string.smart_downloads_size),
+        description = stringResource(Res.string.smart_downloads_size_desc),
+        choices = SmartSizeChoices.map { gb ->
+            if (gb == 0) stringResource(Res.string.smart_downloads_no_limit)
+            else stringResource(Res.string.smart_downloads_gb, gb)
+        },
+        selected = SmartSizeChoices.indexOf(smart.maxGb),
+        isTablet = isTablet,
+        onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(maxGb = SmartSizeChoices[index]) } },
+    )
+}
+
+/** What "Pick best sources" goes by. The choices are those of Smart downloads. */
+@Composable
+internal fun BestSourceDialog(onDismiss: () -> Unit) {
+    val smart by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.auto_source_choices)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(Res.string.auto_source_choices_desc))
+                SmartPreferenceRows(smart, isTablet = false)
+                SettingsGroupDivider(isTablet = false)
+                SmartSizeRow(smart, isTablet = false)
+                SettingsGroupDivider(isTablet = false)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.auto_source_tap),
+                    description = stringResource(Res.string.auto_source_tap_desc),
+                    checked = smart.pickOnTap,
+                    isTablet = false,
+                    onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(pickOnTap = on) } },
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_done)) } },
+    )
 }
 
 /** Which sources Smart downloads tries first: the options of a source list's Filters, kept for next time. */

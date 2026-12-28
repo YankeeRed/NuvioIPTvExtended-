@@ -8,14 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.streams.StreamLaunch
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.details.EpisodeDownloadPicker
+import com.nuvio.app.features.details.downloadLaunch
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.components.DetailDownloadAction
 import com.nuvio.app.features.details.components.LocalDetailDownloadAction
@@ -26,7 +25,6 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.watching.domain.isSeriesLikeWatchingContentType
-import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.navigation.DetailRoute
 import com.nuvio.app.navigation.EntityBrowseRoute
 import com.nuvio.app.navigation.NuvioNavigator
@@ -100,29 +98,7 @@ internal fun DetailsDestination(
             title = route.title,
             onBack = onBack,
             onChoose = { meta, episode ->
-                val videoId = episode.id.ifBlank {
-                    buildPlaybackVideoId(meta.id, episode.season, episode.episode)
-                }
-                val launchId = StreamLaunchStore.put(
-                    StreamLaunch(
-                        profileId = ProfileRepository.activeProfileId,
-                        type = meta.type,
-                        videoId = videoId,
-                        parentMetaId = meta.id,
-                        parentMetaType = meta.type,
-                        title = meta.name,
-                        logo = meta.logo,
-                        poster = meta.poster,
-                        background = meta.background,
-                        seasonNumber = episode.season,
-                        episodeNumber = episode.episode,
-                        episodeTitle = episode.title,
-                        episodeThumbnail = episode.thumbnail,
-                        manualSelection = true,
-                        downloadMode = true,
-                        pickForLater = true,
-                    ),
-                )
+                val launchId = StreamLaunchStore.put(downloadLaunch(meta, episode))
                 navController.navigate(StreamRoute(launchId = launchId, title = meta.name))
             },
         )

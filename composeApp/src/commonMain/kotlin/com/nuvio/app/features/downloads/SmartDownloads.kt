@@ -85,6 +85,10 @@ data class SmartDownloadSettings(
     val nextAtPercent: Int = 0,
     /** Shows, episodes and films that stay after watching, see [isLocked]. */
     val locked: Set<String> = emptySet(),
+    /** On "Choose an episode to download": tapping one takes its best source instead of opening the list. */
+    val pickOnTap: Boolean = false,
+    /** Picking for a whole season and season packs leave out watched episodes. */
+    val onlyUnwatched: Boolean = false,
 )
 
 internal val SmartDownloadSettings.isOn: Boolean get() = episodes > 0 || nextAtPercent > 0
@@ -375,6 +379,27 @@ internal object SmartDownloads {
     suspend fun sourcesOf(type: String, showId: String, video: MetaVideo): List<StreamItem> =
         searching.withLock { loadSources(type, showId, video) }.groups.flatMap { it.streams }
 
+    /** The sources to try for an episode the user wants, the best one first. Goes by the same choices as Smart downloads. */
+    suspend fun bestSources(meta: MetaDetails, video: MetaVideo): List<StreamItem> {
+        DownloadsRepository.ensureLoaded()
+        val settings = DownloadsRepository.smartSettings.value
+        var tiers = searching.withLock { tiersFor(meta.type, meta.id, meta, video, settings) }
+        return buildList {
+            while (size < MAX_SOURCES_TRIED) {
+                val stream = tiers.firstNotNullOfOrNull(::select) ?: break
+                add(stream)
+                tiers = tiers.map { it - stream }
+            }
+        }
+    }
+
+    private suspend fun tiersFor(type: String, showId: String, meta: MetaDetails, video: MetaVideo, settings: SmartDownloadSettings): List<List<StreamItem>> {
+        val streams = candidates(loadSources(type, showId, video).groups.flatMap { it.streams }, showId, settings.maxGb)
+        val preferred = if (settings.preferForAnimeOnly && !isAnimeContent(showId, meta.genres, meta.country)) emptyMap() else settings.preferredTags
+        // Reading what hundreds of source names say takes a moment, so not on the screen's thread.
+        return withContext(Dispatchers.Default) { smartDownloadTiers(streams, preferred, settings.onlyPreferred) }
+    }
+
     private suspend fun loadSources(type: String, showId: String, video: MetaVideo): StreamsUiState = try {
         PlayerStreamsRepository.loadDownloadStreams(
             type = type,
@@ -400,11 +425,7 @@ internal object SmartDownloads {
         profile: Int,
         background: Boolean,
     ): Boolean {
-        val found = loadSources(show.type, show.id, video)
-        val streams = candidates(found.groups.flatMap { it.streams }, show.id, settings.maxGb)
-        val preferred = if (settings.preferForAnimeOnly && !isAnimeContent(show.id, meta.genres, meta.country)) emptyMap() else settings.preferredTags
-        // Reading what hundreds of source names say takes a moment, so not on the screen's thread.
-        var tiers = withContext(Dispatchers.Default) { smartDownloadTiers(streams, preferred, settings.onlyPreferred) }
+        var tiers = tiersFor(show.type, show.id, meta, video, settings)
         repeat(MAX_SOURCES_TRIED) {
             val stream = tiers.firstNotNullOfOrNull(::select) ?: return false
             tiers = tiers.map { it - stream }

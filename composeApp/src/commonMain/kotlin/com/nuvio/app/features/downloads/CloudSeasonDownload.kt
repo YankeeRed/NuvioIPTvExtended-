@@ -13,6 +13,7 @@ import com.nuvio.app.features.cloud.episodes
 import com.nuvio.app.features.cloud.namesSeveralSeasons
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.watched.WatchedRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,7 @@ internal object CloudSeasonDownload {
         CloudStreams.know(item)
         val saved = savedEpisodes(DownloadsRepository.uiState.value.items, title.id)
         val picks = cloudSeasonPicks(packEpisodes(item, title, season), season, saved, smallest = false)
+            .filterNot { DownloadsRepository.smartSettings.value.onlyUnwatched && WatchedRepository.isWatched(title.id, title.type, it.season, it.episode) }
         return if (picks.isEmpty()) 0 else begin(title, picks)
     }
 
