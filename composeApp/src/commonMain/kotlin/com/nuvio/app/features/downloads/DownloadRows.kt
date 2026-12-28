@@ -41,6 +41,7 @@ import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.features.p2p.P2pDownloadStreamStats
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_resume
+import nuvio.composeapp.generated.resources.active_downloads_waiting
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_action_pause
 import nuvio.composeapp.generated.resources.details_actions_menu_label
@@ -73,6 +74,8 @@ internal fun ActiveDownloadRow(
     val progress by animateFloatAsState(targetValue = item.progressFraction, label = "downloadProgress")
     val torrentStats by DownloadTorrentStatsStore.stats.collectAsState()
     val queuedTorrents by DownloadTorrentStatsStore.queued.collectAsState()
+    val line by DownloadQueue.line.collectAsState()
+    val waiting = item.status == DownloadStatus.Downloading && line.isWaiting(item.id)
     DownloadRow(
         artwork = {
             DownloadThumbnail(imageUrl = item.landscapeArtwork())
@@ -87,6 +90,8 @@ internal fun ActiveDownloadRow(
                     text = item.errorMessage ?: stringResource(Res.string.downloads_status_failed),
                     color = tokens.colors.danger,
                 )
+            } else if (waiting) {
+                StatusText(text = stringResource(Res.string.active_downloads_waiting))
             } else {
                 StatusText(text = activeStatusText(item, speedBytesPerSecond))
                 if (item.torrentSource != null && item.status == DownloadStatus.Downloading) {
@@ -101,7 +106,7 @@ internal fun ActiveDownloadRow(
             }
         },
         trailing = {
-            TransferButton(item = item, progress = progress, onClick = onToggle)
+            TransferButton(item = item, progress = progress, waiting = waiting, onClick = onToggle)
         },
     )
 }
@@ -276,6 +281,7 @@ internal fun DownloadRow(
 private fun TransferButton(
     item: DownloadItem,
     progress: Float,
+    waiting: Boolean,
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -313,7 +319,7 @@ private fun TransferButton(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                if (isDownloading && !item.hasKnownSize) {
+                if (isDownloading && !waiting && !item.hasKnownSize) {
                     CircularProgressIndicator(
                         modifier = ringModifier,
                         color = ringColor,

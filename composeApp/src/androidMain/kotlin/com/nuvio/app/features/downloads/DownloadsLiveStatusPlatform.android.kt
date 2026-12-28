@@ -144,7 +144,9 @@ internal actual object DownloadsLiveStatusPlatform {
                     )
 
                 val progress = progressPercent(item)
-                if (progress >= 0) {
+                if (isWaiting(item)) {
+                    notificationBuilder.setProgress(0, 0, false)
+                } else if (progress >= 0) {
                     notificationBuilder.setProgress(100, progress, false)
                 } else {
                     notificationBuilder.setProgress(100, 0, true)
@@ -185,7 +187,9 @@ internal actual object DownloadsLiveStatusPlatform {
     private fun buildSubtitle(item: DownloadItem): String {
         val detail = item.displaySubtitle
         return when (item.status) {
-            DownloadStatus.Downloading -> {
+            DownloadStatus.Downloading -> if (isWaiting(item)) {
+                listOf(detail, runBlocking { getString(Res.string.active_downloads_waiting) }).filter { it.isNotBlank() }.joinToString(" · ")
+            } else {
                 val downloaded = formatBytes(item.downloadedBytes)
                 val total = item.totalBytes?.let(::formatBytes)
                 if (total != null) {
@@ -224,6 +228,9 @@ internal actual object DownloadsLiveStatusPlatform {
             "${"%.1f".format(value)} ${units[unitIndex]}"
         }
     }
+
+    /** Behind other downloads, see [DownloadSlots]. */
+    private fun isWaiting(item: DownloadItem): Boolean = DownloadQueue.line.value.isWaiting(item.id)
 
     private fun progressPercent(item: DownloadItem): Int {
         val total = item.totalBytes?.takeIf { it > 0L } ?: return -1

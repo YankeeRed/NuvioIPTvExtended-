@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Choose how many downloads run at the same time.** A slider in Settings › Downloads goes from 1 to 10, and all the way to the right is No limit.
+  - It is for movies, shows and files, and starts at No limit, as before. The rest say "Waiting for its turn" and start by themselves in the order you added them.
+  - A lower number doesn't stop downloads that are already running. NuTube videos and songs keep their own rules.
 - **Best sources for a whole season.** On "Choose an episode to download", **Pick best sources** finds a source for each episode by itself. Look them over, then tap Download all.
   - The button next to it sets your preferred sources (English dub, codec, quality and more) and the biggest file. Smart downloads use the same choices.
   - Turn on "Pick when I tap an episode" there to get the best source with one tap. If a picked source doesn't start, up to three others are tried.

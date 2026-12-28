@@ -179,9 +179,23 @@ internal class AndroidDownloadScheduler(val context: Context) {
         else WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
     }
 
+    /** Transfers [transfer] once it is its turn. True when it has to be tried again. */
     suspend fun execute(
         transfer: AndroidDownloadTransfer,
         network: Network? = null,
+        onProgress: (AndroidDownloadTransfer) -> Unit,
+    ): Boolean {
+        if (!isActive(transfer)) return false
+        DownloadRules.load(context)
+        val item = transfer.item
+        return DownloadQueue.withSlot(item.id, item.createdAtEpochMs, onLine = { notifyCurrent(item.fileName) }) {
+            runTransfer(transfer, network, onProgress)
+        }
+    }
+
+    private suspend fun runTransfer(
+        transfer: AndroidDownloadTransfer,
+        network: Network?,
         onProgress: (AndroidDownloadTransfer) -> Unit,
     ): Boolean = lock(transfer.item.fileName).withLock {
         val fileName = transfer.item.fileName

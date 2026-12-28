@@ -655,4 +655,7 @@
     <string name="auto_source_unwatched_desc">Pick best sources and season packs skip what you&apos;ve watched. You can still tap those episodes.</string>
     <string name="download_picker_watched">Watched</string>
     <string name="download_picker_not_watched">Not watched</string>
+    <string name="active_downloads_title">Downloads at the same time</string>
+    <string name="active_downloads_desc">For movies, shows and files. The rest wait and start by themselves, in the order you added them.</string>
+    <string name="active_downloads_waiting">Waiting for its turn</string>
 </resources>

@@ -31,6 +31,7 @@ import com.nuvio.app.features.settings.SettingsGroup
 import com.nuvio.app.features.settings.SettingsGroupDivider
 import com.nuvio.app.features.settings.SettingsNavigationRow
 import com.nuvio.app.features.settings.SettingsSection
+import com.nuvio.app.features.settings.SettingsSliderRow
 import com.nuvio.app.features.settings.SettingsSwitchRow
 import com.nuvio.app.features.streams.StreamPreferenceSheet
 import com.nuvio.app.features.streams.streamFilterLabel
@@ -38,6 +39,8 @@ import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_done
+import nuvio.composeapp.generated.resources.active_downloads_desc
+import nuvio.composeapp.generated.resources.active_downloads_title
 import nuvio.composeapp.generated.resources.auto_source_choices
 import nuvio.composeapp.generated.resources.auto_source_choices_desc
 import nuvio.composeapp.generated.resources.auto_source_tap
@@ -270,6 +273,27 @@ private fun SmartSizeRow(smart: SmartDownloadSettings, isTablet: Boolean) {
         selected = SmartSizeChoices.indexOf(smart.maxGb),
         isTablet = isTablet,
         onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(maxGb = SmartSizeChoices[index]) } },
+    )
+}
+
+/** How many downloads may run at once: 1 to 10, and at the end of the slider no limit (0). */
+@Composable
+internal fun ActiveDownloadsRow(limit: Int, isTablet: Boolean, onChange: (Int) -> Unit) {
+    val none = MAX_ACTIVE_DOWNLOADS + 1
+    SettingsSliderRow(
+        title = stringResource(Res.string.active_downloads_title),
+        value = if (limit == 0) none else limit,
+        valueText = { if (it == none) stringResource(Res.string.smart_downloads_no_limit) else it.toString() },
+        valueRange = 1..none,
+        step = 1,
+        isTablet = isTablet,
+        onValueChange = { onChange(if (it == none) 0 else it) },
+    )
+    Text(
+        text = stringResource(Res.string.active_downloads_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.nuvio.colors.textSecondary,
+        modifier = Modifier.padding(horizontal = if (isTablet) 20.dp else 16.dp).padding(bottom = 12.dp),
     )
 }
 
