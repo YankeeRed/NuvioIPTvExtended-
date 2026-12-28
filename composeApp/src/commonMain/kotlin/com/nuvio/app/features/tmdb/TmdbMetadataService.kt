@@ -857,12 +857,13 @@ object TmdbMetadataService {
         }
 
         if (episodeMap.isNotEmpty()) {
+            val fitting = fittingEpisodes(meta.videos, episodeMap)
             updated = updated.copy(
                 videos = meta.videos.map { video ->
                     val key = video.season?.let { season ->
                         video.episode?.let { episode -> season to episode }
                     }
-                    val enrichmentForEpisode = key?.let(episodeMap::get)
+                    val enrichmentForEpisode = key?.let(fitting::get)
                     if (enrichmentForEpisode == null) {
                         video
                     } else {

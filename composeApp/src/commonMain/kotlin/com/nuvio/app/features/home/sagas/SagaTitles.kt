@@ -49,7 +49,7 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 8
+private const val SEARCH = 9
 
 /** An older version took an OVA for one of the same name from years before. [key]: its [SagaStop.titleKey]. */
 internal fun SagaAnswer.isOtherSpecial(key: String): Boolean {
@@ -92,7 +92,9 @@ internal object SagaTitles {
         if (loaded) return@withContext
         loadLock.withLock {
             if (loaded) return@withLock
-            _answers.value = read<Map<String, SagaAnswer>>(FILE).orEmpty().filterNot { (key, answer) -> answer.isOtherSpecial(key) }
+            // Specials found before 9 can have the picture of another one.
+            _answers.value = read<Map<String, SagaAnswer>>(FILE).orEmpty()
+                .filterNot { (key, answer) -> answer.isOtherSpecial(key) || (answer.title?.special != null && answer.search < SEARCH) }
             _orders.value = read<Map<String, String>>(ORDERS_FILE).orEmpty()
             _playing.value = read<Map<String, String>>(PLAYING_FILE).orEmpty()
             TitleFactsRepository.load(emptyList()) {}

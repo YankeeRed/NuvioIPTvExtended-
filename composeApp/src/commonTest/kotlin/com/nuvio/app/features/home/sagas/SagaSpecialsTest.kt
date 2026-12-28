@@ -116,6 +116,19 @@ class SagaSpecialsTest {
         // Nothing is behind a season that came later.
         assertEquals(listOf(one, "Red Stream Explosion (2016)", two, art, film, three) + new, added(one, two, art, film, three))
         assertEquals(listOf(film), added(film).take(1))
+
+        // Gemini was told the names of the two from 2025, so one title of that year doesn't stand for them.
+        val told = ToldEpisodes(toldSpecials(listOf(show to listed), "2026-12-28"), shows = listOf(show to videos))
+        fun completed(vararg lines: String) = MySaga(id = "a", name = "KonoSuba", orders = listOf(WrittenOrder("Release order", listOf(WrittenPart("", lines.toList())))))
+            .withToldOvas(told, "2026-12-28").also { assertTrue(it.removed.isEmpty()) }.orders.single().parts.single().stops
+        val all = listOf(one, choker, two, art, film, three) + new
+        assertEquals(all, completed(one, choker, two, art, film, three))
+        assertEquals(all, completed(one, choker, two, art, film, three, "KonoSuba 3: Bonus Stage (2025)"))
+        assertEquals(all, completed(one, choker, two, art, film, three, new[0]))
+        assertEquals(all, completed(*all.toTypedArray()))
+        // One film of that year may be a film.
+        assertTrue("Another Film (2025)" in completed(one, three, "Another Film (2025)"))
+        assertEquals(listOf("Something Else (2016) show"), completed("Something Else (2016) show"))
     }
 
     @Test
