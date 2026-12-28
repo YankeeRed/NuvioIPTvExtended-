@@ -337,6 +337,32 @@ class MySagasTest {
     }
 
     @Test
+    fun geminisOrderReplacesAMixedUpOne() {
+        val show = "KonoSuba (2016) show"
+        val film = "KonoSuba: Legend of Crimson (2019)"
+        val mixed = saga(
+            "Release order" to listOf(listOf(show, film, "Mine (2020)", "Taken out (2021)")),
+            "Story order" to listOf(listOf("Megumin (2023) show", "Red Stream (2016)", "Impostors (2017)"), listOf("$show E1-10", "$show E11-20", film, "Mine (2020)", "$show E21+", "Taken out (2021)")),
+        ).without(listOf(parseSagaStop("Taken out (2021)")))
+        val main = listOf("$show S1", "Red Stream (2016)", "$show S2", "Impostors (2017)", film)
+        val fresh = saga(
+            "Release order" to listOf(main + "Taken out (2021)" + "Megumin (2023) show" + "$show S3"),
+            "Story order" to listOf(listOf("Megumin (2023) show"), main + "$show S3" + "Taken out (2021)"),
+        )
+        val sorted = mixed.orderedLike(fresh)
+        assertEquals(listOf(main + "Mine (2020)" + "Megumin (2023) show" + "$show S3"), sorted.lines(0))
+        assertEquals(listOf(listOf("Megumin (2023) show"), main + "Mine (2020)" + "$show S3"), sorted.lines(1))
+        assertEquals(sorted.lines(), sorted.orderedLike(fresh).lines())
+        // A list by hand gets Gemini's orders, and a show split by hand stays split.
+        val hand = MySaga(name = "KonoSuba").plus(parseSagaStop(film)).plus(parseSagaStop("Mine (2020)"))
+        assertTrue(!hand.isOrdered && sorted.isOrdered)
+        assertEquals(listOf("Release order", "Story order"), hand.orderedLike(fresh).orders.map { it.name })
+        assertTrue("Mine (2020)" in hand.orderedLike(fresh).lines(1).flatten())
+        val split = clover.withEpisodes(clover.stops.first(), 1..157)
+        assertEquals(split.lines(), split.orderedLike(clover).lines())
+    }
+
+    @Test
     fun allSpecialsOfAShowAreNoStop() {
         val answer = saga("Release order" to listOf(listOf("KonoSuba (2016) show S1", "KonoSuba (2016) show S0", "KonoSuba! 3 (2024) show S0 (2024)", "Crimson (2019)")))
         assertEquals(listOf("KonoSuba (2016) show S1", "Crimson (2019)"), answer.tidied().lines().flatten())

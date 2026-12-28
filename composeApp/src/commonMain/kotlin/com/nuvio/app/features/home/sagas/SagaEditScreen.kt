@@ -135,6 +135,7 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
     var splitting by remember { mutableStateOf<SagaStop?>(null) }
     var leaving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var startingOver by remember { mutableStateOf(false) }
     var looking by remember { mutableStateOf(false) }
     var showsLog by remember { mutableStateOf(false) }
 
@@ -180,14 +181,15 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
             SagaAsking.clear()
             return@LaunchedEffect
         }
-        // Added to the list as it is now: it may have been changed meanwhile.
-        val new = if (draft.stops.isEmpty()) draft.copy(orders = answer.orders) else draft.splitLike(answer).updatedWith(answer)
+        // The list as it is now: it may have been changed meanwhile.
+        // What nobody has was most likely made up, so only a new answer can bring it back.
+        val unknown = draft.stops.filter { stop -> answers[stop.titleKey]?.let { it.title == null } == true }
+        val new = draft.without(unknown).copy(removed = draft.removed).orderedLike(answer)
         fun titles(saga: MySaga) = saga.stops.map { it.titleKey }.toSet().size
-        fun parts(saga: MySaga) = saga.stops.count { it.episodes != null }
         val added = titles(new) - titles(draft)
         val message = when {
-            parts(new) > parts(draft) -> getString(Res.string.sagas_update_split)
             added > 0 -> getString(Res.string.sagas_update_added, added)
+            new.orders != draft.orders -> getString(Res.string.sagas_update_sorted)
             else -> getString(Res.string.sagas_update_none)
         }
         change(new)
@@ -308,7 +310,10 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { adding = true }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.sagas_add_title)) }
-                    if (!asking) {
+                    if (sagaId.isEmpty() && draft.isOrdered) {
+                        // One question lists and orders it all. Another one is only of use for a new start.
+                        if (!asking) OutlinedButton(onClick = { startingOver = true }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.sagas_start_over)) }
+                    } else if (!asking) {
                         OutlinedButton(
                             modifier = Modifier.weight(1f),
                             enabled = draft.name.isNotBlank(),
@@ -406,6 +411,22 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
             }
         },
         onDismiss = { leaving = false },
+    )
+    NuvioStatusModal(
+        title = stringResource(Res.string.sagas_start_over),
+        message = stringResource(Res.string.sagas_start_over_message),
+        isVisible = startingOver,
+        destructive = true,
+        confirmText = stringResource(Res.string.sagas_start_over),
+        dismissText = stringResource(Res.string.action_cancel),
+        onConfirm = {
+            startingOver = false
+            SagaAsking.clear()
+            draft?.let { name = it.name; picked = it.name; wish = it.wish }
+            written = null
+            scope.launch { MySagas.keepDraft(profileId, null) }
+        },
+        onDismiss = { startingOver = false },
     )
     NuvioStatusModal(
         title = stringResource(Res.string.sagas_delete),

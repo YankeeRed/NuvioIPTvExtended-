@@ -408,7 +408,7 @@
     <string name="sagas_add_title">Add a title</string>
     <string name="sagas_add_search">Search films and shows</string>
     <string name="sagas_add_none">Nothing found.</string>
-    <string name="sagas_update">Fill in with Gemini</string>
+    <string name="sagas_update">Sort with Gemini</string>
     <string name="sagas_update_added">%1$d added. Check where they are, then save.</string>
     <string name="sagas_update_none">Nothing new to add.</string>
     <string name="sagas_move_up">Move up</string>
@@ -632,14 +632,16 @@
     <string name="sagas_part_end">The end</string>
     <string name="sagas_part_out">%1$d episodes are out.</string>
     <string name="sagas_part_all">Whole series</string>
-    <string name="sagas_update_split">Updated. A series is split by episodes now, so look through every order.</string>
+    <string name="sagas_update_sorted">Put in Gemini&apos;s order</string>
+    <string name="sagas_start_over">Start over</string>
+    <string name="sagas_start_over_message">This list is thrown away and you can ask Gemini again. A saga you saved isn&apos;t touched.</string>
     <string name="sagas_next_in">Next in %1$s</string>
     <string name="sagas_next_episode">S%1$d E%2$d</string>
     <string name="sagas_next_countdown">Starts in %1$d s</string>
     <string name="sagas_next_skip">Skip to %1$s</string>
     <string name="sagas_special">Special</string>
     <string name="sagas_specials">Add a special or OVA of this series</string>
-    <string name="sagas_draft_back">Your unsaved saga is back. To start over, go back and leave without saving.</string>
+    <string name="sagas_draft_back">Your unsaved saga is back. Save it, or start over for a new one.</string>
     <string name="sagas_deleted">Deleted. You can bring it back under Choose sagas.</string>
     <string name="sagas_delete_unchecked">Delete the unchecked ready-made ones (%1$d)</string>
     <string name="sagas_bring_back">Bring back deleted ones (%1$d)</string>
