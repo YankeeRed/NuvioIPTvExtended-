@@ -261,6 +261,16 @@ class MySagasTest {
     }
 
     @Test
+    fun anUnsavedSagaIsGoneOnWith() {
+        val draft = SagaDraft("KonoSuba (2016)", saga("Release order" to listOf(listOf("A (2001)"))).copy(id = "mine_1"))
+        assertEquals(draft.saga, draft.goesOnFor("KonoSuba (2016)"))
+        assertEquals(draft.saga, draft.goesOnFor(""))
+        assertNull(draft.goesOnFor("Gundam (1979)"))
+        assertNull(null.goesOnFor(""))
+        assertNull(SagaDraft().goesOnFor(""))
+    }
+
+    @Test
     fun aTitleUnderTwoNamesIsListedOnce() {
         val short = "An Explosion on This Wonderful World! (2023) show"
         val long = "KonoSuba: $short"

@@ -25,6 +25,13 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **An unsaved saga is no longer lost.** If your phone closes the app before you tapped Save, your new saga is still there when you open "Create your own" again. Before, the list was gone, and the button on a title's page asked Gemini for a new one without telling you.
+  - It is kept until you save it or choose to leave without saving. There is one per profile: making a saga from another title's page replaces it.
+- **Gemini knows which OVAs there are.** When you make a saga or tap "Fill in with Gemini", the app now tells Gemini which specials and OVAs your add-ons list for the series. So it can put the real ones in place, like KonoSuba's Bonus Stage after season 3, instead of guessing their names.
+  - Only the titles, years and lengths of the specials are sent along. If they can't be read within 15 seconds, Gemini is asked without them, as before.
+  - A film or OVA that is filled in no longer lands behind one from a later year in the release order. What is already on your list stays where it is: move it with the arrows.
+- **OVAs that stayed "Not found" in a saga.** An OVA could stay "Not found" for good when the page was closed or changed while it was still being looked up. It is now looked up again, and if it is the same OVA under a slightly different name, the double goes away.
+  - The app remembered "nobody has it" before it had looked through the specials of the series. Now it only remembers that once it has really looked everywhere.
 - **OVAs and specials in sagas.** An OVA that is only listed as a special of its series, like KonoSuba's "God's Blessing on This Wonderful Choker!", is now found, with its own place in the watch order. It plays from there, is ticked off by itself, and the playlist goes through it too.
   - Titles that said "Not found" are looked up once more by themselves. You can also add one by hand: open the saga with the pencil, tap a series, and pick from "Add a special or OVA of this series". It goes right behind that series, and the arrows move it.
   - It is matched by name among the specials of the series in the same saga, so it depends on how your add-on or TMDB lists them. An OVA Gemini made up still isn't found; Gemini is now told not to guess.

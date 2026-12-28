@@ -167,7 +167,7 @@ internal object SagaNewsCheck {
         val fresh = if (own == null || old.checkedAt == 0L) null else {
             SagaAi.ensureLoaded()
             if (SagaAi.key.value == null) null else try {
-                SagaAi.ask(own.name, own.wish, once = true).onlyFound(own)
+                SagaAi.ask(own.name, own.wish, once = true, specials = findToldSpecials(own.name, own.stops)).onlyFound(own)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: SagaAiException) {

@@ -49,7 +49,7 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 4
+private const val SEARCH = 5
 
 /** Whether a series called [name] is this film: a short name without a year could just as well be the show it belongs to. */
 internal fun SagaStop.isEpisodic(name: String, releaseInfo: String?): Boolean =
@@ -127,7 +127,8 @@ internal object SagaTitles {
                 }
             asked.chunked(AT_ONCE).forEach { batch ->
                 val found = coroutineScope { batch.map { async { it.titleKey to look(it) } }.awaitAll() }
-                val new = found.mapNotNull { (key, answer) -> answer?.let { key to it } }
+                // Only findSpecials below says that nobody has it. When that is cut short, it is asked again.
+                val new = found.mapNotNull { (key, answer) -> answer?.let { key to if (it.title == null) it.copy(search = SEARCH - 1) else it } }
                 if (new.isEmpty()) return@forEach
                 // What was found before isn't lost when it can't be found this time.
                 _answers.update { known -> known + new.map { (key, answer) -> key to answer.copy(title = answer.title ?: known[key]?.title) } }
@@ -142,19 +143,25 @@ internal object SagaTitles {
     }
 
     private suspend fun findSpecials(asked: List<SagaStop>, line: List<SagaStop>) {
-        val lost = asked.filter { stop -> !stop.isShow && _answers.value[stop.titleKey]?.let { it.title == null } == true }
-        if (lost.isEmpty()) return
-        val shows = line.filter { it.isShow }.mapNotNull { _answers.value[it.titleKey]?.title }
-            .filter { it.special == null && it.type.isEpisodicType() }.distinctBy { it.id }.take(SPECIALS_OF)
-        val details = coroutineScope { shows.map { show -> async { show to showDetails(show) } }.awaitAll() }
-        // A show that didn't answer may be the one: then these are looked up again next time.
-        val complete = details.all { it.second != null } && line.none { it.isShow && _answers.value[it.titleKey] == null }
-        val found = lost.associate { stop ->
-            val title = details.firstNotNullOfOrNull { (show, meta) -> meta?.let { specialFor(stop, it.specials()) }?.let { show.withSpecial(it, stop.name) } }
-            stop.titleKey to SagaAnswer(title, LiveTvClock.nowMs(), if (title != null || complete) SEARCH else SEARCH - 1)
-        }
+        val (shows, films) = asked.filter { stop -> _answers.value[stop.titleKey]?.let { it.title == null && it.search < SEARCH } == true }.partition { it.isShow }
+        val unknown = shows.associate { it.titleKey to SagaAnswer(null, LiveTvClock.nowMs(), SEARCH) }
+        val found = unknown + specialsFor(films, line)
+        if (found.isEmpty()) return
         _answers.update { it + found }
         runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(_answers.value)) }
+    }
+
+    private suspend fun specialsFor(lost: List<SagaStop>, line: List<SagaStop>): Map<String, SagaAnswer> {
+        if (lost.isEmpty()) return emptyMap()
+        val shows = line.filter { it.isShow }.mapNotNull { stop -> _answers.value[stop.titleKey]?.title?.let { stop to it } }
+            .filter { (_, show) -> show.special == null && show.type.isEpisodicType() }.distinctBy { (_, show) -> show.id }.take(SPECIALS_OF)
+        val details = coroutineScope { shows.map { (stop, show) -> async { Triple(stop, show, showDetails(show)) } }.awaitAll() }
+        // A show that didn't answer may be the one: then these are looked up again next time.
+        val complete = details.all { it.third != null } && line.none { it.isShow && _answers.value[it.titleKey] == null }
+        return lost.associate { stop ->
+            val title = details.firstNotNullOfOrNull { (its, show, meta) -> meta?.let { specialFor(stop, it.specials(), its) }?.let { show.withSpecial(it, stop.name) } }
+            stop.titleKey to SagaAnswer(title, LiveTvClock.nowMs(), if (title != null || complete) SEARCH else SEARCH - 1)
+        }
     }
 
     /** Finds the logo of [stop], which only the details of a title have. */

@@ -142,10 +142,29 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
     fun leave() { if (changed) leaving = true else onBack() }
     PlatformBackHandler(enabled = changed) { leaving = true }
 
-    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, draft?.wish ?: wish, from) }
+    fun ask(title: String) { if (!asking) SagaAsking.start(profileId, sagaId, title, draft?.wish ?: wish, from, draft?.stops.orEmpty()) }
     var begun by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (from.isEmpty() || begun) return@LaunchedEffect
+    // A new saga that wasn't saved is gone on with, before anything is asked again.
+    var restored by remember { mutableStateOf(sagaId.isNotEmpty()) }
+    var finished by remember { mutableStateOf(false) }
+    LaunchedEffect(profileId) {
+        if (sagaId.isNotEmpty()) return@LaunchedEffect
+        if (written == null && question == null) {
+            MySagas.draft(profileId).goesOnFor(from)?.takeIf { written == null }?.let {
+                begun = true
+                change(it)
+                NuvioToastController.show(getString(Res.string.sagas_draft_back))
+            }
+        }
+        restored = true
+    }
+    LaunchedEffect(draft, restored) {
+        if (sagaId.isNotEmpty() || !restored || draft == null) return@LaunchedEffect
+        delay(400)
+        if (!finished) MySagas.keepDraft(profileId, SagaDraft(from, draft))
+    }
+    LaunchedEffect(restored) {
+        if (!restored || from.isEmpty() || begun) return@LaunchedEffect
         begun = true
         SagaAi.ensureLoaded()
         // Without a key the page asks for one first.
@@ -275,6 +294,8 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
                             val saved = draft.tidied()
                             try {
                                 MySagas.save(saved)
+                                finished = true
+                                if (sagaId.isEmpty()) MySagas.keepDraft(profileId, null)
                                 onSaved(saved.id)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
@@ -374,7 +395,14 @@ internal fun SagaEditScreen(sagaId: String, from: String = "", onBack: () -> Uni
         destructive = true,
         confirmText = stringResource(Res.string.sagas_leave_confirm),
         dismissText = stringResource(Res.string.action_cancel),
-        onConfirm = { leaving = false; onBack() },
+        onConfirm = {
+            leaving = false
+            finished = true
+            scope.launch {
+                if (sagaId.isEmpty()) MySagas.keepDraft(profileId, null)
+                onBack()
+            }
+        },
         onDismiss = { leaving = false },
     )
     NuvioStatusModal(

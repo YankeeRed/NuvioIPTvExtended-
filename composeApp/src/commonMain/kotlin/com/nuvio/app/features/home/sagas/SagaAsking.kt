@@ -41,14 +41,16 @@ internal object SagaAsking {
     /** Set by the platform: keeps the app going behind other apps while a question runs. */
     var keepGoing: () -> Unit = {}
 
-    fun start(profileId: Int, sagaId: String, title: String, wish: String, from: String = "") {
+    fun start(profileId: Int, sagaId: String, title: String, wish: String, from: String = "", line: List<SagaStop> = emptyList()) {
         job?.cancel()
         val asked = SagaQuestion(profileId, sagaId, title, wish, from)
         _question.value = asked
         runCatching { keepGoing() }
         job = scope.launch {
             val done = try {
-                asked.copy(answer = askAgainAfterLeaving(AppForegroundMonitor.events()) { SagaAi.ask(title, wish) })
+                asked.copy(answer = askAgainAfterLeaving(AppForegroundMonitor.events()) {
+                    SagaAi.ask(title, wish, specials = findToldSpecials(title, line))
+                })
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: SagaAiException) {
