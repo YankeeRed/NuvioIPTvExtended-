@@ -22,10 +22,3 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **An unsaved saga is no longer lost.** If your phone closes the app before you tapped Save, your new saga is still there when you open "Create your own" again. Before, the list was gone, and the button on a title's page asked Gemini for a new one without telling you.
-  - It is kept until you save it or choose to leave without saving. There is one per profile: making a saga from another title's page replaces it.
-- **Gemini knows which OVAs there are.** When you make a saga or tap "Fill in with Gemini", the app now tells Gemini which specials and OVAs your add-ons list for the series. So it can put the real ones in place, like KonoSuba's Bonus Stage after season 3, instead of guessing their names.
-  - Only the titles, years and lengths of the specials are sent along. If they can't be read within 15 seconds, Gemini is asked without them, as before.
-  - A film or OVA that is filled in no longer lands behind one from a later year in the release order. What is already on your list stays where it is: move it with the arrows.
-- **OVAs that stayed "Not found" in a saga.** An OVA could stay "Not found" for good when the page was closed or changed while it was still being looked up. It is now looked up again, and if it is the same OVA under a slightly different name, the double goes away.
-  - The app remembered "nobody has it" before it had looked through the specials of the series. Now it only remembers that once it has really looked everywhere.
