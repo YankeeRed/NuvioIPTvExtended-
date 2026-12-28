@@ -35,7 +35,10 @@ internal object SagaAi {
     private const val LIGHT = "gemini-flash-lite-latest"
     /** A busy model can think for minutes before its first word. */
     private const val SILENCE_MS = 150_000L
-    private const val PAUSE_MS = 3_000L
+    /** Which model to ask, and how long to wait before it when Google was too busy. */
+    private val TRIES = listOf(0L to BEST, 3_000L to BEST, 0L to LIGHT, 3_000L to LIGHT, 20_000L to BEST, 0L to LIGHT, 40_000L to BEST, 0L to LIGHT)
+    /** From here on it is only worth waiting for a busy one. */
+    private const val LONG_MS = 20_000L
     private const val MAX_BYTES = 4 * 1024 * 1024
     /** The key shares the encrypted storage of the torrent searches, in a place no profile has. */
     private const val KEY_SLOT = -100
@@ -89,22 +92,26 @@ internal object SagaAi {
     private suspend fun askModels(key: String, prompt: String, once: Boolean, book: SagaLogBook): Pair<MySaga, Boolean> {
         var problem = SagaAiProblem.Unreachable
         var missing = 0
-        val tries = if (once) listOf(BEST) else listOf(BEST, BEST, LIGHT, LIGHT)
+        var asked = 0
+        var busy = false
+        var wait = 0L
         // Not every model takes the setting for its thoughts.
-        var thoughts = !once
-        var before: String? = null
+        val withoutThoughts = mutableSetOf<String>()
         var detail: String? = null
         var tooSlow: String? = null
-        for (model in tries) {
+        for ((pause, model) in if (once) TRIES.take(1) else TRIES) {
+            if (pause >= LONG_MS && !busy) break
+            wait += pause
             if (model == tooSlow) continue
-            if (model == before && problem == SagaAiProblem.Busy && thoughts) delay(PAUSE_MS)
-            if (model != before) thoughts = !once
-            before = model
+            if (busy) delay(wait)
+            wait = 0
+            asked++
             val response = try {
-                generate(model, key, prompt, thoughts, book)
+                generate(model, key, prompt, !once && model !in withoutThoughts, book)
             } catch (error: SagaAiException) {
                 // No use waiting for the same model again, but a lighter one may be quick.
                 tooSlow = model
+                busy = false
                 problem = error.problem
                 detail = error.detail
                 continue
@@ -112,11 +119,12 @@ internal object SagaAi {
             if (response.status in 200..299) return readAnswer(response.body) to (model == LIGHT)
             problem = problemOf(response)
             detail = detailOf(response)
-            if (response.status == 400) thoughts = false
+            busy = response.status >= 500
+            if (response.status == 400) withoutThoughts += model
             if (problem == SagaAiProblem.Key) throw SagaAiException(problem, detail)
             if (response.status == 404) missing++
         }
-        if (missing == tries.size) {
+        if (missing == asked) {
             // Google renamed its models: whichever it offers now.
             val model = newestFlash(key) ?: throw SagaAiException(SagaAiProblem.Busy)
             val response = generate(model, key, prompt, thoughts = false, book)

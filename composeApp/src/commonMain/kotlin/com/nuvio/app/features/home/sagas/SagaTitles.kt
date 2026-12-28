@@ -49,7 +49,13 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 7
+private const val SEARCH = 8
+
+/** An older version took an OVA for one of the same name from years before. [key]: its [SagaStop.titleKey]. */
+internal fun SagaAnswer.isOtherSpecial(key: String): Boolean {
+    val year = title?.takeIf { it.special != null }?.year?.take(4)?.toIntOrNull() ?: return false
+    return key.split('|').getOrNull(1)?.toIntOrNull()?.let { kotlin.math.abs(it - year) > 2 } == true
+}
 
 /** Whether a series called [name] is this film: a short name without a year could just as well be the show it belongs to. */
 internal fun SagaStop.isEpisodic(name: String, releaseInfo: String?): Boolean =
@@ -86,7 +92,7 @@ internal object SagaTitles {
         if (loaded) return@withContext
         loadLock.withLock {
             if (loaded) return@withLock
-            _answers.value = read<Map<String, SagaAnswer>>(FILE).orEmpty()
+            _answers.value = read<Map<String, SagaAnswer>>(FILE).orEmpty().filterNot { (key, answer) -> answer.isOtherSpecial(key) }
             _orders.value = read<Map<String, String>>(ORDERS_FILE).orEmpty()
             _playing.value = read<Map<String, String>>(PLAYING_FILE).orEmpty()
             TitleFactsRepository.load(emptyList()) {}

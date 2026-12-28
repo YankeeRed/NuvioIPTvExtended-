@@ -60,6 +60,30 @@ class SagaSpecialsTest {
         none("God's Blessing on This Wonderful Bonus! (2025)")
         none("God's Blessing on This Wonderful Bonus! (2019)")
         none("Something Else (2017)")
+        // One of the same name from years later doesn't take it.
+        val relief = parseSagaStop("God's Blessing on This Wonderful Relief! (2017)")
+        assertEquals(2, specialsByYear(listOf(relief), listed, show, line - art + relief + parseSagaStop("Watch Out for Impostors! (2025)"))[relief.titleKey]?.episode)
+        // It is on the line under both names, so it is the same.
+        assertEquals(2, specialsByYear(listOf(relief), listed, show, line - art + relief + parseSagaStop("Watch Out for Impostors! (2017)"))[relief.titleKey]?.episode)
+    }
+
+    @Test
+    fun ovasOfTheSameNameAreToldApartByTheirYear() {
+        fun found(line: String) = specialFor(parseSagaStop(line), listed, show)?.episode
+        assertEquals(listOf(1, 4, 2, 5), listOf("Red Stream Explosion (2016)", "Red Stream Explosion! (2025)", "Watch Out for Impostors! (2017)", "Watch Out for Impostors! (2025)").map(::found))
+        // What was mixed up before is looked up again.
+        val stop = parseSagaStop("Red Stream Explosion! (2025)")
+        fun answer(special: MetaVideo) = SagaAnswer(SagaTitle("tt1", "series", show.name).withSpecial(special, stop.name))
+        assertTrue(answer(listed[0]).isOtherSpecial(stop.titleKey))
+        assertTrue(!answer(listed[3]).isOtherSpecial(stop.titleKey))
+        assertTrue(!SagaAnswer(SagaTitle("tt1", "series", show.name, year = "2016-2024")).isOtherSpecial(stop.titleKey))
+    }
+
+    @Test
+    fun geminiIsToldAboutTheMainShowButNotItsFilms() {
+        assertEquals("KonoSuba", mainNameOf("KonoSuba: An Explosion on This Wonderful World!"))
+        assertNull(mainNameOf("KonoSuba"))
+        assertTrue(toldSpecials(listOf(show to listed), "2026-12-28").none { "Crimson" in it })
     }
 
     @Test

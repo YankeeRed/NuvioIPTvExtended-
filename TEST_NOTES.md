@@ -25,6 +25,13 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sagas: Fill in with Gemini puts titles in the right place.** New OVAs landed at the top of the story order, and the movie was listed twice. Both are fixed.
+  - It went wrong when a show was split by episodes in your list and by seasons in the new answer. A list that is already mixed up has to be made again.
+- **Sagas: OVAs with the same name are told apart.** The KonoSuba OVAs of 2025 opened the ones from 2016 and 2017. Now each opens the right one, also in sagas you already made.
+  - Your add-on gives them the same names, and the app took the first one. It now goes by the year as well.
+- **Sagas: the app waits when Gemini is busy.** Instead of giving up after a few seconds, it tries again for about a minute. It also knows the main show's OVAs when you start from a spin-off.
+  - It asks both models again after 20 and after 40 seconds, but only when Google says that they are too busy.
+  - A film that a show also lists among its specials now opens the film's own page, in new sagas.
 - **Create your own saga: better answers and fewer missing OVAs.** The app now gives Gemini's better model enough time, and finds OVAs your add-ons list under another name.
   - The better model was cut off after one minute without a word, and then the light one answered with a shorter list. It now gets two and a half minutes, so making a saga can take longer.
   - When Gemini is busy, the app waits a moment and tries again. The light model now thinks before it answers, too.

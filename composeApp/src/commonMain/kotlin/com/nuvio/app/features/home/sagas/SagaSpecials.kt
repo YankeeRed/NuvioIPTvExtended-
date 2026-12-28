@@ -29,9 +29,10 @@ internal val MetaVideo.releaseYear: Int? get() = SagaVideoYear.find(released.orE
 
 /** The one of [specials] that [stop] is; null when none or several could be meant. */
 internal fun specialFor(stop: SagaStop, specials: List<MetaVideo>, show: SagaStop? = null): MetaVideo? {
-    // "KonoSuba: OVA 2", as asStop writes it.
-    if (show != null) specials.firstOrNull { special -> plainTitle(special.asStop(show).name).let { its -> stop.names.any { plainTitle(it) == its } } }?.let { return it }
     fun apart(special: MetaVideo) = special.releaseYear?.let { kotlin.math.abs(it - stop.year) } ?: 0
+    // "KonoSuba: OVA 2", as asStop writes it. Two of different years can have the same name.
+    if (show != null) specials.filter { special -> apart(special) <= 2 && plainTitle(special.asStop(show).name).let { its -> stop.names.any { plainTitle(it) == its } } }
+        .minByOrNull(::apart)?.let { return it }
     val same = specials.filter { special -> apart(special) <= 2 && plainTitle(special.title).isNotEmpty() && stop.names.any { sameName(it, special.title) } }
     if (same.isNotEmpty()) return same.minByOrNull(::apart)
     val near = specials.filter { special -> apart(special) <= 1 }
@@ -50,6 +51,7 @@ private fun sameButForShow(one: String, other: String, show: String): Boolean {
 }
 
 private const val OVA_MINUTES = 15
+private const val FILM_MINUTES = 60
 private const val MOST_OVAS = 12
 private const val ADD_MS = 20_000L
 private val NO_STORY = Regex("""\b(recap|summary|digest|compilation|making|interview|behind the scenes|preview|promo|trailer|commentary|concert|event)\b""", RegexOption.IGNORE_CASE)
@@ -57,7 +59,7 @@ private val NO_STORY = Regex("""\b(recap|summary|digest|compilation|making|inter
 /** As long as an episode, so not a clip. One without a length could be anything. */
 private val MetaVideo.isOva: Boolean get() = (runtime ?: 0) >= OVA_MINUTES && releaseYear != null && !NO_STORY.containsMatchIn(title)
 
-/** Whether [stop] is this special by its name. "Movie: Legend of Crimson" is how a show lists its film. */
+/** Whether [stop] is this special by its name. */
 private fun MetaVideo.isNamed(stop: SagaStop, show: SagaStop): Boolean = specialFor(stop, listOf(this), show) != null ||
     plainTitle(title.substringAfter(':')).let { its -> its.length >= 8 && kotlin.math.abs(stop.year - (releaseYear ?: stop.year)) <= 1 && stop.names.any { plainTitle(it).endsWith(its) } }
 
@@ -68,9 +70,12 @@ private fun MetaVideo.isNamed(stop: SagaStop, show: SagaStop): Boolean = special
 internal fun specialsByYear(lost: List<SagaStop>, specials: List<MetaVideo>, show: SagaStop, line: List<SagaStop>): Map<String, MetaVideo> {
     val its = TitleLookup.wordsOf(show.name).toSet()
     val films = line.filterNot { it.isShow }
-    val free = specials.filter { special -> special.isOva && films.none { special.isNamed(it, show) } }.groupBy { it.releaseYear }
+    fun MetaVideo.isListed() = films.any { isNamed(it, show) }
+    // The only OVA of its year can also be on the line under its listed name: then it is there twice.
+    fun ovaOf(year: Int) = specials.filter { it.isOva && it.releaseYear == year }
+        .let { ovas -> ovas.filterNot { it.isListed() }.ifEmpty { ovas.filter { (it.runtime ?: 0) < FILM_MINUTES } }.singleOrNull() }
     return lost.filter { stop -> !stop.isShow && TitleLookup.wordsOf(stop.name).toSet().intersect(its).size >= 3 }.distinctBy { it.titleKey }.groupBy { it.year }
-        .mapNotNull { (year, stops) -> free[year]?.singleOrNull()?.let { special -> stops.singleOrNull()?.let { it.titleKey to special } } }.toMap()
+        .mapNotNull { (year, stops) -> ovaOf(year)?.let { special -> stops.singleOrNull()?.let { it.titleKey to special } } }.toMap()
 }
 
 /** Adds the OVAs of [show] from years this list has no film of. Those of other years could be on it under another name. */
@@ -141,9 +146,13 @@ internal fun toldSeasons(show: SagaStop, videos: List<MetaVideo>): List<String> 
     return began.map { (season, day) -> "${show.copy(seasons = season..season, episodes = null).line}: $day".filterNot { it == '\n' || it == '\r' } }
 }
 
+/** "Movie: Legend of Crimson" is how a show lists its film. */
+internal val FILM = Regex("""^(movie|film)\s*\d*\s*[:\-–]""", RegexOption.IGNORE_CASE)
+
 /** The specials of [shows] the way the user's add-ons list them, for Gemini to put in their place. */
 internal fun toldSpecials(shows: List<Pair<SagaStop, List<MetaVideo>>>, today: String): List<String> = shows.flatMap { (show, specials) ->
-    specials.filter { it.title.isNotBlank() && (it.released?.take(10) ?: "") <= today }.map { special ->
+    // Gemini knows the films, and by the name they have a page of their own under.
+    specials.filter { it.title.isNotBlank() && !FILM.containsMatchIn(it.title) && (it.released?.take(10) ?: "") <= today }.map { special ->
         val stop = special.asStop(show)
         val name = stop.name.filterNot { it == '\n' || it == '\r' }.take(TOLD_NAME)
         "$name (${special.releaseYear ?: "year not known"})" + special.runtime?.takeIf { it > 0 }?.let { ", $it minutes" }.orEmpty()
@@ -160,7 +169,9 @@ internal suspend fun findToldEpisodes(title: String, line: List<SagaStop>): Told
             val year = Regex("""\((\d{4})\)\s*$""").find(title)
             val name = title.substring(0, year?.range?.first ?: title.length).trim()
             val found = TitleLookup.identify(listOf(name), series = true, year = year?.groupValues?.get(1)?.toInt()).first
-            listOfNotNull(found?.let { SagaStop(listOf(it.name), releaseYearOf(it.releaseInfo) ?: 0, isShow = true) to SagaTitle(it.id, it.type, it.name) })
+            // "KonoSuba: An Explosion on This Wonderful World!" is a spin-off, and the OVAs are those of KonoSuba.
+            val main = mainNameOf(name)?.let { short -> TitleLookup.identify(listOf(short), series = true, year = null).first?.takeIf { plainTitle(it.name).startsWith(plainTitle(short)) } }
+            listOfNotNull(main, found).distinctBy { it.id }.map { SagaStop(listOf(it.name), releaseYearOf(it.releaseInfo) ?: 0, isShow = true) to SagaTitle(it.id, it.type, it.name) }
         }
         val details = coroutineScope { shows.take(TOLD_SHOWS).map { (stop, show) -> async { stop to showDetails(show) } }.awaitAll() }
         ToldEpisodes(
@@ -173,6 +184,9 @@ internal suspend fun findToldEpisodes(title: String, line: List<SagaStop>): Told
         ToldEpisodes()
     }
 } ?: ToldEpisodes()
+
+/** What stands before the colon of [title]. */
+internal fun mainNameOf(title: String): String? = title.substringBefore(':', "").trim().takeIf { plainTitle(it).length >= 4 }
 
 private fun releaseYearOf(releaseInfo: String?): Int? = Regex("""(?:19|20)\d{2}""").find(releaseInfo.orEmpty())?.value?.toInt()
 
