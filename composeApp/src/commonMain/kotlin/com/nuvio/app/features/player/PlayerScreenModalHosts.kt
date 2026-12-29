@@ -265,6 +265,7 @@ internal fun PlayerScreenModalHosts(
 
 internal fun selectDownloadedEpisodeForPlayback(
     parentMetaId: String,
+    showName: String,
     episode: MetaVideo,
     onDownloadedEpisodeSelected: (com.nuvio.app.features.downloads.DownloadItem, MetaVideo) -> Unit,
 ): Boolean {
@@ -273,6 +274,8 @@ internal fun selectDownloadedEpisodeForPlayback(
         seasonNumber = episode.season,
         episodeNumber = episode.episode,
         videoId = episode.id,
+        showName = showName,
+        episodeName = episode.title,
     )
     if (downloadedEpisode != null) {
         onDownloadedEpisodeSelected(downloadedEpisode, episode)
