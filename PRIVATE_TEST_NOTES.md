@@ -22,6 +22,3 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Sagas: specials don't push in front of the movie.** In the Black Clover story order, The All Magic Knights Thanksgiving Festa now goes where it came out, instead of between episode 157 and the movie.
-  - This was left when Gemini split the series by itself: the app then put a special it had forgotten behind the whole first part. Now it goes by the day it came out. A special Gemini puts between two parts on purpose stays there.
-  - A saga you've already made keeps its order until you make it again.
