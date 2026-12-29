@@ -136,6 +136,23 @@ class SagaSpecialsTest {
         assertEquals(listOf("Something Else (2016) show"), completed("Something Else (2016) show"))
     }
 
+    /** What the user got on 2026-12-29: the arc of season 2 as a film behind season 2. */
+    @Test
+    fun aFilmOfASeasonsFirstEpisodesIsLeftOut() {
+        val clover = parseSagaStop("Black Clover (2017) show")
+        val arc = "Black Clover: Spade Kingdom Raid Arc (2026)"
+        val film = "Black Clover: Sword of the Wizard King (2023)"
+        val videos = listOf(1 to "2017-10-03", 2 to "2026-10-03").map { (season, day) -> MetaVideo(id = "$season", title = "", released = day, season = season, episode = 1) }
+        fun left(vararg lines: String) = MySaga(id = "a", name = "Black Clover", orders = listOf("Release order", "Story order").map { WrittenOrder(it, listOf(WrittenPart("", lines.toList()))) })
+            .withoutDoubles(clover, videos).also { assertTrue(it.removed.isEmpty()) }.orders.map { it.parts.single().stops }.distinct().single()
+        assertEquals(listOf("${clover.line} S1", film, "${clover.line} S2"), left("${clover.line} S1", film, "${clover.line} S2", arc))
+        assertEquals(listOf(clover.line, film), left(clover.line, film, arc))
+        // Without that season, from another year or of something else it is a film of its own.
+        for (lines in listOf(listOf("${clover.line} S1", arc), listOf(clover.line, "Black Clover: Another Arc (2025)"), listOf(clover.line, "Chainsaw Man - The Movie: Reze Arc (2026)"))) {
+            assertEquals(lines, left(*lines.toTypedArray()))
+        }
+    }
+
     /** What Gemini answered to "konosuba" without having been told anything. */
     @Test
     fun seasonsWrittenAsShowsArePutRight() {

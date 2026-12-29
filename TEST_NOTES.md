@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sagas: no double for a season that started in theaters.** Black Clover: Spade Kingdom Raid Arc isn't added as a movie anymore, because it's the story of season 2, which is already in the saga.
+  - The app leaves out a movie when its name starts with the show's name and ends in "Arc", and a later season of that show on the list began in the same year. Movies like Chainsaw Man's Reze Arc stay, because no season began that year. The weekly saga check doesn't suggest these doubles either.
+  - In a saga you've already made, take it out with the X. If one is missing that you want, use Add a title.
 - **Sagas: specials don't push in front of the movie.** In the Black Clover story order, The All Magic Knights Thanksgiving Festa now goes where it came out, instead of between episode 157 and the movie.
   - This was left when Gemini split the series by itself: the app then put a special it had forgotten behind the whole first part. Now it goes by the day it came out. A special Gemini puts between two parts on purpose stays there.
   - A saga you've already made keeps its order until you make it again.
