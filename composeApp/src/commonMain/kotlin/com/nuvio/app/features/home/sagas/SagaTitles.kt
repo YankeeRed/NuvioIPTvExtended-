@@ -49,7 +49,7 @@ internal data class SagaAnswer(
     val search: Int = 0,
 )
 
-private const val SEARCH = 10
+private const val SEARCH = 11
 
 /** An older version took an OVA for one of the same name from years before. [key]: its [SagaStop.titleKey]. */
 internal fun SagaAnswer.isOtherSpecial(key: String): Boolean {

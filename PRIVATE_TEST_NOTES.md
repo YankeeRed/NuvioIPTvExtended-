@@ -22,6 +22,10 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Older cartoons no longer get mixed into a saga of a shared universe.** A saga made from "Avengers: Doomsday" is meant to be the Marvel Cinematic Universe, without separate Avengers cartoons from 1999 or 2006.
+  - Gemini is now told to leave out what has the same heroes but no part in that universe. To get them anyway, write it in the wishes when making the saga, like "also the cartoons".
+- **More titles in sagas are found.** "Ultimate Avengers II" and "Avengers Assemble" were marked as not found, because sites can list them as "Ultimate Avengers 2" and "Marvel's Avengers Assemble".
+  - Roman numbers from II to IX now count the same as digits, and "Marvel's" in front of a name doesn't matter. Titles that weren't found before are looked up again by themselves.
 - **Making the same saga twice should give nearly the same list.** "Avengers: Doomsday" is now meant to bring the whole Marvel universe, not once all of it and once only the six Avengers films.
   - Google's quick model was busy the second time, so its other model answered, and that one took "everything around it" to be only what is called Avengers. The question now says that a film from a shared universe stands for all of it.
   - A busy quick model gets a third try after 10 seconds before the other one is asked. Gemini is also told to answer the same question the same way, but it can still differ by a title or two.
