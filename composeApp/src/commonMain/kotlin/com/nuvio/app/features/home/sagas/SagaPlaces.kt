@@ -49,40 +49,54 @@ private fun MySaga.split(show: SagaStop, films: List<Pair<SagaStop, Int>>, video
 
 private class Placed(val part: Int, val stop: SagaStop, val after: Int)
 
-/** Null when [show] is split by episodes already, has none of the [films] here, or it isn't clear where something goes. */
+/**
+ * Null when [show] has none of the [films] here, or it isn't clear where something goes. Where [show] is split by
+ * episodes already the films stay, but an OVA that was only put behind the same part goes where it came out.
+ */
 private fun WrittenOrder.split(show: SagaStop, films: List<Pair<SagaStop, Int>>, videos: List<MetaVideo>, ends: Map<Int, Int>): WrittenOrder? {
     val lines = parts.flatMapIndexed { i, part -> part.stops.mapNotNull(::sagaStopOrNull).map { i to it } }
     val own = lines.filter { (_, stop) -> stop.titleKey == show.titleKey }
-    if (own.isEmpty() || own.any { it.second.episodes != null } || lines.none { (_, stop) -> films.any { it.first.isSameTitleAs(stop) } }) return null
+    if (own.isEmpty() || lines.none { (_, stop) -> films.any { it.first.isSameTitleAs(stop) } }) return null
     val first = lines.indexOf(own.first())
     val last = lines.indexOf(own.last())
     val total = ends.values.maxOrNull() ?: END
+    fun startOf(stop: SagaStop) = stop.episodes?.first ?: ((stop.seasons?.first?.let { ends[it - 1] } ?: 0) + 1)
+    // Somebody who mixes them up has a reason for it.
+    if (own.map { startOf(it.second) }.let { it != it.sorted() }) return null
+    val isSplit = own.any { it.second.episodes != null }
+    fun toldOf(stop: SagaStop) = films.firstOrNull { it.first.isSameTitleAs(stop) }?.second
+    fun before(i: Int) = lines.take(i).indexOfLast { it.second.titleKey == show.titleKey }
+    // The parts of the show that a film follows.
+    val followed = lines.indices.filter { lines[it].second.titleKey != show.titleKey && toldOf(lines[it].second) != null }.map(::before).toSet()
     val specials = videos.filter { it.season == 0 && it.episode != null }
     val episodes = videos.filter { (it.season ?: 0) > 0 && !it.released.isNullOrBlank() }
     fun ending(after: Int) = if (after >= total) END else after
 
     val placed = lines.mapIndexedNotNull { i, (part, stop) ->
         if (stop.titleKey == show.titleKey) return@mapIndexedNotNull null
-        val told = films.firstOrNull { it.first.isSameTitleAs(stop) }?.second
+        val told = toldOf(stop)
+        val previous = before(i)
+        val here = lines.getOrNull(previous)?.second?.let { its -> (its.episodes?.last ?: its.seasons?.last?.let { ends[it] })?.let { ending(it) } }
         val day = if (stop.isShow) null else specialFor(stop, specials, show)?.released?.take(10)
         val after = when {
-            told != null -> ending(told)
+            told != null -> here?.takeIf { lines[previous].second.episodes != null } ?: ending(told)
             i < first -> 0
             i > last && day == null -> END
+            isSplit && (day == null || previous !in followed) -> here ?: return null
             // An OVA nothing else is known of goes where it came out.
             day != null -> ending(episodes.count { it.released!!.take(10) <= day })
-            else -> {
-                val before = lines.take(i).last { it.second.titleKey == show.titleKey }.second
-                before.seasons?.last?.let { ends[it] }?.let { ending(it) } ?: return null
-            }
+            else -> here ?: return null
         }
         Placed(if (told != null) minOf(part, own.last().first) else part, stop, after)
     }.sortedBy { it.after }
 
-    val cuts = placed.map { it.after }.filter { it in 1 until END }.distinct()
+    // A show that goes on in the next part of the list does so afterwards.
+    val kept = own.zipWithNext().filter { (one, next) -> one.first != next.first }.mapNotNull { (one, _) -> one.second.episodes?.last }
+    val cuts = (placed.map { it.after } + kept).filter { it in 1 until END }.distinct().sorted()
     if (cuts.isEmpty()) return null
     /** The part that has the season of this episode. */
     fun partOf(episode: Int): Int {
+        own.firstOrNull { (_, stop) -> stop.episodes?.contains(episode) == true }?.let { return it.first }
         val season = ends.entries.firstOrNull { it.value >= episode }?.key
         return (own.lastOrNull { (_, stop) -> stop.seasons == null || season == null || season in stop.seasons } ?: own.last()).first
     }
