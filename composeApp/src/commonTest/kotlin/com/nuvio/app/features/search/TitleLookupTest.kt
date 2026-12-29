@@ -75,4 +75,13 @@ class TitleLookupTest {
         assertEquals("h1", TitleLookup.clearMatch(hallows, "The Deathly Hallows", 2010)?.id)
         assertEquals(listOf("Demon Slayer: Kimetsu no Yaiba", "Demon Slayer: Kimetsu", "Demon Slayer", "Demon"), TitleLookup.queries("Demon Slayer: Kimetsu no Yaiba"))
     }
+
+    @Test
+    fun aNumberCanBeAWordOrADigit() {
+        val films = listOf(title("4", "The Fantastic 4: First Steps", "2025"), title("old", "Fantastic Four", "2015"))
+        assertEquals("4", TitleLookup.clearMatch(films, "The Fantastic Four: First Steps", 2025)?.id)
+        assertEquals("old", TitleLookup.clearMatch(films, "Fantastic 4", 2015)?.id)
+        assertNull(TitleLookup.clearMatch(films, "The Fantastic Five: First Steps", 2025))
+        assertEquals("Someone and 1 Piece", TitleLookup.withDigits("Someone and One Piece"))
+    }
 }

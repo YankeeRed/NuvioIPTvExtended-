@@ -25,6 +25,12 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Making the same saga twice should give nearly the same list.** "Avengers: Doomsday" is now meant to bring the whole Marvel universe, not once all of it and once only the six Avengers films.
+  - Google's quick model was busy the second time, so its other model answered, and that one took "everything around it" to be only what is called Avengers. The question now says that a film from a shared universe stands for all of it.
+  - A busy quick model gets a third try after 10 seconds before the other one is asked. Gemini is also told to answer the same question the same way, but it can still differ by a title or two.
+  - It is asked to go through the years up to today once more, because the newest films and series were missing, and to put specials behind the film they follow.
+- **"The Fantastic Four: First Steps" is found in sagas.** Some sites write it "The Fantastic 4", and a number written as a word now counts the same as the digit.
+  - Titles that weren't found before are looked up again by themselves.
 - **"Buffering…" that never ends, and sound that plays on after closing the player.** A video could be playing behind the opening screen while that kept saying "Buffering…". Going back then closed the player, but the sound carried on with nothing to stop it. Both should be gone.
   - Some sources bring links to extra subtitles. The player (libmpv, used for anime) fetched them on the one thread it does everything on, so a subtitle server that didn't answer held up everything else: the message that the video is playing, the floating player, and closing.
   - Subtitles are now fetched next to the video, and closing the player stops the sound first, whatever else it is waiting for.
