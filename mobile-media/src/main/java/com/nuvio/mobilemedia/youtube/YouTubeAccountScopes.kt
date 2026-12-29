@@ -120,6 +120,15 @@ object YouTubeAccountScopes {
         return YouTubeServiceManager.instance()
     }
 
+    /**
+     * The engine for finding a song's stream. NuTube and its settings take the one sign-in the engine can hold; music
+     * that plays or downloads meanwhile looks its songs up with that one, as long as it's the same Nuvio profile.
+     */
+    internal fun musicEngine(scope: AccountScope): ServiceManager = synchronized(lock) {
+        check(active(scope) || (scope.session === musicSession && activeSession != null && owner == musicProfile)) { "Music is closed" }
+        YouTubeServiceManager.instance()
+    }
+
     private fun ensure(context: Context, scope: AccountScope) {
         check(active(scope)) { "NuTube is closed" }
     }

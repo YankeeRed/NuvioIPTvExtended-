@@ -1,0 +1,182 @@
+package com.nuvio.mobilemedia
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import coil3.ColorImage
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.intercept.Interceptor
+import coil3.request.SuccessResult
+import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
+import com.music.bitchord.data.model.Song
+import com.nuvio.mobilemedia.music.LocalTrackMenu
+import com.nuvio.mobilemedia.music.MusicPlayerStore
+import com.nuvio.mobilemedia.music.MusicTheme
+import com.nuvio.mobilemedia.music.MusicTrackRow
+import com.nuvio.mobilemedia.youtube.FeedGrid
+import com.nuvio.mobilemedia.youtube.LocalVideoMenu
+import com.nuvio.mobilemedia.youtube.YouTubeAccountState
+import com.nuvio.mobilemedia.youtube.YtAccount
+import com.nuvio.mobilemedia.youtube.YtItem
+import com.nuvio.mobilemedia.youtube.YtItemMenu
+import com.nuvio.mobilemedia.youtube.YtKind
+import com.nuvio.mobilemedia.youtube.YtPlaylistRow
+import com.nuvio.mobilemedia.youtube.YtUiState
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Music and NuTube pages drawn with made-up songs and videos. The check can print the pictures. */
+@OptIn(DelicateCoilApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MediaLooksTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val shades = listOf(0xFF7E57C2, 0xFF26A69A, 0xFFEF6C00, 0xFF5C6BC0, 0xFFD81B60, 0xFF43A047).map { it.toInt() }
+
+    @Before
+    fun fakeCovers() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        SingletonImageLoader.setUnsafe(ImageLoader.Builder(app).components {
+            add(Interceptor { chain ->
+                SuccessResult(ColorImage(shades[Math.floorMod(chain.request.data.hashCode(), shades.size)]), chain.request)
+            })
+        }.build())
+    }
+
+    @After
+    fun reset() = SingletonImageLoader.reset()
+
+    private fun show(content: @Composable () -> Unit) = compose.setContent {
+        MaterialTheme(darkColorScheme(
+            primary = Color(0xFF4DD0B5), onPrimary = Color(0xFF00382D), background = Color(0xFF0B0F0F), surface = Color(0xFF141A1A),
+            surfaceVariant = Color(0xFF232B2B), onBackground = Color(0xFFF1F5F4), onSurface = Color(0xFFF1F5F4), onSurfaceVariant = Color(0xFFA9B5B3),
+        )) {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp)) { content() }
+        }
+    }
+
+    private val songs = listOf("Neon Harbour" to "The Paper Boats", "Slow Train Home" to "Mira Vale", "Glass Garden" to "Odd Lanterns",
+        "Every Little Signal" to "Mira Vale", "Midnight Bakery" to "Copper & Pine", "Long Way Round" to "The Paper Boats", "Low Tide" to "Fern Atlas")
+        .mapIndexed { i, (title, artist) -> Song("song$i", title, artist, "https://example.com/$i.jpg", durationText = "3:4$i") }
+
+    @Test
+    fun queue() {
+        var asked: Song? = null
+        show { MusicTheme {
+            MediaHeader("Queue", {})
+            Queue(MusicPlayerStore.State(song = songs[1], queue = songs, index = 1, durationMs = 224_000, positionMs = 81_000,
+                sleepTimerMinutes = 30, sleepTimerRemainingMs = 1_500_000)) { asked = it }
+        } }
+        compose.onNodeWithText("Up next").assertIsDisplayed()
+        compose.onNodeWithText("Glass Garden").assertIsDisplayed()
+        picture("music-queue")
+        compose.onAllNodesWithContentDescription("Song options").onFirst().performClick()
+        assertEquals("Slow Train Home", asked?.title)
+    }
+
+    @Test
+    fun songRowsHaveAMenuButton() {
+        val asked = mutableListOf<String>()
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides { asked += it.title }) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                songs.forEachIndexed { i, song -> MusicTrackRow(song, i, i == 1, i == 1, {}, compact = true) }
+            }
+        } } }
+        picture("music-songs")
+        compose.onAllNodesWithContentDescription("Song options").onFirst().performClick()
+        assertEquals(listOf("Neon Harbour"), asked)
+    }
+
+    private fun video(i: Int, title: String, author: String) = YtItem(YtKind.VIDEO, "video$i", title, author,
+        thumbnail = "https://example.com/v$i.jpg", badge = "12:0$i", isLive = false, channelId = null, percentWatched = if (i == 0) 40 else 0,
+        source = YouTubeMediaItem.fromIds("video$i", null))
+
+    @Test
+    fun videoFeed() {
+        var asked: YtItem? = null
+        show { CompositionLocalProvider(LocalVideoMenu provides { asked = it }) {
+            MediaHeader("NuTube", null)
+            MediaTabRow { listOf("Home", "Subscriptions", "History", "Playlists").forEachIndexed { i, tab -> MediaChip(tab, i == 0) {} } }
+            FeedGrid(YtUiState(loading = false, grid = listOf(video(0, "How a lighthouse keeper spends a winter alone", "Coastline • 1.2M views • 3 days ago"),
+                video(1, "I rebuilt a 1970s synth from parts", "Bench Notes • 88K views • 1 week ago"))), false, { null }, {}, {})
+        } }
+        picture("nutube-feed")
+        compose.onAllNodesWithContentDescription("More options").onFirst().performClick()
+        assertEquals("video0", asked?.videoId)
+    }
+
+    @Test
+    fun videoMenu() {
+        val acts = mutableListOf<VideoMenuAction>()
+        show { MusicTheme { Column {
+            VideoMenuRows(YtItemMenu(video(0, "How a lighthouse keeper spends a winter alone", "Coastline").copy(channelId = "c"), signedIn = true,
+                subscribed = false, playlists = listOf(YtPlaylistRow("1", "Sea stories", true), YtPlaylistRow("2", "For the train", false))),
+                {}, { acts += it }, {}, {})
+        } } }
+        picture("nutube-menu")
+        compose.onNodeWithText("Watch later").performClick()
+        compose.onNodeWithText("Not interested").performClick()
+        assertEquals(listOf(VideoMenuAction.WatchLater, VideoMenuAction.NotInterested), acts)
+    }
+
+    @Test
+    fun signIn() {
+        show {
+            MediaHeader("Account", {})
+            AccountPage(YouTubeAccountState(signedIn = true, checked = true, accounts = listOf(YtAccount(1, "Sam", "sam@example.com", null, true),
+                YtAccount(2, "Family", null, null, false)), code = "ABCD-EFGH"), "NuTube", {}, {}, {}, {}, {}, {}, {})
+        }
+        compose.onNodeWithText("ABCD-EFGH").assertIsDisplayed()
+        picture("nutube-account")
+    }
+
+    @Test
+    fun emptyPageSaysWhatToDo() {
+        var signIn = false
+        show { MediaNotice(MediaIcons.Account, "Sign in to see this page", "Your subscriptions show up here.", "Sign in") { signIn = true } }
+        picture("nutube-signin")
+        compose.onNodeWithText("Sign in").performClick()
+        assertEquals(true, signIn)
+    }
+
+    private fun picture(name: String) {
+        val folder = System.getenv("NUVIO_TEST_SCREENSHOTS")?.takeIf { it.isNotBlank() } ?: return
+        val target = File(folder, "$name.jpg").apply { parentFile!!.mkdirs() }
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 75, it) }
+    }
+}

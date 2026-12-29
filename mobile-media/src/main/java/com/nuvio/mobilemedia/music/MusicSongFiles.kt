@@ -310,9 +310,7 @@ internal class SongFileStore(private val library: MusicRuntime, private val scop
                     while (!SharedDownloadRules.networkAllowed(c)) kotlinx.coroutines.delay(5_000)
                 } finally { _waitingForWifi.value = false }
             }
-            var source = withContext(Dispatchers.IO) {
-                MusicStreamResolver.downloadSource(videoId, MusicSettings.downloadQuality.value.maxKbps)
-            }
+            var source = lookUp(c, videoId)
             var entry = current() ?: return
             val name = entry.name?.takeIf { entry.extension == source.extension } ?: fileName(entry.song, source.extension)
             // A part from before stays only if it's the same file (same kind and size); otherwise start over.
@@ -325,69 +323,89 @@ internal class SongFileStore(private val library: MusicRuntime, private val scop
                 entry = current() ?: return
             }
             val target = Uri.parse(entry.uri)
-            var bytes = entry.bytes
+            // What's really in the file counts: the list is a moment behind it when a download is stopped.
+            var bytes = resumeAt(entry.bytes, if (entry.bytes > 0L) partSize(c, target) else 0L)
             var total = source.bytes
             // YouTube clients whose link was refused; each refusal tries the next client, up to MAX_REFUSED.
             val refused = mutableSetOf<String>()
             var lastSave = 0L
+            var tries = 0
             while (total <= 0L || bytes < total) {
-                val end = if (total > 0L) minOf(bytes + CHUNK, total) - 1 else bytes + CHUNK - 1
-                val request = okhttp3.Request.Builder().url(source.url)
-                    .header("Range", "bytes=$bytes-$end")
-                    .apply { if (source.userAgent.isNotBlank()) header("User-Agent", source.userAgent) }
-                    .build()
-                val response = client.newCall(request).execute()
-                if (response.code == 403 || response.code == 410) {
-                    response.close()
-                    // YouTube refused this client's link (or it expired): look the song up through the next client.
-                    report(entry.song, "YouTube answered ${response.code} at ${bytes / 1024} KB (client ${source.client.ifBlank { "add-on" }})")
-                    if (source.client.isBlank() || refused.size + 1 >= MAX_REFUSED) {
-                        throw IOException("The link stopped working. Try the download again.")
+                val before = bytes
+                try {
+                    val end = if (total > 0L) minOf(bytes + CHUNK, total) - 1 else bytes + CHUNK - 1
+                    val request = okhttp3.Request.Builder().url(source.url)
+                        .header("Range", "bytes=$bytes-$end")
+                        .apply { if (source.userAgent.isNotBlank()) header("User-Agent", source.userAgent) }
+                        .build()
+                    val response = client.newCall(request).execute()
+                    if (response.code == 403 || response.code == 410) {
+                        response.close()
+                        // YouTube refused this client's link (or it expired): look the song up through the next client.
+                        report(entry.song, "YouTube answered ${response.code} at ${bytes / 1024} KB (client ${source.client.ifBlank { "add-on" }})")
+                        if (source.client.isBlank() || refused.size + 1 >= MAX_REFUSED) {
+                            throw SongLinkRefused()
+                        }
+                        refused += source.client
+                        source = try { lookUp(c, videoId, refused) } catch (none: IOException) { throw SongLinkRefused() }
+                        // A different file kind or size can't carry on from the part already saved.
+                        if (bytes > 0L && (source.extension != entry.extension || (source.bytes > 0L && total > 0L && source.bytes != total))) {
+                            throw SongLinkRefused()
+                        }
+                        continue
                     }
-                    refused += source.client
-                    source = MusicStreamResolver.downloadSource(videoId, MusicSettings.downloadQuality.value.maxKbps, refused)
-                    // A different file kind or size can't carry on from the part already saved.
-                    if (bytes > 0L && (source.extension != entry.extension || (source.bytes > 0L && total > 0L && source.bytes != total))) {
-                        throw IOException("The link stopped working. Try the download again.")
+                    if (response.code == 416 && total <= 0L && bytes > 0L) { response.close(); break }
+                    if (!response.isSuccessful) {
+                        response.close()
+                        val message = "Download failed (${response.code})."
+                        // A busy server (429, 5xx) may answer in a moment; anything else stays refused.
+                        if (response.code == 429 || response.code >= 500) throw IOException(message) else error(message)
                     }
-                    continue
-                }
-                if (response.code == 416 && total <= 0L && bytes > 0L) { response.close(); break }
-                if (!response.isSuccessful) { response.close(); throw IOException("Download failed (${response.code}).") }
-                if (total <= 0L) {
-                    total = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: 0L
-                    if (total > 0L) patch { it.copy(total = total) }
-                }
-                val full = response.code == 200
-                response.use { r ->
-                    val body = r.body ?: throw IOException("Download failed.")
-                    // A server that ignored the range sends the whole file: write it from the start.
-                    val mode = if (full) "wt" else "wa"
-                    if (full) bytes = 0L
-                    c.contentResolver.openOutputStream(target, mode).use { out ->
-                        checkNotNull(out) { "The download folder can't be written to." }
-                        val buffer = ByteArray(64 * 1024)
-                        body.byteStream().use { input ->
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                out.write(buffer, 0, n)
-                                bytes += n
-                                val now = System.currentTimeMillis()
-                                if (now - lastSave > 400) {
-                                    lastSave = now
-                                    val b = bytes
-                                    _files.update { list -> list.map { if (it.videoId == videoId) it.copy(bytes = b) else it } }
+                    if (total <= 0L) {
+                        total = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: 0L
+                        if (total > 0L) patch { it.copy(total = total) }
+                    }
+                    val full = response.code == 200
+                    response.use { r ->
+                        val body = r.body ?: throw IOException("Download failed.")
+                        // A server that ignored the range sends the whole file: write it from the start.
+                        if (full) bytes = 0L
+                        openPart(c, target, bytes).use { out ->
+                            val buffer = ByteArray(64 * 1024)
+                            body.byteStream().use { input ->
+                                while (true) {
+                                    currentCoroutineContext().ensureActive()
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    out.write(buffer, 0, n)
+                                    bytes += n
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastSave > 400) {
+                                        lastSave = now
+                                        val b = bytes
+                                        _files.update { list -> list.map { if (it.videoId == videoId) it.copy(bytes = b) else it } }
+                                    }
                                 }
                             }
                         }
+                        if (full) { total = bytes }
                     }
-                    if (full) { total = bytes }
+                    patch { it.copy(bytes = bytes, total = total) }
+                    if (full) break
+                    if (total <= 0L && bytes < end + 1) break
+                    tries = 0
+                } catch (refusedLink: SongLinkRefused) {
+                    throw refusedLink
+                } catch (dropped: IOException) {
+                    currentCoroutineContext().ensureActive()
+                    // The connection dropped: keep what's saved, wait for the internet and carry on from there.
+                    val saved = bytes
+                    patch { it.copy(bytes = saved, total = total) }
+                    if (bytes > before) tries = 0
+                    if (waitOnline(c)) continue
+                    if (++tries >= MAX_TRIES) throw dropped
+                    kotlinx.coroutines.delay(2_000L * tries)
                 }
-                patch { it.copy(bytes = bytes, total = total) }
-                if (full) break
-                if (total <= 0L && bytes < end + 1) break
             }
             if (bytes <= 0L) throw IOException("Nothing was downloaded.")
             val finished = publish(c, target, name, part = true)
@@ -398,6 +416,52 @@ internal class SongFileStore(private val library: MusicRuntime, private val scop
             current()?.let { report(it.song, "failed: ${error.message ?: error.javaClass.simpleName}") }
             patch { it.copy(status = MusicDownloadStatus.FAILED, error = error.message ?: "Couldn't download this song.") }
         }
+    }
+
+    /** Waits while there's no internet (or no Wi-Fi with "Only on Wi-Fi"); true if it had to. */
+    private suspend fun waitOnline(c: Context): Boolean {
+        fun ready() = SharedDownloadRules.online(c) && SharedDownloadRules.networkAllowed(c)
+        if (ready()) return false
+        while (!ready()) {
+            _waitingForWifi.value = !SharedDownloadRules.networkAllowed(c)
+            try { kotlinx.coroutines.delay(4_000) } finally { _waitingForWifi.value = false }
+        }
+        kotlinx.coroutines.delay(1_000)
+        return true
+    }
+
+    /** The song's link, asked again when the internet was gone or the first answer failed. */
+    private suspend fun lookUp(c: Context, videoId: String, refused: Set<String> = emptySet()): SongFileSource {
+        var tries = 0
+        while (true) {
+            waitOnline(c)
+            try {
+                return withContext(Dispatchers.IO) {
+                    MusicStreamResolver.downloadSource(videoId, MusicSettings.downloadQuality.value.maxKbps, refused)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                if (SharedDownloadRules.online(c) && ++tries >= 2) throw failed
+                kotlinx.coroutines.delay(1_500)
+            }
+        }
+    }
+
+    private fun partSize(c: Context, uri: Uri): Long = runCatching {
+        c.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+    }.getOrDefault(-1L)
+
+    /** The unfinished file, ready to write at [at]. Anything after that point is cut off first. */
+    private fun openPart(c: Context, uri: Uri, at: Long): java.io.OutputStream {
+        val out = when {
+            at <= 0L -> c.contentResolver.openOutputStream(uri, "wt")
+            partSize(c, uri) == at -> c.contentResolver.openOutputStream(uri, "wa")
+            else -> c.contentResolver.openFileDescriptor(uri, "rw")?.let { file ->
+                android.os.ParcelFileDescriptor.AutoCloseOutputStream(file).also { cutAt(it.channel, at) }
+            }
+        }
+        return checkNotNull(out) { "The download folder can't be written to." }
     }
 
     /** One line in the debug report about a song download. */
@@ -549,8 +613,22 @@ internal class SongFileStore(private val library: MusicRuntime, private val scop
         const val CHUNK = 8L * 1024 * 1024
         /** How many YouTube clients a download tries before giving up. */
         const val MAX_REFUSED = 4
+        /** How often a piece is tried again, with internet, before the song counts as failed. */
+        const val MAX_TRIES = 5
         const val FOLDER_NAME = "Nuvio + IPTV"
     }
+}
+
+/** YouTube refused every link it was asked for; trying the same one again won't help. */
+private class SongLinkRefused : IOException("The link stopped working. Try the download again.")
+
+/** Where to carry on: never past what the list knows is good, nor past what's in the file. 0 when the file can't tell. */
+internal fun resumeAt(listed: Long, inFile: Long): Long = minOf(listed, inFile).coerceAtLeast(0L)
+
+/** Cuts the file off at [at] and writes on from there. */
+internal fun cutAt(channel: java.nio.channels.FileChannel, at: Long) {
+    channel.truncate(at)
+    channel.position(at)
 }
 
 internal fun songToData(song: Song): ByteArray = JSONObject().apply {

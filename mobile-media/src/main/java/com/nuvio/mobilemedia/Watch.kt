@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -134,13 +133,6 @@ private fun Context.findActivity(): android.app.Activity? {
 }
 
 /** Lets the video reach the screen's edges inside a page that keeps [by] of room on each side. */
-private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
-    val extra = by.roundToPx()
-    val width = constraints.maxWidth + extra * 2
-    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
-}
-
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTubePlayerViewModel,
@@ -173,6 +165,13 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
     var showPanel by remember { mutableStateOf(false) }
     var panelStart by remember { mutableStateOf("") }
     var looping by remember { mutableStateOf(false) }
+    // The screen stays on while the video plays or loads, and may turn off once it's paused.
+    var awake by remember { mutableStateOf(false) }
+    if (awake) DisposableEffect(view) {
+        val before = view.keepScreenOn
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = before }
+    }
     var controls by remember { mutableStateOf(true) }
     var remaining by remember { mutableLongStateOf(0L) }
     val autoplay = !short && !video.isLive && YouTubeSettings.autoplayNext(context)
@@ -214,6 +213,10 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
         }
         lifecycle.addObserver(observer)
         val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                awake = player.playWhenReady &&
+                    (player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_READY)
+            }
             override fun onTracksChanged(tracks: Tracks) {
                 captionLanguage = tracks.groups.firstNotNullOfOrNull { group ->
                     if (group.type != C.TRACK_TYPE_TEXT) null
@@ -293,7 +296,11 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
     @Composable fun BoxScope.playbackStatus() {
         if (refreshing || waiting) CircularProgressIndicator(Modifier.align(Alignment.Center))
         error?.let { message ->
-            Button({ player.prepare(); player.play(); error = null }, Modifier.align(Alignment.Center)) {
+            Button({
+                error = null
+                refreshing = true
+                scope.launch { try { retryVideo(player, video, feed) } finally { refreshing = false } }
+            }, Modifier.align(Alignment.Center)) {
                 Text(stringResource(R.string.watch_retry, message))
             }
         }

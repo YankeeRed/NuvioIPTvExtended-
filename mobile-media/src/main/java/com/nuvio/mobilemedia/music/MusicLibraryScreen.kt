@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
@@ -115,12 +116,14 @@ internal fun LibraryActionButton(
     }
 }
 
+/** One of your own playlists: its covers, what you can do with it, then the songs (⋮ on a song has Remove). */
 @Composable
 internal fun MusicLocalPlaylistScreen(
     playlist: StoredPlaylist,
     onBack: () -> Unit,
     onPlay: (Int) -> Unit,
     onDelete: () -> Unit,
+    onRename: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val playback by MusicPlayer.state.collectAsState()
@@ -131,98 +134,79 @@ internal fun MusicLocalPlaylistScreen(
     val progress = remember(songs, downloads, folders, folder) {
         collectionProgress(songs, false, downloads, folder, folders)
     }
-    val firstFocus = remember { FocusRequester() }
-    var backFocused by remember { mutableStateOf(false) }
-
-    LaunchedEffect(playlist.id) {
-        withFrameNanos { }
-        runCatching { firstFocus.requestFocus() }
-    }
-
+    val round = RoundedCornerShape(50)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         item(key = "local-playlist-header") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (backFocused) Color.White else MusicPalette.surfaceRaised)
-                            .border(
-                                2.dp,
-                                if (backFocused) Color.White else MusicPalette.border,
-                                RoundedCornerShape(50)
-                            )
-                            .onFocusChanged { backFocused = it.isFocused }
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.touch_action_back),
-                            tint = if (backFocused) MusicPalette.background else MusicPalette.text,
-                            modifier = Modifier.size(20.dp)
+                    HeaderIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.touch_action_back), onClick = onBack)
+                    Spacer(Modifier.weight(1f))
+                    HeaderIcon(Icons.Default.Edit, stringResource(R.string.look_rename), onClick = onRename)
+                    Spacer(Modifier.size(10.dp))
+                    HeaderIcon(Icons.Default.Delete, stringResource(R.string.touch_music_ui_delete_playlist), onClick = onDelete)
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PlaylistCover(songs.mapNotNull { it.thumbnailUrl }.distinct(), 124.dp)
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                        Text(
+                            text = playlist.name,
+                            color = MusicPalette.text,
+                            fontFamily = MusicDisplay,
+                            fontSize = 24.sp,
+                            lineHeight = 29.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = androidx.compose.ui.res.pluralStringResource(R.plurals.music_share_track_count, songs.size, songs.size),
+                            color = MusicPalette.textMuted,
+                            fontSize = 14.sp
                         )
                     }
-                    Spacer(Modifier.size(14.dp))
-                    Text(
-                        text = stringResource(R.string.touch_music_ui_playlist_2),
-                        color = MusicPalette.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = playlist.name,
-                    color = MusicPalette.text,
-                    fontFamily = MusicDisplay,
-                    fontSize = 40.sp,
-                    lineHeight = 45.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${songs.size} track" + if (songs.size == 1) "" else "s",
-                    color = MusicPalette.textMuted,
-                    fontSize = 13.sp
-                )
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LibraryActionButton(
-                        icon = Icons.Default.PlayArrow,
-                        label = stringResource(R.string.touch_action_play),
-                        modifier = Modifier.focusRequester(firstFocus),
-                        onClick = { if (songs.isNotEmpty()) onPlay(0) }
-                    )
-                    LibraryActionButton(
-                        icon = Icons.Default.Delete,
-                        label = stringResource(R.string.touch_music_ui_delete_playlist),
-                        onClick = onDelete
-                    )
+                if (songs.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            Modifier.weight(1f).clip(round).background(MusicPalette.accent).clickable { onPlay(0) }.padding(vertical = 13.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val on = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
+                            Icon(Icons.Default.PlayArrow, null, tint = on, modifier = Modifier.size(20.dp))
+                            Text(stringResource(R.string.touch_action_play), Modifier.padding(start = 6.dp), color = on, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (progress.total > 0) {
+                            val done = !progress.canQueue && progress.completed == progress.total
+                            Row(
+                                Modifier.weight(1f).clip(round).background(MusicPalette.surfaceRaised)
+                                    .clickable(enabled = progress.canQueue) { MusicDownloads.downloadAll(songs, collection = folder) }
+                                    .padding(vertical = 13.dp, horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val tint = if (done) MusicPalette.accent else MusicPalette.text
+                                Icon(if (done) Icons.Default.DownloadDone else Icons.Default.Download, null, tint = tint, modifier = Modifier.size(20.dp))
+                                Text(
+                                    when {
+                                        progress.canQueue -> stringResource(R.string.music_lib_download_all)
+                                        done -> stringResource(R.string.music_dl_downloaded)
+                                        progress.paused -> stringResource(R.string.music_dl_paused)
+                                        else -> stringResource(R.string.music_dl_downloading_pct, (progress.fraction * 100).toInt())
+                                    },
+                                    Modifier.padding(start = 6.dp), color = tint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
-                if (progress.total > 0) {
-                    Spacer(Modifier.height(10.dp))
-                    val done = !progress.canQueue && progress.completed == progress.total
-                    LibraryActionButton(
-                        icon = if (done) Icons.Default.DownloadDone else Icons.Default.Download,
-                        label = when {
-                            progress.canQueue -> stringResource(R.string.music_lib_download_all)
-                            done -> stringResource(R.string.music_dl_downloaded)
-                            progress.paused -> stringResource(R.string.music_dl_paused)
-                            else -> stringResource(R.string.music_dl_downloading_pct, (progress.fraction * 100).toInt())
-                        },
-                        enabled = progress.canQueue,
-                        onClick = { MusicDownloads.downloadAll(songs, collection = folder) }
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
             }
         }
         if (songs.isEmpty()) {
@@ -244,12 +228,32 @@ internal fun MusicLocalPlaylistScreen(
                     isCurrent = playback.song?.videoId == song.videoId,
                     isPlaying = playback.isPlaying && playback.song?.videoId == song.videoId,
                     onClick = { onPlay(index) },
-                    modifier = Modifier.padding(horizontal = 26.dp)
+                    compact = true,
+                    modifier = Modifier.padding(horizontal = 12.dp)
                 )
-                com.nuvio.mobilemedia.Choice("Remove from playlist") {
-                    MusicLibrary.removeFromPlaylist(playlist.id, song.videoId)
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun HeaderIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(MusicPalette.surfaceRaised).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, contentDescription = label, tint = MusicPalette.text, modifier = Modifier.size(20.dp)) }
+}
+
+/** The covers of the first four songs in a square, or one cover when there are fewer. */
+@Composable
+private fun PlaylistCover(covers: List<String>, size: Dp) {
+    if (covers.size < 4) {
+        MusicArtwork(covers.firstOrNull(), Modifier.size(size), cornerRadius = 16.dp, artworkPx = 480)
+        return
+    }
+    Column(Modifier.size(size).clip(RoundedCornerShape(16.dp))) {
+        covers.take(4).chunked(2).forEach { pair ->
+            Row { pair.forEach { MusicArtwork(it, Modifier.size(size / 2), cornerRadius = 0.dp, artworkPx = 240) } }
         }
     }
 }

@@ -147,26 +147,37 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true) {
 
 @Composable
 internal fun Party() {
-    val app = LocalContext.current.applicationContext
+    val context = LocalContext.current
     val manager = MusicPartyManager
     val party by manager.state.collectAsState()
-    LazyColumn {
+    val colors = MaterialTheme.colorScheme
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Text("Party", style = MaterialTheme.typography.titleLarge)
-            Text("Let guests on your local network request songs. Only share the link with people you trust.")
-            party.error?.let { Text(it) }
-            if (party.running) {
-                Text(party.url.orEmpty())
-                Toggle("Lock queue", party.locked, manager::setLocked)
-                Toggle("Approve requests", party.requireApproval, manager::setRequireApproval)
-                Choice("End party") { manager.stop() }
-            } else Choice("Start party") { manager.start(app) }
+            party.error?.let { Text(it, Modifier.padding(bottom = 10.dp), color = colors.error) }
+            if (!party.running) MediaNotice(MediaIcons.Party, stringResource(R.string.look_party_title), stringResource(R.string.look_party_about),
+                stringResource(R.string.look_party_start)) { manager.start(context.applicationContext) }
+            else MediaCard {
+                val link = party.url.orEmpty()
+                val label = stringResource(R.string.look_party_link)
+                Text(label, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                Text(link, Modifier.padding(top = 4.dp, bottom = 12.dp), color = colors.primary, style = MaterialTheme.typography.titleMedium)
+                Button({ sharePlainText(context, label, link) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.look_share)) }
+                Toggle(stringResource(R.string.look_party_approve), party.requireApproval, manager::setRequireApproval)
+                Toggle(stringResource(R.string.look_party_lock), party.locked, manager::setLocked)
+                TextButton({ manager.stop() }) { Text(stringResource(R.string.look_party_end), color = colors.error) }
+            }
+        }
+        if (party.pending.isNotEmpty()) item {
+            Text(stringResource(R.string.look_party_requests), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleLarge)
         }
         items(party.pending) { request ->
-            Text("${request.guestName} · ${request.song.title}")
-            Strip {
-                Choice("Approve") { manager.approvePending(request.id) }
-                Choice("Decline") { manager.rejectPending(request.id) }
+            MediaCard {
+                Text(request.song.title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                Text(listOf(request.song.artist, request.guestName).filter { it.isNotBlank() }.joinToString(" · "), color = colors.onSurfaceVariant)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button({ manager.approvePending(request.id) }) { Text(stringResource(R.string.look_approve)) }
+                    TextButton({ manager.rejectPending(request.id) }) { Text(stringResource(R.string.look_decline)) }
+                }
             }
         }
     }

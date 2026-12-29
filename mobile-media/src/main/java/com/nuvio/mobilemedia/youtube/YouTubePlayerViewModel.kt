@@ -174,6 +174,8 @@ class YouTubePlayerViewModel(
                     requireNotNull(meta) to signed
                 }
             }
+            // Another video was opened meanwhile.
+            if (videoId != id) return@launch
             result.fold(
                 onSuccess = { (meta, signed) -> _state.update { it.copy(info = toInfo(id, meta), loading = false, signedIn = signed) } },
                 onFailure = {

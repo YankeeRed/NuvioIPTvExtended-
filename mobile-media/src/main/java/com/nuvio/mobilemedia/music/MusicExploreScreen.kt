@@ -125,12 +125,9 @@ private fun MoodList(
     val artistLabel = stringResource(R.string.touch_music_ui_artist)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 22.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        item(key = "explore-header") {
-            ExploreHeader()
-        }
         curation.discoverWeekly?.let { weekly ->
             item(key = "curated-discover-weekly") {
                 val title = stringResource(R.string.touch_music_discover_weekly)
@@ -188,8 +185,8 @@ private fun MoodList(
                 Text(
                     text = stringResource(R.string.touch_music_discover_refreshing),
                     color = MusicPalette.textMuted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(horizontal = 26.dp)
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
         }
@@ -251,32 +248,6 @@ private fun curatedSongShelf(title: String, songs: List<Song>, subtitle: String 
         )
     }
 )
-
-@Composable
-private fun ExploreHeader() {
-    val compact = LocalConfiguration.current.screenWidthDp < 600
-    Column(
-        Modifier.fillMaxWidth().padding(
-            start = if (compact) 24.dp else 26.dp,
-            end = if (compact) 14.dp else 26.dp
-        )
-    ) {
-        Text(
-            text = stringResource(R.string.touch_music_tab_explore),
-            color = MusicPalette.text,
-            fontFamily = MusicDisplay,
-            fontSize = if (compact) 30.sp else 40.sp,
-            lineHeight = if (compact) 32.sp else 43.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(5.dp))
-        Text(
-            text = stringResource(R.string.touch_music_ui_moods_moments_and_genres_for_every_listening_room),
-            color = MusicPalette.textSecondary,
-            fontSize = if (compact) 13.sp else 14.sp
-        )
-    }
-}
 
 @Composable
 private fun MoodTile(
@@ -362,12 +333,12 @@ private fun MoodDetail(
     }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 22.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item(key = "mood-header") {
             Row(
-                Modifier.padding(horizontal = 26.dp),
+                Modifier.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -398,7 +369,7 @@ private fun MoodDetail(
                     text = mood.title,
                     color = MusicPalette.text,
                     fontFamily = MusicDisplay,
-                    fontSize = 30.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis

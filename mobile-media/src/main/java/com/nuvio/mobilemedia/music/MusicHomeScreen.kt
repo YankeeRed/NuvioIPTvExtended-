@@ -295,7 +295,7 @@ private fun MusicHomeFeed(
                     text = curationBuildingText,
                     color = MusicPalette.textMuted,
                     fontSize = 11.sp,
-                    modifier = Modifier.padding(horizontal = 26.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
         }

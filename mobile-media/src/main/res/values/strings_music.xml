@@ -40,6 +40,7 @@
     <string name="music_navidrome_connected_as">"Connected as %1$s"</string>
     <string name="music_link_expired">"The phone link expired. Show a new QR code."</string>
     <string name="music_no_network">"No network address found. Connect the TV to Wi-Fi or Ethernet."</string>
+    <string name="music_player_skipped">"Skipped “%1$s”: it couldn’t be played."</string>
     <string name="music_player_no_radio">"No radio tracks were found."</string>
     <string name="music_player_playback_failed">"Playback failed: %1$s"</string>
     <string name="music_player_radio_failed">"Couldn't start the radio."</string>

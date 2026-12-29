@@ -12,6 +12,7 @@ package com.nuvio.mobilemedia
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -126,26 +127,12 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         playlist = null
         vm.selectTab(ui.musicTab)
     }
-    error?.takeUnless { showNowPlaying }?.let { Text(it, maxLines = 2) }
+    error?.takeUnless { showNowPlaying }?.let { Text(it, Modifier.padding(bottom = 8.dp), color = MusicPalette.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     fun play(items: List<Song>, index: Int) {
         if (index !in items.indices) return
         musicVideo = null
         vm.play(items, index)
         showNowPlaying = true
-    }
-    fun LazyListScope.songs(title: String, tracks: List<Song>) {
-        if (tracks.isEmpty()) return
-        item {
-            Strip {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Choice("Play all") { play(tracks, 0) }
-                Choice("Shuffle") { play(tracks.shuffled(), 0) }
-                Choice("Download all") { MusicDownloads.downloadAll(tracks) }
-            }
-        }
-        itemsIndexed(tracks) { index, track ->
-            Entry(track.title, track.artist, track.thumbnailUrl, { selected = track }) { play(tracks, index) }
-        }
     }
     fun openShelfItem(shelf: HomeShelf, index: Int) {
         val item = shelf.items.getOrNull(index) ?: return
@@ -267,7 +254,9 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                     if (!covered) page.place(0, 0)
                 }
             }) {
-                Box(Modifier.weight(1f)) {
+                // The browsing pages set their own side margins, so their rows and lists reach the screen's edge.
+                val browsing = panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
+                Box(Modifier.weight(1f).then(if (browsing) Modifier.bleed(16.dp) else Modifier)) {
                     when (panel) {
                         "Account" -> Accounts(accounts, "Music")
                         "Settings" -> MusicOptions()
@@ -496,6 +485,19 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
             SheetHeader(song.thumbnailUrl, song.title, listOfNotNull(song.artist.takeIf { it.isNotBlank() }, song.albumName).joinToString(" · "))
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 SheetRow(Icons.Default.PlayArrow, stringResource(R.string.music_dl_play)) { play(listOf(song), 0); selected = null }
+                val nextDone = stringResource(R.string.look_play_next_done)
+                val nextStarted = stringResource(R.string.look_play_next_started)
+                val nextSame = stringResource(R.string.look_play_next_same)
+                SheetRow(Icons.AutoMirrored.Filled.PlaylistPlay, stringResource(R.string.look_play_next)) {
+                    val done = when (MusicPlayer.playNext(song)) {
+                        QueueAddResult.ADDED -> nextDone
+                        QueueAddResult.STARTED -> nextStarted
+                        QueueAddResult.ALREADY_QUEUED -> nextSame
+                        else -> null
+                    }
+                    if (done != null) android.widget.Toast.makeText(app, done, android.widget.Toast.LENGTH_SHORT).show()
+                    selected = null
+                }
                 SheetRow(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.music_dl_add_queue)) { MusicPlayer.enqueue(song); selected = null }
                 if (song.localUri.isNullOrBlank()) when (entry?.status) {
                     null -> SheetRow(Icons.Default.Download, stringResource(R.string.music_dl_download),
@@ -513,26 +515,31 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                     }
                 }
                 SheetRow(Icons.Default.Folder, stringResource(R.string.music_dl_save_songs_to)) { saveTo = true }
-                SheetRow(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (liked) "Unlike" else "Like") {
+                SheetRow(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(if (liked) R.string.look_unlike else R.string.look_like)) {
                     val value = MusicLibrary.toggleLike(song)
                     if (account.signedIn) {
                         val accountRepo = MusicAccountRepository
                         scope.launch(Dispatchers.IO) { accountRepo.syncLike(song, value) }
                     }
                 }
-                SheetRow(Icons.Default.Radio, "Start radio") { MusicPlayer.startRadio(song); selected = null }
-                SheetRow(Icons.Default.Person, "Artist") { panel = ""; vm.openArtist(song); selected = null }
-                SheetRow(Icons.Default.Album, "Album") { panel = ""; vm.openAlbum(song); selected = null }
-                SheetRow(Icons.Default.Timer, "Manage queue & sleep timer") { showNowPlaying = false; panel = "Queue"; selected = null }
+                if (openPlaylist != null && panel.isEmpty() && !detail.open && openPlaylist.songs.any { it.videoId == song.videoId }) {
+                    SheetRow(Icons.Default.Delete, stringResource(R.string.look_remove_from_playlist), danger = true) {
+                        MusicLibrary.removeFromPlaylist(openPlaylist.id, song.videoId); selected = null
+                    }
+                }
+                SheetRow(Icons.Default.Radio, stringResource(R.string.look_start_radio), stringResource(R.string.look_radio_sub)) { MusicPlayer.startRadio(song); selected = null }
+                SheetRow(Icons.Default.Person, stringResource(R.string.look_go_artist)) { panel = ""; vm.openArtist(song); selected = null }
+                SheetRow(Icons.Default.Album, stringResource(R.string.look_go_album)) { panel = ""; vm.openAlbum(song); selected = null }
+                SheetRow(Icons.Default.Timer, stringResource(R.string.look_queue_timer)) { showNowPlaying = false; panel = "Queue"; selected = null }
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
-                    SearchBox(newName, "New playlist", { newName = it }, "Add") {
+                    SearchBox(newName, stringResource(R.string.touch_music_ui_new_playlist), { newName = it }, stringResource(R.string.look_create)) {
                         if (newName.isNotBlank()) {
                             MusicLibrary.addToPlaylist(MusicLibrary.createPlaylist(newName).id, song)
                             selected = null
                         }
                     }
                 }
-                playlists.forEach { SheetRow(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to ${it.name}") { MusicLibrary.addToPlaylist(it.id, song); selected = null } }
+                playlists.forEach { SheetRow(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.look_add_to, it.name)) { MusicLibrary.addToPlaylist(it.id, song); selected = null } }
             }
         }
     }
@@ -543,7 +550,7 @@ internal fun Confirm(label: String, run: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Choice(label) { confirm = true }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("$label?") },
-        confirmButton = { TextButton({ confirm = false; run() }) { Text("Confirm") } },
+        confirmButton = { TextButton({ confirm = false; run() }) { Text(stringResource(R.string.look_confirm)) } },
         dismissButton = { TextButton({ confirm = false }) { Text(androidx.compose.ui.res.stringResource(R.string.touch_action_cancel)) } })
 }
 
@@ -551,11 +558,13 @@ internal fun Confirm(label: String, run: () -> Unit) {
 private fun Playlist(item: StoredPlaylist, back: () -> Unit, play: (Int) -> Unit) {
     var name by remember(item.id) { mutableStateOf(item.name) }
     var confirm by remember(item.id) { mutableStateOf(false) }
+    var renaming by remember(item.id) { mutableStateOf(false) }
+    if (renaming) AlertDialog(onDismissRequest = { renaming = false }, title = { Text(stringResource(R.string.look_rename)) },
+        text = { OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.look_playlist_name)) }, singleLine = true) },
+        confirmButton = { TextButton({ MusicLibrary.renamePlaylist(item.id, name.trim()); renaming = false }, enabled = name.isNotBlank()) { Text(stringResource(R.string.look_rename)) } },
+        dismissButton = { TextButton({ renaming = false }) { Text(stringResource(R.string.touch_action_cancel)) } })
     Column {
-        SearchBox(name, "Playlist name", { name = it }, "Rename") {
-            if (name.isNotBlank()) MusicLibrary.renamePlaylist(item.id, name.trim())
-        }
-        MusicLocalPlaylistScreen(item, back, play, { confirm = true })
+        MusicLocalPlaylistScreen(item, back, play, { confirm = true }, { renaming = true })
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text(androidx.compose.ui.res.stringResource(R.string.touch_music_delete_playlist_question)) },
         confirmButton = { TextButton({ MusicLibrary.deletePlaylist(item.id); back() }) { Text(androidx.compose.ui.res.stringResource(R.string.touch_media_delete)) } },
@@ -572,7 +581,7 @@ private fun Song.hasMusicVideo(): Boolean =
         !videoId.startsWith("navidrome:") && !MusicAddonRegistry.isAddonTrack(videoId)
 
 private fun browseTypeOf(browseId: String): BrowseType = when {
-    browseId.startsWith("mpreb") -> BrowseType.ALBUM
+    browseId.startsWith("mpreb", ignoreCase = true) -> BrowseType.ALBUM
     browseId.startsWith("UC") -> BrowseType.ARTIST
     browseId.startsWith("VL") || browseId.startsWith("PL") ||
         browseId.startsWith("OLAK5uy") -> BrowseType.PLAYLIST

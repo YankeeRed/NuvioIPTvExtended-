@@ -156,7 +156,7 @@ internal fun MusicDetailScreen(
                         onClick = { onPlay(index) },
                         compact = compact,
                         modifier = Modifier
-                            .padding(horizontal = if (compact) 2.dp else 26.dp)
+                            .padding(horizontal = if (compact) 12.dp else 26.dp)
                             .then(
                                 if (index == 0) Modifier.focusRequester(firstTrackFocus)
                                 else Modifier
@@ -188,6 +188,7 @@ internal fun MusicDetailScreen(
                         MusicShelfRow(
                             shelf = shelf,
                             onItemClick = { _, index -> onShelfItemClick(shelf, index) },
+                            compact = compact,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
@@ -212,7 +213,7 @@ private fun MusicDetailHeader(
     val actions: @Composable () -> Unit = {
         MusicDetailActions(state, compact, progress, playFocus, firstTrackFocus, onPlay, onDownload)
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 8.dp else 26.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 16.dp else 26.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
@@ -255,9 +256,9 @@ private fun MusicDetailHeader(
         ) {
             MusicArtwork(
                 url = state.thumbnailUrl,
-                modifier = Modifier.size(if (compact) 96.dp else 236.dp),
+                modifier = Modifier.size(if (compact) 124.dp else 236.dp),
                 cornerRadius = when {
-                    state.type == BrowseType.ARTIST && compact -> 48.dp
+                    state.type == BrowseType.ARTIST && compact -> 62.dp
                     state.type == BrowseType.ARTIST -> 118.dp
                     else -> 16.dp
                 },
@@ -269,8 +270,8 @@ private fun MusicDetailHeader(
                     text = state.title,
                     color = MusicPalette.text,
                     fontFamily = MusicDisplay,
-                    fontSize = if (compact) 20.sp else 40.sp,
-                    lineHeight = if (compact) 23.sp else 45.sp,
+                    fontSize = if (compact) 22.sp else 40.sp,
+                    lineHeight = if (compact) 27.sp else 45.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = if (compact) 3 else 2,
                     overflow = TextOverflow.Ellipsis
@@ -291,7 +292,7 @@ private fun MusicDetailHeader(
                     Text(
                         text = pluralStringResource(R.plurals.music_share_track_count, state.songs.size, state.songs.size),
                         color = MusicPalette.textMuted,
-                        fontSize = if (compact) 11.sp else 13.sp
+                        fontSize = 13.sp
                     )
                 }
                 if (!compact) {
