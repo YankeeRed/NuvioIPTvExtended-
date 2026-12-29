@@ -211,7 +211,7 @@ class SagaTest {
     fun aStopSaysWhichEpisodeComesNext() {
         val split = sagaOrder("Story", "# All\nShow (2005) show E1-59\nShow (2005) show E60-157\nShow (2005) show E158+\nShow (2005) show S2")
         val facts = mapOf("series:tt2" to TitleFacts(seasons = mapOf(1 to (1..170).toList(), 2 to (1..12).toList())))
-        fun counts(seen: Collection<Int>, fully: Set<String> = emptySet()) = SagaKnowledge(
+        fun counts(seen: Iterable<Int>, fully: Set<String> = emptySet()) = SagaKnowledge(
             mapOf(split.stops[0].titleKey to show), facts, emptyList(), seen.map { watchedItemKey("series", "tt2", 1, it) }.toSet(), fully, thisYear = 2026,
         ).let { known -> split.stops.map { known.status(it).count } }
         assertEquals(listOf("1/59", "60/157", "158/182", "1/12"), counts(emptyList()))
