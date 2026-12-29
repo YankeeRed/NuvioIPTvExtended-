@@ -155,14 +155,22 @@ internal object TitleLookup {
         YEAR.find(title.releaseInfo.orEmpty())?.value?.toInt()?.let { kotlin.math.abs(it - year) }
 
     private fun plain(name: String): String =
-        SportsPlatform.foldAccents(withDigits(name).lowercase().replace("&", "and")).filter(Char::isLetterOrDigit)
+        SportsPlatform.foldAccents(withDigits(name.replace(STUDIO, "")).lowercase().replace("&", "and")).filter(Char::isLetterOrDigit)
 
-    /** "Four" and "4" are the same in a name. */
+    /** "Four" and "4" are the same in a name, and so are "II" and "2". */
     internal fun withDigits(name: String): String =
         name.replace(NUMBER) { (NUMBERS.indexOf(it.value.lowercase()) + 1).toString() }
+            .replace(ROMAN) { (ROMANS.indexOf(it.value) + 2).toString() }
 
     private val NUMBERS = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
     private val NUMBER = Regex(NUMBERS.joinToString("|", """\b(?:""", """)\b"""), RegexOption.IGNORE_CASE)
+
+    /** From II on, and only in capitals. V and X are left out: they are often letters. */
+    private val ROMANS = listOf("II", "III", "IV", "-", "VI", "VII", "VIII", "IX")
+    private val ROMAN = Regex("""\b(?:II|III|IV|VI|VII|VIII|IX)\b""")
+
+    /** "Marvel's Avengers Assemble" is just "Avengers Assemble" on some sites. */
+    private val STUDIO = Regex("""^Marvel['\u2019]?s\s+""", RegexOption.IGNORE_CASE)
 
     private fun withoutFirstPart(name: String): String = name.trim().replace(FIRST_PART, "")
 

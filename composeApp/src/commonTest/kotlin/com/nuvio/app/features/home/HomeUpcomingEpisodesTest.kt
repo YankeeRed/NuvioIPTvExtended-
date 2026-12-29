@@ -32,7 +32,7 @@ class HomeUpcomingEpisodesTest {
     fun `only the next episode of each show is listed soonest first`() {
         val result = homeUpcomingEpisodes(
             calendar = state(own("tt1", "A", 3, now + 100), own("tt1", "A", 2, now + 100), own("tt1", "A", 4, now + 300), own("tt1", "A", 1, now - 1)),
-            followed = listOf(live("tt2", "B", 1, now + 200)),
+            listed = listOf(live("tt2", "B", 1, now + 200)),
             continueWatching = emptyList(),
             nowMs = now,
         )
@@ -43,7 +43,7 @@ class HomeUpcomingEpisodesTest {
     fun `an episode in both calendars is listed once even under another id`() {
         val result = homeUpcomingEpisodes(
             calendar = state(own("tmdb:9", "Show", 4, now + 100), own("tmdb:9", "Show", 5, now + 200)),
-            followed = listOf(live("tt9", "show ", 4, now + 150), live("tt9", "show ", 5, now + 250)),
+            listed = listOf(live("tt9", "show ", 4, now + 150), live("tt9", "show ", 5, now + 250)),
             continueWatching = emptyList(),
             nowMs = now,
         )
@@ -51,13 +51,47 @@ class HomeUpcomingEpisodesTest {
     }
 
     @Test
-    fun `only followed shows come from the live tv calendar`() {
+    fun `shows on the calendar page are listed without a bell`() {
         val result = homeUpcomingEpisodes(
             calendar = CalendarUiState(),
-            followed = listOf(live("tt1", "A", 1, now + 1, followed = false), live("calendar:5", "C", 1, now + 1)),
+            listed = listOf(live("tt1", "A", 1, now + 1, followed = false), live("calendar:5", "C", 1, now + 1)),
             continueWatching = emptyList(),
             nowMs = now,
         )
-        assertEquals(emptyList(), result)
+        assertEquals(listOf("tt1|1|1"), result.map { it.key })
+    }
+
+    @Test
+    fun `the day comes from the calendar page`() {
+        val result = homeUpcomingEpisodes(
+            calendar = state(own("tt1", "Dexter", 10, now + 500), own("tt2", "Other", 1, now + 400)),
+            listed = listOf(live("tt1", "Dexter", 10, now + 300, followed = false)),
+            continueWatching = emptyList(),
+            nowMs = now,
+        )
+        assertEquals(listOf("tt1|1|10" to now + 300, "tt2|1|1" to now + 400), result.map { it.key to it.releasedAtMs })
+    }
+
+    @Test
+    fun `an episode the calendar page has as out does not come back with a later day`() {
+        val result = homeUpcomingEpisodes(
+            calendar = state(own("tmdb:1", "Dexter", 10, now + 500), own("tmdb:1", "Dexter", 12, now + 900)),
+            listed = listOf(live("tt1", "Dexter", 10, now - 1), live("tt1", "Dexter", 11, now + 700)),
+            continueWatching = emptyList(),
+            nowMs = now,
+        )
+        assertEquals(listOf("tt1|1|11"), result.map { it.key })
+    }
+
+    @Test
+    fun `a show taken off the calendar is not listed`() {
+        val result = homeUpcomingEpisodes(
+            calendar = state(own("tt1", "A", 1, now + 100), own("tt2", "B", 1, now + 200)),
+            listed = emptyList(),
+            continueWatching = emptyList(),
+            nowMs = now,
+            hiddenIds = setOf("tt1"),
+        )
+        assertEquals(listOf("tt2|1|1"), result.map { it.key })
     }
 }

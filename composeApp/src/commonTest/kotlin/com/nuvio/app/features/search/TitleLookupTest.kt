@@ -83,5 +83,8 @@ class TitleLookupTest {
         assertEquals("old", TitleLookup.clearMatch(films, "Fantastic 4", 2015)?.id)
         assertNull(TitleLookup.clearMatch(films, "The Fantastic Five: First Steps", 2025))
         assertEquals("Someone and 1 Piece", TitleLookup.withDigits("Someone and One Piece"))
+        val more = listOf(title("2", "Ultimate Avengers 2: Rise of the Panther", "2006"), title("1", "Ultimate Avengers: The Movie", "2006"))
+        assertEquals("2", TitleLookup.clearMatch(more, "Ultimate Avengers II", 2006)?.id)
+        assertEquals("a", TitleLookup.clearMatch(listOf(title("a", "Marvel's Avengers Assemble", "2013")), "Avengers Assemble", 2013, series = true)?.id)
     }
 }
