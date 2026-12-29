@@ -115,8 +115,9 @@ internal fun MySaga.withOvasOf(show: SagaStop, videos: List<MetaVideo>, today: S
             special.isNamed(film, show) || (film.year == special.releaseYear && !special.wasTold())
         }
     }.sortedBy { it.released }.take(MOST_OVAS)
-    // "KonoSuba 3: Bonus Stage (2025)" stands for the two OVAs that came out together.
-    val together = films.filter { film -> TOGETHER.containsMatchIn(film.name) && new.count { it.wasTold() && it.releaseYear == film.year } > 1 && specials.none { it.isNamed(film, show) } }
+    // "KonoSuba 3: Bonus Stage (2025)" is the two OVAs of that year as they were shown in cinemas.
+    val listed = specials.filter { special -> special.isOva && (special in new || films.any { special.isNamed(it, show) }) }
+    val together = films.filter { film -> TOGETHER.containsMatchIn(film.name) && listed.count { it.releaseYear == film.year } > 1 && specials.none { it.isNamed(film, show) } }
     return new.fold(this) { saga, special ->
         val before = episodes.filter { it.released!!.take(10) <= special.released!!.take(10) }
         saga.withOva(show, special.asStop(show), before.maxOfOrNull { it.season!! } ?: 1, before.size)

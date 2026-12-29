@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sagas: no double for OVAs that were shown together in theaters.** KonoSuba 3: Bonus Stage isn't added anymore, because it's just Red Stream Explosion and Watch Out for Impostors! in one.
+  - The app leaves out a title called something like "Bonus", "OVA" or "Specials" when two or more OVAs from the same year are already on the list. In a saga you've already made, take it out with the X. If one is missing that you want, use Add a title.
 - **Sagas: movies and spin-offs come from your add-ons, too.** Before it asks Gemini, the app now looks up every movie and show with that name, so they're less likely to be missed.
   - Gemini decides which of them belong, because something else can have the same name. Related titles with quite different names still depend on what Gemini knows. You can add those with Add a title.
 - **Sagas: seasons and OVAs are in the right order again.** For KonoSuba, each season is listed once, and the two OVAs from 2025 come after season 3.

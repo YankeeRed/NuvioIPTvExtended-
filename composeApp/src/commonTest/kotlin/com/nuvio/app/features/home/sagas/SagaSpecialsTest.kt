@@ -127,6 +127,10 @@ class SagaSpecialsTest {
         assertEquals(all, completed(one, choker, two, art, film, three, "KonoSuba 3: Bonus Stage (2025)"))
         assertEquals(all, completed(one, choker, two, art, film, three, new[0]))
         assertEquals(all, completed(*all.toTypedArray()))
+        // Both are there, and the film that is nothing but the two.
+        assertEquals(all, completed(*all.toTypedArray(), "Konosuba: God's Blessing on This Wonderful World! 3: Bonus Stage (2025)"))
+        // With a single OVA of that year it could be anything.
+        assertTrue("KonoSuba: Bonus (2017)" in completed(*all.toTypedArray(), "KonoSuba: Bonus (2017)"))
         // One film of that year may be a film.
         assertTrue("Another Film (2025)" in completed(one, three, "Another Film (2025)"))
         assertEquals(listOf("Something Else (2016) show"), completed("Something Else (2016) show"))

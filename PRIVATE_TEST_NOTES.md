@@ -22,3 +22,5 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Sagas: no double for OVAs that were shown together in theaters.** KonoSuba 3: Bonus Stage isn't added anymore, because it's just Red Stream Explosion and Watch Out for Impostors! in one.
+  - The app leaves out a title called something like "Bonus", "OVA" or "Specials" when two or more OVAs from the same year are already on the list. In a saga you've already made, take it out with the X. If one is missing that you want, use Add a title.
