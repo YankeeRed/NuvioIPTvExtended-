@@ -62,13 +62,13 @@ private fun sameButForShow(one: String, other: String, show: String): Boolean {
 }
 
 private const val OVA_MINUTES = 15
-private const val FILM_MINUTES = 60
+internal const val FILM_MINUTES = 60
 private const val MOST_OVAS = 12
 private const val ADD_MS = 20_000L
 private val NO_STORY = Regex("""\b(recap|summary|digest|compilation|making|interview|behind the scenes|preview|promo|trailer|commentary|concert|event)\b""", RegexOption.IGNORE_CASE)
 
 /** As long as an episode, so not a clip. One without a length could be anything. */
-private val MetaVideo.isOva: Boolean get() = (runtime ?: 0) >= OVA_MINUTES && releaseYear != null && !NO_STORY.containsMatchIn(title)
+internal val MetaVideo.isOva: Boolean get() = (runtime ?: 0) >= OVA_MINUTES && releaseYear != null && !NO_STORY.containsMatchIn(title)
 
 /** Whether [stop] is this special by its name. */
 private fun MetaVideo.isNamed(stop: SagaStop, show: SagaStop): Boolean = specialFor(stop, listOf(this), show) != null ||

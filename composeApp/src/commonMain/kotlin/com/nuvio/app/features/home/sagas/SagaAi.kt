@@ -82,7 +82,7 @@ internal object SagaAi {
         try {
             val answer = askModels(key, prompt, once, book)
             // It can skip titles it was told, and it was told none when the name alone led to no show with them.
-            (if (!once && wish.isBlank()) withListedOvas(answer, told) else told.shows.fold(answer) { its, (show, videos) -> its.withSeasonsOf(show, videos).let { if (wish.isBlank()) it.withoutDoubles(show, videos) else it } }).withPlaces(told.shows).also { saga = it }
+            (if (!once && wish.isBlank()) withListedOvas(answer, told) else told.shows.fold(answer) { its, (show, videos) -> its.withSeasonsOf(show, videos).let { if (wish.isBlank()) it.withoutDoubles(show, videos) else it } }).let { if (wish.isBlank()) it.withDates(told.shows) else it }.withPlaces(told.shows).also { saga = it }
         } catch (error: SagaAiException) {
             failure = listOfNotNull(error.problem.name, error.detail).joinToString(": ")
             throw error
