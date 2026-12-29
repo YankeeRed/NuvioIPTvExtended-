@@ -912,6 +912,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                 playCurrent()
                 return@launch
             }
+            _state.update { it.copy(error = appContext?.getString(R.string.music_player_waiting)) }
             val until = SystemClock.elapsedRealtime() + CONNECTION_WAIT_MS
             while (!online()) {
                 if (SystemClock.elapsedRealtime() > until) { showError(message); return@launch }
