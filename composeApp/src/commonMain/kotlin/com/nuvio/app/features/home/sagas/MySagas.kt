@@ -33,6 +33,8 @@ internal data class MySaga(
     val removed: Set<String> = emptySet(),
     /** What the user asked Gemini for besides the name, like "without the OVAs". */
     val wish: String = "",
+    /** Only in an answer of Gemini, until [withPlaces] has used them. */
+    val places: List<WrittenPlace> = emptyList(),
 )
 
 internal val SagaColors = listOf(0xFFE5484D, 0xFFE8743B, 0xFFE2B93B, 0xFF55B76A, 0xFF2FB5C7, 0xFF3E8EF7, 0xFF9C6ADE, 0xFFC2556B)
