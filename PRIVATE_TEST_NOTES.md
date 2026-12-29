@@ -22,6 +22,3 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Sagas: no double for a season that started in theaters.** Black Clover: Spade Kingdom Raid Arc isn't added as a movie anymore, because it's the story of season 2, which is already in the saga.
-  - The app leaves out a movie when its name starts with the show's name and ends in "Arc", and a later season of that show on the list began in the same year. Movies like Chainsaw Man's Reze Arc stay, because no season began that year. The weekly saga check doesn't suggest these doubles either.
-  - In a saga you've already made, take it out with the X. If one is missing that you want, use Add a title.
