@@ -26,6 +26,3 @@ Keep every item on one line.
   - The app now sorts the release order by the days your add-ons list, instead of trusting Gemini with it. A title that only has a year stays where Gemini put it, as far as the years allow.
   - In the story order, a special isn't placed behind a season that came out after it anymore, unless Gemini names the episode it belongs behind. Movies stay where Gemini puts them.
   - If you tell Gemini something extra about the order, the app doesn't sort. A saga you've already made keeps its order until you make it again.
-- **Sagas: no double for a season that started in theaters.** Black Clover: Spade Kingdom Raid Arc isn't added as a movie anymore, because it's the story of season 2, which is already in the saga.
-  - The app leaves out a movie when its name starts with the show's name and ends in "Arc", and a later season of that show on the list began in the same year. Movies like Chainsaw Man's Reze Arc stay, because no season began that year. The weekly saga check doesn't suggest these doubles either.
-  - In a saga you've already made, take it out with the X. If one is missing that you want, use Add a title.
