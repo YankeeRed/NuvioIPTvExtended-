@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sagas: specials don't push in front of the movie.** In the Black Clover story order, The All Magic Knights Thanksgiving Festa now goes where it came out, instead of between episode 157 and the movie.
+  - This was left when Gemini split the series by itself: the app then put a special it had forgotten behind the whole first part. Now it goes by the day it came out. A special Gemini puts between two parts on purpose stays there.
+  - A saga you've already made keeps its order until you make it again.
 - **Sagas: movies go in the middle of a series again.** For Black Clover, the story order has episodes 1–157, then Sword of the Wizard King, then episode 158 onward.
   - Gemini now has to say behind which episode each movie and OVA goes, and the app splits the series there itself. Before, Gemini often left the story order out, and then there was only the release order.
   - It's still one question to Gemini. The release order stays by date. A saga you've already made has to be made again, or sorted with Gemini.

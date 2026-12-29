@@ -43,6 +43,20 @@ class SagaPlacesTest {
         assertEquals(listOf(listOf("$show E1-157", film, "$show E158+"), listOf("Another (2020) show")), saga(release, story).withPlaces(emptyList()).orders[1].lines())
     }
 
+    /** What the user got on 2026-12-29: the special was next behind episode 157, before the film. */
+    @Test
+    fun anOvaBehindTheSamePartGoesWhereItCameOut() {
+        val story = order("Story order", listOf(pilot, "$show E1-157", festa), listOf(film, "$show E158-170", "$show S2"))
+        val split = saga(release, story).withPlaces(shows)
+        assertEquals(release, split.orders[0])
+        assertEquals(listOf(listOf(pilot, "$show E1-50", festa, "$show E51-157"), listOf(film, "$show E158+")), split.orders[1].lines())
+        // Put between two parts on purpose it stays there, and a show that goes on in the next part does, too.
+        val own = order("Story order", listOf("$show E1-60", festa), listOf("$show E61-100"), listOf("$show E101-157", film, "$show E158+"))
+        assertEquals(own, saga(release, own).withPlaces(shows).orders[1])
+        val mixed = order("Story order", listOf("$show E158+", "$show E1-157", film))
+        assertEquals(mixed, saga(release, mixed).withPlaces(shows).orders[1])
+    }
+
     @Test
     fun whatIsRightStaysAsItIs() {
         val own = order("Story order", listOf("$show E1-150", film, "$show E151+"))
