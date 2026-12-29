@@ -35,7 +35,8 @@ internal object TitleLookup {
      */
     suspend fun identify(names: List<String>, series: Boolean, year: Int?, yearIsFirst: Boolean = false): Pair<MetaPreview?, Boolean> {
         var answered = false
-        val queries = names.flatMap(::queries).distinct()
+        // "The Fantastic Four" is "The Fantastic 4" on some sites.
+        val queries = names.flatMap { queries(it) + queries(withDigits(it)) }.distinct()
         for (askTmdb in listOf(false, true)) {
             for (query in queries) {
                 val result = if (askTmdb) Result(tmdb(query, series), answered = false) else addons(query, series)
@@ -154,7 +155,14 @@ internal object TitleLookup {
         YEAR.find(title.releaseInfo.orEmpty())?.value?.toInt()?.let { kotlin.math.abs(it - year) }
 
     private fun plain(name: String): String =
-        SportsPlatform.foldAccents(name.lowercase().replace("&", "and")).filter(Char::isLetterOrDigit)
+        SportsPlatform.foldAccents(withDigits(name).lowercase().replace("&", "and")).filter(Char::isLetterOrDigit)
+
+    /** "Four" and "4" are the same in a name. */
+    internal fun withDigits(name: String): String =
+        name.replace(NUMBER) { (NUMBERS.indexOf(it.value.lowercase()) + 1).toString() }
+
+    private val NUMBERS = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    private val NUMBER = Regex(NUMBERS.joinToString("|", """\b(?:""", """)\b"""), RegexOption.IGNORE_CASE)
 
     private fun withoutFirstPart(name: String): String = name.trim().replace(FIRST_PART, "")
 

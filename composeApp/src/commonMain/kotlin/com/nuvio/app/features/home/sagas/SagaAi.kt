@@ -38,10 +38,11 @@ internal object SagaAi {
     /**
      * Which model to ask, and how long to wait before it when Google was too busy. The light one goes first: with the
      * seasons and OVAs it is told it answers as well, and the other is hardly ever free for a key that costs nothing.
+     * Two models draw the line around a franchise differently, so a short wait comes before the other one.
      */
-    private val TRIES = listOf(0L to LIGHT, 3_000L to LIGHT, 0L to BEST, 20_000L to LIGHT, 40_000L to LIGHT)
-    /** From here on it is only worth waiting for a busy one. */
-    private const val LONG_MS = 20_000L
+    private val TRIES = listOf(0L to LIGHT, 3_000L to LIGHT, 10_000L to LIGHT, 0L to BEST, 20_000L to LIGHT, 40_000L to LIGHT)
+    /** Waits this long are only worth it for a busy one. */
+    private const val LONG_MS = 10_000L
     private const val MAX_BYTES = 4 * 1024 * 1024
     /** The key shares the encrypted storage of the torrent searches, in a place no profile has. */
     private const val KEY_SLOT = -100
@@ -102,7 +103,7 @@ internal object SagaAi {
         var detail: String? = null
         var tooSlow: String? = null
         for ((pause, model) in if (once) TRIES.take(2) else TRIES) {
-            if (pause >= LONG_MS && !busy) break
+            if (pause >= LONG_MS && !busy) continue
             wait += pause
             if (model == tooSlow) continue
             if (busy) delay(wait)
@@ -143,6 +144,8 @@ internal object SagaAi {
             put("generationConfig", buildJsonObject {
                 put("responseMimeType", "application/json")
                 put("temperature", 0.2)
+                // The same question is to get the same answer, as far as the model can.
+                put("seed", 1)
                 if (thoughts) put("thinkingConfig", buildJsonObject { put("includeThoughts", true); put("thinkingBudget", 8192) })
             })
         }
@@ -251,15 +254,15 @@ internal object SagaAi {
 
 internal fun sagaPrompt(name: String, wish: String, today: String, specials: List<String> = emptyList(), seasons: List<String> = emptyList(), titles: List<String> = emptyList()): String = """
 You know films, TV series and anime very well. List everything that belongs to the franchise below, for somebody who wants to watch all of it.
-The name may be that of a single film, show or season. Then the franchise is everything around it, not just that one: for "Fate/stay night: Unlimited Blade Works" it is all of Fate. Include the prequels, sequels, spin-offs and stories in other universes${if (wish.isBlank()) "" else ", unless the viewer's wishes say otherwise"}.
+The name may be that of a single film, show or season. Then the franchise is everything around it, not just that one: for "Fate/stay night: Unlimited Blade Works" it is all of Fate. When it is part of a shared universe, the franchise is that whole universe, not only what has the same name: for "Avengers: Doomsday" it is every film and series of the Marvel Cinematic Universe, from Iron Man (2008) on, and not just the Avengers films. Include the prequels, sequels, spin-offs and stories in other universes${if (wish.isBlank()) "" else ", unless the viewer's wishes say otherwise"}.
 
 Franchise: ${name.trim().take(200)}
 ${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
-${if (titles.isEmpty()) "" else "\nA search in the viewer's app finds these films and shows of that name:\n${titles.joinToString("\n") { "- $it" }}\nEach that belongs to the franchise is a stop: films, sequels and spin-offs. Leave out what only has a similar name, and documentaries about it. One listed here with a later year can be a season of a show, which stays a season. A film that is named after a story arc and came out when a season of that arc began only shows its episodes in cinemas: leave it out. The search doesn't find everything: add what you know is missing, also under quite different names.\n"}${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. The newer one that really has that name is a stop of its own, too. OVAs that came out together are each a stop of their own, never one for all of them, also when a film of its own shows just these OVAs together in cinemas. Each goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
+${if (titles.isEmpty()) "" else "\nA search in the viewer's app finds these films and shows of that name:\n${titles.joinToString("\n") { "- $it" }}\nEach that belongs to the franchise is a stop: films, sequels and spin-offs. Leave out what only has a similar name, and documentaries about it. One listed here with a later year can be a season of a show, which stays a season. A film that is named after a story arc and came out when a season of that arc began only shows its episodes in cinemas: leave it out. The search doesn't find everything: add what you know is missing, also under quite different names. It only shows what has the same name, so of a shared universe it shows just a small part.\n"}${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. The newer one that really has that name is a stop of its own, too. OVAs that came out together are each a stop of their own, never one for all of them, also when a film of its own shows just these OVAs together in cinemas. Each goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
 Answer only with JSON of this shape:
 {"name":"Franchise name","short":"up to 4 letters","between":[{"title":"Film (2012)","show":"Show (2011) show","after":31}],"orders":[{"name":"Release order","parts":[{"name":"Part name","stops":["Title (2008)","Show (2011) show"]}]},{"name":"Story order","parts":[...]}]}
 
-Go through these kinds one after the other, so nothing is forgotten: TV series, remakes, animated films for cinemas, OVAs and OVA series (also ones that tell a part of the story again), TV specials, live-action films, live-action series.
+Go through these kinds one after the other, so nothing is forgotten: TV series, remakes, animated films for cinemas, OVAs and OVA series (also ones that tell a part of the story again), TV specials, live-action films, live-action series. Then go through the years once more, from the first title until today, and add what came out in each and is still missing: the newest ones are forgotten most often.
 
 "between" comes before the orders. Go through every film, OVA and special of your list and ask yourself: does it take place in the middle of a series, or do fans watch it there? Then write it down with its title, that series and the number of the episode it goes behind, counted from the very first episode through all seasons: {"title":"Black Clover: Sword of the Wizard King (2023)","show":"Black Clover (2017) show","after":157}. When it came out doesn't matter for this. Leave out what goes before or behind the whole series and what you don't know the episode of; when nothing is left, write [].
 
@@ -276,6 +279,6 @@ Rules for every stop, which is one line of text:
 - Never write "show S0", and no stop for "the specials" or "the OVAs" of a show as a whole: every OVA is a stop of its own, under its own title.
 - No games, books, stage shows or short clips.
 
-"Release order" is by first release: a season goes by when that season began, not by the year of its show, so a season from 2024 goes before an OVA from 2025. Its parts follow each other in time, too. "Story order" is by when the story takes place: a prequel goes before what it leads up to, and side stories go where they fit best; leave it out if it is the same as the release order, which it isn't when a series is split in it. Add a third order named "No spoilers" only if fans clearly recommend newcomers another order than these two, for example because a prequel gives away what comes later; spin-offs go last there. All must hold the same titles, except retellings and stories outside the main timeline, which only go in the release order and in "No spoilers". Split each order into 1 to 8 parts with short names that spoil nothing.
+"Release order" is by first release: a season goes by when that season began, not by the year of its show, so a season from 2024 goes before an OVA from 2025. Of two titles from one year the one that came out first that year goes first. Its parts follow each other in time, too. "Story order" is by when the story takes place: a prequel goes before what it leads up to, a holiday or other special goes behind the last film whose events it follows, and side stories go where they fit best; leave it out if it is the same as the release order, which it isn't when a series is split in it. Add a third order named "No spoilers" only if fans clearly recommend newcomers another order than these two, for example because a prequel gives away what comes later; spin-offs go last there. All must hold the same titles, except retellings and stories outside the main timeline, which only go in the release order and in "No spoilers". Split each order into 1 to 8 parts with short names that spoil nothing.
 If the text above isn't a film, TV or anime franchise you know, answer {"name":"","short":"","orders":[]}.
 """.trim()

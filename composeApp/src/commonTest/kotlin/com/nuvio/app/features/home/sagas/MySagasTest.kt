@@ -130,6 +130,7 @@ class MySagasTest {
         val prompt = sagaPrompt(" Gundam ", "no OVAs", "2026-12-27")
         assertTrue("Franchise: Gundam\n" in prompt && "no OVAs" in prompt && "2026-12-27" in prompt)
         assertTrue("wishes" !in sagaPrompt("Gundam", "", "2026-12-27"))
+        assertTrue("that whole universe" in prompt)
     }
 
     @Test

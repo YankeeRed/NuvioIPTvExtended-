@@ -22,3 +22,9 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Making the same saga twice should give nearly the same list.** "Avengers: Doomsday" is now meant to bring the whole Marvel universe, not once all of it and once only the six Avengers films.
+  - Google's quick model was busy the second time, so its other model answered, and that one took "everything around it" to be only what is called Avengers. The question now says that a film from a shared universe stands for all of it.
+  - A busy quick model gets a third try after 10 seconds before the other one is asked. Gemini is also told to answer the same question the same way, but it can still differ by a title or two.
+  - It is asked to go through the years up to today once more, because the newest films and series were missing, and to put specials behind the film they follow.
+- **"The Fantastic Four: First Steps" is found in sagas.** Some sites write it "The Fantastic 4", and a number written as a word now counts the same as the digit.
+  - Titles that weren't found before are looked up again by themselves.
