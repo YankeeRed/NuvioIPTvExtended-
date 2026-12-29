@@ -97,6 +97,8 @@ object DownloadsRepository {
         seasonNumber: Int? = null,
         episodeNumber: Int? = null,
         videoId: String? = null,
+        showName: String? = null,
+        episodeName: String? = null,
     ): DownloadItem? {
         ensureLoaded()
         val items = _uiState.value.items
@@ -105,12 +107,8 @@ object DownloadsRepository {
         findPlayableDownloadByVideoId(videoId)?.let { return it }
 
         return if (seasonNumber != null && episodeNumber != null) {
-            items.firstOrNull { item ->
-                item.parentMetaId == normalizedParentMetaId &&
-                    item.seasonNumber == seasonNumber &&
-                    item.episodeNumber == episodeNumber &&
-                    item.hasPlayableLocalFile()
-            }
+            items.savedCopies(EpisodeLookup(normalizedParentMetaId, seasonNumber, episodeNumber, showName, episodeName))
+                .firstOrNull { it.hasPlayableLocalFile() }
         } else {
             items.firstOrNull { item ->
                 item.parentMetaId == normalizedParentMetaId &&

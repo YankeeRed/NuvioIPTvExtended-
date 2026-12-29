@@ -14,9 +14,11 @@ import androidx.annotation.RequiresApi
 import `is`.xyz.mpv.MPV
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -28,6 +30,8 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
         Thread(runnable, "NuvioLibmpv").apply { isDaemon = true }
     }.asCoroutineDispatcher()
     private val mpvScope = CoroutineScope(SupervisorJob() + mpvDispatcher)
+    private val slowCommands = SupervisorJob()
+    private val slowScope = CoroutineScope(slowCommands + Dispatchers.IO)
     protected val surfaceReady = CompletableDeferred<Unit>()
     protected val released = AtomicBoolean(false)
     private var destroyJob: Job? = null
@@ -51,6 +55,17 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
     protected fun executeMpv(block: () -> Unit) {
         if (released.get()) return
         mpvScope.launch {
+            if (!released.get()) runCatching(block).onFailure(::logFailure)
+        }
+    }
+
+    /**
+     * For commands that wait for a server, like adding a subtitle from a link. On the player's own thread they
+     * would hold up everything after them for as long as the server stays silent, closing the player included.
+     */
+    protected fun executeSlowMpv(block: () -> Unit) {
+        if (released.get()) return
+        slowScope.launch {
             if (!released.get()) runCatching(block).onFailure(::logFailure)
         }
     }
@@ -88,8 +103,15 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
     fun releaseMpv() {
         if (!released.compareAndSet(false, true)) return
         surfaceReady.cancel()
+        // Not on the player's own thread, which may be waiting for a server: this ends the sound at once,
+        // and also makes mpv give up on such a command.
+        if (mpvInstance.isInitialized()) slowScope.launch {
+            runCatching { mpv.command("stop") }.onFailure(::logFailure)
+        }
         destroyJob = mpvScope.launch {
             try {
+                // mpv must not be closed under a command that is still running.
+                slowCommands.children.toList().joinAll()
                 detachSurface()
                 if (mpvInstance.isInitialized()) runCatching { mpv.close() }.onFailure(::logFailure)
             } finally {

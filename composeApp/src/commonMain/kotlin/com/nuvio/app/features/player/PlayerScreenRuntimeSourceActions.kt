@@ -625,6 +625,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         allEpisodes = playerMetaVideos,
         parentMetaId = parentMetaId,
         parentMetaType = parentMetaType,
+        showName = title,
         contentType = contentType,
         settings = playerSettingsUiState,
         currentStreamBingeGroup = currentStreamBingeGroup,

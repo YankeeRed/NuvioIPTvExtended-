@@ -53,9 +53,13 @@ internal fun savedEpisodes(downloads: List<DownloadItem>, showId: String): Set<P
     .toSet()
 
 /** Whether this episode of [showId] is saved and ready to play. */
-internal fun List<DownloadItem>.isEpisodeDownloaded(showId: String, season: Int?, episode: Int?): Boolean = episode != null && any {
-    it.status == DownloadStatus.Completed && it.parentMetaId == showId && it.seasonNumber == season && it.episodeNumber == episode
-}
+internal fun List<DownloadItem>.isEpisodeDownloaded(
+    showId: String,
+    season: Int?,
+    episode: Int?,
+    showName: String? = null,
+    episodeName: String? = null,
+): Boolean = savedCopies(EpisodeLookup(showId, season, episode, showName, episodeName)).isNotEmpty()
 
 /**
  * The episodes in [item], a torrent that was picked as [season] of a show. Where neither it nor its files name a

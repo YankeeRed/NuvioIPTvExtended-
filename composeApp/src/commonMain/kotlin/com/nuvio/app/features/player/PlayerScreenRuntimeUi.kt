@@ -908,6 +908,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         onEpisodeSelectedForDownload = { episode ->
             selectDownloadedEpisodeForPlayback(
                 parentMetaId = parentMetaId,
+                showName = title,
                 episode = episode,
                 onDownloadedEpisodeSelected = { item, video -> switchToDownloadedEpisode(item, video) },
             )

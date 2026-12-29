@@ -80,6 +80,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     allEpisodes: List<MetaVideo>,
     parentMetaId: String,
     parentMetaType: String,
+    showName: String,
     contentType: String?,
     settings: PlayerSettingsUiState,
     currentStreamBingeGroup: String?,
@@ -101,6 +102,8 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         seasonNumber = nextVideo.season,
         episodeNumber = nextVideo.episode,
         videoId = nextVideo.id,
+        showName = showName,
+        episodeName = nextVideo.title,
     )
     if (downloadedNextEpisode != null) {
         onDownloadedEpisodeSelected(downloadedNextEpisode, nextVideo)

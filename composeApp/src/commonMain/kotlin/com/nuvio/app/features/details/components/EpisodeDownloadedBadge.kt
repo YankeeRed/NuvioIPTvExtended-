@@ -25,7 +25,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.downloads.isEpisodeDownloaded
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -45,13 +47,15 @@ internal fun EpisodeDownloadedBadge(
     verticalPadding: Dp,
     showsText: Boolean,
 ) {
-    fun isSaved() = DownloadsRepository.uiState.value.items.isEpisodeDownloaded(parentMetaId, video.season, video.episode)
+    val showName = remember(parentMetaId) { MetaDetailsRepository.uiState.value.meta?.takeIf { it.id == parentMetaId }?.name }
+    fun isSaved(items: List<DownloadItem>) =
+        items.isEpisodeDownloaded(parentMetaId, video.season, video.episode, showName, video.title)
     // A running download changes the list every second; only a different answer redraws the card.
     val saved by remember(parentMetaId, video.season, video.episode) {
         DownloadsRepository.uiState
-            .map { it.items.isEpisodeDownloaded(parentMetaId, video.season, video.episode) }
+            .map { isSaved(it.items) }
             .distinctUntilChanged()
-    }.collectAsState(isSaved())
+    }.collectAsState(isSaved(DownloadsRepository.uiState.value.items))
     if (!saved) return
     val label = stringResource(Res.string.downloads_section_downloaded)
     Row(

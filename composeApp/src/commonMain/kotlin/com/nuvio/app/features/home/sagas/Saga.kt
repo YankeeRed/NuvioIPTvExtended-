@@ -108,7 +108,14 @@ internal enum class StopState {
     Unknown,
 }
 
-internal data class StopStatus(val state: StopState, val seen: Int = 0, val episodes: Int = 0)
+/**
+ * [at]: the first episode that isn't watched, or the last one when all are, and [until]: the last one that is out. Both
+ * are counted like the stop itself: through the whole show for "Episodes 60-157", and from its own first one for a season.
+ */
+internal data class StopStatus(val state: StopState, val seen: Int = 0, val at: Int = 0, val until: Int = 0) {
+    /** "61/157" */
+    val count: String? get() = "$at/$until".takeIf { until > 1 }
+}
 
 internal data class SagaProgress(val statuses: Map<String, StopStatus>, val done: Int, val total: Int, val next: SagaStop?) {
     val begun: Boolean get() = done > 0 || statuses.values.any { it.state == StopState.Started }
@@ -153,18 +160,22 @@ internal class SagaKnowledge(
         }
         val keys = watchedItemKeys(title.type, title.id)
         val hasEpisodes = stop.isShow || title.type.isEpisodicType()
-        if (keys.any { it in watchedKeys || (hasEpisodes && it in fullyWatchedKeys) }) return StopStatus(StopState.Done)
+        val whole = keys.any { it in watchedKeys || (hasEpisodes && it in fullyWatchedKeys) }
+        if (whole && !hasEpisodes) return StopStatus(StopState.Done)
         val out = (YEAR.find(title.year.orEmpty())?.value?.toInt() ?: stop.year) <= thisYear
         if (!hasEpisodes) return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
         val known = facts["${title.type}:${title.id}"] ?.takeIf { it.seasons.isNotEmpty() }
-            ?: return StopStatus(if (out) StopState.Ahead else StopState.NotOut)
+            ?: return StopStatus(if (whole) StopState.Done else if (out) StopState.Ahead else StopState.NotOut)
         val episodes = known.seasons.filterKeys { it > 0 }.toList().sortedBy { it.first }
             .flatMap { (season, numbers) -> numbers.map { season to it } }
             .filterIndexed { i, (season, _) -> stop.has(season, i + 1) }
-        if (episodes.isEmpty()) return StopStatus(StopState.NotOut)
-        val seen = episodes.count { (season, episode) -> watchedItemKeys(title.type, title.id, season, episode).any(watchedKeys::contains) }
+        if (episodes.isEmpty()) return StopStatus(if (whole) StopState.Done else StopState.NotOut)
+        val isSeen = episodes.map { (season, episode) -> whole || watchedItemKeys(title.type, title.id, season, episode).any(watchedKeys::contains) }
+        val seen = isSeen.count { it }
+        val first = stop.episodes?.first ?: 1
+        val until = first + episodes.size - 1
         val state = if (seen == episodes.size) StopState.Done else if (seen > 0) StopState.Started else StopState.Ahead
-        return StopStatus(state, seen, episodes.size)
+        return StopStatus(state, seen, at = isSeen.indexOf(false).let { if (it < 0) until else first + it }, until = until)
     }
 
     fun progress(order: SagaOrder): SagaProgress {

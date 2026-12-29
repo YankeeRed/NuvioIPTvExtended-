@@ -2623,10 +2623,17 @@ private class NuvioLibmpvView(
     }
 
     fun attachStartupSubtitles() {
+        val attempt = startupAttemptId.get()
         executeMpv {
-            currentExternalSubtitles.forEachIndexed { index, subtitle ->
-                val flag = if (index == 0) "auto" else "cached"
-                mpv.command("sub-add", subtitle.url.toMpvSource(), flag, subtitle.name ?: subtitle.language, subtitle.language)
+            val subtitles = currentExternalSubtitles
+            if (subtitles.isEmpty()) return@executeMpv
+            executeSlowMpv {
+                for ((index, subtitle) in subtitles.withIndex()) {
+                    // Closed, or on to another file in the meantime.
+                    if (released.get() || attempt != startupAttemptId.get()) break
+                    val flag = if (index == 0) "auto" else "cached"
+                    mpv.command("sub-add", subtitle.url.toMpvSource(), flag, subtitle.name ?: subtitle.language, subtitle.language)
+                }
             }
         }
     }
@@ -2899,7 +2906,7 @@ private class NuvioLibmpvView(
             }
 
             override fun setSubtitleUri(url: String) {
-                executeMpv { mpv.command("sub-add", url, "select") }
+                executeSlowMpv { mpv.command("sub-add", url, "select") }
             }
 
             override fun clearExternalSubtitle() {

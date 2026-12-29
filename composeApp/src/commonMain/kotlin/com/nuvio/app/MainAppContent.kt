@@ -1338,6 +1338,8 @@ internal fun MainAppContent(
                     seasonNumber = seasonNumber,
                     episodeNumber = episodeNumber,
                     videoId = videoId,
+                    showName = title,
+                    episodeName = episodeTitle,
                 )
                 val localSourceUrl = downloadedItem?.let(DownloadsRepository::playableLocalFileUri)
                 if (!localSourceUrl.isNullOrBlank()) {
