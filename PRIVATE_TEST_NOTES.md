@@ -22,7 +22,3 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Sagas: the release order goes by the real dates.** In My Hero Academia, the Survival Training specials now come before season 5, the Memories specials before season 7, and Vigilantes season 1 before season 8.
-  - The app now sorts the release order by the days your add-ons list, instead of trusting Gemini with it. A title that only has a year stays where Gemini put it, as far as the years allow.
-  - In the story order, a special isn't placed behind a season that came out after it anymore, unless Gemini names the episode it belongs behind. Movies stay where Gemini puts them.
-  - If you tell Gemini something extra about the order, the app doesn't sort. A saga you've already made keeps its order until you make it again.
