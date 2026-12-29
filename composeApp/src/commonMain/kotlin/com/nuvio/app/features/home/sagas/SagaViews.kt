@@ -714,13 +714,19 @@ private fun StopRow(
                 placedName(stop, remember(saga, stop) { saga.lineOf(stop) }) ?: listName(stop, names), color = if (away) ink.copy(alpha = 0.5f) else ink, style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
             )
-            Text(describe(stop, status, title?.special != null), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(describe(stop, status, title?.special != null, counted = false), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (isNext) {
                 Text(
                     stringResource(Res.string.sagas_here), color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 )
             }
+        }
+        status.count?.let { count ->
+            Text(
+                count, color = if (isNext) ink else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                style = MaterialTheme.typography.labelLarge, fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+            )
         }
     }
 }
@@ -779,17 +785,16 @@ internal fun seasonsText(stop: SagaStop): String? {
     }
 }
 
-/** "2021 · Season 1 · 3 of 6 episodes" or "Episodes 1–157 · 3 of 157 watched" */
+/** "2021 · Season 1 · 3/6" or "Episodes 60–157 · 61/157"; without the last part when not [counted]. */
 @Composable
-internal fun describe(stop: SagaStop, status: StopStatus, isSpecial: Boolean = false): String = listOfNotNull(
+internal fun describe(stop: SagaStop, status: StopStatus, isSpecial: Boolean = false, counted: Boolean = true): String = listOfNotNull(
     // The year is the show's first, which is wrong for a later season.
     stop.year.toString().takeIf { stop.isStart },
     if (stop.isShow) seasonsText(stop) ?: stringResource(Res.string.sagas_show) else stringResource(if (isSpecial) Res.string.sagas_special else Res.string.sagas_film),
     when (status.state) {
-        StopState.Started -> stringResource(if (stop.episodes == null) Res.string.sagas_episodes else Res.string.sagas_part_seen, status.seen, status.episodes)
         StopState.NotOut -> stringResource(Res.string.sagas_not_out)
         StopState.Unknown -> stringResource(Res.string.sagas_unknown)
-        StopState.Done, StopState.Ahead -> null
+        StopState.Done, StopState.Started, StopState.Ahead -> status.count?.takeIf { counted }
     },
 ).joinToString(" · ")
 

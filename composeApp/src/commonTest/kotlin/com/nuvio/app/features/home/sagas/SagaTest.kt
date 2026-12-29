@@ -101,7 +101,8 @@ class SagaTest {
         val keys = setOf(1 to 1, 1 to 2, 2 to 1).map { (season, episode) -> watchedItemKey("series", "tt2", season, episode) }.toSet()
         val progress = progress(answers, facts, listOf(film("First", "2001")), keys)
         assertEquals(StopState.Done, progress.of(order.stops[1]).state)
-        assertEquals(StopStatus(StopState.Started, 1, 2), progress.of(order.stops[2]))
+        assertEquals(StopStatus(StopState.Started, 1, at = 2, until = 2), progress.of(order.stops[2]))
+        assertEquals("2/2", progress.of(order.stops[1]).count)
         assertEquals(order.stops[2], progress.next)
         assertEquals(2 to 4, progress.done to progress.total)
         assertEquals(2 to 3, progress.countOf(order.parts.first()))
@@ -202,8 +203,24 @@ class SagaTest {
         val progress = SagaKnowledge(mapOf(split.stops[0].titleKey to show), facts, emptyList(), keys, emptySet(), thisYear = 2026).progress(split)
         assertEquals(StopState.Done, progress.of(split.stops[0]).state)
         assertEquals("Film", progress.next?.name)
-        assertEquals(StopStatus(StopState.Started, 1, 2), progress.of(split.stops[2]))
+        assertEquals(StopStatus(StopState.Started, 1, at = 5, until = 5), progress.of(split.stops[2]))
         assertEquals(StopState.NotOut, progress.of(split.stops[3]).state)
+    }
+
+    @Test
+    fun aStopSaysWhichEpisodeComesNext() {
+        val split = sagaOrder("Story", "# All\nShow (2005) show E1-59\nShow (2005) show E60-157\nShow (2005) show E158+\nShow (2005) show S2")
+        val facts = mapOf("series:tt2" to TitleFacts(seasons = mapOf(1 to (1..170).toList(), 2 to (1..12).toList())))
+        fun counts(seen: Collection<Int>, fully: Set<String> = emptySet()) = SagaKnowledge(
+            mapOf(split.stops[0].titleKey to show), facts, emptyList(), seen.map { watchedItemKey("series", "tt2", 1, it) }.toSet(), fully, thisYear = 2026,
+        ).let { known -> split.stops.map { known.status(it).count } }
+        assertEquals(listOf("1/59", "60/157", "158/182", "1/12"), counts(emptyList()))
+        assertEquals(listOf("2/59", "60/157", "158/182", "1/12"), counts(listOf(1)))
+        assertEquals(listOf("59/59", "61/157", "158/182", "1/12"), counts(1..60))
+        // One that was skipped comes first.
+        assertEquals("2/59", counts(listOf(1, 3, 4)).first())
+        assertEquals(listOf("59/59", "157/157", "182/182", "12/12"), counts(emptyList(), setOf(watchedItemKey("series", "tt2"))))
+        assertEquals(null, StopStatus(StopState.Ahead).count)
     }
 
     @Test

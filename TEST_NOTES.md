@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sagas show which episode you're on.** Each series on a saga's page has a count on the right, like 1/59, then 2/59. When a series is split, the next part counts on: 60/157, 61/157.
+  - The first number is your next episode that isn't watched, and the second is the last episode of that part. A part you've finished shows 59/59. "Episode 158 and later" ends at the newest episode that's out, and a season counts from its own first episode.
+  - The count replaces the old text like "3 of 59 watched". It shows up as soon as the app knows the episodes of the series.
 - **Sagas: the release order goes by the real dates.** In My Hero Academia, the Survival Training specials now come before season 5, the Memories specials before season 7, and Vigilantes season 1 before season 8.
   - The app now sorts the release order by the days your add-ons list, instead of trusting Gemini with it. A title that only has a year stays where Gemini put it, as far as the years allow.
   - In the story order, a special isn't placed behind a season that came out after it anymore, unless Gemini names the episode it belongs behind. Movies stay where Gemini puts them.
