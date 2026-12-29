@@ -115,16 +115,36 @@ internal fun MySaga.withOvasOf(show: SagaStop, videos: List<MetaVideo>, today: S
             special.isNamed(film, show) || (film.year == special.releaseYear && !special.wasTold())
         }
     }.sortedBy { it.released }.take(MOST_OVAS)
-    // "KonoSuba 3: Bonus Stage (2025)" is the two OVAs of that year as they were shown in cinemas.
-    val listed = specials.filter { special -> special.isOva && (special in new || films.any { special.isNamed(it, show) }) }
-    val together = films.filter { film -> TOGETHER.containsMatchIn(film.name) && listed.count { it.releaseYear == film.year } > 1 && specials.none { it.isNamed(film, show) } }
     return new.fold(this) { saga, special ->
         val before = episodes.filter { it.released!!.take(10) <= special.released!!.take(10) }
         saga.withOva(show, special.asStop(show), before.maxOfOrNull { it.season!! } ?: 1, before.size)
-    }.let { if (together.isEmpty()) it else it.without(together).copy(removed = removed).withoutSameTitles() }
+    }.withoutDoubles(show, videos)
 }
 
 private val TOGETHER = Regex("""\b(ovas?|oads?|specials|bonus)\b""", RegexOption.IGNORE_CASE)
+private val ARC = Regex("""\barc$""", RegexOption.IGNORE_CASE)
+
+/**
+ * Leaves out films that only show in cinemas what is on this list already: "KonoSuba 3: Bonus Stage (2025)" is the two
+ * OVAs of that year, and "Black Clover: Spade Kingdom Raid Arc (2026)" the start of the season that began in it.
+ */
+internal fun MySaga.withoutDoubles(show: SagaStop, videos: List<MetaVideo>): MySaga {
+    val films = stops.filterNot { it.isShow }
+    val specials = videos.filter { it.season == 0 && it.episode != null }.distinctBy { it.episode }
+    val listed = specials.filter { special -> special.isOva && films.any { special.isNamed(it, show) } }
+    val names = show.names.map { plainTitle(mainNameOf(it) ?: it) }.filter { it.isNotEmpty() }
+    val began = videos.filter { (it.season ?: 0) > 1 && it.releaseYear != null }.groupBy { it.season!! }.mapValues { (_, its) -> its.minOf { it.releaseYear!! } }
+    fun hasSeasonOf(year: Int) = began.any { (season, its) ->
+        its == year && stops.any { it.isShow && sameShow(it, show) && (it.seasons == null || season in it.seasons) }
+    }
+    val doubles = films.filter { film ->
+        specials.none { it.isNamed(film, show) } && (
+            (TOGETHER.containsMatchIn(film.name) && listed.count { it.releaseYear == film.year } > 1) ||
+                (ARC.containsMatchIn(film.name) && names.any { plainTitle(film.name).startsWith(it) } && hasSeasonOf(film.year))
+            )
+    }
+    return if (doubles.isEmpty()) this else without(doubles).copy(removed = removed).withoutSameTitles()
+}
 
 /**
  * Puts [ova] behind [season] of [show], or behind the part with its [episode]th episode, and behind older films that
