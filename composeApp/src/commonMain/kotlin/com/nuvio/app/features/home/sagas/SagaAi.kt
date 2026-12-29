@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -81,7 +82,7 @@ internal object SagaAi {
         try {
             val answer = askModels(key, prompt, once, book)
             // It can skip titles it was told, and it was told none when the name alone led to no show with them.
-            (if (!once && wish.isBlank()) withListedOvas(answer, told) else told.shows.fold(answer) { its, (show, videos) -> its.withSeasonsOf(show, videos) }).also { saga = it }
+            (if (!once && wish.isBlank()) withListedOvas(answer, told) else told.shows.fold(answer) { its, (show, videos) -> its.withSeasonsOf(show, videos) }).withPlaces(told.shows).also { saga = it }
         } catch (error: SagaAiException) {
             failure = listOfNotNull(error.problem.name, error.detail).joinToString(": ")
             throw error
@@ -234,10 +235,16 @@ internal object SagaAi {
         val saga = runCatching { json.decodeFromString<MySaga>(written.substring(from, to + 1)) }.getOrNull()
             ?: throw SagaAiException(SagaAiProblem.Answer)
         // The id and colour are the app's own, whatever was answered.
-        val tidy = MySaga(name = saga.name, short = saga.short, orders = saga.orders).tidied().withOpenEnds()
+        val tidy = MySaga(name = saga.name, short = saga.short, orders = saga.orders, places = placesIn(written.substring(from, to + 1))).tidied().withOpenEnds()
         if (tidy.orders.isEmpty()) throw SagaAiException(if (saga.orders.isEmpty()) SagaAiProblem.NoSuchSaga else SagaAiProblem.Answer)
         return tidy
     }
+
+    @Serializable
+    private data class Places(val between: List<WrittenPlace> = emptyList())
+
+    /** Read by themselves, so a mistake in them doesn't cost the list. */
+    private fun placesIn(answer: String): List<WrittenPlace> = runCatching { json.decodeFromString<Places>(answer) }.getOrNull()?.between.orEmpty()
 
     private val JsonElement?.text: String? get() = (this as? JsonPrimitive)?.contentOrNull
 }
@@ -248,11 +255,13 @@ The name may be that of a single film, show or season. Then the franchise is eve
 
 Franchise: ${name.trim().take(200)}
 ${if (wish.isBlank()) "" else "The viewer's wishes: ${wish.trim().take(500)}\n"}Today is $today.
-${if (titles.isEmpty()) "" else "\nA search in the viewer's app finds these films and shows of that name:\n${titles.joinToString("\n") { "- $it" }}\nEach that belongs to the franchise is a stop: films, sequels and spin-offs. Leave out what only has a similar name, and documentaries about it. One listed here with a later year can be a season of a show, which stays a season. The search doesn't find everything: add what you know is missing, also under quite different names.\n"}${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. The newer one that really has that name is a stop of its own, too. OVAs that came out together are each a stop of their own, never one for all of them. Each goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
+${if (titles.isEmpty()) "" else "\nA search in the viewer's app finds these films and shows of that name:\n${titles.joinToString("\n") { "- $it" }}\nEach that belongs to the franchise is a stop: films, sequels and spin-offs. Leave out what only has a similar name, and documentaries about it. One listed here with a later year can be a season of a show, which stays a season. The search doesn't find everything: add what you know is missing, also under quite different names.\n"}${if (specials.isEmpty()) "" else "\nThe viewer's app lists these specials of it:\n${specials.joinToString("\n") { "- $it" }}\nEvery one of them that is an OVA or tells a story of its own is a stop, as a film: with exactly the title and year written here and without its minutes, also when you know it under another title. Where it says \"year not known\", write the year it came out instead. List each only once. Where it says \"wrong name\", the year is right but the name is not: write the real title it was released under in that year. If you aren't sure of it, write the name given here. The newer one that really has that name is a stop of its own, too. OVAs that came out together are each a stop of their own, never one for all of them, also when a film of its own shows just these OVAs together in cinemas. Each goes where it was released or fits the story, like an OVA between the season before it and what came next. Leave out recaps, promotional clips and shorts of a few minutes.\n"}${if (seasons.isEmpty()) "" else "\nThe viewer's app lists these seasons, with the day each began:\n${seasons.joinToString("\n") { "- $it" }}\nUse these days for the release order. A later season that isn't listed is only a stop when its release date is set.\n"}
 Answer only with JSON of this shape:
-{"name":"Franchise name","short":"up to 4 letters","orders":[{"name":"Release order","parts":[{"name":"Part name","stops":["Title (2008)","Show (2011) show"]}]},{"name":"Story order","parts":[...]}]}
+{"name":"Franchise name","short":"up to 4 letters","between":[{"title":"Film (2012)","show":"Show (2011) show","after":31}],"orders":[{"name":"Release order","parts":[{"name":"Part name","stops":["Title (2008)","Show (2011) show"]}]},{"name":"Story order","parts":[...]}]}
 
 Go through these kinds one after the other, so nothing is forgotten: TV series, remakes, animated films for cinemas, OVAs and OVA series (also ones that tell a part of the story again), TV specials, live-action films, live-action series.
+
+"between" comes before the orders. Go through every film, OVA and special of your list and ask yourself: does it take place in the middle of a series, or do fans watch it there? Then write it down with its title, that series and the number of the episode it goes behind, counted from the very first episode through all seasons: {"title":"Black Clover: Sword of the Wizard King (2023)","show":"Black Clover (2017) show","after":157}. When it came out doesn't matter for this. Leave out what goes before or behind the whole series and what you don't know the episode of; when nothing is left, write [].
 
 Rules for every stop, which is one line of text:
 - A film, special or single OVA: Title (year)
