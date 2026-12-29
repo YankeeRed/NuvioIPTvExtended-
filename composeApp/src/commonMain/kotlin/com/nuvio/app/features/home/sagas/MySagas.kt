@@ -74,7 +74,7 @@ private val SagaStop.isLeftover: Boolean get() = seasons?.last == 0 || names.any
 
 private val LEFTOVER = Regex("""\(\d{4}\) show\b""")
 
-private fun MySaga.withoutDoubles(): MySaga {
+internal fun MySaga.withoutDoubles(): MySaga {
     val seenOrders = mutableSetOf<List<String>>()
     val names = mutableSetOf<String>()
     val tidy = orders.mapNotNull { order ->
