@@ -22,6 +22,10 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Upcoming on Home now matches the Calendar.** Both show the same day for an episode, and shows from your Calendar no longer need their bell on to appear in Upcoming.
+  - Home used the dates from your add-ons, while the Calendar uses TV listings. For example, Dexter: Resurrection was 5 days away on Home but on January 1 in the Calendar. Home now takes the Calendar's date when both have the episode, and the add-on's date only when the Calendar doesn't have it.
+  - Upcoming still lists only the next episode of each show, and only episodes: movies and games stay on the Calendar page. A show you took off the Calendar is left out here too.
+  - The Calendar's dates are now looked up shortly after Home opens, so right after an update the row can change once.
 - **Older cartoons no longer get mixed into a saga of a shared universe.** A saga made from "Avengers: Doomsday" is meant to be the Marvel Cinematic Universe, without separate Avengers cartoons from 1999 or 2006.
   - Gemini is now told to leave out what has the same heroes but no part in that universe. To get them anyway, write it in the wishes when making the saga, like "also the cartoons".
 - **More titles in sagas are found.** "Ultimate Avengers II" and "Avengers Assemble" were marked as not found, because sites can list them as "Ultimate Avengers 2" and "Marvel's Avengers Assemble".

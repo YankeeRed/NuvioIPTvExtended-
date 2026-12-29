@@ -661,7 +661,10 @@ fun HomeScreen(
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(6_000)
         com.nuvio.app.features.livetv.calendar.CalendarRepository.ensureLoaded()
-        if (com.nuvio.app.features.livetv.calendar.CalendarRepository.follows.value.any { !it.isAiring }) {
+        // The Upcoming row takes its dates from the Calendar page.
+        if (calendarSettings.calendarUpcomingRow ||
+            com.nuvio.app.features.livetv.calendar.CalendarRepository.follows.value.any { !it.isAiring }
+        ) {
             com.nuvio.app.features.livetv.calendar.CalendarRepository.refresh()
         }
     }
@@ -728,9 +731,13 @@ fun HomeScreen(
     val showUpcomingEpisodes = calendarSettings.calendarUpcomingRow
     val upcomingItems = if (showUpcomingEpisodes) emptyList() else splitUpcoming
     val nuvioCalendar by CalendarRepository.uiState.collectAsStateWithLifecycle()
-    val upcomingEpisodes = remember(showUpcomingEpisodes, projectedAt, nuvioCalendar, calendarState.entries, splitUpcoming) {
+    val calendarHidden by com.nuvio.app.features.livetv.calendar.CalendarRepository.hidden.collectAsStateWithLifecycle()
+    val upcomingEpisodes = remember(showUpcomingEpisodes, projectedAt, nuvioCalendar, calendarState.entries, splitUpcoming, calendarHidden) {
         if (!showUpcomingEpisodes) emptyList()
-        else homeUpcomingEpisodes(nuvioCalendar, calendarState.entries, splitUpcoming, WatchProgressClock.nowEpochMs())
+        else homeUpcomingEpisodes(
+            nuvioCalendar, calendarState.entries, splitUpcoming, WatchProgressClock.nowEpochMs(),
+            hiddenIds = calendarHidden.mapTo(HashSet()) { it.id },
+        )
     }
     ScreenActivityEffect(activeProfileId, showUpcomingEpisodes) { active ->
         if (!active || !showUpcomingEpisodes) return@ScreenActivityEffect

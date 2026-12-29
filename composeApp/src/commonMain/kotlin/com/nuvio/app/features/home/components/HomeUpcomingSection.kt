@@ -62,15 +62,17 @@ internal data class HomeUpcomingEpisode(
 
 /**
  * The next episode of each show, soonest first: Nuvio's own calendar (library and shows being watched),
- * then the shows followed in the Live TV calendar, then the cards Continue Watching would have shown.
+ * then the shows on the Calendar page, then the cards Continue Watching would have shown. An episode the
+ * Calendar page lists too gets the date from there, so both always say the same day.
  * The same episode from two of them is listed once, also when they use different ids for the show. Two shows that
  * only share their name both stay.
  */
 internal fun homeUpcomingEpisodes(
     calendar: CalendarUiState,
-    followed: List<com.nuvio.app.features.livetv.calendar.CalendarEntry>,
+    listed: List<com.nuvio.app.features.livetv.calendar.CalendarEntry>,
     continueWatching: List<ContinueWatchingItem>,
     nowMs: Long,
+    hiddenIds: Set<String> = emptySet(),
 ): List<HomeUpcomingEpisode> {
     val own = calendar.days.asSequence().flatMap { it.entries }.map { entry ->
         val artwork = entry.artworkUrl(calendar.useEpisodeThumbnails)
@@ -88,8 +90,8 @@ internal fun homeUpcomingEpisodes(
             poster = entry.poster,
         )
     }
-    val live = followed.asSequence().mapNotNull { entry ->
-        if (entry.kind != CalendarKind.EPISODE || !entry.followed || entry.contentId.startsWith("calendar:")) return@mapNotNull null
+    val listedEpisodes = listed.filter { it.kind == CalendarKind.EPISODE && !it.contentId.startsWith("calendar:") }
+    val live = listedEpisodes.asSequence().filterNot { it.watched }.mapNotNull { entry ->
         val at = entry.airMs ?: entry.dayMs
         HomeUpcomingEpisode(
             contentId = entry.contentId,
@@ -119,11 +121,33 @@ internal fun homeUpcomingEpisodes(
             poster = item.poster,
         )
     }
-    return (own + live + watching)
-        .filter { it.releasedAtMs > nowMs }
+    // Every episode on the Calendar page, also those already out: an add-on may still have a later day for them.
+    val byId = HashMap<String, com.nuvio.app.features.livetv.calendar.CalendarEntry>()
+    val byName = HashMap<String, com.nuvio.app.features.livetv.calendar.CalendarEntry>()
+    for (entry in listedEpisodes) {
+        val season = entry.season ?: continue
+        val first = entry.episode ?: continue
+        // A whole season at once is one entry.
+        for (number in first..maxOf(first, entry.lastEpisode ?: first)) {
+            byId["${entry.contentId}|$season|$number"] = entry
+            byName.getOrPut("${entry.title.trim().lowercase()}|$season|$number") { entry }
+        }
+    }
+    // Shows the add-ons know under another id than the Calendar page.
+    val sameShow = HashMap<String, String>()
+    val dated = (own + watching).map { episode ->
+        val entry = byId[episode.key]
+            ?: byName["${episode.name.trim().lowercase()}|${episode.season}|${episode.episode}"]
+            ?: return@map episode
+        sameShow[episode.contentId] = entry.contentId
+        val at = entry.airMs ?: entry.dayMs
+        episode.copy(released = Instant.fromEpochMilliseconds(at).toString(), releasedAtMs = at)
+    }.toList()
+    return (dated.asSequence() + live)
+        .filter { it.releasedAtMs > nowMs && it.contentId !in hiddenIds && (sameShow[it.contentId] ?: it.contentId) !in hiddenIds }
         .sortedWith(compareBy({ it.releasedAtMs }, { it.name }, { it.season }, { it.episode }))
         // Before the names: or the show would come back under its other id with the episode after that.
-        .distinctBy { it.contentId }
+        .distinctBy { sameShow[it.contentId] ?: it.contentId }
         .distinctBy { "${it.name.trim().lowercase()}|${it.season}|${it.episode}" }
         .toList()
 }
