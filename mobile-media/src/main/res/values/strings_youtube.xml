@@ -72,4 +72,6 @@
     <string name="nutube_subs_top_channels">Your top channels</string>
     <string name="nutube_subs_new_videos">New videos</string>
     <string name="nutube_subs_new_activity">New activity</string>
+    <!-- The button in the bottom row, where the whole word doesn't fit. -->
+    <string name="nutube_section_subs">Subs</string>
 </resources>

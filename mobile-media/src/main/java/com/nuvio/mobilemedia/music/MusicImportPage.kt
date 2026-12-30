@@ -156,7 +156,7 @@ internal fun MusicImportContent(web: SpotifyState, account: SpotifyState, status
             }
         }
         item(key = "web") {
-            Head(stringResource(R.string.mimp_account))
+            Head(stringResource(if (web.signedIn) R.string.mimp_yours else R.string.mimp_account))
             Card {
                 if (!web.signedIn) {
                     Words(stringResource(R.string.mimp_web_how))

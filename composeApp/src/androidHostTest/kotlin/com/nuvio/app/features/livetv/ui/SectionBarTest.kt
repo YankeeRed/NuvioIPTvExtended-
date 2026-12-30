@@ -46,7 +46,7 @@ class SectionBarTest {
 
     @Test fun theBarShowsTheSectionsOwnPlaces() {
         val icons = listOf("Home" to Icons.Filled.Home, "Shorts" to Icons.Filled.Bolt, "Search" to Icons.Filled.Search,
-            "Subscriptions" to Icons.Filled.Subscriptions, "Library" to Icons.Filled.VideoLibrary)
+            "Subs" to Icons.Filled.Subscriptions, "Library" to Icons.Filled.VideoLibrary)
         fun places(now: String) = icons.map { (name, icon) -> MediaSectionTab(name, name, icon, name == now) }
         MediaPages.section = places("Home")
         MediaPages.pickSection = { MediaPages.section = places(it) }
@@ -61,8 +61,8 @@ class SectionBarTest {
             }
         }
         icons.forEach { (name, _) -> compose.onNodeWithContentDescription(name).assertIsDisplayed() }
-        compose.onNodeWithContentDescription("Subscriptions").performTouchInput { click() }
-        compose.runOnIdle { assertEquals("Subscriptions", MediaPages.section.single { it.selected }.id) }
+        compose.onNodeWithContentDescription("Subs").performTouchInput { click() }
+        compose.runOnIdle { assertEquals("Subs", MediaPages.section.single { it.selected }.id) }
         picture("section-bar")
         compose.runOnIdle { MediaPages.section = emptyList(); MediaPages.pickSection = {} }
     }

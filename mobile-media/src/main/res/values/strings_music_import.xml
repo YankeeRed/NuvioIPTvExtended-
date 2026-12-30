@@ -23,6 +23,7 @@
     <string name="mimp_import">Import</string>
     <string name="mimp_import_count">Import %1$d chosen</string>
     <string name="mimp_account">Sign in to Spotify</string>
+    <string name="mimp_yours">Your Spotify</string>
     <string name="mimp_account_how">Spotify only allows this with Spotify Premium and a Client ID of your own:\n1. Open developer.spotify.com/dashboard and tap Create app.\n2. Put the address below in Redirect URI and choose Web API.\n3. Copy the Client ID here. The Client secret isn\'t needed.</string>
     <string name="mimp_own">With a Client ID of your own (needs Premium)</string>
     <string name="mimp_reading">Reading Spotify…</string>

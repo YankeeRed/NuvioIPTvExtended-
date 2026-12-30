@@ -132,6 +132,15 @@ class MediaLooksTest {
         MusicRuntime::class.java.getDeclaredField("current").apply { isAccessible = true }.set(null, null)
     }
 
+    /** The test machine has no Android key store: the logins of Music are read from plain (empty) files here. */
+    private fun plainKeys(runtime: MusicRuntime) {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val store = runtime.musicSecurePreferences
+        store::class.java.getDeclaredField("opened").apply { isAccessible = true }.set(store, object : HashMap<String, android.content.SharedPreferences>() {
+            override fun get(key: String): android.content.SharedPreferences = app.getSharedPreferences(key, 0)
+        })
+    }
+
     private fun show(content: @Composable () -> Unit) = compose.setContent {
         MaterialTheme(darkColorScheme(
             primary = Color(0xFF4DD0B5), onPrimary = Color(0xFF00382D), background = Color(0xFF0B0F0F), surface = Color(0xFF141A1A),
@@ -311,7 +320,7 @@ class MediaLooksTest {
 
     @Test
     fun importsAreInTheMusicSettings() {
-        MusicRuntime.attach(1, AccountScope(Any()))
+        plainKeys(MusicRuntime.attach(1, AccountScope(Any())))
         show { MusicOptions(appSwitches = false) }
         compose.onNodeWithText("Imports").assertIsDisplayed()
         picture("music-settings")

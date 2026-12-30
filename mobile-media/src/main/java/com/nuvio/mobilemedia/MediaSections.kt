@@ -58,7 +58,7 @@ internal fun tubeTabs(shown: List<YtTab>, now: TubeSection): List<SectionTab> = 
         TubeSection.HOME -> R.string.nutube_tab_home to Icons.Default.Home
         TubeSection.SHORTS -> R.string.nutube_tab_shorts to Icons.Default.Bolt
         TubeSection.SEARCH -> R.string.media_search to Icons.Default.Search
-        TubeSection.SUBSCRIPTIONS -> R.string.nutube_tab_subscriptions to Icons.Default.Subscriptions
+        TubeSection.SUBSCRIPTIONS -> R.string.nutube_section_subs to Icons.Default.Subscriptions
         TubeSection.LIBRARY -> R.string.music_tab_library to Icons.Default.VideoLibrary
     }
     SectionTab(section.name, stringResource(label), icon, section == now)

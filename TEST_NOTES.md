@@ -26,7 +26,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 - **Music and Free-Tube are their own sections.** While you are in one, the bottom row shows its own places in place of Nuvio's. The arrow at the top takes you back to Nuvio.
-  - Music: Home, Explore, Search, Library, Local. Free-Tube: Home, Shorts, Search, Subscriptions, Library.
+  - Music: Home, Explore, Search, Library, Local. Free-Tube: Home, Shorts, Search, Subs (your subscriptions), Library.
   - Free-Tube's Live, Music, Gaming, News and Sports are the buttons at the top of its Home. History, Playlists and Saved are in its Library. Feeds you switched off stay off.
   - Your phone's Back goes to the section's Home first, then out of the section. Touching the place you are on goes back to its start.
   - Touching the bottom row while a video plays keeps it going in the small bar. A Short closes.
