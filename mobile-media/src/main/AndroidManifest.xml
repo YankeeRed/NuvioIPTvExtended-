@@ -52,7 +52,15 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Music › Import from Spotify: the browser comes back here after the sign-in. -->
+        <!-- Music › Imports: Spotify's sign-in page. -->
+        <activity
+            android:name=".music.SpotifyLoginActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Music › Imports with a Client ID: the browser comes back here after the sign-in. -->
         <activity
             android:name=".music.SpotifySignInActivity"
             android:excludeFromRecents="true"

@@ -88,4 +88,51 @@ class MusicImportTest {
         assertNull(SpotifyAnswers.next(page))
         assertTrue(SpotifyAnswers.next(SpotifyAnswers.root("""{"next":"https://api.spotify.com/v1/x"}""")!!) != null)
     }
+
+    @Test
+    fun linksAreFoundInWhatWasPasted() {
+        val list = "37i9dQZF1DXcBWIGoYBM5M"
+        assertEquals(
+            listOf(SpotifyLink("playlist", list), SpotifyLink("album", "4aawyAB9vmqN3uQ7FjRGTy"), SpotifyLink("show", "4rOoJ6Egrf8K2IrywzwOMk")),
+            SpotifyLinks.read("Listen: https://open.spotify.com/intl-de/playlist/$list?si=abc\nspotify:album:4aawyAB9vmqN3uQ7FjRGTy https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk\nhttps://open.spotify.com/user/me/playlist/$list"),
+        )
+        assertTrue(SpotifyLinks.read("https://example.com/playlist/$list").isEmpty())
+        assertEquals(listOf("https://spotify.link/AbC1"), SpotifyLinks.short("see https://spotify.link/AbC1 ok"))
+    }
+
+    @Test
+    fun spotifysPublicPageGivesItsKey() {
+        fun page(anonymous: Boolean) = """<html><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"state":{"data":{"entity":{"type":"episode","name":"One","subtitle":"Salt and Stories"}},""" +
+            """"settings":{"session":{"accessToken":"abc","accessTokenExpirationTimestampMs":1,"isAnonymous":$anonymous}}}}}}</script></html>"""
+        assertEquals("abc" to true, SpotifyWebAnswers.key(page(true)))
+        assertEquals("abc" to false, SpotifyWebAnswers.key(page(false)))
+        assertEquals("Salt and Stories", SpotifyWebAnswers.showName(page(true)))
+        assertNull(SpotifyWebAnswers.key("<html></html>"))
+    }
+
+    @Test
+    fun theWebPlayersAnswersAreRead() {
+        val artists = """"artists":{"items":[{"profile":{"name":"Neon Harbour"},"uri":"a"},{"profile":{"name":"Mara Vale"},"uri":"b"}]}"""
+        fun row(text: String) = SpotifyAnswers.root(text)!!
+        val song = ImportTrack("Glass", "Neon Harbour, Mara Vale", "Open Water", 210)
+        // A playlist's row, one of Liked songs, and one of an album.
+        assertEquals(song, SpotifyWebAnswers.track(row("""{"itemV2":{"__typename":"TrackResponseWrapper","data":{"__typename":"Track","name":"Glass",$artists,"albumOfTrack":{"name":"Open Water"},"trackDuration":{"totalMilliseconds":210500}}}}""")))
+        assertEquals(song, SpotifyWebAnswers.track(row("""{"track":{"_uri":"x","data":{"__typename":"Track","name":"Glass",$artists,"albumOfTrack":{"name":"Open Water"},"duration":{"totalMilliseconds":210500}}}}""")))
+        assertEquals(song.copy(album = ""), SpotifyWebAnswers.track(row("""{"track":{"name":"Glass",$artists,"duration":{"totalMilliseconds":210500}}}""")))
+        assertNull(SpotifyWebAnswers.track(row("""{"itemV2":{"data":{"__typename":"Episode","name":"One"}}}""")))
+        val library = row("""{"totalCount":3,"items":[{"item":{"data":{"__typename":"PseudoPlaylist","uri":"spotify:collection","name":"Liked Songs","count":4}}},""" +
+            """{"item":{"data":{"__typename":"Playlist","uri":"spotify:playlist:p1","name":"Gym","images":{"items":[{"sources":[{"url":"https://i/1","width":null}]}]}}}},""" +
+            """{"item":{"data":{"__typename":"Podcast","uri":"spotify:show:s1","name":"Salt and Stories","publisher":{"name":"Shoreline"},"coverArt":{"sources":[{"url":"https://i/s","width":64},{"url":"https://i/b","width":300}]}}}}]}""")
+        assertEquals(listOf(SpotifyList("p1", "Gym", null, "https://i/1"), SpotifyList("s1", "Salt and Stories", null, "https://i/b", show = true, by = "Shoreline")), SpotifyWebAnswers.library(library))
+        assertEquals(mapOf("fetchPlaylist" to "a".repeat(64)), SpotifyWebAnswers.hashes("x=new l(\"fetchPlaylist\",\"query\",\"${"a".repeat(64)}\",null)"))
+    }
+
+    @Test
+    fun aPodcastIsOnlyFollowedWhenItsNameFits() {
+        fun podcast(id: String, title: String, by: String) = com.music.bitchord.data.model.BrowseItem(id, title, by, null, com.music.bitchord.data.model.BrowseType.PODCAST)
+        val found = listOf(podcast("1", "Salt & Stories", "Somebody"), podcast("2", "Salt and Stories!", "Someone else"), podcast("3", "Salt and Stories", "Podcast • Shoreline"))
+        assertEquals("3", podcastFor(SpotifyList("s", "Salt and Stories", null, show = true, by = "Shoreline"), found)?.browseId)
+        assertEquals("2", podcastFor(SpotifyList("s", "Salt and Stories", null, show = true), found)?.browseId)
+        assertNull(podcastFor(SpotifyList("s", "Night Ferry", null, show = true, by = "Shoreline"), found))
+    }
 }

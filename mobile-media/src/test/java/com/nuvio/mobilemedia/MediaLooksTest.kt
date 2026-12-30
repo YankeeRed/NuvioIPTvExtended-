@@ -34,6 +34,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.ColorImage
@@ -432,18 +433,30 @@ class MediaLooksTest {
                 choices = listOf(song("g1", "Glass (Live)", "Mara Vale"), song("g2", "Glass", "Paper Lanterns"))))
         var picked = ""
         var account by mutableStateOf(com.nuvio.mobilemedia.music.SpotifyState())
-        show { MusicTheme { com.nuvio.mobilemedia.music.MusicImportContent(account, com.nuvio.mobilemedia.music.ImportStatus(listOf(job)), null,
-            com.nuvio.mobilemedia.music.ImportActions(pick = { _, track, song -> picked = "${track.title} ${song?.videoId}" })) } }
+        var links = ""
+        show { MusicTheme { com.nuvio.mobilemedia.music.MusicImportContent(account, com.nuvio.mobilemedia.music.SpotifyState(), com.nuvio.mobilemedia.music.ImportStatus(listOf(job)), null,
+            com.nuvio.mobilemedia.music.ImportActions(pick = { _, track, song -> picked = "${track.title} ${song?.videoId}" }, links = { links = it })) } }
         compose.onNodeWithText("40 of 41 songs found").assertIsDisplayed()
         picture("spotify-import")
         compose.onNodeWithText("Songs to check: 1").performClick()
         compose.onNodeWithText("Mara Vale · Not sure").performClick()
         compose.onNodeWithText("Glass (Live)").performClick()
         assertEquals("Glass g1", picked)
-        account = com.nuvio.mobilemedia.music.SpotifyState("id", true, lists = listOf(com.nuvio.mobilemedia.music.SpotifyList("1", "Gym", 42), com.nuvio.mobilemedia.music.SpotifyList("2", "Late night", 118)))
-        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText("Late night"))
-        compose.onNodeWithText("Late night").performClick()
-        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText("Import 1 chosen"))
+        val page = compose.onAllNodes(hasScrollToIndexAction()).onFirst()
+        page.performScrollToNode(hasText("Link, or several under each other"))
+        compose.onNodeWithText("Link, or several under each other").performTextInput("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")
+        page.performScrollToNode(hasText("Import"))
+        compose.onNodeWithText("Import").performClick()
+        assertEquals("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", links)
+        page.performScrollToNode(hasText("Other ways"))
+        compose.onNodeWithText("Other ways").performClick()
+        page.performScrollToNode(hasText("Pick files"))
+        account = com.nuvio.mobilemedia.music.SpotifyState(signedIn = true, missed = listOf("Harbour Radio"), lists = listOf(
+            com.nuvio.mobilemedia.music.SpotifyList("1", "Gym", null, "https://example.com/g.jpg"), com.nuvio.mobilemedia.music.SpotifyList("2", "Late night", null, "https://example.com/n.jpg"),
+            com.nuvio.mobilemedia.music.SpotifyList("3", "Salt and Stories", null, "https://example.com/p1.jpg", show = true, by = "Shoreline Audio")))
+        page.performScrollToNode(hasText("Salt and Stories"))
+        compose.onNodeWithText("Salt and Stories").performClick()
+        page.performScrollToNode(hasText("Import 1 chosen"))
         picture("spotify-lists")
     }
 

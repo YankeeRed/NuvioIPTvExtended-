@@ -32,13 +32,15 @@ import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** A playlist in somebody's Spotify account. */
-internal data class SpotifyList(val id: String, val name: String, val songs: Int?, val cover: String? = null)
+/** A playlist, or a podcast ([show], made by [by]), in somebody's Spotify account. */
+internal data class SpotifyList(val id: String, val name: String, val songs: Int?, val cover: String? = null, val show: Boolean = false, val by: String = "")
 
-internal enum class SpotifyProblem { SIGN_IN, REFUSED, OFFLINE }
+internal enum class SpotifyProblem { SIGN_IN, REFUSED, OFFLINE, NOT_FOUND }
 
 internal data class SpotifyState(
     val clientId: String = "", val signedIn: Boolean = false, val busy: Boolean = false, val lists: List<SpotifyList>? = null, val problem: SpotifyProblem? = null,
+    /** Podcasts and playlists that could not be brought over. */
+    val missed: List<String> = emptyList(),
 )
 
 /** What Spotify's answers hold. The names of 2025 and those of 2026 are both read. */
