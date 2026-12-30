@@ -190,14 +190,58 @@ object MobileMedia {
         save: (String, String, String, String) -> Unit,
         /** The page's name (NuTube or Music) for the heading. */
         title: String,
-        /** Back arrow beside the name when the page was opened over another page; null in the menu bar. */
+        /** The arrow beside the name: out of the section, back to the rest of the app. */
         onBack: (() -> Unit)?,
+        /** A page of the app's own screen, whose menu bar shows what [onTabs] hands over; false when opened over another page. */
+        inline: Boolean,
+        onTabs: (List<SectionTab>, (String) -> Unit) -> Unit = { _, _ -> },
         personal: @Composable () -> Unit,
     ) {
         val app = LocalContext.current.applicationContext
         var online by rememberSaveable(profile, video) { mutableStateOf(true) }
         val ui = remember(profile, video) { MediaUi() }
-        ui.inline = onBack == null
+        ui.inline = inline
+        // The bottom row: Free-Tube and Music are sections of their own, with their own places in place of the app's menu.
+        val feeds = remember(ui.panel, ui.taps) { if (video) YouTubeSettings.visibleTabs(app) else emptyList() }
+        val feed = ui.shownTab ?: ui.videoTab ?: remember { if (video) YouTubeSettings.lastTab(app) else YtTab.HOME }
+        val section = if (!online) TubeSection.LIBRARY else if (ui.searchOpen) TubeSection.SEARCH else sectionOf(feed)
+        val tabs = if (video) tubeTabs(feeds, section) else musicTabs(if (ui.personal != null) MusicTab.LOCAL else ui.musicTab)
+        fun openFeed(tab: YtTab) {
+            online = true; ui.panel = ""; ui.searchOpen = false; ui.videoTab = tab; ui.taps++; ui.tabTaps++
+        }
+        fun pick(id: String) {
+            if (!video) {
+                online = true; ui.personal = null; ui.panel = ""; ui.musicTab = MusicTab.valueOf(id); ui.taps++; ui.tabTaps++
+                return
+            }
+            val wanted = TubeSection.valueOf(id)
+            if (wanted == TubeSection.SEARCH) {
+                online = true; ui.panel = ""; ui.searchOpen = true; ui.taps++
+                return
+            }
+            val first = wanted.opensOn(feeds)
+            if (first != null) openFeed(first) else { ui.panel = ""; ui.searchOpen = false; online = false; ui.taps++ }
+        }
+        SideEffect { onTabs(tabs, ::pick) }
+        // Back goes to the section's Home first, and from there out of the section.
+        val home = tabs.firstOrNull { it.id == MusicTab.HOME.name }
+        androidx.activity.compose.BackHandler(resume == null && home?.selected == false) { pick(MusicTab.HOME.name) }
+        if (inline) PanelPage(profile, video, resume, whileBrowsing, download, save, title, onBack, personal, ui, online, section, feeds, ::openFeed) { online = false }
+        else Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f)) {
+                PanelPage(profile, video, resume, whileBrowsing, download, save, title, onBack, personal, ui, online, section, feeds, ::openFeed) { online = false }
+            }
+            if (!(ui.watching && online)) SectionRow(tabs, ::pick)
+        }
+    }
+
+    @Composable
+    private fun PanelPage(
+        profile: Int, video: Boolean, resume: String?, whileBrowsing: Boolean, download: (String, String, String) -> Unit,
+        save: (String, String, String, String) -> Unit, title: String, onBack: (() -> Unit)?, personal: @Composable () -> Unit,
+        ui: MediaUi, online: Boolean, section: TubeSection, feeds: List<YtTab>, openFeed: (YtTab) -> Unit, openSaved: () -> Unit,
+    ) {
+        val app = LocalContext.current.applicationContext
         // The heading: the page's name and its icons, or the page opened from them with a back arrow.
         val panelTitle = when (ui.panel) {
             "Account" -> stringResource(R.string.media_account)
@@ -213,44 +257,22 @@ object MobileMedia {
         if (ui.watching && online) {
             // A video is playing: no heading or tabs over it.
         } else if (panelTitle != null) {
-            MediaHeader(panelTitle, onBack = { ui.panel = "" })
+            // Imports is a page of the settings.
+            MediaHeader(panelTitle, onBack = { ui.panel = if (ui.panel == "Import") "Settings" else "" })
         } else {
             MediaHeader(title, onBack) {
-                MediaIconButton(MediaIcons.Search, stringResource(R.string.media_search)) {
-                    online = true; ui.personal = null
-                    if (video) ui.searchOpen = !ui.searchOpen else ui.musicTab = MusicTab.SEARCH
-                }
-                if (!video) MediaIconButton(MediaIcons.Party, stringResource(R.string.media_party)) {
-                    online = true; ui.personal = null; ui.panel = "Party"
-                }
-                MediaIconButton(MediaIcons.Account, stringResource(R.string.media_account)) {
-                    online = true; ui.personal = null; ui.panel = "Account"
-                }
-                MediaIconButton(MediaIcons.Settings, stringResource(R.string.media_settings)) {
-                    online = true; ui.personal = null; ui.panel = "Settings"
+                if (online && ui.personal == null) {
+                    if (!video) MediaIconButton(MediaIcons.Party, stringResource(R.string.media_party)) { ui.panel = "Party" }
+                    MediaIconButton(MediaIcons.Account, stringResource(R.string.media_account)) { ui.panel = "Account" }
+                    MediaIconButton(MediaIcons.Settings, stringResource(R.string.media_settings)) { ui.panel = "Settings" }
                 }
             }
-            // Places to browse only; the page's own saved things (NuTube) or this phone's music come last.
-            val local = stringResource(if (video) R.string.media_saved else R.string.media_on_this_phone)
-            MediaTabRow {
-                if (video) {
-                    val tabs = remember { YouTubeSettings.visibleTabs(app) }
-                    val current = ui.videoTab ?: tabs.firstOrNull()
-                    tabs.forEach { tab ->
-                        MediaChip(stringResource(tab.titleRes), online && current == tab && !ui.searchOpen) {
-                            online = true; ui.searchOpen = false; ui.videoTab = tab
-                        }
-                    }
-                } else {
-                    // Local (downloaded songs, this phone's music and your servers) sits with the other tabs, like the TV.
-                    listOf(MusicTab.HOME, MusicTab.EXPLORE, MusicTab.LIBRARY, MusicTab.LOCAL).forEach { tab ->
-                        val picked = if (tab == MusicTab.LOCAL) ui.musicTab == tab || ui.personal != null else ui.personal == null && ui.musicTab == tab
-                        MediaChip(stringResource(tab.titleRes), picked) {
-                            online = true; ui.personal = null; ui.panel = ""; ui.musicTab = tab
-                        }
-                    }
-                }
-                if (video) MediaChip(local, !online) { online = false; ui.panel = "" }
+            // The feeds of the place picked in the bottom row, when it has more than one.
+            val shown = section.feeds.filter { it in feeds }
+            if (video && (shown.size > 1 || section == TubeSection.LIBRARY)) MediaTabRow {
+                val now = ui.shownTab ?: ui.videoTab
+                shown.forEach { tab -> MediaChip(stringResource(tab.titleRes), online && now == tab) { openFeed(tab) } }
+                if (section == TubeSection.LIBRARY) MediaChip(stringResource(R.string.media_saved), !online) { openSaved() }
             }
         }
         if (if (video) !online else ui.personal != null) {

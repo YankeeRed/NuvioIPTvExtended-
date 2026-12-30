@@ -25,6 +25,22 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Music and Free-Tube are their own sections.** While you are in one, the bottom row shows its own places in place of Nuvio's. The arrow at the top takes you back to Nuvio.
+  - Music: Home, Explore, Search, Library, Local. Free-Tube: Home, Shorts, Search, Subs (your subscriptions), Library.
+  - Free-Tube's Live, Music, Gaming, News and Sports are the buttons at the top of its Home. History, Playlists and Saved are in its Library. Feeds you switched off stay off.
+  - Your phone's Back goes to the section's Home first, then out of the section. Touching the place you are on goes back to its start.
+  - Touching the bottom row while a video plays keeps it going in the small bar. A Short closes.
+- **NuTube is now called Free-Tube.** Only the name changed. Your sign-in, settings, saved videos and downloads stay.
+- **Imports are in the Music settings.** Open Music, touch the gear, then Imports. It is also in Settings › Music. The Spotify row is gone from the Library.
+- **Sign in to Spotify to import.** Imports now has a Sign in button that opens Spotify's own page. A free account is enough. Then tick the playlists, liked songs and podcasts to bring over.
+  - Use your email or phone number on that page. Google's button doesn't work inside apps.
+  - The app doesn't see your password. The sign-in is kept only while the app runs and isn't in your backups. It lasts about an hour, then you sign in again.
+  - Podcasts are followed here when YouTube Music has one with the same name. The ones it can't find are listed.
+  - This reads Spotify the way its website does, which Spotify may change. If it stops working, use a link or a file.
+- **Paste a Spotify link.** Copy the link of a public playlist, album or podcast from Spotify's Share button and paste it in Imports. No sign-in needed.
+  - Several links at once work too, and so do long playlists.
+  - Files and your own Client ID are now under Other ways.
+- **Find podcasts is easier to reach.** The button is now above the list of podcasts you follow.
 - **Missing YouTube songs.** Music now reads all of your liked songs from YouTube, and songs that are only in your YouTube playlists count in Library too.
   - When YouTube failed to send one page of your likes, the app took that for the end of the list and saved the shorter version. It now asks again up to three times, keeps the songs it knew before, and says so in Library when YouTube stopped partway.
   - The songs of your playlists are read slowly in the background, once a day per playlist. Watch later, liked videos and mixes are left out, and from lists that are mostly other videos only the music is taken.

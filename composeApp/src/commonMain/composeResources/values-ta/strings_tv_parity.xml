@@ -22,7 +22,7 @@
     <string name="mobile_show_all_channels_group_desc">வழிகாட்டியில் கிடைக்கும் அனைத்து சேனல்களுக்கும் ஒரு குறுக்குவழியைச் சேர்.</string>
     <string name="mobile_remember_last_group">வழிகாட்டிக் குழுவை நினைவில் கொள்</string>
     <string name="mobile_remember_last_group_desc">நீங்கள் கடைசியாகத் தேர்ந்தெடுத்த சேனல் குழுவை மீண்டும் திற.</string>
-    <string name="mobile_videos_enabled">NuTube</string>
+    <string name="mobile_videos_enabled">Free-Tube</string>
     <string name="mobile_videos_enabled_desc">வீடியோக்களைத் தேடி, இயக்கி, பதிவிறக்கவும்.</string>
     <string name="mobile_music_enabled">இசை</string>
     <string name="mobile_music_enabled_desc">உங்கள் சொந்த நூலகத்திலிருந்து இசையை இயக்கவும்.</string>

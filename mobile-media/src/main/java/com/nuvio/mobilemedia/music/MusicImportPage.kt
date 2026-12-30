@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 package com.nuvio.mobilemedia.music
 
+import android.content.Intent
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,11 +9,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -23,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,18 +49,27 @@ import kotlinx.coroutines.withContext
 
 /** What the import page's buttons do, so it can be drawn without an account. */
 internal class ImportActions(
-    val files: () -> Unit = {}, val text: (String) -> Unit = {}, val signIn: (String) -> Unit = {}, val signOut: () -> Unit = {}, val load: () -> Unit = {},
-    val import: (List<SpotifyList>) -> Unit = {}, val copy: (String) -> Unit = {}, val go: () -> Unit = {}, val open: (String) -> Unit = {},
-    val forget: (String) -> Unit = {}, val pick: (String, ImportTrack, StoredSong?) -> Unit = { _, _, _ -> },
+    val files: () -> Unit = {}, val text: (String) -> Unit = {}, val links: (String) -> Unit = {}, val copy: (String) -> Unit = {}, val go: () -> Unit = {},
+    val open: ((String) -> Unit)? = {}, val forget: (String) -> Unit = {}, val pick: (String, ImportTrack, StoredSong?) -> Unit = { _, _, _ -> },
+    /** Signing in on Spotify's own page. */
+    val web: SpotifyActions = SpotifyActions(),
+    /** Signing in with a Client ID of one's own. */
+    val own: SpotifyActions = SpotifyActions(),
+)
+
+internal class SpotifyActions(
+    val signIn: (String) -> Unit = {}, val signOut: () -> Unit = {}, val load: () -> Unit = {}, val import: (List<SpotifyList>) -> Unit = {},
 )
 
 @Composable
-internal fun MusicImportPage(onOpen: (String) -> Unit) {
+internal fun MusicImportPage(onOpen: ((String) -> Unit)?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val spotify = library.spotify
     val account by spotify.state.collectAsState()
+    val spotifyWeb = library.spotifyWeb
+    val web by spotifyWeb.state.collectAsState()
     val status by MusicImport.state.collectAsState()
     var note by remember { mutableStateOf<String?>(null) }
     val nothing = stringResource(R.string.mimp_nothing)
@@ -85,26 +99,35 @@ internal fun MusicImportPage(onOpen: (String) -> Unit) {
             if (lists == null) note = broken else take(lists)
         }
     }
-    MusicImportContent(account, status, note, ImportActions(
+    MusicImportContent(web, account, status, note, ImportActions(
         files = { runCatching { picker.launch(arrayOf("*/*")) }.onFailure { note = broken } },
         text = { take(MusicImportFiles.readText(MusicImportFiles.PASTED, it)) },
-        signIn = { if (!spotify.signIn(context, it)) note = noBrowser },
-        signOut = spotify::signOut, load = spotify::loadLists, import = spotify::import,
+        links = spotifyWeb::importLinks,
+        web = SpotifyActions(
+            signIn = { runCatching { context.startActivity(Intent(context, SpotifyLoginActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { note = noBrowser } },
+            signOut = spotifyWeb::signOut, load = spotifyWeb::loadLists, import = spotifyWeb::import,
+        ),
+        own = SpotifyActions(
+            signIn = { if (!spotify.signIn(context, it)) note = noBrowser },
+            signOut = spotify::signOut, load = spotify::loadLists, import = spotify::import,
+        ),
         copy = { clipboard.setText(AnnotatedString(it)) },
         go = MusicImport::resume, open = onOpen, forget = MusicImport::forget, pick = MusicImport::pick,
     ))
 }
 
 @Composable
-internal fun MusicImportContent(account: SpotifyState, status: ImportStatus, note: String?, actions: ImportActions) {
+internal fun MusicImportContent(web: SpotifyState, account: SpotifyState, status: ImportStatus, note: String?, actions: ImportActions) {
     var openJob by rememberSaveable { mutableStateOf<String?>(null) }
+    var link by rememberSaveable { mutableStateOf("") }
+    var others by rememberSaveable { mutableStateOf(false) }
     var pasting by rememberSaveable { mutableStateOf(false) }
     var pasted by rememberSaveable { mutableStateOf("") }
     var clientId by rememberSaveable(account.clientId) { mutableStateOf(account.clientId) }
     val chosen = remember { mutableStateListOf<String>() }
-    val liked = SpotifyList(SpotifyAccountStore.LIKED_ID, stringResource(R.string.mimp_liked), null)
+    val chosenOwn = remember { mutableStateListOf<String>() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Words(stringResource(R.string.mimp_about)) }
+        item { Head(stringResource(R.string.mimp_spotify)); Words(stringResource(R.string.mimp_about)) }
         if (note != null) item(key = "note") { Text(note, color = MusicPalette.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         if (status.jobs.isNotEmpty()) {
             item(key = "jobs") {
@@ -119,67 +142,135 @@ internal fun MusicImportContent(account: SpotifyState, status: ImportStatus, not
                 JobCard(job, status.running, openJob == job.id, { openJob = if (openJob == job.id) null else job.id }, actions)
             }
         }
-        item(key = "files") {
-            Head(stringResource(R.string.mimp_files))
+        if (web.busy || web.problem != null || web.missed.isNotEmpty()) item(key = "news") {
             Card {
-                Words(stringResource(R.string.mimp_files_how))
-                Spacer(Modifier.height(10.dp))
-                Strip {
-                    Choice(stringResource(R.string.mimp_pick_files), true, actions.files)
-                    Choice(stringResource(R.string.mimp_paste), pasting) { pasting = !pasting }
-                }
-                if (pasting) {
-                    OutlinedTextField(pasted, { pasted = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text(stringResource(R.string.mimp_paste_label)) }, minLines = 3, maxLines = 8)
-                    Button({ actions.text(pasted); pasted = ""; pasting = false }, Modifier.padding(top = 8.dp), enabled = pasted.isNotBlank()) { Text(stringResource(R.string.mimp_import)) }
-                }
-            }
-        }
-        item(key = "account") {
-            Head(stringResource(R.string.mimp_account))
-            Card {
-                when (account.problem) {
-                    SpotifyProblem.SIGN_IN -> Problem(R.string.mimp_problem_sign_in)
-                    SpotifyProblem.REFUSED -> Problem(R.string.mimp_problem_refused)
+                when (web.problem) {
+                    SpotifyProblem.SIGN_IN -> Problem(R.string.mimp_web_sign_in)
+                    SpotifyProblem.REFUSED -> Problem(R.string.mimp_web_refused)
                     SpotifyProblem.OFFLINE -> Problem(R.string.mimp_problem_offline)
+                    SpotifyProblem.NOT_FOUND -> Problem(R.string.mimp_web_missing)
                     null -> Unit
                 }
-                if (account.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
-                if (!account.signedIn) {
-                    Words(stringResource(R.string.mimp_account_how))
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(10.dp)).background(MusicPalette.surface).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(SpotifyAccountStore.REDIRECT, Modifier.weight(1f), color = MusicPalette.text, fontSize = 14.sp)
-                        androidx.compose.material3.TextButton({ actions.copy(SpotifyAccountStore.REDIRECT) }) { Text(stringResource(R.string.mimp_copy)) }
-                    }
-                    OutlinedTextField(clientId, { clientId = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.mopt_client_id)) }, singleLine = true)
-                    Button({ actions.signIn(clientId) }, Modifier.padding(top = 8.dp), enabled = clientId.isNotBlank() && !account.busy) { Text(stringResource(R.string.mimp_sign_in)) }
+                if (web.missed.isNotEmpty()) Words(stringResource(R.string.mimp_web_missed, web.missed.joinToString(", ")))
+                if (web.busy) { Words(stringResource(R.string.mimp_reading)); LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
+            }
+        }
+        item(key = "web") {
+            Head(stringResource(if (web.signedIn) R.string.mimp_yours else R.string.mimp_account))
+            Card {
+                if (!web.signedIn) {
+                    Words(stringResource(R.string.mimp_web_how))
+                    Button({ actions.web.signIn("") }, Modifier.fillMaxWidth().padding(top = 12.dp), enabled = !web.busy) { Text(stringResource(R.string.mimp_sign_in)) }
                 } else {
-                    Words(stringResource(R.string.mimp_choose))
+                    Words(stringResource(R.string.mimp_web_choose))
                     Spacer(Modifier.height(8.dp))
                     Strip {
-                        Choice(stringResource(R.string.mimp_reload), action = actions.load)
-                        Choice(stringResource(R.string.mimp_sign_out), action = actions.signOut)
+                        Choice(stringResource(R.string.mimp_reload), action = actions.web.load)
+                        Choice(stringResource(R.string.mimp_sign_out), action = actions.web.signOut)
                     }
                 }
             }
         }
-        if (account.signedIn && account.lists != null) {
-            val all = listOf(liked) + account.lists
-            items(all, key = { "list:" + it.id }) { list ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { if (!chosen.remove(list.id)) chosen += list.id }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MusicArtwork(list.cover, Modifier.size(44.dp), cornerRadius = 8.dp, iconSize = 18.dp, artworkPx = 160)
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(list.name, color = MusicPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        list.songs?.let { Text(pluralStringResource(R.plurals.music_share_track_count, it, it), color = MusicPalette.textSecondary, fontSize = 13.sp) }
+        if (web.signedIn && web.lists != null) lists("web", web, chosen, actions.web.import)
+        item(key = "link") {
+            Head(stringResource(R.string.mimp_link))
+            Card {
+                Words(stringResource(R.string.mimp_link_how))
+                OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text(stringResource(R.string.mimp_link_label)) }, maxLines = 4)
+                Button({ actions.links(link); link = "" }, Modifier.padding(top = 8.dp), enabled = link.isNotBlank() && !web.busy) { Text(stringResource(R.string.mimp_import)) }
+            }
+        }
+        item(key = "others") {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).clickable { others = !others }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.mimp_others), Modifier.weight(1f), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Icon(if (others) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MusicPalette.textSecondary)
+            }
+        }
+        if (others) {
+            item(key = "files") {
+                Card {
+                    Title(stringResource(R.string.mimp_files))
+                    Words(stringResource(R.string.mimp_files_how))
+                    Spacer(Modifier.height(10.dp))
+                    Strip {
+                        Choice(stringResource(R.string.mimp_pick_files), true, actions.files)
+                        Choice(stringResource(R.string.mimp_paste), pasting) { pasting = !pasting }
                     }
-                    Checkbox(list.id in chosen, { if (!chosen.remove(list.id)) chosen += list.id })
+                    if (pasting) {
+                        OutlinedTextField(pasted, { pasted = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text(stringResource(R.string.mimp_paste_label)) }, minLines = 3, maxLines = 8)
+                        Button({ actions.text(pasted); pasted = ""; pasting = false }, Modifier.padding(top = 8.dp), enabled = pasted.isNotBlank()) { Text(stringResource(R.string.mimp_import)) }
+                    }
                 }
             }
-            item(key = "go") {
-                Button({ actions.import(all.filter { it.id in chosen }); chosen.clear() }, enabled = chosen.isNotEmpty() && !account.busy) { Text(stringResource(R.string.mimp_import_count, chosen.size)) }
+            item(key = "account") {
+                Card {
+                    Title(stringResource(R.string.mimp_own))
+                    when (account.problem) {
+                        SpotifyProblem.SIGN_IN -> Problem(R.string.mimp_problem_sign_in)
+                        SpotifyProblem.REFUSED, SpotifyProblem.NOT_FOUND -> Problem(R.string.mimp_problem_refused)
+                        SpotifyProblem.OFFLINE -> Problem(R.string.mimp_problem_offline)
+                        null -> Unit
+                    }
+                    if (account.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    if (!account.signedIn) {
+                        Words(stringResource(R.string.mimp_account_how))
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(10.dp)).background(MusicPalette.surface).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(SpotifyAccountStore.REDIRECT, Modifier.weight(1f), color = MusicPalette.text, fontSize = 14.sp)
+                            androidx.compose.material3.TextButton({ actions.copy(SpotifyAccountStore.REDIRECT) }) { Text(stringResource(R.string.mimp_copy)) }
+                        }
+                        OutlinedTextField(clientId, { clientId = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.mopt_client_id)) }, singleLine = true)
+                        Button({ actions.own.signIn(clientId) }, Modifier.padding(top = 8.dp), enabled = clientId.isNotBlank() && !account.busy) { Text(stringResource(R.string.mimp_sign_in)) }
+                    } else {
+                        Words(stringResource(R.string.mimp_choose))
+                        Spacer(Modifier.height(8.dp))
+                        Strip {
+                            Choice(stringResource(R.string.mimp_reload), action = actions.own.load)
+                            Choice(stringResource(R.string.mimp_sign_out), action = actions.own.signOut)
+                        }
+                    }
+                }
             }
+            if (account.signedIn && account.lists != null) lists("own", account, chosenOwn, actions.own.import)
         }
     }
 }
+
+/** What is in the account, to tick what should come over. */
+private fun LazyListScope.lists(place: String, state: SpotifyState, chosen: SnapshotStateList<String>, bring: (List<SpotifyList>) -> Unit) {
+    val found = state.lists.orEmpty()
+    fun toggle(id: String) { if (!chosen.remove(id)) chosen += id }
+    val everything = listOf(SpotifyAccountStore.LIKED_ID) + found.map { it.id }
+    item(key = "$place:all") {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button({ bring((listOf(SpotifyList(SpotifyAccountStore.LIKED_ID, MusicImportFiles.LIKED, null)) + found).filter { it.id in chosen }); chosen.clear() },
+                enabled = chosen.isNotEmpty() && !state.busy) { Text(stringResource(R.string.mimp_import_count, chosen.size)) }
+            Choice(stringResource(R.string.mimp_all), chosen.size == everything.size) { val all = chosen.size == everything.size; chosen.clear(); if (!all) chosen += everything }
+        }
+    }
+    item(key = "$place:liked") { ListRow(SpotifyList(SpotifyAccountStore.LIKED_ID, stringResource(R.string.mimp_liked), null), SpotifyAccountStore.LIKED_ID in chosen) { toggle(SpotifyAccountStore.LIKED_ID) } }
+    items(found.filterNot { it.show }, key = { "$place:" + it.id }) { list -> ListRow(list, list.id in chosen) { toggle(list.id) } }
+    val shows = found.filter { it.show }
+    if (shows.isNotEmpty()) {
+        item(key = "$place:shows") { Title(stringResource(R.string.mpod_podcasts)) }
+        items(shows, key = { "$place:" + it.id }) { list -> ListRow(list, list.id in chosen) { toggle(list.id) } }
+    }
+}
+
+@Composable
+private fun ListRow(list: SpotifyList, chosen: Boolean, toggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = toggle).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        MusicArtwork(list.cover, Modifier.size(44.dp), cornerRadius = 8.dp, iconSize = 18.dp, artworkPx = 160)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(list.name, color = MusicPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val more = list.songs?.let { pluralStringResource(R.plurals.music_share_track_count, it, it) } ?: list.by
+            if (more.isNotBlank()) Text(more, color = MusicPalette.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Checkbox(chosen, { toggle() })
+    }
+}
+
+@Composable
+private fun Title(text: String) = Text(text, Modifier.padding(bottom = 6.dp), color = MusicPalette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun JobCard(job: ImportJob, running: Boolean, open: Boolean, toggle: () -> Unit, actions: ImportActions) {
@@ -197,7 +288,7 @@ private fun JobCard(job: ImportJob, running: Boolean, open: Boolean, toggle: () 
         }
         if (waiting > 0 && job.songs.isNotEmpty()) LinearProgressIndicator({ (job.songs.size - waiting).toFloat() / job.songs.size }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
         Strip {
-            if (found > 0) Choice(stringResource(R.string.mimp_open)) { actions.open(job.id) }
+            if (found > 0 && actions.open != null) Choice(stringResource(R.string.mimp_open)) { actions.open.invoke(job.id) }
             if (toCheck.isNotEmpty()) Choice(stringResource(R.string.mimp_check, toCheck.size), open, toggle)
         }
         if (open) toCheck.forEach { song ->

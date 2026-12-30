@@ -22,7 +22,7 @@
     <string name="mobile_show_all_channels_group_desc">Dodaj u vodič prečac do svih dostupnih kanala.</string>
     <string name="mobile_remember_last_group">Zapamti grupu vodiča</string>
     <string name="mobile_remember_last_group_desc">Ponovno otvori zadnju odabranu grupu kanala.</string>
-    <string name="mobile_videos_enabled">NuTube</string>
+    <string name="mobile_videos_enabled">Free-Tube</string>
     <string name="mobile_videos_enabled_desc">Pretražujte, reproducirajte i preuzimajte videozapise.</string>
     <string name="mobile_music_enabled">Glazba</string>
     <string name="mobile_music_enabled_desc">Reproducirajte glazbu iz vlastite biblioteke.</string>

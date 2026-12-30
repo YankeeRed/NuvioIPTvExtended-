@@ -109,7 +109,7 @@ internal object VideoDownloadLookup {
 
     /** Which YouTube clients were asked and what they said; never links or account data. */
     private fun report(tried: List<String>) {
-        MobileMedia.report("NuTube download lookup: " + tried.joinToString(", ").ifBlank { "no answer" })
+        MobileMedia.report("Free-Tube download lookup: " + tried.joinToString(", ").ifBlank { "no answer" })
     }
 
     private fun usable(info: MediaItemFormatInfo, refused: Set<String>): Boolean {

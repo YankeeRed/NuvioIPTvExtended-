@@ -216,7 +216,7 @@ internal fun ColumnScope.VideoPage(profile: Int) {
                 ActionStrip {
                     TextButton(onClick = { play(clip) }) { Text(stringResource(R.string.nt_play)) }
                     if (local) {
-                        TextButton(onClick = { exportId = clip.id; saveCopy.launch("NuTube-" + clip.id + ".mp4") }) {
+                        TextButton(onClick = { exportId = clip.id; saveCopy.launch("Free-Tube-" + clip.id + ".mp4") }) {
                             Text(stringResource(R.string.nt_copy))
                         }
                         TextButton(enabled = exportId == null, onClick = { pending = clip }) { Text(stringResource(R.string.nt_remove)) }

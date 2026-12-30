@@ -57,8 +57,11 @@ internal fun LinkedMedia(
     title: String,
     onBack: (() -> Unit)?,
     resume: String? = null,
+    inline: Boolean = false,
     local: @Composable () -> Unit,
 ) {
+    val pages = com.nuvio.app.features.livetv.ui.MediaPages
+    DisposableEffect(Unit) { onDispose { if (inline) pages.section = emptyList() } }
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val settings by LiveTvPreferences.settings.collectAsState()
     var pendingDownload by remember(profile, video) { mutableStateOf<Clip?>(null) }
@@ -89,6 +92,13 @@ internal fun LinkedMedia(
         },
         title = title,
         onBack = onBack,
+        inline = inline,
+        onTabs = { tabs, pick ->
+            if (inline) {
+                pages.pickSection = pick
+                pages.section = tabs.map { com.nuvio.app.features.livetv.ui.MediaSectionTab(it.id, it.label, it.icon, it.selected) }
+            }
+        },
         personal = {
             // Music › Local's Navidrome / WebDAV / Saved queues open the phone's own page at that spot.
             MobileMedia.takeLocalStart()?.let { com.nuvio.app.features.livetv.ui.MediaPages.localStart = it }
@@ -109,7 +119,7 @@ internal fun installContinueVideos() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
                         // NuTube's own heading, with a back arrow to Home.
-                        LinkedMedia(true, profile, "NuTube", onBack = close, resume = id) { VideoPage(profile) }
+                        LinkedMedia(true, profile, "Free-Tube", onBack = close, resume = id) { VideoPage(profile) }
                     }
                 }
             }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mimp_title">Import from Spotify</string>
-    <string name="mimp_entry">Import from Spotify</string>
-    <string name="mimp_entry_sub">Bring your playlists over, played from YouTube Music</string>
+    <string name="mimp_title">Imports</string>
+    <string name="mimp_spotify">From Spotify</string>
+    <string name="mimp_entry_sub">Bring your Spotify playlists and podcasts over</string>
     <string name="mimp_about">Every song is looked up in YouTube Music and played from there, without ads. Nothing is played from Spotify. This is a copy: import a playlist again to add what is new in it.</string>
     <string name="mimp_jobs">Your imports</string>
     <string name="mimp_job_running">%1$d of %2$d songs found so far</string>
@@ -15,7 +15,7 @@
     <string name="mimp_forget">Take off this list</string>
     <string name="mimp_paused">YouTube Music stopped answering for now. The import goes on where it was the next time you open Music.</string>
     <string name="mimp_continue">Try again now</string>
-    <string name="mimp_files">From a file (no Spotify Premium needed)</string>
+    <string name="mimp_files">From a file</string>
     <string name="mimp_files_how">1. In your browser, open exportify.app and sign in to Spotify there.\n2. Tap Export next to a playlist, or Export All.\n3. Come back and pick the file.\n\nFiles from TuneMyMusic and the ZIP from Spotify\'s \"Download your data\" work too.</string>
     <string name="mimp_pick_files">Pick files</string>
     <string name="mimp_paste">Paste a list</string>
@@ -23,7 +23,21 @@
     <string name="mimp_import">Import</string>
     <string name="mimp_import_count">Import %1$d chosen</string>
     <string name="mimp_account">Sign in to Spotify</string>
+    <string name="mimp_yours">Your Spotify</string>
     <string name="mimp_account_how">Spotify only allows this with Spotify Premium and a Client ID of your own:\n1. Open developer.spotify.com/dashboard and tap Create app.\n2. Put the address below in Redirect URI and choose Web API.\n3. Copy the Client ID here. The Client secret isn\'t needed.</string>
+    <string name="mimp_own">With a Client ID of your own (needs Premium)</string>
+    <string name="mimp_reading">Reading Spotify…</string>
+    <string name="mimp_web_how">Sign in on Spotify\'s own page. A free account is enough. Use your email or phone number: Google\'s button doesn\'t work inside apps.\n\nThe app doesn\'t see your password, and forgets the sign-in when it closes.</string>
+    <string name="mimp_web_choose">Tick what to bring over. Podcasts are followed here in YouTube Music.</string>
+    <string name="mimp_web_sign_in">Spotify asks you to sign in again.</string>
+    <string name="mimp_web_refused">Spotify refused this for now. Try again later, or use a file below.</string>
+    <string name="mimp_web_missing">Spotify doesn\'t show this. Check the link. If the playlist is private, sign in first.</string>
+    <string name="mimp_web_missed">Not found: %1$s. For a podcast, try Find podcasts in your library.</string>
+    <string name="mimp_all">All</string>
+    <string name="mimp_link">Paste a Spotify link</string>
+    <string name="mimp_link_how">In Spotify, open a playlist, album or podcast, tap Share, then Copy link. No sign-in needed for public ones.</string>
+    <string name="mimp_link_label">Link, or several under each other</string>
+    <string name="mimp_others">Other ways</string>
     <string name="mimp_copy">Copy</string>
     <string name="mimp_sign_in">Sign in</string>
     <string name="mimp_sign_out">Sign out</string>
@@ -33,7 +47,7 @@
     <string name="mimp_problem_sign_in">Signing in didn\'t work. Check the Client ID and the Redirect URI, then try again.</string>
     <string name="mimp_problem_refused">Spotify refused some of it. The account that made the Client ID needs Premium, and only your own playlists can be opened. A file works without both.</string>
     <string name="mimp_problem_offline">Spotify couldn\'t be reached. Check your connection.</string>
-    <string name="mimp_nothing">No songs found in that. Pick a CSV, JSON or ZIP file from one of the sites below.</string>
+    <string name="mimp_nothing">No songs found in that. Pick a CSV, JSON or ZIP file from one of the sites under Other ways.</string>
     <string name="mimp_broken">This file couldn\'t be read.</string>
     <string name="mimp_no_browser">No web browser found to sign in with.</string>
     <string name="mimp_added">Playlists: %1$d, songs: %2$d. Looking them up now.</string>

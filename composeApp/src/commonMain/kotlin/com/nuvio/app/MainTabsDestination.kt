@@ -228,7 +228,18 @@ internal fun MainTabsDestination(
                 },
             ),
         )
-        val floatingNavigationItems = if (useMenu) menuItems else legacyNavigationItems
+        // Free-Tube and Music are sections of their own: while one is open, the bar shows its places.
+        val section = if (MediaPages.hostedInline) MediaPages.section else emptyList()
+        LaunchedEffect(section.isEmpty(), navBarStyleSetting) {
+            if (section.isNotEmpty() && navBarStyleSetting == NavBarStyle.ADAPTIVE) navBarScrollState.expand()
+        }
+        val floatingNavigationItems = when {
+            section.isNotEmpty() -> section.map { tab ->
+                FloatingNavigationItem(selected = tab.selected, onClick = { MediaPages.pickSection(tab.id) }, icon = tab.icon, label = tab.label)
+            }
+            useMenu -> menuItems
+            else -> legacyNavigationItems
+        }
         // The music bar above the menu bar (while a song is loaded): pages leave room for it.
         var musicBarShown by remember { mutableStateOf(false) }
         val musicBarRoom = if (musicBarShown) MusicBarRoom else 0.dp
@@ -240,7 +251,13 @@ internal fun MainTabsDestination(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC && useMenu) {
+                if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC && section.isNotEmpty()) {
+                    NuvioClassicNavigationBar(itemCount = section.size) {
+                        section.forEach { tab ->
+                            NavItem(selected = tab.selected, onClick = { MediaPages.pickSection(tab.id) }, icon = tab.icon, contentDescription = tab.label)
+                        }
+                    }
+                } else if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC && useMenu) {
                     NuvioClassicNavigationBar(itemCount = floatingNavigationItems.size) {
                         barPages.forEach { page ->
                             val drawable = page.drawable

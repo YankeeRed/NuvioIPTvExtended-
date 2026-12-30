@@ -95,18 +95,11 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
     }
     LaunchedEffect(feed, resume) {
         if (resume != null) {
-            val card = videoCard(resume, "NuTube", null)
+            val card = videoCard(resume, "Free-Tube", null)
             choose(card, listOf(card))
         }
     }
     val feedScroll = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    // The tab picked in the page's tab row.
-    LaunchedEffect(ui.videoTab) {
-        val tab = ui.videoTab ?: return@LaunchedEffect
-        searching = false
-        query = ""
-        if (tab != state.tab || feed.canGoBack) feed.selectTab(tab)
-    }
     val video = playing
     val context = LocalContext.current
     fun closeVideo() {
@@ -114,7 +107,20 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
         docked = false
         WatchScreen.reset(context)
     }
-    // Leaving NuTube puts the app's own screen turn back.
+    SideEffect { ui.shownTab = state.tab }
+    // The feed picked in the bottom row or the chips; touching the one that's open goes back to its start.
+    LaunchedEffect(ui.videoTab, ui.tabTaps) {
+        val tab = ui.videoTab ?: return@LaunchedEffect
+        searching = false
+        query = ""
+        if (tab != state.tab || feed.canGoBack) feed.selectTab(tab)
+    }
+    // The bottom row while a video plays: the video goes on in its small bar.
+    LaunchedEffect(ui.taps) {
+        val now = playing ?: return@LaunchedEffect
+        if (now.isShorts && !now.isLive) closeVideo() else docked = true
+    }
+    // Leaving Free-Tube puts the app's own screen turn back.
     DisposableEffect(Unit) { onDispose { WatchScreen.reset(context) } }
     // The page heading and tabs step aside while a video plays (not while it's shrunk to the bar).
     SideEffect { ui.watching = video != null && !docked }
@@ -133,7 +139,7 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
             AndroidClock()
         }
         when (panel) {
-            "Account" -> Accounts(accounts, "NuTube")
+            "Account" -> Accounts(accounts, "Free-Tube")
             "Settings" -> VideoOptions(feed)
             else -> {
                 // The search box shows once the heading's Search is pressed (or while a search is shown).
@@ -246,7 +252,7 @@ fun ContinueVideos(profile: Int, select: @Composable (String, () -> Unit) -> Uni
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.nutube_cw_title), style = MaterialTheme.typography.titleLarge,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            Text("NuTube", Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
+            Text("Free-Tube", Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
                 .background(MaterialTheme.colorScheme.primary).padding(horizontal = 8.dp, vertical = 2.dp),
                 color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)

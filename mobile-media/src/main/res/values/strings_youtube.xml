@@ -21,25 +21,25 @@
     <string name="nutube_load_failed">"Couldn't load this page."</string>
     <string name="nutube_playlists_failed">"Couldn't load your playlists."</string>
     <string name="nutube_playlist_no_delete">"This playlist can't be deleted from here."</string>
-    <string name="nutube_sign_in_first">"Sign in to NuTube first, with the account button on the NuTube page."</string>
+    <string name="nutube_sign_in_first">"Sign in to Free-Tube first, with the account button on the Free-Tube page."</string>
     <string name="nutube_playlist_delete_failed">"Couldn't delete the playlist."</string>
     <string name="nutube_unsubscribed">"Unsubscribed"</string>
     <string name="nutube_removed_from">"%1$s removed"</string>
     <string name="nutube_saved_to">"Saved to %1$s"</string>
-    <string name="nutube_unpinned">"Removed from the NuTube page"</string>
+    <string name="nutube_unpinned">"Removed from the Free-Tube page"</string>
     <string name="nutube_card_no_remove">"This card can't be removed."</string>
     <string name="nutube_card_remove_failed">"Couldn't remove this card."</string>
-    <string name="nutube_lookup_timeout">"NuTube took too long to find this video. Try again."</string>
-    <string name="nutube_no_stream">"NuTube didn't return a stream for this video. Try again in a moment."</string>
+    <string name="nutube_lookup_timeout">"Free-Tube took too long to find this video. Try again."</string>
+    <string name="nutube_no_stream">"Free-Tube didn't return a stream for this video. Try again in a moment."</string>
     <string name="nutube_age_account">"This video is age-restricted, and your account can't play it."</string>
-    <string name="nutube_age_signin">"This video is age-restricted. Sign in to NuTube to watch it."</string>
+    <string name="nutube_age_signin">"This video is age-restricted. Sign in to Free-Tube to watch it."</string>
     <string name="nutube_country">"This video isn't available in your country."</string>
     <string name="nutube_private">"This video is private."</string>
     <string name="nutube_members">"This video is for channel members only."</string>
     <string name="nutube_not_started">"This video hasn't started yet."</string>
     <string name="nutube_copyright">"This video was removed over a copyright claim."</string>
     <string name="nutube_unavailable">"This video has been removed or isn't available."</string>
-    <string name="nutube_sign_in_watch">"NuTube wants you to sign in to watch this one."</string>
+    <string name="nutube_sign_in_watch">"Free-Tube wants you to sign in to watch this one."</string>
     <string name="nutube_cant_play">"This video can't be played."</string>
     <string name="nutube_play_failed">"Couldn't play this video"</string>
     <string name="nutube_like_removed">"Like removed"</string>
@@ -47,7 +47,7 @@
     <string name="nutube_no_channel_sub">"This video has no channel to subscribe to."</string>
     <string name="nutube_no_channel_hide">"This video has no channel to hide."</string>
     <string name="nutube_this_channel">"This channel"</string>
-    <string name="nutube_hidden">"Hidden: %1$s. Bring it back in Settings, then NuTube."</string>
+    <string name="nutube_hidden">"Hidden: %1$s. Bring it back in Settings, then Free-Tube."</string>
     <string name="nutube_comments_newest_off">"Newest first isn't available for this video."</string>
     <string name="nutube_comments_off">"Comments are off for this video."</string>
     <string name="nutube_comment_like_failed">"This comment can't be liked from here."</string>
@@ -72,4 +72,6 @@
     <string name="nutube_subs_top_channels">Your top channels</string>
     <string name="nutube_subs_new_videos">New videos</string>
     <string name="nutube_subs_new_activity">New activity</string>
+    <!-- The button in the bottom row, where the whole word doesn't fit. -->
+    <string name="nutube_section_subs">Subs</string>
 </resources>

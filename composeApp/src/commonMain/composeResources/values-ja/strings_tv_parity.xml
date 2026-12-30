@@ -22,7 +22,7 @@
     <string name="mobile_show_all_channels_group_desc">ガイドに利用可能なすべてのチャンネルへのショートカットを表示します。</string>
     <string name="mobile_remember_last_group">ガイドのグループを記憶</string>
     <string name="mobile_remember_last_group_desc">最後に選んだチャンネルグループを再び開きます。</string>
-    <string name="mobile_videos_enabled">NuTube</string>
+    <string name="mobile_videos_enabled">Free-Tube</string>
     <string name="mobile_videos_enabled_desc">動画を検索、再生、ダウンロードします。</string>
     <string name="mobile_music_enabled">音楽</string>
     <string name="mobile_music_enabled_desc">自分のライブラリの音楽を再生します。</string>

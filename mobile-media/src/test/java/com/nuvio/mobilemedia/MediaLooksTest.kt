@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.ColorImage
@@ -90,6 +92,7 @@ import com.nuvio.mobilemedia.youtube.YtItem
 import com.nuvio.mobilemedia.youtube.YtItemMenu
 import com.nuvio.mobilemedia.youtube.YtKind
 import com.nuvio.mobilemedia.youtube.YtPlaylistRow
+import com.nuvio.mobilemedia.youtube.YtTab
 import com.nuvio.mobilemedia.youtube.YtUiState
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -127,6 +130,15 @@ class MediaLooksTest {
     fun reset() {
         SingletonImageLoader.reset()
         MusicRuntime::class.java.getDeclaredField("current").apply { isAccessible = true }.set(null, null)
+    }
+
+    /** The test machine has no Android key store: the logins of Music are read from plain (empty) files here. */
+    private fun plainKeys(runtime: MusicRuntime) {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val store = runtime.musicSecurePreferences
+        store::class.java.getDeclaredField("opened").apply { isAccessible = true }.set(store, object : HashMap<String, android.content.SharedPreferences>() {
+            override fun get(key: String): android.content.SharedPreferences = app.getSharedPreferences(key, 0)
+        })
     }
 
     private fun show(content: @Composable () -> Unit) = compose.setContent {
@@ -279,15 +291,41 @@ class MediaLooksTest {
     @Test
     fun videoFeed() {
         var asked: YtItem? = null
+        var place = ""
         show { CompositionLocalProvider(LocalVideoMenu provides { asked = it }) {
-            MediaHeader("NuTube", null)
-            MediaTabRow { listOf("Home", "Subscriptions", "History", "Playlists").forEachIndexed { i, tab -> MediaChip(tab, i == 0) {} } }
-            FeedGrid(YtUiState(loading = false, grid = listOf(video(0, "How a lighthouse keeper spends a winter alone", "Coastline • 1.2M views • 3 days ago"),
-                video(1, "I rebuilt a 1970s synth from parts", "Bench Notes • 88K views • 1 week ago"))), false, { null }, {}, {})
+            Column {
+            MediaHeader("Free-Tube", {}) { MediaIconButton(MediaIcons.Account, "Account") {}; MediaIconButton(MediaIcons.Settings, "Settings") {} }
+            MediaTabRow { listOf("Home", "Live", "Music", "Gaming", "News", "Sports").forEachIndexed { i, tab -> MediaChip(tab, i == 0) {} } }
+            Box(Modifier.weight(1f)) { FeedGrid(YtUiState(loading = false, grid = listOf(video(0, "How a lighthouse keeper spends a winter alone", "Coastline • 1.2M views • 3 days ago"),
+                video(1, "I rebuilt a 1970s synth from parts", "Bench Notes • 88K views • 1 week ago"))), false, { null }, {}, {}) }
+            SectionRow(tubeTabs(YtTab.entries, TubeSection.HOME)) { place = it }
+            }
         } }
         picture("nutube-feed")
         compose.onAllNodesWithContentDescription("More options").onFirst().performClick()
         assertEquals("video0", asked?.videoId)
+        compose.onNodeWithText("Library").performClick()
+        assertEquals("LIBRARY", place)
+    }
+
+    @Test
+    fun theFeedsAreSpreadOverTheBottomRow() {
+        assertEquals(TubeSection.entries, tubeSections(YtTab.entries))
+        YtTab.entries.forEach { assertEquals(true, it in sectionOf(it).feeds) }
+        // Feeds switched off in Settings: Search and Library stay.
+        assertEquals(listOf(TubeSection.HOME, TubeSection.SEARCH, TubeSection.LIBRARY), tubeSections(listOf(YtTab.GAMING, YtTab.NEWS)))
+        assertEquals(YtTab.GAMING, TubeSection.HOME.opensOn(listOf(YtTab.GAMING, YtTab.NEWS)))
+        assertEquals(null, TubeSection.LIBRARY.opensOn(listOf(YtTab.GAMING)))
+    }
+
+    @Test
+    fun importsAreInTheMusicSettings() {
+        plainKeys(MusicRuntime.attach(1, AccountScope(Any())))
+        show { MusicOptions(appSwitches = false) }
+        compose.onNodeWithText("Imports").assertIsDisplayed()
+        picture("music-settings")
+        compose.onNodeWithText("Imports").performClick()
+        compose.onNodeWithText("From Spotify").assertIsDisplayed()
     }
 
     @Test
@@ -309,7 +347,7 @@ class MediaLooksTest {
         show {
             MediaHeader("Account", {})
             AccountPage(YouTubeAccountState(signedIn = true, checked = true, accounts = listOf(YtAccount(1, "Sam", "sam@example.com", null, true),
-                YtAccount(2, "Family", null, null, false)), code = "ABCD-EFGH"), "NuTube", {}, {}, {}, {}, {}, {}, {})
+                YtAccount(2, "Family", null, null, false)), code = "ABCD-EFGH"), "Free-Tube", {}, {}, {}, {}, {}, {}, {})
         }
         compose.onNodeWithText("ABCD-EFGH").assertIsDisplayed()
         picture("nutube-account")
@@ -390,8 +428,7 @@ class MediaLooksTest {
                 onCreatePlaylist = {}, onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { _, _, _ -> }, onOpenDownloaded = {}, likesWhole = false,
             )
         } } }
-        compose.onNodeWithText("Import from Spotify").assertIsDisplayed()
-        picture("library-import")
+        compose.onAllNodesWithText("Import from Spotify").assertCountEquals(0)
         compose.onNodeWithText("Podcasts").performScrollTo().performClick()
         listOf("Continue listening", "What the tide brought back", "Podcasts you follow", "Salt and Stories").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         picture("library-podcasts")
@@ -407,18 +444,30 @@ class MediaLooksTest {
                 choices = listOf(song("g1", "Glass (Live)", "Mara Vale"), song("g2", "Glass", "Paper Lanterns"))))
         var picked = ""
         var account by mutableStateOf(com.nuvio.mobilemedia.music.SpotifyState())
-        show { MusicTheme { com.nuvio.mobilemedia.music.MusicImportContent(account, com.nuvio.mobilemedia.music.ImportStatus(listOf(job)), null,
-            com.nuvio.mobilemedia.music.ImportActions(pick = { _, track, song -> picked = "${track.title} ${song?.videoId}" })) } }
+        var links = ""
+        show { MusicTheme { com.nuvio.mobilemedia.music.MusicImportContent(account, com.nuvio.mobilemedia.music.SpotifyState(), com.nuvio.mobilemedia.music.ImportStatus(listOf(job)), null,
+            com.nuvio.mobilemedia.music.ImportActions(pick = { _, track, song -> picked = "${track.title} ${song?.videoId}" }, links = { links = it })) } }
         compose.onNodeWithText("40 of 41 songs found").assertIsDisplayed()
         picture("spotify-import")
         compose.onNodeWithText("Songs to check: 1").performClick()
         compose.onNodeWithText("Mara Vale · Not sure").performClick()
         compose.onNodeWithText("Glass (Live)").performClick()
         assertEquals("Glass g1", picked)
-        account = com.nuvio.mobilemedia.music.SpotifyState("id", true, lists = listOf(com.nuvio.mobilemedia.music.SpotifyList("1", "Gym", 42), com.nuvio.mobilemedia.music.SpotifyList("2", "Late night", 118)))
-        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText("Late night"))
-        compose.onNodeWithText("Late night").performClick()
-        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText("Import 1 chosen"))
+        val page = compose.onAllNodes(hasScrollToIndexAction()).onFirst()
+        page.performScrollToNode(hasText("Link, or several under each other"))
+        compose.onNodeWithText("Link, or several under each other").performTextInput("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")
+        page.performScrollToNode(hasText("Import"))
+        compose.onNodeWithText("Import").performClick()
+        assertEquals("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", links)
+        page.performScrollToNode(hasText("Other ways"))
+        compose.onNodeWithText("Other ways").performClick()
+        page.performScrollToNode(hasText("Pick files"))
+        account = com.nuvio.mobilemedia.music.SpotifyState(signedIn = true, missed = listOf("Harbour Radio"), lists = listOf(
+            com.nuvio.mobilemedia.music.SpotifyList("1", "Gym", null, "https://example.com/g.jpg"), com.nuvio.mobilemedia.music.SpotifyList("2", "Late night", null, "https://example.com/n.jpg"),
+            com.nuvio.mobilemedia.music.SpotifyList("3", "Salt and Stories", null, "https://example.com/p1.jpg", show = true, by = "Shoreline Audio")))
+        page.performScrollToNode(hasText("Salt and Stories"))
+        compose.onNodeWithText("Salt and Stories").performClick()
+        page.performScrollToNode(hasText("Import 1 chosen"))
         picture("spotify-lists")
     }
 

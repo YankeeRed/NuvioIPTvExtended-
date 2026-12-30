@@ -88,7 +88,7 @@ internal class AndroidMediaDownloads(private val app: Context) : MediaDownloadSo
         key = "v:$requestId",
         kind = MediaDownloadKind.Video,
         title = clip.title,
-        detail = listOfNotNull("NuTube", height?.let { "${it}p" }).joinToString(" · "),
+        detail = listOfNotNull("Free-Tube", height?.let { "${it}p" }).joinToString(" · "),
         artwork = clip.thumbnail,
         bytes = percent.coerceAtLeast(0).toLong(),
         total = if (percent >= 0) 100L else 0L,

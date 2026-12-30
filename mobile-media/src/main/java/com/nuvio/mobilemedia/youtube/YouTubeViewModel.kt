@@ -749,7 +749,7 @@ class YouTubeViewModel(
                 if (attempt < 2) Thread.sleep(1500L * (attempt + 1))
             }
         }
-        throw last ?: IllegalStateException("No answer from NuTube")
+        throw last ?: IllegalStateException("No answer from Free-Tube")
     }
 
     private sealed interface Feed {

@@ -22,7 +22,7 @@
     <string name="mobile_show_all_channels_group_desc">Ajouter au guide un raccourci vers toutes les chaînes disponibles.</string>
     <string name="mobile_remember_last_group">Mémoriser le groupe du guide</string>
     <string name="mobile_remember_last_group_desc">Rouvrir le dernier groupe de chaînes sélectionné.</string>
-    <string name="mobile_videos_enabled">NuTube</string>
+    <string name="mobile_videos_enabled">Free-Tube</string>
     <string name="mobile_videos_enabled_desc">Rechercher, lire et télécharger des vidéos.</string>
     <string name="mobile_music_enabled">Musique</string>
     <string name="mobile_music_enabled_desc">Écouter la musique de votre propre bibliothèque.</string>

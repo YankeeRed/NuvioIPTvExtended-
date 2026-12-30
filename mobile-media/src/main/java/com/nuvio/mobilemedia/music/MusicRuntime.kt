@@ -38,6 +38,7 @@ internal class MusicRuntime(val profile: Int, val account: AccountScope) {
     val musicDriveUploader by lazy { MusicDriveUploaderStore(this) }
     val musicEpisodes by lazy { MusicEpisodesStore(this) }
     val spotify by lazy { SpotifyAccountStore(this) }
+    val spotifyWeb by lazy { SpotifyWebStore(this) }
     val musicImport by lazy { MusicImportStore(this) }
     val musicEqualizer by lazy { MusicEqualizerStore(this) }
     val musicFeedCache by lazy { MusicFeedCacheStore(this) }

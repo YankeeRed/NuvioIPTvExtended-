@@ -22,7 +22,7 @@
     <string name="mobile_show_all_channels_group_desc">在指南中加入通往所有可用頻道的捷徑。</string>
     <string name="mobile_remember_last_group">記住指南群組</string>
     <string name="mobile_remember_last_group_desc">重新開啟你上次選擇的頻道群組。</string>
-    <string name="mobile_videos_enabled">NuTube</string>
+    <string name="mobile_videos_enabled">Free-Tube</string>
     <string name="mobile_videos_enabled_desc">搜尋、播放和下載影片。</string>
     <string name="mobile_music_enabled">音樂</string>
     <string name="mobile_music_enabled_desc">播放你自己的音樂庫中的音樂。</string>

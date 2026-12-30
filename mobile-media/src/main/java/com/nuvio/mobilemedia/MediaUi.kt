@@ -47,6 +47,11 @@ internal class MediaUi {
     var personal by mutableStateOf<String?>(null)
     /** A video is playing full page: the heading and tabs step aside. */
     var watching by mutableStateOf(false)
+    /** The YouTube feed on screen now, once there is one. */
+    var shownTab by mutableStateOf<YtTab?>(null)
+    /** Counts touches of the bottom row, so a second touch of the same place also goes back to its start. */
+    var tabTaps by mutableStateOf(0)
+    var taps by mutableStateOf(0)
     /** Shown as a page above the menu bar (true), or over another page with a back arrow (false). */
     var inline = true
 }

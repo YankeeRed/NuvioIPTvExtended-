@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** One place of NuTube or Music in the menu bar. */
+internal data class MediaSectionTab(val id: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val selected: Boolean)
+
 /** Installed by Android at startup. Never retain an Activity in the renderer. */
 internal object MediaPages {
     const val VIDEOS = "videos"
@@ -48,6 +51,10 @@ internal object MediaPages {
      */
     var musicBar: (@Composable (Modifier) -> Boolean)? = null
     var forget: ((Int) -> Unit)? = null
+
+    /** The places of the open section, shown by the menu bar in place of the app's own pages; [pickSection] opens one. */
+    var section by mutableStateOf<List<MediaSectionTab>>(emptyList())
+    var pickSection: (String) -> Unit = {}
 
     private val _showing = MutableStateFlow<String?>(null)
     /** NuTube ([VIDEOS]) or Music ([MUSIC]) while one is open, from anywhere in the app. */

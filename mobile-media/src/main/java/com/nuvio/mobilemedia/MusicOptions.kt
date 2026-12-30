@@ -32,11 +32,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 
 /**
  * Every Music setting. The page's ⚙ and Settings › Music both draw this list, so the two match.
+ * [onImports] opens the imports inside the Music page; without it they open over the page.
  * [appSwitches]: the app's own Music switches (play while browsing, background play), shown on the page's ⚙;
  * Settings › Music already has them above this list. [scroll]: false inside Settings, whose list already scrolls.
  */
 @Composable
-internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true) {
+internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, onImports: (() -> Unit)? = null) {
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val settings = MusicSettings
@@ -77,6 +78,21 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true) {
             modifier = Modifier.clickable { editHome = true },
         )
         if (editHome) MusicTheme { MusicHomeRowsSheet { editHome = false } }
+        var imports by remember { mutableStateOf(false) }
+        ListItem(
+            headlineContent = { Text(s(R.string.mimp_title)) },
+            supportingContent = { Text(s(R.string.mimp_entry_sub)) },
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            modifier = Modifier.clickable { if (onImports != null) onImports() else imports = true },
+        )
+        if (imports) androidx.compose.ui.window.Dialog({ imports = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+                    MediaHeader(s(R.string.mimp_title), onBack = { imports = false })
+                    MusicTheme { MusicImportPage(onOpen = null) }
+                }
+            }
+        }
         // Song download folder and quality, Wi-Fi and Google Drive now live in Settings › Downloads.
         Text(s(R.string.mopt_streaming_quality))
         Strip { MusicAudioQuality.entries.forEach { Choice(s(it.labelRes), it == audio) { player.setAudioQuality(it) } } }
