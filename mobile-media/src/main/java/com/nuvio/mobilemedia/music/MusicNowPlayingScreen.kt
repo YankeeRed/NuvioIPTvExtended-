@@ -27,12 +27,15 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Forward30
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
@@ -82,7 +85,7 @@ internal class NowPlayingActions(
     val jump: (Int) -> Unit = {}, val manageQueue: () -> Unit = {}, val radio: () -> Unit = {}, val save: () -> Unit = {},
     val download: () -> Unit = {}, val video: () -> Unit = {}, val artist: () -> Unit = {}, val album: () -> Unit = {},
     val share: () -> Unit = {}, val sound: () -> Unit = {}, val settings: () -> Unit = {},
-    val shiftLyrics: (Long) -> Unit = {}, val retryLyrics: () -> Unit = {},
+    val shiftLyrics: (Long) -> Unit = {}, val retryLyrics: () -> Unit = {}, val speed: (Float) -> Unit = {},
 )
 
 @Composable
@@ -103,10 +106,12 @@ internal fun MusicNowPlayingScreen(
     val playlists by MusicLibrary.playlists.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
     val shifts by MusicSettings.lyricsShift.collectAsState()
-    val speed by MusicSettings.playbackSpeed.collectAsState()
+    val musicSpeed by MusicSettings.playbackSpeed.collectAsState()
+    val episodeSpeed by MusicSettings.episodeSpeed.collectAsState()
     val lyricsViewModel: MusicLyricsViewModel = viewModel { MusicLyricsViewModel() }
     val lyrics by lyricsViewModel.state.collectAsState()
     val song = state.song
+    val speed = if (song?.isEpisode == true) episodeSpeed else musicSpeed
     val entry = song?.let { downloads.entry(it.videoId) }
     val download = when {
         song == null || !song.localUri.isNullOrBlank() -> null
@@ -129,7 +134,7 @@ internal fun MusicNowPlayingScreen(
     // The bar opens this page without the Music page: the account's likes are read, and set, from here too.
     LaunchedEffect(context) { MusicAccountRepository.init(context.applicationContext) }
     LaunchedEffect(song?.videoId) {
-        lyricsViewModel.load(song)
+        lyricsViewModel.load(song?.takeUnless { it.isEpisode })
         MusicPlayer.prepareVideoForCurrentTrack()
     }
     BackHandler(onBack = onClose)
@@ -170,6 +175,7 @@ internal fun MusicNowPlayingScreen(
                 }
             },
             sound = { showSound = true }, settings = onOpenSettings,
+            speed = MusicPlayer::setEpisodeSpeed,
             shiftLyrics = { ms -> song?.let { MusicSettings.setLyricsShift(it.videoId, ms) } },
             retryLyrics = { lyricsViewModel.load(song) },
         ),
@@ -208,11 +214,11 @@ internal fun NowPlayingContent(
                 val roomy = maxHeight >= 330.dp
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
                     verticalArrangement = Arrangement.spacedBy(if (roomy) 10.dp else 2.dp, Alignment.CenterVertically)) {
-                    if (state.videoSong != null) SongVideoSwitch(false, {}, actions.video, Modifier.align(Alignment.CenterHorizontally))
+                    if (state.videoSong != null) SongVideoSwitch(false, {}, actions.video, Modifier.align(Alignment.CenterHorizontally), episode = song?.isEpisode == true)
                     TitleRow(state, liked, actions, big = false, menu = { MoreMenu(state, actions) { panel = NowPlayingPanel.INFO } })
                     Seek(state, actions, 34.dp)
                     Transport(state, actions, 60.dp)
-                    ActionRow(state, download, actions) { panel = it }
+                    ActionRow(state, download, actions, speed) { panel = it }
                     Problem(state.error)
                 }
             }
@@ -220,7 +226,7 @@ internal fun NowPlayingContent(
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 PlayerRoundButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.touch_action_close), Modifier.offset(x = (-8).dp), iconSize = 30.dp, onClick = actions.close)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    if (state.videoSong != null) SongVideoSwitch(false, {}, actions.video)
+                    if (state.videoSong != null) SongVideoSwitch(false, {}, actions.video, episode = song?.isEpisode == true)
                     else state.playbackSource?.let {
                         Text(stringResource(R.string.mplay_from, it), color = PlayerDim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -235,7 +241,7 @@ internal fun NowPlayingContent(
             Spacer(Modifier.height(if (tall) 12.dp else 4.dp))
             Transport(state, actions, if (tall) 76.dp else 66.dp)
             Spacer(Modifier.height(if (tall) 16.dp else 6.dp))
-            ActionRow(state, download, actions) { panel = it }
+            ActionRow(state, download, actions, speed) { panel = it }
             val next = state.upNext.firstOrNull()
             if (tall && next != null) Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.09f))
                 .clickable { panel = NowPlayingPanel.QUEUE }.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -319,10 +325,10 @@ private fun TitleRow(state: MusicPlayerStore.State, liked: Boolean, actions: Now
                 fontSize = if (big) 24.sp else 20.sp, lineHeight = if (big) 29.sp else 24.sp, fontWeight = FontWeight.Bold,
                 maxLines = if (big) 2 else 1, overflow = TextOverflow.Ellipsis)
             val artist = tidyArtist(song?.artist.orEmpty())
-            if (artist.isNotBlank()) Text(artist, Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = actions.artist).padding(vertical = 4.dp), color = PlayerDim,
+            if (artist.isNotBlank()) Text(artist, Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = song?.isEpisode != true, onClick = actions.artist).padding(vertical = 4.dp), color = PlayerDim,
                 fontSize = if (big) 17.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (song != null) PlayerRoundButton(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+        if (song != null && !song.isEpisode) PlayerRoundButton(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             stringResource(if (liked) R.string.touch_youtube_ui_liked else R.string.touch_music_ui_like), iconSize = 28.dp,
             tint = if (liked) LikedRed else Color.White, onClick = actions.like)
         menu()
@@ -337,8 +343,8 @@ private fun MoreMenu(state: MusicPlayerStore.State, actions: NowPlayingActions, 
         DropdownMenu(open, { open = false }, containerColor = Color(0xFF23242C)) {
             val online = state.song != null && state.song.localUri.isNullOrBlank()
             listOfNotNull(
-                if (online) R.string.look_go_artist to actions.artist else null,
-                if (online) R.string.look_go_album to actions.album else null,
+                if (online && state.song?.isEpisode != true) R.string.look_go_artist to actions.artist else null,
+                if (online && state.song?.isEpisode != true) R.string.look_go_album to actions.album else null,
                 if (state.song != null) R.string.touch_music_ui_share to actions.share else null,
                 if (state.song != null) R.string.mplay_details to onInfo else null,
                 R.string.mplay_sound to actions.sound,
@@ -362,6 +368,20 @@ private fun Seek(state: MusicPlayerStore.State, actions: NowPlayingActions, barH
 
 @Composable
 private fun Transport(state: MusicPlayerStore.State, actions: NowPlayingActions, playSize: Dp) {
+    if (state.song?.isEpisode == true) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            PlayerRoundButton(Icons.Default.SkipPrevious, stringResource(R.string.touch_action_previous), size = 52.dp, iconSize = 32.dp, onClick = actions.previous)
+            PlayerRoundButton(Icons.Default.Replay10, stringResource(R.string.touch_music_ui_back_10_seconds), size = 56.dp, iconSize = 38.dp) {
+                actions.seek((state.positionMs - 10_000L).coerceAtLeast(0L))
+            }
+            PlayPauseButton(state.isPlaying, state.isBuffering, playSize, actions.toggle)
+            PlayerRoundButton(Icons.Default.Forward30, stringResource(R.string.mpod_forward_30), size = 56.dp, iconSize = 38.dp) {
+                actions.seek((state.positionMs + 30_000L).let { if (state.durationMs > 0L) it.coerceAtMost(state.durationMs) else it })
+            }
+            PlayerRoundButton(Icons.Default.SkipNext, stringResource(R.string.touch_action_next), size = 52.dp, iconSize = 32.dp, onClick = actions.next)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         PlayerRoundButton(Icons.Default.Shuffle, stringResource(if (state.shuffle) R.string.touch_music_ui_shuffle_on else R.string.touch_music_ui_shuffle), on = state.shuffle,
             tint = if (state.shuffle) Color.White else PlayerDim, onClick = actions.shuffle)
@@ -378,12 +398,14 @@ private fun Transport(state: MusicPlayerStore.State, actions: NowPlayingActions,
 }
 
 @Composable
-private fun ActionRow(state: MusicPlayerStore.State, download: SongDownloadState?, actions: NowPlayingActions, open: (NowPlayingPanel) -> Unit) {
+private fun ActionRow(state: MusicPlayerStore.State, download: SongDownloadState?, actions: NowPlayingActions, speed: Float, open: (NowPlayingPanel) -> Unit) {
+    val episode = state.song?.isEpisode == true
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val each = Modifier.weight(1f)
-        PlayerAction(Icons.Default.Lyrics, stringResource(R.string.touch_music_ui_lyrics), each) { open(NowPlayingPanel.LYRICS) }
+        if (episode) SpeedAction(speed, actions.speed, each)
+        else PlayerAction(Icons.Default.Lyrics, stringResource(R.string.touch_music_ui_lyrics), each) { open(NowPlayingPanel.LYRICS) }
         PlayerAction(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.mplay_next_up), each) { open(NowPlayingPanel.QUEUE) }
-        if (state.song?.localUri == null) PlayerAction(Icons.Default.Radio, stringResource(R.string.touch_music_ui_radio), each, onClick = actions.radio)
+        if (state.song?.localUri == null && !episode) PlayerAction(Icons.Default.Radio, stringResource(R.string.touch_music_ui_radio), each, onClick = actions.radio)
         PlayerAction(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.mplay_save), each) { if (state.song != null) actions.save() }
         if (download != null) PlayerAction(
             when {
@@ -400,6 +422,23 @@ private fun ActionRow(state: MusicPlayerStore.State, download: SongDownloadState
             }), each, progress = download.progress, onClick = actions.download)
     }
 }
+
+/** The speed of podcasts, picked from a list. */
+@Composable
+private fun SpeedAction(speed: Float, pick: (Float) -> Unit, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        PlayerAction(Icons.Default.Speed, speedLabel(speed), Modifier.fillMaxWidth()) { open = true }
+        DropdownMenu(open, { open = false }, containerColor = Color(0xFF23242C)) {
+            listOf(0.75f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f).forEach { value ->
+                DropdownMenuItem({ Text(speedLabel(value), color = Color.White, fontSize = 16.sp, fontWeight = if (value == speed) FontWeight.Bold else FontWeight.Normal) },
+                    { open = false; pick(value) })
+            }
+        }
+    }
+}
+
+internal fun speedLabel(speed: Float): String = java.math.BigDecimal(speed.toString()).stripTrailingZeros().toPlainString() + "×"
 
 @Composable
 private fun Problem(error: String?) {

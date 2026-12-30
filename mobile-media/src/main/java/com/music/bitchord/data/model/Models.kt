@@ -109,6 +109,8 @@ data class Song(
      * rather than their position in that list.
      */
     val trackNumber: Int? = null,
+    /** A podcast episode: listened to in parts, and no music to learn from. */
+    val isEpisode: Boolean = false,
     /**
      * What a non-YouTube source says it can serve this recording at, as one of
      * `LOSSLESS`, `HIGH` or `LOW` — null for every row that didn't come from
@@ -365,7 +367,7 @@ const val NOTIFICATION_ART_PX = 544
  */
 const val PLAYER_ART_PX = 1200
 
-enum class BrowseType { ALBUM, ARTIST, PLAYLIST, OTHER }
+enum class BrowseType { ALBUM, ARTIST, PLAYLIST, PODCAST, OTHER }
 
 /** The queue origin shown above Now Playing. */
 enum class PlaybackSourceType {
@@ -404,6 +406,8 @@ enum class SearchFilter(val label: String, val params: String?) {
     ALBUMS("Albums", "EgWKAQIYAWoKEAkQChAFEAMQBA=="),
     ARTISTS("Artists", "EgWKAQIgAWoKEAkQChAFEAMQBA=="),
     PLAYLISTS("Playlists", "EgWKAQIoAWoKEAkQChAFEAMQBA=="),
+    PODCASTS("Podcasts", "EgWKAQJQAWoKEAkQChAFEAMQBA=="),
+    EPISODES("Episodes", "EgWKAQJIAWoKEAkQChAFEAMQBA=="),
 }
 
 /** A card in a home-feed carousel: either a track (videoId) or an album/playlist (browseId). */

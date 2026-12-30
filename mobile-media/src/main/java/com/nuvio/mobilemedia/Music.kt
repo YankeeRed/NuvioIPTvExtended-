@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -90,10 +91,11 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     val detailPlaces = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val kept by MusicDownloads.state.collectAsState()
     val downloadedSongs = remember(kept.completed) { kept.completed.map { it.song } }
-    val yourSongs = remember(detail.type, detail.title, detail.browseId, likedTracks, state.accountLibrary.liked, downloadedSongs, playlists, accountTaste.links) {
+    val accountListSongs = remember(accountTaste.lists) { accountTaste.listSongs() }
+    val yourSongs = remember(accountListSongs, detail.type, detail.title, detail.browseId, likedTracks, state.accountLibrary.liked, downloadedSongs, playlists, accountTaste.links) {
         if (detail.type != BrowseType.ARTIST) emptyList()
         else songsBy(
-            keptSongs(mergeLiked(likedTracks.map { it.toSong() }, state.accountLibrary.liked, downloadedSongs.mapTo(HashSet()) { it.videoId }), downloadedSongs, playlists, accountTaste.links),
+            keptSongs(mergeLiked(likedTracks.map { it.toSong() }, state.accountLibrary.liked, downloadedSongs.mapTo(HashSet()) { it.videoId }), downloadedSongs, playlists, accountTaste.links, accountListSongs),
             detail.title, detail.browseId,
         )
     }
@@ -190,7 +192,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         val song = state.queue[index]
         if (song.hasMusicVideo()) {
             audio.selectPaused(index)
-            showVideoFor(song, 0L, keepMini = musicVideoMinimized)
+            showVideoFor(song, if (song.isEpisode) com.nuvio.mobilemedia.music.MusicEpisodes.resumeAt(song.videoId) else 0L, keepMini = musicVideoMinimized)
         } else {
             audio.jumpTo(index)
             musicVideo = null
@@ -260,6 +262,9 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     }
     // A track started elsewhere supersedes the minimized video.
     LaunchedEffect(playing) { if (playing) musicVideo = null }
+    val importing = LocalContext.current.applicationContext
+    // An import YouTube Music interrupted goes on.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { MusicImport.init(importing) }; MusicImport.resume() }
     CompositionLocalProvider(LocalTrackMenu provides { selected = it }) {
         // Retain the browsing stack and scroll positions, but keep hidden controls out of
         // hit testing and accessibility while the player covers the page.
@@ -279,6 +284,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                         "Settings" -> MusicOptions()
                         "Party" -> Party()
                         "Drive" -> MusicDrivePage()
+                        "Import" -> MusicImportPage(onOpen = { panel = ""; ui.musicTab = MusicTab.LIBRARY; playlist = it })
                         "Queue" -> Queue(playerState.value, { selected = it })
                         else -> when {
                             yoursOpen -> YourArtistSongs(
@@ -378,6 +384,10 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                 accountPlaylists = state.accountLibrary.playlists,
                                 accountTaste = accountTaste,
                                 accountLoading = state.accountLibrary.loading,
+                                likesWhole = state.accountLibrary.likesWhole,
+                                onOpenShow = { vm.openDetail(it.browseId, it.title, it.subtitle, it.thumbnailUrl, BrowseType.PODCAST) },
+                                onFindPodcasts = { vm.setSearchFilter(SearchFilter.PODCASTS); ui.musicTab = MusicTab.SEARCH },
+                                onImport = { panel = "Import" },
                                 onRefreshAccount = vm::refreshAccountLibrary,
                                 onSignIn = {
                                     panel = "Account"
@@ -553,7 +563,13 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                     }
                 }
                 SheetRow(Icons.Default.Folder, stringResource(R.string.music_dl_save_songs_to)) { saveTo = true }
-                SheetRow(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(if (liked) R.string.look_unlike else R.string.look_like)) {
+                if (song.isEpisode) {
+                    val places by com.nuvio.mobilemedia.music.MusicEpisodes.places.collectAsState()
+                    val heard = places[song.videoId]?.done == true
+                    SheetRow(Icons.Default.Check, stringResource(if (heard) R.string.mpod_mark_new else R.string.mpod_mark_heard)) {
+                        com.nuvio.mobilemedia.music.MusicEpisodes.mark(song, !heard); selected = null
+                    }
+                } else SheetRow(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(if (liked) R.string.look_unlike else R.string.look_like)) {
                     toggleLike(song, scope)
                 }
                 if (openPlaylist != null && panel.isEmpty() && !detail.open && openPlaylist.songs.any { it.videoId == song.videoId }) {
@@ -561,9 +577,11 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                         MusicLibrary.removeFromPlaylist(openPlaylist.id, song.videoId); selected = null
                     }
                 }
-                SheetRow(Icons.Default.Radio, stringResource(R.string.look_start_radio), stringResource(R.string.look_radio_sub)) { MusicPlayer.startRadio(song); selected = null }
-                SheetRow(Icons.Default.Person, stringResource(R.string.look_go_artist)) { panel = ""; vm.openArtist(song); selected = null }
-                SheetRow(Icons.Default.Album, stringResource(R.string.look_go_album)) { panel = ""; vm.openAlbum(song); selected = null }
+                if (!song.isEpisode) {
+                    SheetRow(Icons.Default.Radio, stringResource(R.string.look_start_radio), stringResource(R.string.look_radio_sub)) { MusicPlayer.startRadio(song); selected = null }
+                    SheetRow(Icons.Default.Person, stringResource(R.string.look_go_artist)) { panel = ""; vm.openArtist(song); selected = null }
+                    SheetRow(Icons.Default.Album, stringResource(R.string.look_go_album)) { panel = ""; vm.openAlbum(song); selected = null }
+                }
                 SheetRow(Icons.Default.Timer, stringResource(R.string.look_queue_timer)) { showNowPlaying = false; panel = "Queue"; selected = null }
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                     SearchBox(newName, stringResource(R.string.touch_music_ui_new_playlist), { newName = it }, stringResource(R.string.look_create)) {
@@ -619,6 +637,7 @@ private fun browseTypeOf(browseId: String): BrowseType = when {
     browseId.startsWith("UC") -> BrowseType.ARTIST
     browseId.startsWith("VL") || browseId.startsWith("PL") ||
         browseId.startsWith("OLAK5uy") -> BrowseType.PLAYLIST
+    browseId.startsWith("MPSP") -> BrowseType.PODCAST
     else -> BrowseType.OTHER
 }
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mpod_podcast">Podcast</string>
+    <string name="mpod_podcasts">Podcasts</string>
+    <string name="mpod_sound">Sound</string>
+    <string name="mpod_forward_30">Forward 30 seconds</string>
+    <string name="mpod_hours">%1$d hr %2$d min</string>
+    <string name="mpod_minutes">%1$d min</string>
+    <string name="mpod_heard">Played</string>
+    <string name="mpod_left">%1$s left</string>
+    <string name="mpod_continue">Continue listening</string>
+    <string name="mpod_shows">Podcasts you follow</string>
+    <string name="mpod_none">No podcasts yet</string>
+    <string name="mpod_none_sub">Find a podcast and tap Follow. Episodes you started show up here too.</string>
+    <string name="mpod_find">Find podcasts</string>
+    <string name="mpod_mark_heard">Mark as played</string>
+    <string name="mpod_mark_new">Mark as not played</string>
+    <plurals name="mpod_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="music_lib_likes_cut">YouTube stopped partway while sending your liked songs (%1$d so far). Pull down to read the rest.</string>
+</resources>

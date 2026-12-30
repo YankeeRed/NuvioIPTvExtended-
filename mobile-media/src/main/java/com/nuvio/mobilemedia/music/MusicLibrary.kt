@@ -31,7 +31,8 @@ data class StoredSong(
     val albumName: String? = null,
     val isVideo: Boolean = false,
     val localUri: String? = null,
-    val localPath: String? = null
+    val localPath: String? = null,
+    val isEpisode: Boolean = false
 ) {
     fun toSong(): Song = Song(
         videoId = videoId,
@@ -44,7 +45,8 @@ data class StoredSong(
         albumName = albumName,
         isVideo = isVideo,
         localUri = localUri,
-        localPath = localPath
+        localPath = localPath,
+        isEpisode = isEpisode
     )
 }
 
@@ -79,6 +81,7 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
     private val KEY_PLAYLISTS = "playlists"
     private val KEY_ALBUMS = "saved_albums"
     private val KEY_ARTISTS = "followed_artists"
+    private val KEY_SHOWS = "followed_podcasts"
     /**
      * Recently played is kept effectively unlimited for a TV listener: one entry per track and
      * old rows age out only once this many distinct songs have been played. Stored as a single
@@ -110,6 +113,10 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
     /** Artists followed from their page, newest first. */
     val artists: StateFlow<List<SavedLibraryItem>> = _artists.asStateFlow()
 
+    private val _shows = MutableStateFlow<List<SavedLibraryItem>>(emptyList())
+    /** Podcasts followed from their page, newest first. */
+    val shows: StateFlow<List<SavedLibraryItem>> = _shows.asStateFlow()
+
     @Synchronized
     fun init(context: Context) {
         if (prefs != null) return
@@ -120,6 +127,7 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         _playlists.value = decode(store.getString(KEY_PLAYLISTS, null), emptyList<StoredPlaylist>())
         _albums.value = decode(store.getString(KEY_ALBUMS, null), emptyList<SavedLibraryItem>())
         _artists.value = decode(store.getString(KEY_ARTISTS, null), emptyList<SavedLibraryItem>())
+        _shows.value = decode(store.getString(KEY_SHOWS, null), emptyList<SavedLibraryItem>())
     }
 
     fun isAlbumSaved(browseId: String): Boolean = _albums.value.any { it.browseId == browseId }
@@ -140,6 +148,12 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         _artists.value = next
         persist(KEY_ARTISTS, next)
         return next.any { it.browseId == item.browseId }
+    }
+
+    /** Follows the podcast, or stops following. */
+    fun toggleShow(item: SavedLibraryItem) {
+        _shows.value = toggled(_shows.value, item)
+        persist(KEY_SHOWS, _shows.value)
     }
 
     private fun toggled(current: List<SavedLibraryItem>, item: SavedLibraryItem): List<SavedLibraryItem> {
@@ -166,7 +180,8 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
 
     /** Moves [song] to the front of Recently Played, keeping one entry per video. */
     fun recordPlayed(song: Song) {
-        if (song.videoId.isBlank()) return
+        // Begun episodes have a place of their own, under Podcasts.
+        if (song.videoId.isBlank() || song.isEpisode) return
         val next = (listOf(song.toStored()) + _recents.value.filterNot { it.videoId == song.videoId })
             .take(MAX_RECENTS)
         _recents.value = next
@@ -212,6 +227,15 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         return playlist
     }
 
+    /** Creates the playlist [id] or changes its songs. [change] gets the songs it has now. */
+    @Synchronized
+    fun editPlaylist(id: String, name: String, change: (List<StoredSong>) -> List<StoredSong>) {
+        val own = _playlists.value.firstOrNull { it.id == id } ?: StoredPlaylist(id, name, createdAt = System.currentTimeMillis())
+        val next = own.copy(songs = change(own.songs).distinctBy { it.videoId })
+        _playlists.value = if (_playlists.value.any { it.id == id }) _playlists.value.map { if (it.id == id) next else it } else listOf(next) + _playlists.value
+        persist(KEY_PLAYLISTS, _playlists.value)
+    }
+
     fun removeFromPlaylist(playlistId: String, videoId: String) {
         val current = _playlists.value
         val playlist = current.firstOrNull { it.id == playlistId } ?: return
@@ -244,12 +268,13 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         albumName = albumName,
         isVideo = isVideo,
         localUri = localUri,
-        localPath = localPath
+        localPath = localPath,
+        isEpisode = isEpisode
     )
 
     /** Everything in the library, for a backup. */
     internal fun saved(): SavedMusicLibrary =
-        SavedMusicLibrary(_liked.value, _recents.value, _playlists.value, _albums.value, _artists.value)
+        SavedMusicLibrary(_liked.value, _recents.value, _playlists.value, _albums.value, _artists.value, _shows.value)
 
     /** Adds what [saved] has and this library doesn't. True when that was something. */
     @Synchronized
@@ -262,6 +287,8 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         _playlists.value = next.playlists
         _albums.value = next.albums
         _artists.value = next.artists
+        _shows.value = next.shows
+        persist(KEY_SHOWS, _shows.value)
         persist(KEY_LIKED, _liked.value)
         persist(KEY_RECENTS, _recents.value)
         persist(KEY_PLAYLISTS, _playlists.value)

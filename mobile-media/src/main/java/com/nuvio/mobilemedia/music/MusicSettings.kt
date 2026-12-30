@@ -43,6 +43,7 @@ class MusicSettingsStore internal constructor(profile: Int) {
     private val KEY_AUTOPLAY = "autoplay"
     private val KEY_SKIP_SILENCE = "skip_silence"
     private val KEY_SPEED = "playback_speed"
+    private val KEY_EPISODE_SPEED = "episode_speed"
     private val KEY_FADE = "fade_seconds"
     private val KEY_EQUALIZER = "equalizer_preset"
     private val KEY_DOWNLOAD_QUALITY = "download_quality"
@@ -64,6 +65,10 @@ class MusicSettingsStore internal constructor(profile: Int) {
 
     private val _playbackSpeed = MutableStateFlow(1.0f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    /** Podcasts have a speed of their own. */
+    private val _episodeSpeed = MutableStateFlow(1.0f)
+    val episodeSpeed: StateFlow<Float> = _episodeSpeed.asStateFlow()
 
     /** 0 = gapless, otherwise the fade-in/fade-out length in seconds. */
     private val _fadeSeconds = MutableStateFlow(0)
@@ -101,6 +106,7 @@ class MusicSettingsStore internal constructor(profile: Int) {
         _autoplay.value = store.getBoolean(KEY_AUTOPLAY, true)
         _skipSilence.value = store.getBoolean(KEY_SKIP_SILENCE, false)
         _playbackSpeed.value = store.getFloat(KEY_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
+        _episodeSpeed.value = store.getFloat(KEY_EPISODE_SPEED, 1.0f).coerceIn(0.5f, 2.5f)
         _fadeSeconds.value = store.getInt(KEY_FADE, 0).coerceIn(0, 4)
         _equalizerPreset.value = runCatching {
             MusicEqualizerPreset.valueOf(store.getString(KEY_EQUALIZER, null).orEmpty())
@@ -134,6 +140,12 @@ class MusicSettingsStore internal constructor(profile: Int) {
         val safe = value.coerceIn(0.5f, 2.0f)
         _playbackSpeed.value = safe
         edit { putFloat(KEY_SPEED, safe) }
+    }
+
+    fun setEpisodeSpeed(value: Float) {
+        val safe = value.coerceIn(0.5f, 2.5f)
+        _episodeSpeed.value = safe
+        edit { putFloat(KEY_EPISODE_SPEED, safe) }
     }
 
     fun setFadeSeconds(value: Int) {

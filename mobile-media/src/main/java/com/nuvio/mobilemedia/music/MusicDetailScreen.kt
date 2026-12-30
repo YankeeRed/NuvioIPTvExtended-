@@ -96,6 +96,7 @@ internal fun MusicDetailScreen(
 ) {
     val playback by MusicPlayer.state.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
+    val episodes by MusicEpisodes.places.collectAsState()
     val listState = rememberLazyListState()
     val nearEnd by remember {
         derivedStateOf {
@@ -169,7 +170,10 @@ internal fun MusicDetailScreen(
                     items = state.songs,
                     key = { index, song -> "${song.videoId}#$index" }
                 ) { index, song ->
-                    MusicTrackRow(
+                    if (state.type == BrowseType.PODCAST) EpisodeRow(
+                        song, episodes[song.videoId], playback.song?.videoId == song.videoId, playback.isPlaying && playback.song?.videoId == song.videoId,
+                        onClick = { onPlay(index) }, modifier = Modifier.padding(horizontal = if (compact) 10.dp else 26.dp),
+                    ) else MusicTrackRow(
                         song = song,
                         index = index,
                         isCurrent = playback.song?.videoId == song.videoId,
@@ -295,6 +299,7 @@ private fun DetailWords(state: MusicDetailState, align: TextAlign, size: Int) {
     val kind = when (state.type) {
         BrowseType.ALBUM -> stringResource(R.string.touch_music_ui_album)
         BrowseType.PLAYLIST -> stringResource(R.string.touch_music_ui_playlist)
+        BrowseType.PODCAST -> stringResource(R.string.mpod_podcast)
         else -> ""
     }
     val words = state.subtitle.withoutMusicServiceBrand()
@@ -304,7 +309,7 @@ private fun DetailWords(state: MusicDetailState, align: TextAlign, size: Int) {
         maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
     if (state.songs.isNotEmpty()) Text(
-        pluralStringResource(R.plurals.music_share_track_count, state.songs.size, state.songs.size) + if (state.continuation.isNullOrBlank()) "" else "+",
+        pluralStringResource(if (state.type == BrowseType.PODCAST) R.plurals.mpod_episodes else R.plurals.music_share_track_count, state.songs.size, state.songs.size) + if (state.continuation.isNullOrBlank()) "" else "+",
         Modifier.padding(top = 4.dp), color = MusicPalette.textSecondary, fontSize = 13.sp,
     )
     if (state.description.isNotBlank()) Text(
@@ -379,9 +384,10 @@ private fun MusicDetailActions(
                 fontWeight = FontWeight.Bold
             )
         }
-        if (state.songs.size > 1) DetailPill(MediaIcons.Shuffle, stringResource(R.string.touch_music_ui_shuffle), compact, onShuffle)
+        if (state.songs.size > 1 && state.type != BrowseType.PODCAST) DetailPill(MediaIcons.Shuffle, stringResource(R.string.touch_music_ui_shuffle), compact, onShuffle)
         if (state.artist?.radio != null) DetailPill(Icons.Default.AutoAwesome, stringResource(R.string.music_artist_mix), compact, onMix)
-        if (progress.total > 0 || progress.canQueue) {
+        // All episodes of a podcast can be hundreds of hours: they are downloaded one by one, from their menu.
+        if (state.type != BrowseType.PODCAST && (progress.total > 0 || progress.canQueue)) {
             Box(
                 Modifier
                     .clip(RoundedCornerShape(50))
@@ -489,11 +495,13 @@ private fun DetailPill(icon: ImageVector, text: String, compact: Boolean, onClic
 @Composable
 private fun LibrarySaveButton(state: MusicDetailState, firstTrackFocus: FocusRequester) {
     if (state.browseId.isBlank() || state.browseId.startsWith("account:")) return
-    if (state.type != BrowseType.ALBUM && state.type != BrowseType.ARTIST) return
+    val show = state.type == BrowseType.PODCAST
+    if (state.type != BrowseType.ALBUM && state.type != BrowseType.ARTIST && !show) return
     val artist = state.type == BrowseType.ARTIST
+    val shows by MusicLibrary.shows.collectAsState()
     val albums by MusicLibrary.albums.collectAsState()
     val artists by MusicLibrary.artists.collectAsState()
-    val on = if (artist) artists.any { it.browseId == state.browseId } else albums.any { it.browseId == state.browseId }
+    val on = if (show) shows.any { it.browseId == state.browseId } else if (artist) artists.any { it.browseId == state.browseId } else albums.any { it.browseId == state.browseId }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(50)
     Row(
@@ -520,7 +528,7 @@ private fun LibrarySaveButton(state: MusicDetailState, firstTrackFocus: FocusReq
                     subtitle = state.subtitle,
                     thumbnailUrl = state.thumbnailUrl ?: state.songs.firstOrNull()?.thumbnailUrl
                 )
-                if (artist) MusicLibrary.toggleArtist(item) else MusicLibrary.toggleAlbum(item)
+                if (show) MusicLibrary.toggleShow(item) else if (artist) MusicLibrary.toggleArtist(item) else MusicLibrary.toggleAlbum(item)
             }
             .padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -540,8 +548,8 @@ private fun LibrarySaveButton(state: MusicDetailState, firstTrackFocus: FocusReq
         Text(
             text = stringResource(
                 when {
-                    artist && on -> R.string.music_lib_following
-                    artist -> R.string.music_lib_follow
+                    (artist || show) && on -> R.string.music_lib_following
+                    artist || show -> R.string.music_lib_follow
                     on -> R.string.music_lib_saved_on
                     else -> R.string.music_lib_save
                 }

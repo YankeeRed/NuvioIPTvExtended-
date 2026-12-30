@@ -209,9 +209,9 @@ internal fun PlayerAction(
 
 /** Song | Video, for a song that has both. */
 @Composable
-internal fun SongVideoSwitch(video: Boolean, onSong: () -> Unit, onVideo: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SongVideoSwitch(video: Boolean, onSong: () -> Unit, onVideo: () -> Unit, modifier: Modifier = Modifier, episode: Boolean = false) {
     Row(modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.32f)).padding(3.dp)) {
-        listOf(Triple(R.string.mplay_song, !video, onSong), Triple(R.string.mplay_video, video, onVideo)).forEach { (label, picked, action) ->
+        listOf(Triple(if (episode) R.string.mpod_sound else R.string.mplay_song, !video, onSong), Triple(R.string.mplay_video, video, onVideo)).forEach { (label, picked, action) ->
             Text(stringResource(label), Modifier.clip(CircleShape).background(if (picked) Color.White else Color.Transparent)
                 .clickable(enabled = !picked, onClick = action).semantics { selected = picked }.padding(horizontal = 18.dp, vertical = 8.dp),
                 color = if (picked) PlayerInk else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

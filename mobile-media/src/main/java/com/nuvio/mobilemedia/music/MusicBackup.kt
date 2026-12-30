@@ -16,6 +16,7 @@ internal data class SavedMusicLibrary(
     val playlists: List<StoredPlaylist> = emptyList(),
     val albums: List<SavedLibraryItem> = emptyList(),
     val artists: List<SavedLibraryItem> = emptyList(),
+    val shows: List<SavedLibraryItem> = emptyList(),
 )
 
 @Serializable
@@ -23,6 +24,7 @@ internal data class MusicBackup(
     val library: SavedMusicLibrary = SavedMusicLibrary(),
     val listening: MusicListeningPayload = MusicListeningPayload(),
     val plays: List<MusicPlay> = emptyList(),
+    val episodes: List<EpisodePlace> = emptyList(),
 )
 
 /** What is here comes first; a playlist in both gets the songs it misses. */
@@ -35,6 +37,7 @@ internal fun SavedMusicLibrary.plus(saved: SavedMusicLibrary) = SavedMusicLibrar
     } + saved.playlists.filter { other -> playlists.none { it.id == other.id } },
     albums = (albums + saved.albums).distinctBy { it.browseId },
     artists = (artists + saved.artists).distinctBy { it.browseId },
+    shows = (shows + saved.shows).distinctBy { it.browseId },
 )
 
 /** Songs that are files on the phone the backup came from can't be played anywhere else. */
@@ -51,7 +54,7 @@ internal object MusicBackups {
     suspend fun read(app: Context, profile: Int): String? {
         val music = open(app, profile)
         val backup = MusicBackup(music.musicLibrary.saved().withoutLocalFiles(), music.musicListeningStore.saved(),
-            music.musicPlays.saved().filter { it.uri == null && it.path == null })
+            music.musicPlays.saved().filter { it.uri == null && it.path == null }, music.musicEpisodes.saved())
         return if (backup == MusicBackup()) null else json.encodeToString(backup)
     }
 
@@ -61,7 +64,8 @@ internal object MusicBackups {
         val library = music.musicLibrary.add(backup.library)
         val listening = music.musicListeningStore.add(backup.listening)
         val plays = music.musicPlays.add(backup.plays)
-        return library || listening || plays
+        val episodes = music.musicEpisodes.add(backup.episodes)
+        return library || listening || plays || episodes
     }
 
     /** The open session, so its pages show what was added; or one just for this, which is never made the current one. */
@@ -70,5 +74,6 @@ internal object MusicBackups {
             it.musicLibrary.init(app)
             it.musicListeningStore.init(app)
             it.musicPlays.init(app)
+            it.musicEpisodes.init(app)
         }
 }

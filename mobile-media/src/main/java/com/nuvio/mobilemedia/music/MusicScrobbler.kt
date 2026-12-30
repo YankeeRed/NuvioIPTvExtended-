@@ -178,7 +178,7 @@ class MusicScrobblerStore internal constructor(private val library: MusicRuntime
             MusicPlayer.state.collect { state ->
                 val config = _config.value
                 if (!config.enabled || !config.configured) return@collect
-                val song = state.song ?: return@collect
+                val song = state.song?.takeUnless { it.isEpisode } ?: return@collect
                 if (song.videoId != lastSongId) {
                     lastSongId = song.videoId
                     lastPositionMs = 0L

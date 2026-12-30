@@ -165,7 +165,9 @@ data class MusicAccountLibraryState(
     val loading: Boolean = false,
     val liked: List<Song> = emptyList(),
     val playlists: List<MusicAccountPlaylist> = emptyList(),
-    val error: String? = null
+    val error: String? = null,
+    /** False when YouTube stopped before the end of the likes. */
+    val likesWhole: Boolean = true
 )
 
 data class MusicUiState(
@@ -301,7 +303,15 @@ class MusicViewModel constructor(
                     // Once every like has come in, their albums.
                     accountJob?.join()
                     val all = liked.map { it.toSong() } + _state.value.accountLibrary.liked
-                    if (MusicAccountRepository.isSignedIn()) MusicAccountTaste.readLinks(context, all)
+                    if (MusicAccountRepository.isSignedIn()) {
+                        // Its own coroutine: the lists take a while, and the albums of the likes don't wait for them.
+                        launch {
+                            MusicAccountTaste.readLists(context, _state.value.accountLibrary.playlists,
+                                all.mapTo(HashSet()) { MusicFilters.normalizeArtistName(leadArtist(it)) } - "")
+                            MusicAccountTaste.readLinks(context, MusicAccountTaste.taste.value.listSongs())
+                        }
+                        MusicAccountTaste.readLinks(context, all)
+                    }
                 }
             }
             MusicTab.LOCAL -> Unit
@@ -614,7 +624,8 @@ class MusicViewModel constructor(
                                 signedIn = true,
                                 loading = false,
                                 liked = library.liked,
-                                playlists = library.playlists
+                                playlists = library.playlists,
+                                likesWhole = library.likesWhole
                             )
                         )
                     }

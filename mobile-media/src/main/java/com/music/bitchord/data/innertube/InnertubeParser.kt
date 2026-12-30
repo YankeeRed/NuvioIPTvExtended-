@@ -62,7 +62,7 @@ object InnertubeParser {
      */
     fun parseSearch(response: JsonObject): List<SearchResult> = parseSearchPage(response).rows
 
-    fun parseSearchPage(response: JsonObject, includeVideos: Boolean = false): SearchPage {
+    fun parseSearchPage(response: JsonObject, includeVideos: Boolean = false, episodes: Boolean = false): SearchPage {
         // The "All" tab spreads results across several shelf types (card shelf
         // for the top result, then one shelf per category). Its promoted top
         // result lives on the card itself, not in a responsive row, so read it
@@ -106,12 +106,13 @@ object InnertubeParser {
             // Browse rows are tested first: an album row also carries a
             // "play album" videoId in its overlay, so checking for a track
             // first would misread every album as a single song.
-                val browse = parseBrowseItem(renderer)
+                // An episode links to a page of its own, which holds nothing but the episode.
+                val browse = parseBrowseItem(renderer)?.takeUnless { it.browseId.startsWith("MPED") }
                 if (browse != null) {
                     if (seen.add("b:${browse.browseId}")) add(SearchResult.Browse(browse))
                 } else {
                     val fallback = cardCredits.firstOrNull { it.first === renderer }?.second
-                    parseResponsiveListItem(renderer, fallback ?: Credits())?.let { song ->
+                    parseResponsiveListItem(renderer, fallback ?: Credits())?.let { if (episodes) it.copy(isEpisode = true, isVideo = false) else it }?.let { song ->
                         // The mixed All page stays music-only; the dedicated Videos
                         // filter is the one place music-video uploads belong.
                         if (song.isVideo == includeVideos && seen.add("v:${song.videoId}")) {
@@ -183,7 +184,7 @@ object InnertubeParser {
         // Music Videos" — would have every row dropped by
         // parseResponsiveListItem anyway, so skip the dead-end card rather
         // than link to an empty page.
-        if (VIDEO_WORD.containsMatchIn(title) || VIDEO_WORD.containsMatchIn(subtitle)) return null
+        if ("PODCAST_SHOW" !in pageType && (VIDEO_WORD.containsMatchIn(title) || VIDEO_WORD.containsMatchIn(subtitle))) return null
 
         return BrowseItem(
             browseId = browseId,
@@ -195,6 +196,7 @@ object InnertubeParser {
                 "ALBUM" in pageType -> BrowseType.ALBUM
                 "ARTIST" in pageType -> BrowseType.ARTIST
                 "PLAYLIST" in pageType -> BrowseType.PLAYLIST
+                "PODCAST_SHOW" in pageType -> BrowseType.PODCAST
                 else -> BrowseType.OTHER
             },
         )
@@ -691,6 +693,8 @@ object InnertubeParser {
                 .o("musicItemThumbnailOverlayRenderer").o("content")
                 .o("musicPlayButtonRenderer").o("playNavigationEndpoint")
                 .o("watchEndpoint").s("videoId")
+            ?: renderer.o("navigationEndpoint").o("browseEndpoint").s("browseId")
+                ?.takeIf { it.startsWith("MPED") }?.removePrefix("MPED")
             ?: return null
 
         if (renderer.isPrivateUpload()) UploadedTracks.mark(videoId)
@@ -758,7 +762,10 @@ object InnertubeParser {
                 ?: fallback.artistName
                 ?: "Unknown artist",
             thumbnailUrl = thumbnails.best(),
-            durationText = duration,
+            durationText = duration ?: parts.takeIf { episode }?.filterNot { it.trim().endsWith("ago", ignoreCase = true) }
+                ?.firstNotNullOfOrNull(::episodeRuntime),
+            // "Episode" is also what YouTube calls a song it doesn't know; only a show makes it a podcast.
+            isEpisode = renderer.isPodcastEpisode() || show != null,
             artistId = credits.artistId ?: fallback.artistId,
             artists = completeArtistCredits(artist.orEmpty(), credits.artists.ifEmpty { fallback.artists }),
             albumId = credits.albumId ?: fallback.albumId,
@@ -815,6 +822,7 @@ object InnertubeParser {
                 renderer.o("playbackProgress").o("musicPlaybackProgressRenderer")
                     .o("durationText").runs(),
             ),
+            isEpisode = true,
             isExplicit = renderer.hasExplicitBadge(),
         )
     }
@@ -942,7 +950,7 @@ object InnertubeParser {
         val title = renderer.o("title").runs()
         if (title.isBlank()) return null
         val subtitle = renderer.o("subtitle").runs()
-        if (VIDEO_WORD.containsMatchIn(title) || VIDEO_WORD.containsMatchIn(subtitle)) return null
+        if ("PODCAST_SHOW" !in pageType && (VIDEO_WORD.containsMatchIn(title) || VIDEO_WORD.containsMatchIn(subtitle))) return null
 
         return BrowseItem(
             browseId = browseId,
@@ -954,6 +962,7 @@ object InnertubeParser {
                 "ALBUM" in pageType -> BrowseType.ALBUM
                 "ARTIST" in pageType -> BrowseType.ARTIST
                 "PLAYLIST" in pageType -> BrowseType.PLAYLIST
+                "PODCAST_SHOW" in pageType -> BrowseType.PODCAST
                 else -> BrowseType.OTHER
             },
         )
