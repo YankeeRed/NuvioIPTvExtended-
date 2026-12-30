@@ -133,14 +133,14 @@ class MediaLooksTest {
             history = listOf(StoredSong("h1", "Embers", "Coastline Radio", "https://example.com/h1.jpg")),
             followed = listOf(SavedLibraryItem("UC1", "Iron Meadow", thumbnailUrl = "https://example.com/a1.jpg")),
         )
-        show { MusicTheme {
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
             MusicLibraryScreen(
                 liked = emptyList(), recents = emptyList(), playlists = emptyList(), accountName = "You", accountLiked = liked,
                 accountPlaylists = emptyList(), accountTaste = taste, accountLoading = false, onRefreshAccount = {}, onSignIn = {},
                 onPlay = { _, _ -> }, onOpenAccountPlaylist = {}, onOpenPlaylist = {}, onCreatePlaylist = {},
                 onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { _, _, _ -> }, onOpenDownloaded = {},
             )
-        } }
+        } } }
         compose.onNodeWithText("Artists").performClick()
         listOf("Neon Harbour", "Iron Meadow", "Coastline Radio", "2 songs").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         picture("music-artists")
@@ -153,10 +153,10 @@ class MediaLooksTest {
     @Test
     fun geminisRowShowsItsSongsOrWhatItNeeds() {
         var asked = 0
-        show { MusicTheme {
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
             GeminiPicksRow(GeminiPicksState(songs), {}, { asked++ }) {}
             GeminiPicksRow(GeminiPicksState(problem = GeminiPicksProblem.KEY), {}, {}) {}
-        } }
+        } } }
         picture("music-gemini")
         compose.onNodeWithText("New picks").performClick()
         assertEquals(1, asked)
