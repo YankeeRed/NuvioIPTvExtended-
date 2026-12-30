@@ -41,6 +41,8 @@ internal data class AccountTaste(
     val others: Set<String> = emptySet(),
     /** The album and artist pages of the account's songs, by video id: YouTube's lists leave them out. */
     val links: Map<String, SongLinks> = emptyMap(),
+    /** No lookups in the background before this time. */
+    val pausedUntil: Long = 0L,
     val historyAt: Long = 0L,
     val followedAt: Long = 0L,
 )
@@ -52,6 +54,12 @@ internal data class SongLinks(val artistId: String? = null, val albumId: String?
 internal fun Song.with(links: SongLinks?): Song = if (links == null) this else copy(
     artistId = links.artistId ?: artistId, albumId = albumId ?: links.albumId, albumName = albumName ?: links.albumName,
 )
+
+/** What [found] says about the tracks [asked] for; empty links for those YouTube Music doesn't know. */
+internal fun linksOf(asked: List<String>, found: List<Song>): Map<String, SongLinks> {
+    val byId = found.associateBy { it.videoId }
+    return asked.associateWith { id -> byId[id]?.let { SongLinks(it.artistId, it.albumId, it.albumName) } ?: SongLinks() }
+}
 
 /** An album that belongs in the library by itself: two of its songs are there, or one that isn't just a single. */
 internal fun isLibraryAlbum(songs: List<Song>): Boolean {
@@ -139,10 +147,10 @@ internal class MusicAccountTasteStore(private val library: MusicRuntime) {
     }
 
     /**
-     * The artists among the subscriptions. YouTube doesn't say which channels are artists, so every new one is looked up
-     * in YouTube Music once.
+     * The artists among the subscriptions. YouTube doesn't say which channels are artists, so one that isn't among
+     * [artists] is looked up in YouTube Music once, slowly: many requests in a row make it refuse all others too.
      */
-    suspend fun readFollowed(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun readFollowed(context: Context, artists: Set<String>) = withContext(Dispatchers.IO) {
         load(context)
         if (following.isLocked) return@withContext
         following.withLock {
@@ -154,63 +162,69 @@ internal class MusicAccountTasteStore(private val library: MusicRuntime) {
             keep(context, from) { old ->
                 old.copy(followed = old.followed.filter { MusicFilters.normalizeArtistName(it.title) in names }, others = old.others.filterTo(HashSet()) { it in names })
             }
-            val done = _taste.value.let { old -> old.others + old.followed.map { MusicFilters.normalizeArtistName(it.title) } }
-            var failures = 0
-            var lookups = 0
-            for (channel in channels.distinctBy { MusicFilters.normalizeArtistName(it.name) }) {
+            fun open() = _taste.value.let { old -> old.others + old.followed.map { MusicFilters.normalizeArtistName(it.title) } }
+                .let { done -> channels.filter { MusicFilters.normalizeArtistName(it.name).let { key -> key.isNotBlank() && key !in done } } }
+                .distinctBy { MusicFilters.normalizeArtistName(it.name) }
+            // Whoever has songs in the library or the history is an artist. That needs no lookup.
+            val sure = open().filter { MusicFilters.normalizeArtistName(it.name) in artists }
+            if (sure.isNotEmpty()) keep(context, from) { old ->
+                old.copy(followed = old.followed + sure.map { SavedLibraryItem("", it.name, thumbnailUrl = it.thumbnailUrl) })
+            }
+            val unsure = open()
+            for (channel in unsure.take(MAX_LOOKUPS)) {
+                if (from != account || paused()) return@withLock
                 val key = MusicFilters.normalizeArtistName(channel.name)
-                if (key.isBlank() || key in done) continue
-                // The rest comes the next time Music opens.
-                if (from != account || failures >= 3 || lookups >= MAX_LOOKUPS) return@withLock
-                lookups++
-                val page = YtMusicRepository.searchPage(channel.name, SearchFilter.ARTISTS).getOrNull()
-                if (page == null) { failures++; continue }
-                failures = 0
+                val page = YtMusicRepository.searchPage(channel.name, SearchFilter.ARTISTS).getOrElse { return@withLock pause(context, it) }
                 val artist = page.rows.filterIsInstance<SearchResult.Browse>().map { it.item }
                     .firstOrNull { it.type == BrowseType.ARTIST && it.browseId.isNotBlank() && MusicFilters.normalizeArtistName(it.title) == key }
                 keep(context, from) { old ->
                     if (artist == null) old.copy(others = old.others + key)
                     else old.copy(followed = old.followed + SavedLibraryItem(artist.browseId, artist.title, thumbnailUrl = artist.thumbnailUrl ?: channel.thumbnailUrl))
                 }
+                delay(LOOKUP_EVERY_MS)
             }
-            if (failures == 0) keep(context, from) { it.copy(followedAt = now) }
+            // The next few when Music is open in an hour, or all of it again once it is a few hours old.
+            keep(context, from) { it.copy(followedAt = if (unsure.size > MAX_LOOKUPS) now - FRESH_MS + 3_600_000L else now) }
         }
     }
 
-    /** Finds the album and artist pages of [songs] that aren't known yet, one after the other so YouTube doesn't mind. */
+    /** Finds the album and artist pages of [songs] that aren't known yet, many with each request. */
     suspend fun readLinks(context: Context, songs: List<Song>) = withContext(Dispatchers.IO) {
         load(context)
         if (!linking.tryLock()) return@withContext
         try {
             val from = account
             val open = songs.filter { it.albumId == null && it.videoId.isNotBlank() && it.localUri == null && it.videoId !in _taste.value.links }
-                .distinctBy { it.videoId }.take(MAX_LINKS)
-            var failures = 0
-            for (batch in open.chunked(10)) {
-                val found = HashMap<String, SongLinks>()
-                for (song in batch) {
-                    if (from != account || failures >= 3) break
-                    val answer = YtMusicRepository.trackLinks(song.videoId).getOrNull()
-                    if (answer == null) failures++ else {
-                        failures = 0
-                        found[song.videoId] = SongLinks(answer.artistId, answer.albumId, answer.albumName)
-                    }
-                    delay(250L)
-                }
-                if (found.isNotEmpty()) keep(context, from) { it.copy(links = it.links + found) }
-                if (from != account || failures >= 3) return@withContext
+                .map { it.videoId }.distinct()
+            for (batch in open.chunked(LINKS_AT_ONCE)) {
+                if (from != account || paused()) return@withContext
+                val found = YtMusicRepository.tracksLinks(batch).getOrElse { return@withContext pause(context, it) }
+                // An answer without any song says nothing about them.
+                if (found.isEmpty()) return@withContext
+                keep(context, from) { it.copy(links = it.links + linksOf(batch, found)) }
+                delay(LINKS_EVERY_MS)
             }
         } finally {
             linking.unlock()
         }
     }
 
+    private fun paused() = System.currentTimeMillis() < _taste.value.pausedUntil
+
+    /** YouTube Music said no, or there is no connection: leave it alone, so searching and playing keep working. */
+    private fun pause(context: Context, reason: Throwable) {
+        val limited = listOf("403", "429").any { it in reason.message.orEmpty() }
+        keep(context, account) { it.copy(pausedUntil = System.currentTimeMillis() + if (limited) LIMITED_MS else 15 * 60_000L) }
+    }
+
     private companion object {
         const val FILE = "music_account_taste.json"
         const val FRESH_MS = 3 * 3_600_000L
         const val MAX_SONGS = 300
-        const val MAX_LOOKUPS = 150
-        /** The rest comes the next time the library opens. */
-        const val MAX_LINKS = 600
+        const val MAX_LOOKUPS = 20
+        const val LOOKUP_EVERY_MS = 10_000L
+        const val LINKS_AT_ONCE = 50
+        const val LINKS_EVERY_MS = 2_000L
+        const val LIMITED_MS = 6 * 3_600_000L
     }
 }

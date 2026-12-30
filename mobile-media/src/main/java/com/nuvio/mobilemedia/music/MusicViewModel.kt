@@ -139,6 +139,8 @@ data class MusicDetailState(
     val description: String = "",
     val suggested: List<Song> = emptyList(),
     val sections: List<HomeShelf> = emptyList(),
+    /** Only on an artist's page. */
+    val artist: ArtistDetails? = null,
     val continuation: String? = null,
     val error: String? = null
 )
@@ -354,7 +356,8 @@ class MusicViewModel constructor(
         val artists = (liked + MusicLibrary.recents.value).mapTo(HashSet()) { MusicFilters.normalizeArtistName(leadArtist(it.toSong())) }
         MusicAccountTaste.readHistory(context, artists - "")
         // Looking up the subscriptions can take a while. They count from the next time on.
-        viewModelScope.launch { MusicAccountTaste.readFollowed(context) }
+        viewModelScope.launch { MusicAccountTaste.readFollowed(context, artists - "" +
+            MusicAccountTaste.taste.value.history.map { MusicFilters.normalizeArtistName(leadArtist(it.toSong())) }) }
         return liked
     }
 
@@ -786,6 +789,7 @@ class MusicViewModel constructor(
         type: BrowseType
     ) {
         if (browseId.isBlank()) return
+        rememberDetail(browseId)
         if (browseId.startsWith("account:")) {
             openAccountDetail(browseId, title, subtitle, thumbnailUrl, type)
             return
@@ -809,15 +813,22 @@ class MusicViewModel constructor(
             val isArtist = type == BrowseType.ARTIST || browseId.startsWith("UC")
             val result = withContext(Dispatchers.IO) {
                 if (isArtist) {
-                    YtMusicRepository.artistPage(browseId).map { page ->
+                    // One request. All songs and whole shelves come when they are asked for.
+                    YtMusicRepository.artistLanding(browseId).map { page ->
                         MusicDetailState(
                             open = true,
                             loading = false,
                             browseId = browseId,
-                            title = title,
+                            title = page.name?.takeIf { it.isNotBlank() } ?: title,
                             subtitle = subtitle,
                             thumbnailUrl = page.thumbnailUrl ?: thumbnailUrl,
                             type = BrowseType.ARTIST,
+                            artist = ArtistDetails(
+                                listeners = page.monthlyListenerCount.orEmpty(),
+                                subscribers = page.subscriberCountText.orEmpty(),
+                                allSongsId = page.moreSongsBrowseId?.takeIf { it.isNotBlank() },
+                                radio = page.radio,
+                            ),
                             songs = page.songs,
                             sections = page.sections,
                             description = page.description.orEmpty()
@@ -1008,11 +1019,14 @@ class MusicViewModel constructor(
         val downloads = MusicDownloads
         viewModelScope.launch {
             val result = try {
+                val all = request.artist?.takeUnless { it.allSongsLoaded }?.allSongsId
+                    ?.let { withContext(Dispatchers.IO) { YtMusicRepository.browseSongs(it) }.getOrThrow() }
                 val songs = downloads.downloadAll(
-                    request.songs, request.continuation,
+                    all?.songs ?: request.songs, if (all != null) all.continuation else request.continuation,
                     musicFolder(request.browseId, request.title, request.type == BrowseType.ALBUM)
                 ).await()
                 request.copy(songs = songs, continuation = null, preparingDownload = false,
+                    artist = request.artist?.copy(allSongsLoaded = true),
                     downloadError = downloads.state.value.error)
             } catch (e: CancellationException) {
                 throw e
@@ -1052,10 +1066,84 @@ class MusicViewModel constructor(
         }
     }
 
+    /** The pages under the open one: an album opened from an artist goes back to the artist. */
+    private val detailsBelow = ArrayDeque<MusicDetailState>()
+
+    private fun rememberDetail(next: String) {
+        val now = _state.value.detail
+        if (!now.open || now.loading || now.error != null || now.browseId == next) return
+        detailsBelow.addLast(now.copy(loadingMore = false, preparingDownload = false, artist = now.artist?.copy(loadingShelf = null)))
+        if (detailsBelow.size > 20) detailsBelow.removeFirst()
+    }
+
+    /** Back to the page this one was opened from, if any. */
     fun closeDetail() {
         detailJob?.cancel()
         detailMoreJob?.cancel()
-        _state.update { it.copy(detail = MusicDetailState()) }
+        _state.update { it.copy(detail = detailsBelow.removeLastOrNull() ?: MusicDetailState()) }
+    }
+
+    fun closeAllDetails() {
+        detailsBelow.clear()
+        closeDetail()
+    }
+
+    /** Shows a shelf of the artist in full, or as a row again. */
+    fun toggleArtistShelf(shelf: HomeShelf) {
+        val page = _state.value.detail
+        val artist = page.artist ?: return
+        if (artist.loadingShelf != null) return
+        fun change(edit: (MusicDetailState, ArtistDetails) -> MusicDetailState) = _state.update {
+            val details = it.detail.artist
+            if (it.detail.browseId != page.browseId || details == null) it else it.copy(detail = edit(it.detail, details))
+        }
+        if (shelf.title in artist.openShelves) {
+            change { detail, details -> detail.copy(artist = details.copy(openShelves = details.openShelves - shelf.title)) }
+            return
+        }
+        val more = shelf.moreBrowseId
+        if (more == null) {
+            change { detail, details -> detail.copy(artist = details.copy(openShelves = details.openShelves + shelf.title)) }
+            return
+        }
+        change { detail, details -> detail.copy(artist = details.copy(loadingShelf = shelf.title)) }
+        detailMoreJob = viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) { YtMusicRepository.shelfItems(more, shelf.moreParams) }.getOrNull().orEmpty()
+            change { detail, details ->
+                detail.copy(
+                    // Without an answer the shelf still opens, and the next tap asks again.
+                    sections = if (items.isEmpty()) detail.sections
+                    else detail.sections.map { if (it.title == shelf.title) it.copy(items = items, moreBrowseId = null) else it },
+                    artist = details.copy(loadingShelf = null, openShelves = details.openShelves + shelf.title),
+                )
+            }
+        }
+    }
+
+    /** Plays the open page's songs in a random order; on an artist's page all of the artist's songs. */
+    fun shuffleDetail() = playWholeDetail { it.shuffled() to 0 }
+
+    /** YouTube Music's own mix of the artist and artists like them. */
+    fun mixDetail() {
+        val radio = _state.value.detail.artist?.radio ?: return
+        viewModelScope.launch {
+            val songs = withContext(Dispatchers.IO) { YtMusicRepository.watchQueue(radio) }.getOrNull().orEmpty()
+            if (songs.isEmpty()) shuffleDetail() else MusicPlayer.playQueue(songs, 0)
+        }
+    }
+
+    private fun playWholeDetail(order: (List<Song>) -> Pair<List<Song>, Int>) {
+        val detail = _state.value.detail
+        val more = detail.artist?.takeUnless { it.allSongsLoaded }?.allSongsId
+        if (more == null) {
+            if (detail.songs.isNotEmpty()) order(detail.songs).let { (songs, at) -> MusicPlayer.playQueue(songs, at) }
+            return
+        }
+        viewModelScope.launch {
+            val all = withContext(Dispatchers.IO) { YtMusicRepository.browseSongs(more) }.getOrNull()?.songs.orEmpty()
+            val songs = (detail.songs + all).distinctBy { it.videoId }
+            if (songs.isNotEmpty()) order(songs).let { (list, at) -> MusicPlayer.playQueue(list, at) }
+        }
     }
 
     // ---- explore ----
@@ -1203,7 +1291,7 @@ class MusicViewModel constructor(
     fun playDetail(startIndex: Int) {
         val detail = _state.value.detail
         if (detail.songs.isEmpty()) return
-        MusicPlayer.playQueue(detail.songs, startIndex)
+        playWholeDetail { it to startIndex }
     }
     private fun persistFeedCache() {
         val state = _state.value

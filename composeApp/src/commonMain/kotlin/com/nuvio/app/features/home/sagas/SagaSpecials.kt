@@ -101,7 +101,8 @@ internal fun specialsByYear(lost: List<SagaStop>, specials: List<MetaVideo>, sho
 
 /**
  * Adds the OVAs of [show] that aren't on this list. One that Gemini was [told] with its own name is missing when that name
- * is. Any other could be on it under another name, so it is only added from a year this list has no film of.
+ * is. Any other could be on it under another name, so it is only added from a year this list has no film of. One that is
+ * in some of the orders only goes into the others, too.
  */
 internal fun MySaga.withOvasOf(show: SagaStop, videos: List<MetaVideo>, today: String, told: List<String> = emptyList()): MySaga {
     val films = stops.filterNot { it.isShow }
@@ -115,9 +116,16 @@ internal fun MySaga.withOvasOf(show: SagaStop, videos: List<MetaVideo>, today: S
             special.isNamed(film, show) || (film.year == special.releaseYear && !special.wasTold())
         }
     }.sortedBy { it.released }.take(MOST_OVAS)
-    return new.fold(this) { saga, special ->
+    // One that is only in the release order would never come up for somebody who follows the story.
+    val half = specials.filter { it.isOva && (it.runtime ?: 0) < FILM_MINUTES && !it.hasNameOfNewer(specials) && it.released.orEmpty().take(10) <= today }
+        .mapNotNull { special ->
+            films.singleOrNull { it.year == special.releaseYear && special.isNamed(it, show) }
+                ?.takeIf { film -> orders.any { order -> order.parts.none { part -> part.stops.any { sagaStopOrNull(it)?.isSameTitleAs(film) == true } } } }
+                ?.let { special to it }
+        }
+    return (new.map { it to it.asStop(show) } + half).sortedBy { it.first.released }.fold(this) { saga, (special, stop) ->
         val before = episodes.filter { it.released!!.take(10) <= special.released!!.take(10) }
-        saga.withOva(show, special.asStop(show), before.maxOfOrNull { it.season!! } ?: 1, before.size)
+        saga.withOva(show, stop, before.maxOfOrNull { it.season!! } ?: 1, before.size)
     }.withoutDoubles(show, videos)
 }
 

@@ -205,6 +205,20 @@ class SagaSpecialsTest {
     }
 
     @Test
+    fun anOvaOfTheReleaseOrderIsInTheStoryOrderToo() {
+        fun episode(season: Int, number: Int, day: String) = MetaVideo(id = "$season:$number", title = "", released = day, season = season, episode = number)
+        val hero = parseSagaStop("Hero School (2016) show")
+        val videos = listOf(episode(1, 1, "2016-04-03"), episode(1, 2, "2016-04-10"), episode(2, 1, "2021-03-27"), episode(3, 1, "2025-10-04"),
+            special(1, "Hero School: Baseball Night", "2022-06-16").copy(runtime = 23), special(2, "Hero School: More", "2026-05-02").copy(runtime = 24))
+        val release = listOf("Hero School (2016) show", "Hero School: Baseball Night (2022)", "Hero School: More (2026)")
+        val story = listOf("Hero School (2016) show E1-2", "First Film (2018)", "Hero School (2016) show E3", "Second Film (2021)", "Hero School (2016) show E4+", "Vigilantes (2025) show")
+        val saga = MySaga(id = "a", name = "Hero School", orders = listOf(WrittenOrder("Release order", listOf(WrittenPart("", release))), WrittenOrder("Story order", listOf(WrittenPart("", story)))))
+        val done = saga.withOvasOf(hero, videos, "2026-12-29").orders.map { it.parts.single().stops }
+        assertEquals(release, done[0])
+        assertEquals(story.take(4) + release[1] + story[4] + release[2] + story[5], done[1])
+    }
+
+    @Test
     fun aShortNameFindsEveryShowOfIt() {
         fun show(id: String, name: String, type: String = "series") = MetaPreview(id = id, type = type, name = name)
         val spinOff = show("tt2", "KonoSuba: An Explosion on This Wonderful World!")

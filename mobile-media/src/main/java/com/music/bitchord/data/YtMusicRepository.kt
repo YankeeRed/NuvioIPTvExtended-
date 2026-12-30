@@ -700,6 +700,11 @@ object YtMusicRepository {
             ?: error("no watch entry for $videoId")
     }
 
+    /** Like [trackLinks] for many tracks at once, which costs YouTube Music one request. It leaves out what it can't find. */
+    suspend fun tracksLinks(videoIds: List<String>): Result<List<Song>> = call("links:${videoIds.size}") {
+        InnertubeParser.parseWatchQueue(Innertube.queue(videoIds))
+    }
+
     /**
      * One page of a browse feed's tracks, and the token for the page after
      * it — null once there is nothing more. [suggested] is only ever
@@ -1175,6 +1180,11 @@ object YtMusicRepository {
      */
     suspend fun artistLanding(browseId: String): Result<ArtistPage> = call("artistLanding:$browseId") {
         InnertubeParser.parseArtistPage(Innertube.browse(browseId))
+    }
+
+    /** Everything behind a shelf's "more" link. */
+    suspend fun shelfItems(browseId: String, params: String?): Result<List<ShelfItem>> = call("shelf:$browseId") {
+        itemsPaged(browseId, params)
     }
 
     /**

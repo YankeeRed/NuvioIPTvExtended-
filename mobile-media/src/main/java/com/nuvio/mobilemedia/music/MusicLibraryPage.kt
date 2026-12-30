@@ -354,9 +354,10 @@ internal fun MusicLibraryScreen(
             }
             // The artists the YouTube account subscribes to.
             accountTaste.followed.forEachIndexed { index, a ->
-                if (artistIds.add(a.browseId) && artistNames.add(MusicFilters.normalizeArtistName(a.title))) add(
+                if ((a.browseId.isBlank() || artistIds.add(a.browseId)) && artistNames.add(MusicFilters.normalizeArtistName(a.title))) add(
                     LibraryEntry(
-                        key = "ar:" + a.browseId, type = EntryType.ARTIST, title = a.title, detail = followedOnYouTube,
+                        key = "ar:" + a.browseId.ifBlank { "name:" + MusicFilters.normalizeArtistName(a.title) },
+                        type = EntryType.ARTIST, title = a.title, detail = followedOnYouTube,
                         art = a.thumbnailUrl, youtube = true, phone = false, kept = true,
                         activity = -index.toLong(), added = -index.toLong(), plays = 0,
                         open = { onOpenArtist(a.browseId, a.title, a.thumbnailUrl) },
