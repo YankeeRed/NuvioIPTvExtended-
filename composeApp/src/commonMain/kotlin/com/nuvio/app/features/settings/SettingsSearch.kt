@@ -291,6 +291,12 @@ internal fun settingsSearchEntries(
         title = notificationsPage,
         description = stringResource(Res.string.compose_settings_root_notifications_description),
     )
+    if (com.nuvio.app.features.backup.BackupLock.available) addPage(
+        page = SettingsPage.Backup,
+        key = "phone-backup",
+        title = stringResource(Res.string.backup_title),
+        description = stringResource(Res.string.backup_desc),
+    )
     if (com.nuvio.app.features.datause.DataUsePlatform.available) addPage(
         page = SettingsPage.DataUsage,
         key = "data-usage",

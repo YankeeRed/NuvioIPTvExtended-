@@ -84,6 +84,27 @@ internal fun CurioStoredState.withRating(key: String, rating: CurioRating, at: L
     )
 }
 
+/** Adds what a backup knows and this state doesn't. A title rated here keeps its rating. */
+internal fun CurioStoredState.plus(saved: CurioStoredState): CurioStoredState {
+    val rated = (loved + liked + dismissed).toSet()
+    fun List<String>.with(other: List<String>) = (this + other.filterNot { it in rated }).distinct()
+    val times = saved.ratedAt.orEmpty() + ratedAt.orEmpty()
+    return copy(
+        dismissed = dismissed.with(saved.dismissed),
+        loved = loved.with(saved.loved),
+        liked = liked.with(saved.liked),
+        mood = mood ?: saved.mood,
+        prompted = (prompted + saved.prompted).distinct(),
+        homeRows = homeRows.ifEmpty { saved.homeRows },
+        ratedAt = times.ifEmpty { ratedAt },
+        ratingsEpoch = listOfNotNull(ratingsEpoch, saved.ratingsEpoch).minOrNull(),
+        opened = opened || saved.opened,
+        askAfterWatching = askAfterWatching ?: saved.askAfterWatching,
+        traktImport = traktImport ?: saved.traktImport,
+        traktExport = traktExport ?: saved.traktExport,
+    )
+}
+
 internal object CurioStateCodec {
     private val json = Json {
         ignoreUnknownKeys = true

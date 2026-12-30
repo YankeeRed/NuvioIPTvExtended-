@@ -28,6 +28,18 @@ internal object CloudTitleFixes {
         loaded = true
     }
 
+    suspend fun saved(): Map<String, CloudTitle> = lock.withLock { read(); fixes.value }
+
+    /** Adds the picks of a backup; what was picked here stays. */
+    suspend fun add(saved: Map<String, CloudTitle>): Boolean = lock.withLock {
+        read()
+        val all = saved + fixes.value
+        if (all == fixes.value) return@withLock false
+        fixes.value = all
+        LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(all))
+        true
+    }
+
     /** For the item itself, or else for everything called the same. */
     fun titleOf(itemKey: String, nameKey: String?): CloudTitle? = fixes.value.titleOf(itemKey, nameKey)
 

@@ -31,6 +31,6 @@ internal fun LinkedMedia(
 
 internal fun installContinueVideos() = Unit
 
-internal fun installMediaOptions() = Unit
+internal fun installMediaOptions(app: android.content.Context) = Unit
 
 internal fun installMediaDownloads(app: android.content.Context) = Unit

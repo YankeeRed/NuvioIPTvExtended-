@@ -35,7 +35,7 @@ internal data class MusicArtistListen(
 )
 
 @Serializable
-private data class MusicListeningPayload(
+internal data class MusicListeningPayload(
     val tracks: List<MusicTrackListen> = emptyList(),
     val artists: List<MusicArtistListen> = emptyList()
 )
@@ -144,6 +144,23 @@ internal class MusicListeningStorage internal constructor(private val library: M
 
     fun topArtists(limit: Int = 6): List<MusicArtistListen> = synchronized(this) {
         artists.take(limit)
+    }
+
+    fun saved(): MusicListeningPayload = synchronized(this) { MusicListeningPayload(tracks, artists) }
+
+    /** Adds what a backup has. A song or artist in both keeps the higher count, so adding the same backup twice changes nothing. */
+    fun add(saved: MusicListeningPayload): Boolean = synchronized(this) {
+        val before = saved()
+        tracks = (tracks + saved.tracks).groupBy { it.videoId }.values
+            .map { same -> same.first().copy(plays = same.maxOf { it.plays }, lastPlayedMs = same.maxOf { it.lastPlayedMs }) }
+            .sortedWith(compareByDescending<MusicTrackListen> { it.plays }.thenByDescending { it.lastPlayedMs }).take(MAX_TRACKS)
+        artists = (artists + saved.artists).groupBy { it.normalized }.values
+            .map { same -> same.first().copy(plays = same.maxOf { it.plays }, lastPlayedMs = same.maxOf { it.lastPlayedMs }) }
+            .sortedWith(compareByDescending<MusicArtistListen> { it.plays }.thenByDescending { it.lastPlayedMs }).take(MAX_ARTISTS)
+        if (saved() == before) return@synchronized false
+        recalculateStats()
+        persist()
+        true
     }
 
     fun clear() = synchronized(this) {

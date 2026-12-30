@@ -134,7 +134,11 @@ private suspend fun playerDownloadLinks(
 }
 
 /** Settings › NuTube / Settings › Music show the page's own ⚙ list; the Music ⚙ shows the app's Music switches. */
-internal fun installMediaOptions() {
+internal fun installMediaOptions(app: Context) {
+    com.nuvio.app.features.backup.BackupLinks.music = object : com.nuvio.app.features.backup.BackupPart {
+        override suspend fun save(profileId: Int) = MobileMedia.backUp(app, profileId)
+        override suspend fun restore(profileId: Int, text: String) = MobileMedia.restore(app, profileId, text)
+    }
     com.nuvio.app.features.livetv.ui.MediaPages.options = { videos, profile -> MobileMedia.Options(profile, videos) }
     NuTubeDownloads.links = ::playerDownloadLinks
     MobileMedia.askGemini = { com.nuvio.app.features.home.sagas.SagaAi.write(it) }

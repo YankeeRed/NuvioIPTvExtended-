@@ -247,6 +247,29 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         localPath = localPath
     )
 
+    /** Everything in the library, for a backup. */
+    internal fun saved(): SavedMusicLibrary =
+        SavedMusicLibrary(_liked.value, _recents.value, _playlists.value, _albums.value, _artists.value)
+
+    /** Adds what [saved] has and this library doesn't. True when that was something. */
+    @Synchronized
+    internal fun add(saved: SavedMusicLibrary): Boolean {
+        val before = saved()
+        val next = before.plus(saved)
+        if (next == before) return false
+        _liked.value = next.liked
+        _recents.value = next.recents.take(MAX_RECENTS)
+        _playlists.value = next.playlists
+        _albums.value = next.albums
+        _artists.value = next.artists
+        persist(KEY_LIKED, _liked.value)
+        persist(KEY_RECENTS, _recents.value)
+        persist(KEY_PLAYLISTS, _playlists.value)
+        persist(KEY_ALBUMS, _albums.value)
+        persist(KEY_ARTISTS, _artists.value)
+        return true
+    }
+
     private inline fun <reified T> persist(key: String, value: T) {
         prefs?.edit()?.putString(key, json.encodeToString(value))?.apply()
     }
