@@ -17,6 +17,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import com.nuvio.app.features.datause.DataKind
+import com.nuvio.app.features.datause.DataUseMeter
 import com.nuvio.app.features.livetv.ondemand.PlaylistDownloadTarget
 import com.nuvio.app.features.livetv.ondemand.resolvePlaylistDownloadTarget
 
@@ -112,6 +114,8 @@ internal suspend fun transferDownloadBytes(
                         ?: response.header("Last-Modified")
                     onHeaders(totalBytes, responseValidator)
                     var downloaded = startingBytes
+                    // A torrent comes from the app's own server here; its engine counts it.
+                    val counts = !DataUseMeter.isThisPhone(response.request.url.host)
                     onProgress(downloaded, totalBytes)
                     body.byteStream().use { input ->
                         openOutput(startingBytes).use { output ->
@@ -124,6 +128,7 @@ internal suspend fun transferDownloadBytes(
                                 target?.checkCurrent()
                                 output.write(buffer, 0, size)
                                 downloaded += size
+                                if (counts) DataUseMeter.add(DataKind.DOWNLOADS, size.toLong())
                                 onProgress(downloaded, totalBytes)
                             }
                             output.fd.sync()

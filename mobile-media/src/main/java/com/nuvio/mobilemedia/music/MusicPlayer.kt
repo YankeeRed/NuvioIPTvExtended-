@@ -185,6 +185,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                 "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 " +
                     "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
             )
+            setTransferListener(com.nuvio.mobilemedia.MediaDataListener(com.nuvio.mobilemedia.MediaData.MUSIC))
         }
         // Every data source reads the current track's headers, since they change from one
         // YouTube client fallback to the next.

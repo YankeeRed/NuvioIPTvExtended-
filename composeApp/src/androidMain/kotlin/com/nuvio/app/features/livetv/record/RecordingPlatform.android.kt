@@ -207,6 +207,7 @@ internal actual object RecordingPlatform {
                                 if (n == 0) continue
                                 out.write(buf, 0, n)
                                 total += n
+                                com.nuvio.app.features.datause.DataUseMeter.add(com.nuvio.app.features.datause.DataKind.DOWNLOADS, n.toLong())
                                 onProgress(total)
                             }
                         }

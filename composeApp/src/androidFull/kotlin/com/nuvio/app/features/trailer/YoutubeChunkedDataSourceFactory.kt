@@ -34,10 +34,12 @@ class YoutubeChunkedDataSourceFactory(
     }
 
     override fun createDataSource(): DataSource {
+        val dataUse = com.nuvio.app.features.datause.DataUseListener(com.nuvio.app.features.datause.DataKind.VIDEOS)
         val upstreamFactory = DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(15_000)
             .setAllowCrossProtocolRedirects(true)
+            .setTransferListener(dataUse)
         if (defaultRequestHeaders.isNotEmpty()) {
             upstreamFactory.setDefaultRequestProperties(defaultRequestHeaders)
         }
@@ -45,7 +47,7 @@ class YoutubeChunkedDataSourceFactory(
             com.nuvio.vpn.android.VpnHttpClient.wrap(okhttp3.OkHttpClient.Builder()
                 .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
                 .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build())
-        ).setDefaultRequestProperties(defaultRequestHeaders)
+        ).setDefaultRequestProperties(defaultRequestHeaders).setTransferListener(dataUse)
         val upstream = com.nuvio.vpn.android.VpnDataSources.route(upstreamFactory, protectedFactory).createDataSource()
         return YoutubeChunkedDataSource(upstream, chunkSizeBytes)
     }

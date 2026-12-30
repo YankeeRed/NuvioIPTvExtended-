@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import com.nuvio.app.features.datause.DataKind
+import com.nuvio.app.features.datause.DataUseMeter
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.record.documents.RecordingDocumentPlayback
 import com.nuvio.app.features.livetv.record.documents.RecordingDocumentPlaybackHandle
@@ -2133,8 +2135,12 @@ private fun LibmpvPlayerSurface(
 
     LaunchedEffect(playerViewRef) {
         val view = playerViewRef ?: return@LaunchedEffect
+        var countedAt = SystemClock.elapsedRealtime()
         while (isActive) {
             val snapshot = view.snapshot()
+            val now = SystemClock.elapsedRealtime()
+            DataUseMeter.add(DataKind.VIDEOS, view.networkBytesPerSecondNow() * (now - countedAt).coerceAtMost(1_000L) / 1_000L)
+            countedAt = now
             ActiveAnimeEnhancement.set(view.appliedAnimeEnhancement, snapshot.videoHeight)
             latestOnSnapshot.value(snapshot)
             nowPlayingController?.syncPlayback(snapshot)
@@ -2594,6 +2600,14 @@ private class NuvioLibmpvView(
 
     fun isIdleActiveNow(): Boolean =
         if (released.get()) false else runCatching { mpv.getPropertyBoolean("idle-active") }.getOrNull() == true
+
+    /** What this player loads from the network right now, as it measures it. */
+    fun networkBytesPerSecondNow(): Long {
+        if (released.get()) return 0L
+        val uri = currentSourceUrl?.let(android.net.Uri::parse) ?: return 0L
+        if (uri.scheme?.startsWith("http", ignoreCase = true) != true || DataUseMeter.isThisPhone(uri.host)) return 0L
+        return runCatching { mpv.getPropertyInt("cache-speed") }.getOrNull()?.toLong() ?: 0L
+    }
 
     fun demuxerCacheDurationSecNow(): Double =
         if (released.get()) 0.0 else runCatching { mpv.getPropertyDouble("demuxer-cache-duration") ?: 0.0 }.getOrDefault(0.0)

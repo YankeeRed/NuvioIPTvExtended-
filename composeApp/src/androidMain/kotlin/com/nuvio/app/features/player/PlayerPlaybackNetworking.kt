@@ -43,6 +43,8 @@ internal object PlayerPlaybackNetworking {
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 
+    private val videoDataUse = com.nuvio.app.features.datause.DataUseListener(com.nuvio.app.features.datause.DataKind.VIDEOS)
+
     private val playbackHostnameVerifier = HostnameVerifier { _, _ -> true }
 
     internal const val FALLBACK_USER_AGENT = "NuvioPlayer/1.0"
@@ -111,6 +113,7 @@ internal object PlayerPlaybackNetworking {
             val factory = OkHttpDataSource.Factory(com.nuvio.app.features.livetv.stalker.StalkerMediaHttp.calls(stalkerMediaPolicy)).apply {
                 setDefaultRequestProperties(safeHeaders)
                 if (safeHeaders.headerValue("User-Agent") == null) setUserAgent(DEFAULT_USER_AGENT)
+                setTransferListener(videoDataUse)
             }
             return if (recordVpnMedia) com.nuvio.vpn.android.VpnByteBufferDataSources.observe(factory) else factory
         }
@@ -137,6 +140,7 @@ internal object PlayerPlaybackNetworking {
 
         val factory = OkHttpDataSource.Factory(com.nuvio.vpn.android.VpnHttpClient.wrap(client)).apply {
             setDefaultRequestProperties(requestHeaders)
+            setTransferListener(videoDataUse)
             if (requestHeaders.headerValue("User-Agent") == null) {
                 setUserAgent(DEFAULT_USER_AGENT)
             }

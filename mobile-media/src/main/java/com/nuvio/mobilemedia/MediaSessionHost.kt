@@ -45,6 +45,8 @@ object MobileMedia {
     /** Fixed playback stage, HTTP code and timing only. Never include URLs or account data. */
     @Volatile var report: (String) -> Unit = {}
     var beforeMusic: () -> Unit = {}
+    /** Every piece read from the network, for the app's data use page. Called often, from any thread. */
+    @Volatile var dataUsed: (MediaData, Long) -> Unit = { _, _ -> }
     /** Asks Gemini with the user's own key. Null without a key; throws when no answer came. */
     @Volatile var askGemini: suspend (String) -> String? = { null }
     /** The app's download folder (a picked folder's address), for Music's "Save songs to › With your other downloads". */

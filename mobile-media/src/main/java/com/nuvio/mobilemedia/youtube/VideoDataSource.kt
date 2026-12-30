@@ -13,12 +13,14 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.TransferListener
+import com.nuvio.mobilemedia.MediaData
+import com.nuvio.mobilemedia.MediaDataListener
 import java.io.IOException
 
 /** Use the same source selection for previews and playback. Never forward private URIs to a network. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal fun videoDataSource(headers: Map<String, String>): DataSource.Factory {
-    val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers)
+internal fun videoDataSource(headers: Map<String, String>, use: MediaData = MediaData.YOUTUBE): DataSource.Factory {
+    val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers).setTransferListener(MediaDataListener(use))
     return DataSource.Factory { VideoSource(http.createDataSource()) }
 }
 

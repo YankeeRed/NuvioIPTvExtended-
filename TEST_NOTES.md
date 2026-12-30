@@ -25,6 +25,12 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **See how much data the app uses.** Settings has a new Data usage page. It shows how much went to downloads, videos, music and YouTube, each split into Wi-Fi and mobile data, for today, 7 days, this month, last month or all time.
+  - Bars show each day of the week or month; tap one to see that day. Start counting again sets everything back to zero.
+  - Downloads are everything saved to the phone, songs, YouTube videos and recordings too. Videos are movies, shows, trailers, torrents and Live TV. Music videos played in Music count as Music.
+  - Each player and download counts the data it really loads, so a song or part of a video already kept on the phone adds nothing. With the MPV player it is worked out from its measured speed, so it can be slightly off.
+  - Everything else is what Android counted for the app on top of that: posters, searches, uploads, updates, and videos from Usenet providers set up in the app. Android can be a few minutes behind.
+  - Counting starts with this update. The numbers are for the whole phone, not per profile, stay on the phone, and never say what you watched. Casting and other player apps are not counted.
 - **One Stats page in Library.** Insights and Curio's Watch stats are now one page with four parts: Overview, Taste, Shows and films, and History. The chart button in Library opens it, and so does Watch stats in Curio.
   - Overview has your level over the covers you watched last, watch time with bars you can tap, the change from the days before, days in a row, longest sitting, biggest day, your five most watched titles and the hours you watch at. Pick 7 days, 30 days or all time.
   - 7 and 30 days are timed by the player on this phone. All time is an estimate from the length of everything marked watched. The bars show months once more than 30 days are kept.
