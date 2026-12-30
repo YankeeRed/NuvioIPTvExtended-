@@ -449,18 +449,22 @@ object YtMusicRepository {
         audioVersionCache[song.videoId]?.let { return it }
         officialVersion(song, wantAudio = true)?.let { audio ->
             audioVersionCache[song.videoId] = audio
+            videoVersionCache.putIfAbsent(audio.videoId, song)
             return audio
         }
         val target = TrackMatcher.targetOf(song)
+        var answered = false
         for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.SONGS)
-                .getOrNull()
+            val found = search(query, SearchFilter.SONGS).getOrNull()
+            answered = answered || found != null
+            val candidates = found
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
             TrackMatcher.best(candidates, target)?.let { match ->
                 Log.d(TAG, "audio switch: '${song.title}' -> '${match.title}' ($query)")
                 audioVersionCache[song.videoId] = match
+                videoVersionCache.putIfAbsent(match.videoId, song)
                 return match
             }
             // Music-video timing is visual timing, not the audio release's
@@ -469,11 +473,13 @@ object YtMusicRepository {
             TrackMatcher.bestOfficialAudioForVideo(candidates, target)?.let { match ->
                 Log.d(TAG, "audio switch: accepted video/runtime drift '${song.title}' -> '${match.title}' ($query)")
                 audioVersionCache[song.videoId] = match
+                videoVersionCache.putIfAbsent(match.videoId, song)
                 return match
             }
         }
         Log.w(TAG, "audio switch: no official song match for '${song.title}' by '${song.artist}'")
-        audioVersionCache[song.videoId] = song
+        // Not kept when the search itself failed (no connection): the next play asks again.
+        if (answered) audioVersionCache[song.videoId] = song
         return song
     }
 

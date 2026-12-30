@@ -1,20 +1,14 @@
 package com.nuvio.app.features.insights
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,15 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
@@ -51,6 +39,30 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import nuvio.composeapp.generated.resources.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.ThumbUp
+import com.nuvio.app.core.time.isoDateFromEpochDay
+import com.nuvio.app.features.watchstats.watchStatsLocalDay
+import com.nuvio.app.features.curio.engine.CurioPicksStore
+import com.nuvio.app.features.curio.CurioLevels
+import com.nuvio.app.features.curio.CurioSpan
+import com.nuvio.app.features.curio.GenresCard
+import com.nuvio.app.features.curio.LearnedCard
+import com.nuvio.app.features.curio.LevelCard
+import com.nuvio.app.features.curio.RatedList
+import com.nuvio.app.features.curio.RatingsCard
+import com.nuvio.app.features.curio.curioStatsOfAll
+import com.nuvio.app.features.curio.curioStatsOfLast
+import com.nuvio.app.features.curio.curioTraits
+import com.nuvio.app.features.curio.diceFilterFor
+import com.nuvio.app.features.curio.label
+import com.nuvio.app.features.curio.rememberCurioState
+import com.nuvio.app.features.curio.rollsOf
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,9 +72,14 @@ internal val GenreColors = listOf(
     Color(0xFFE24D8B), Color(0xFF0AAC23), Color(0xFF9887EF),
 )
 
-/** What the active profile watched: counts, estimated time and favourite genres. */
+private const val TAB_TASTE = 1
+private const val TAB_TITLES = 2
+private const val TAB_HISTORY = 3
+private const val TOP_TITLES = 5
+
+/** Everything about what the active profile watched, on one page: level, time, taste, every title and the history. */
 @Composable
-internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, onOpenTitle: (HistoryTitle) -> Unit) {
+internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, onOpenTitle: (HistoryTitle) -> Unit, onDice: () -> Unit) {
     val watched by remember { WatchedRepository.ensureLoaded(); WatchedRepository.uiState }.collectAsStateWithLifecycle()
     val progress by remember { WatchProgressRepository.ensureLoaded(); WatchProgressRepository.uiState }.collectAsStateWithLifecycle()
     val library by remember { LibraryRepository.ensureLoaded(); LibraryRepository.uiState }.collectAsStateWithLifecycle()
@@ -76,7 +93,6 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
     val history = histories[profileId] ?: remember { WatchHistory() }
 
     val titles = remember(watched.items) { watchedTitles(watched.items) }
-    val summary = remember(titles, facts) { summarize(titles, facts) }
     val now = remember(history) { EpisodeReleaseDatePlatform.nowEpochMs() }
     val totals = remember(history) { historyTotals(history.plays, now, ::localEpochDay) }
     val everything = remember(history, watched.items, progress.entries, facts) {
@@ -86,6 +102,24 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
     val toLookUp = remember(titles, history.titles, progress.entries) {
         (titles + everything.map { WatchedTitle(it.title.id, it.title.type, 0) }).distinctBy { it.key }
     }
+    val (_, curio) = rememberCurioState()
+    val picks by CurioPicksStore.picks.collectAsStateWithLifecycle(initialValue = CurioPicksStore.picksNow)
+    val taste by CurioPicksStore.taste.collectAsStateWithLifecycle(initialValue = null)
+    val health by CurioPicksStore.health.collectAsStateWithLifecycle(initialValue = null)
+    val diceGenres = remember(picks, profileId) { if (picks?.profileId == profileId) CurioPicksStore.diceGenres() else emptyList() }
+    var spanName by rememberSaveable { mutableStateOf(CurioSpan.Week.name) }
+    val days = CurioSpan.valueOf(spanName).days
+    val ever = remember(watched.items, history, facts) { curioStatsOfAll(watched.items, history.plays, history.titles, facts) }
+    val timed = remember(history, days) {
+        spanStats(history.plays, days, now, ::localEpochDay, hourOf = { ms -> ((ms - watchStatsLocalDay(ms).startMs) / 3_600_000).toInt().coerceIn(0, 23) }, monthOf = { isoDateFromEpochDay(it).take(7) })
+    }
+    val spanTaste = remember(ever, days) { days?.let { curioStatsOfLast(it, history.plays, history.titles, facts, now, ::localEpochDay) } ?: ever }
+    val top = remember(timed, everything, facts, days) {
+        val byKey = everything.associateBy { it.title.key }
+        (if (days == null) mostWatchedEver(everything, facts) else timed.top).mapNotNull { (key, ms) -> byKey[key]?.let { it.title to ms } }.take(TOP_TITLES)
+    }
+    val ratings = curio.loved.size + curio.liked.size + curio.dismissed.size
+    val traits = remember(ever, ratings, totals) { curioTraits(ever, history.plays, totals.longestStreak, ratings, ::localEpochDay) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -118,7 +152,7 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
         )
         return
     }
-    val days = remember(history) { history.plays.filter { it.counts }.asReversed().groupBy { localEpochDay(it.startedAtMs) }.toList() }
+    val dayList = remember(history) { history.plays.filter { it.counts }.asReversed().groupBy { localEpochDay(it.startedAtMs) }.toList() }
 
     NuvioScreen(modifier = Modifier.fillMaxSize(), listState = listState, titleAddsStatusBar = true) {
         stickyHeader {
@@ -129,9 +163,9 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
             )
         }
         item {
-            Chips(listOf(Res.string.insights_tab_overview, Res.string.insights_tab_titles, Res.string.insights_tab_history), tab) { tab = it }
+            Chips(listOf(Res.string.insights_tab_overview, Res.string.stats_tab_taste, Res.string.insights_tab_titles, Res.string.insights_tab_history), tab) { tab = it }
         }
-        if (tab == 1) {
+        if (tab == TAB_TITLES) {
             item {
                 Chips(listOf(Res.string.insights_filter_all, Res.string.insights_watching, Res.string.insights_filter_done, Res.string.insights_filter_shows, Res.string.insights_filter_films), filter) { filter = it }
             }
@@ -149,56 +183,74 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
             items(shown, key = { it.title.key }) { TitleHistoryCard(it) { openKey = it.title.key } }
             return@NuvioScreen
         }
-        if (tab == 2) {
-            if (days.isEmpty()) item { NuvioSurfaceCard { Note(stringResource(Res.string.insights_activity_start)) } }
-            historyDays(days, history.titles, onOpen = { openKey = it }, onRemove = { WatchHistoryRepository.removePlay(profileId, it) })
+        if (tab == TAB_HISTORY) {
+            if (dayList.isEmpty()) item { NuvioSurfaceCard { Note(stringResource(Res.string.insights_activity_start)) } }
+            historyDays(dayList, history.titles, onOpen = { openKey = it }, onRemove = { WatchHistoryRepository.removePlay(profileId, it) })
             item {
                 OutlinedButton(onClick = { backingUp = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.history_backup_title)) }
             }
-            if (days.isNotEmpty()) item {
+            if (dayList.isNotEmpty()) item {
                 OutlinedButton(onClick = { clearing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.insights_clear)) }
             }
             return@NuvioScreen
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CountCard(watching, stringResource(Res.string.insights_watching), Modifier.weight(1f))
-                CountCard(saved, stringResource(Res.string.insights_saved), Modifier.weight(1f))
-                CountCard(upcoming, stringResource(Res.string.insights_upcoming), Modifier.weight(1f))
+        if (tab == 0) {
+            item(key = "level") { LevelCard(CurioLevels.points(ever), traits, remember(everything) { everything.mapNotNull { it.title.poster }.distinct().take(HERO_POSTERS) }) }
+            item(key = "counts") {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatTile(watching.toString(), stringResource(Res.string.insights_watching), Icons.Rounded.PlayArrow, GenreColors[0], Modifier.weight(1f)) {
+                        filter = 1
+                        tab = TAB_TITLES
+                    }
+                    StatTile(saved.toString(), stringResource(Res.string.insights_saved), Icons.Rounded.Bookmark, GenreColors[4], Modifier.weight(1f))
+                    StatTile(upcoming.toString(), stringResource(Res.string.insights_upcoming), Icons.Rounded.CalendarMonth, GenreColors[2], Modifier.weight(1f))
+                }
             }
         }
-        item { ActivityCard(totals, history.titles) }
-        if (loading && toLookUp.isNotEmpty()) {
-            item {
+        if (loading && done < toLookUp.size) {
+            item(key = "loading") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Note(stringResource(Res.string.insights_loading, done, toLookUp.size))
                     LinearProgressIndicator(progress = { done.toFloat() / toLookUp.size }, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
-        if (titles.isEmpty()) {
-            item { NuvioSurfaceCard { Note(stringResource(Res.string.insights_empty)) } }
-        } else {
-            item {
-                NuvioSurfaceCard {
-                    CardTitle(stringResource(Res.string.insights_watch_time))
-                    val hours = summary.minutes / 60
-                    Text(
-                        text = if (hours >= 24) stringResource(Res.string.insights_days, (hours / 24).toInt(), (hours % 24).toInt())
-                        else stringResource(Res.string.insights_hours, hours.toInt(), (summary.minutes % 60).toInt()),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Note(stringResource(Res.string.insights_films_episodes, summary.films, summary.episodes))
-                    Note(stringResource(Res.string.insights_watch_time_desc))
-                    val unknown = titles.count { it.key !in facts }
-                    if (!loading && unknown > 0) Note(stringResource(Res.string.insights_unavailable, unknown, titles.size))
+        item(key = "spans") {
+            Chips(CurioSpan.entries.map { it.label }, CurioSpan.entries.indexOfFirst { it.name == spanName }) { spanName = CurioSpan.entries[it].name }
+        }
+        if (tab == TAB_TASTE) {
+            if (spanTaste.genres.isEmpty()) item(key = "empty") { NuvioSurfaceCard { Note(stringResource(if (days == null) Res.string.insights_empty else Res.string.curio_stats_empty)) } }
+            else item(key = "genres") {
+                GenresCard(spanTaste, diceFor = { diceFilterFor(it, diceGenres) }, onOpenTitle = onOpenTitle) { picked ->
+                    rollsOf(profileId).startWith(picked)
+                    onDice()
                 }
             }
-            if (summary.genres.isNotEmpty()) item { TasteCard(summary) }
+            item(key = "ratings") {
+                RatingsCard(
+                    listOf(
+                        RatedList(Res.string.curio_love, Icons.Rounded.Favorite, curio.loved),
+                        RatedList(Res.string.curio_like, Icons.Rounded.ThumbUp, curio.liked),
+                        RatedList(Res.string.curio_not_for_me, Icons.Rounded.Block, curio.dismissed),
+                    ),
+                )
+            }
+            taste?.let { summary -> item(key = "taste") { LearnedCard(summary, health) } }
+            return@NuvioScreen
         }
-        item {
+        when {
+            days == null && ever.isEmpty -> item(key = "empty") { NuvioSurfaceCard { Note(stringResource(Res.string.insights_empty)) } }
+            totals.sinceMs == null && days != null -> item(key = "empty") { NuvioSurfaceCard { Note(stringResource(Res.string.insights_activity_start)) } }
+            else -> {
+                item(key = "time") { StatsTimeCard(timed, days, ever.takeIf { days == null }, totals.sinceMs) }
+                item(key = "highlights") { StatsHighlights(timed, totals, ever.takeIf { days == null }) }
+                item(key = "top") { MostWatchedCard(top, estimated = days == null) { openKey = it } }
+                if (timed.hours.any { it > 0 }) item(key = "hours") { HoursCard(timed.hours) }
+                val unknown = titles.count { it.key !in facts }
+                if (days == null && !loading && unknown > 0) item(key = "unknown") { Note(stringResource(Res.string.insights_unavailable, unknown, titles.size)) }
+            }
+        }
+        item(key = "past") {
             NuvioPrimaryButton(text = stringResource(Res.string.insights_add_past), onClick = onAddPastWatches)
         }
     }
@@ -222,90 +274,6 @@ internal fun InsightsScreen(onBack: () -> Unit, onAddPastWatches: () -> Unit, on
 private fun Chips(labels: List<StringResource>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, label -> Chip(stringResource(label), selected = i == selected, onClick = { onSelect(i) }) }
-    }
-}
-
-@Composable
-private fun genreLabel(genre: String): String = if (genre == ANIME_GENRE) stringResource(Res.string.insights_anime) else genre
-
-@Composable
-private fun TasteCard(summary: InsightsSummary) {
-    val others = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-    val slices = summary.genres.mapIndexed { i, share -> Triple(genreLabel(share.genre), share.percent, GenreColors[i]) } +
-        listOfNotNull(Triple(stringResource(Res.string.insights_others), summary.othersPercent, others).takeIf { summary.othersPercent > 0 })
-    NuvioSurfaceCard {
-        CardTitle(stringResource(Res.string.insights_taste, slices.first().first))
-        Note(stringResource(Res.string.insights_taste_desc))
-        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(180.dp)) {
-                val width = 22.dp.toPx()
-                // A 2 dp gap between slices, as an angle at the middle of the ring.
-                val gap = if (slices.size == 1) 0f else 2.dp.toPx() / ((size.minDimension - width) / 2) * 57.3f
-                var start = -90f
-                slices.forEach { (_, percent, color) ->
-                    val sweep = percent * 3.6f
-                    drawArc(
-                        color = color,
-                        startAngle = start + gap / 2,
-                        sweepAngle = (sweep - gap).coerceAtLeast(1f),
-                        useCenter = false,
-                        topLeft = Offset(width / 2, width / 2),
-                        size = Size(size.width - width, size.height - width),
-                        style = Stroke(width),
-                    )
-                    start += sweep
-                }
-            }
-            Column(modifier = Modifier.size(width = 120.dp, height = 120.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    stringResource(Res.string.insights_percent, slices.first().second),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    slices.first().first,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        val half = (slices.size + 1) / 2
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            listOf(slices.take(half), slices.drop(half)).forEach { column ->
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    column.forEach { (label, percent, color) ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(10.dp).background(color, CircleShape))
-                            Text(
-                                label,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                stringResource(Res.string.insights_percent, percent),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CountCard(count: Int, label: String, modifier: Modifier) {
-    NuvioSurfaceCard(modifier = modifier) {
-        Text(count.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -69,7 +69,7 @@ internal fun isLibraryAlbum(songs: List<Song>): Boolean {
     return songs.size >= 2 || (plain(album) != plain(first.title) && !album.endsWith(" - Single", ignoreCase = true))
 }
 
-private val musicTitle = Regex("""\bofficial (?:music |lyrics? )?(?:video|audio|visuali[sz]er)\b|\blyrics? video\b|\bofficial lyrics?\b""", RegexOption.IGNORE_CASE)
+internal val musicTitle = Regex("""\bofficial (?:music |lyrics? )?(?:video|audio|visuali[sz]er)\b|\blyrics? video\b|\bofficial lyrics?\b""", RegexOption.IGNORE_CASE)
 
 /** The songs among [watched]: from a music channel, called an official video, or by one of [artists] (normalized names). */
 internal fun songsIn(watched: List<Song>, artists: Set<String>): List<Song> = watched.filter { song ->

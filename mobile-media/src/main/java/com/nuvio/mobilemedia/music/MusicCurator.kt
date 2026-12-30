@@ -124,7 +124,8 @@ internal object MusicCurator {
         /** Tracks to grow radios from, strongest first, one per artist. */
         val seeds: List<Song>,
         val artistIds: Map<String, String>,
-        val fingerprint: String
+        val fingerprint: String,
+        val listening: ListenTaste
     )
 
     private data class ArtistOverview(
@@ -179,10 +180,12 @@ internal object MusicCurator {
         }
 
         // Plays weigh most and fade over ~3 weeks; likes and saves give a base.
+        // How long each song was heard counts, not only that it was started; skipped songs take a little away.
+        val listening = ListenTaste(MusicPlays.plays.value, now)
+        fun enjoyed(track: MusicTrackListen): Double =
+            listening.of(track.videoId)?.coerceAtLeast(0.0) ?: (track.plays * decay(track.lastPlayedMs, now))
         val listens = MusicListeningStore.topTracks(1_000)
-        listens.forEach { track ->
-            add(listenSong(track), 3.0 * track.plays * decay(track.lastPlayedMs, now))
-        }
+        listens.forEach { track -> add(listenSong(track), 3.0 * enjoyed(track)) }
         liked.forEachIndexed { index, song -> add(song, if (index < 60) 1.6 else 0.8) }
         playlists.forEach { playlist ->
             playlist.songs.forEach { stored -> add(stored.toSong(), 0.5) }
@@ -193,6 +196,11 @@ internal object MusicCurator {
         history.forEachIndexed { index, song -> add(song.copy(artistId = null), if (index < 60) 1.5 else 0.6) }
         account.followed.forEach { artist ->
             add(Song(videoId = "", title = "", artist = artist.title, thumbnailUrl = null, artistId = artist.browseId), 1.2)
+        }
+
+        listening.skipped.forEach { play ->
+            val key = artistKey(play.toSong())
+            weights[key]?.let { weights[key] = (it - listening.skipWeight(play)).coerceAtLeast(0.1) }
         }
 
         val artists = weights.entries.sortedByDescending { it.value }
@@ -206,18 +214,18 @@ internal object MusicCurator {
         val ownByArtist = own.groupBy(::artistKey).mapValues { (_, items) ->
             items.sortedByDescending { song ->
                 val track = playsById[song.videoId]
-                (track?.let { it.plays * decay(it.lastPlayedMs, now) } ?: 0.0) +
+                (track?.let(::enjoyed) ?: 0.0) +
                     if (song.videoId in likedIds) 0.5 else 0.0
             }
         }
 
         // Seeds: most-played-lately tracks first, in turn with the account's history, then fresh likes, one per artist.
-        val played = listens.sortedByDescending { it.plays * decay(it.lastPlayedMs, now) }
+        val played = listens.sortedByDescending(::enjoyed)
             .mapNotNull { track ->
                 own.firstOrNull { it.videoId == track.videoId } ?: listenSong(track)
             } + recents
         val seedPool = interleave(played, history) + liked
-        val seeds = seedPool.filter { !MusicFilters.isVariant(it.title) }
+        val seeds = seedPool.filter { !MusicFilters.isVariant(it.title) && !listening.isUnwanted(it) }
             .distinctBy(::artistKey)
             .take(12)
         val heard = buildSet {
@@ -227,7 +235,7 @@ internal object MusicCurator {
         val fingerprint = artists.take(6).joinToString("|") { it.key } +
             "#" + seeds.take(4).joinToString("|") { it.videoId } +
             "#" + liked.size + "#" + playlists.sumOf { it.songs.size }
-        return Taste(artists, weights, heard, likedIds, ownByArtist, seeds, artistIds, fingerprint)
+        return Taste(artists, weights, heard, likedIds, ownByArtist, seeds, artistIds, fingerprint, listening)
     }
 
     /** Local-only fingerprint check, used by the ViewModel before rebuilding. */
@@ -396,7 +404,7 @@ internal object MusicCurator {
         // Use the same radio responses for the mobile video shelf, without more requests.
         val musicVideos = radios.values.asSequence().flatten().filter { it.isVideo && it.isUsable() }
             .distinctBy { it.videoId }.take(24).toList()
-        fun radioOf(seed: Song) = radios[seed.videoId].orEmpty().filterNot { it.isVideo }
+        fun radioOf(seed: Song) = radios[seed.videoId].orEmpty().filterNot { it.isVideo || taste.listening.isUnwanted(it) }
         val known = taste.weightOf.filterValues { it >= 1.0 }.keys
         val used = HashSet<String>()
 
@@ -456,7 +464,7 @@ internal object MusicCurator {
         val onRepeat = MusicListeningStore.topTracks(1_000)
             .filter { it.plays >= 2 && now - it.lastPlayedMs < 30 * DAY_MS }
             .filter { it.videoId !in used }
-            .sortedByDescending { it.plays }
+            .sortedByDescending { taste.listening.of(it.videoId) ?: it.plays.toDouble() }
             .take(20)
             .map { track -> ownById[track.videoId] ?: listenSong(track) }
         used += onRepeat.map { it.videoId }
@@ -491,7 +499,7 @@ internal object MusicCurator {
         val consensus = allRadio.groupingBy(::artistKey).eachCount()
         val discoverPool = allRadio
             .filter { it.videoId !in taste.heard && it.videoId !in taste.liked }
-            .filter { (taste.weightOf[artistKey(it)] ?: 0.0) < 1.5 }
+            .filter { (taste.weightOf[artistKey(it)] ?: 0.0) < 1.5 && !taste.listening.isUnwanted(it) }
             .distinctBy { it.videoId }
             .shuffled(weekRandom)
             .sortedByDescending {

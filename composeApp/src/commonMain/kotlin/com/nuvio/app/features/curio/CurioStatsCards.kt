@@ -15,27 +15,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -54,12 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
-import com.nuvio.app.core.ui.Chip
-import com.nuvio.app.core.ui.NuvioScreen
-import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.features.curio.engine.CurioDiceFilter
 import com.nuvio.app.features.curio.engine.CurioHealth
@@ -68,15 +58,9 @@ import com.nuvio.app.features.curio.engine.CurioRatedTitle
 import com.nuvio.app.features.curio.engine.CurioTasteSummary
 import com.nuvio.app.features.insights.ANIME_GENRE
 import com.nuvio.app.features.insights.GenreColors
+import com.nuvio.app.features.insights.GenreRing
 import com.nuvio.app.features.insights.HistoryTitle
-import com.nuvio.app.features.insights.TitleFactsRepository
-import com.nuvio.app.features.insights.WatchHistory
-import com.nuvio.app.features.insights.WatchHistoryRepository
-import com.nuvio.app.features.insights.WatchedTitle
-import com.nuvio.app.features.insights.historyTotals
-import com.nuvio.app.features.insights.localEpochDay
-import com.nuvio.app.features.insights.watchedTitles
-import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.insights.StatsHero
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -98,104 +82,21 @@ private val CurioTrait.label: StringResource
         CurioTrait.Critic -> Res.string.curio_trait_critic
     }
 
-private val CurioSpan.label: StringResource
+internal val CurioSpan.label: StringResource
     get() = when (this) {
         CurioSpan.Week -> Res.string.curio_span_week
         CurioSpan.Month -> Res.string.curio_span_month
         CurioSpan.All -> Res.string.curio_span_all
     }
 
-/** Level, watch time and taste of the active profile. It counts what Insights counts. */
-@Composable
-internal fun CurioStatsScreen(onBack: () -> Unit, onOpenTitle: (HistoryTitle) -> Unit, onDice: () -> Unit) {
-    val (profileId, state) = rememberCurioState()
-    val watched by remember { WatchedRepository.ensureLoaded(); WatchedRepository.uiState }.collectAsStateWithLifecycle()
-    val facts by TitleFactsRepository.facts.collectAsStateWithLifecycle()
-    LaunchedEffect(profileId) { WatchHistoryRepository.open(profileId) }
-    val histories by WatchHistoryRepository.histories.collectAsStateWithLifecycle()
-    val history = histories[profileId] ?: remember { WatchHistory() }
-    val saved by CurioPicksStore.picks.collectAsStateWithLifecycle(initialValue = CurioPicksStore.picksNow)
-    val taste by CurioPicksStore.taste.collectAsStateWithLifecycle(initialValue = null)
-    val health by CurioPicksStore.health.collectAsStateWithLifecycle(initialValue = null)
-
-    var spanName by rememberSaveable { mutableStateOf(CurioSpan.All.name) }
-    val span = CurioSpan.valueOf(spanName)
-    val now = remember(history) { EpisodeReleaseDatePlatform.nowEpochMs() }
-    val all = remember(watched.items, history, facts) { curioStatsOfAll(watched.items, history.plays, history.titles, facts) }
-    val shown = remember(all, span) { span.days?.let { curioStatsOfLast(it, history.plays, history.titles, facts, now, ::localEpochDay) } ?: all }
-    val ratings = state.loved.size + state.liked.size + state.dismissed.size
-    val traits = remember(all, ratings) {
-        curioTraits(all, history.plays, historyTotals(history.plays, now, ::localEpochDay).longestStreak, ratings, ::localEpochDay)
-    }
-
-    val toLookUp = remember(watched.items, history) {
-        (watchedTitles(watched.items) + history.titles.values.map { WatchedTitle(it.id, it.type, 0) }).distinctBy { it.key }
-    }
-    var done by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(toLookUp) {
-        loading = true
-        TitleFactsRepository.load(toLookUp) { done = it }
-        loading = false
-    }
-    val diceGenres = remember(saved, profileId) { if (saved?.profileId == profileId) CurioPicksStore.diceGenres() else emptyList() }
-
-    NuvioScreen(modifier = Modifier.fillMaxSize(), titleAddsStatusBar = true) {
-        stickyHeader { NuvioScreenHeader(title = stringResource(Res.string.curio_stats_title), onBack = onBack) }
-        if (loading && toLookUp.isNotEmpty()) item(key = "loading") { Note(stringResource(Res.string.insights_loading, done, toLookUp.size)) }
-        item(key = "level") { LevelCard(CurioLevels.points(all), traits) }
-        item(key = "spans") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CurioSpan.entries.forEach { Chip(stringResource(it.label), selected = it == span, onClick = { spanName = it.name }) }
-            }
-        }
-        curioStatCards(
-            stats = shown,
-            wholeTime = span == CurioSpan.All,
-            diceFor = { genre -> diceFilterFor(genre, diceGenres) },
-            onOpenTitle = onOpenTitle,
-            onDice = { filter ->
-                rollsOf(profileId).startWith(filter)
-                onDice()
-            },
-        )
-        item(key = "ratings") {
-            RatingsCard(
-                listOf(
-                    RatedList(Res.string.curio_love, Icons.Default.Favorite, state.loved),
-                    RatedList(Res.string.curio_like, Icons.Default.ThumbUp, state.liked),
-                    RatedList(Res.string.curio_not_for_me, Icons.Default.Block, state.dismissed),
-                ),
-            )
-        }
-        taste?.let { summary -> item(key = "taste") { LearnedCard(summary, health) } }
-    }
-}
-
-/** The part that follows the chosen time. */
-internal fun LazyListScope.curioStatCards(
-    stats: CurioStats,
-    wholeTime: Boolean,
-    diceFor: (String) -> CurioDiceFilter?,
-    onOpenTitle: (HistoryTitle) -> Unit,
-    onDice: (CurioDiceFilter) -> Unit,
-) {
-    if (stats.isEmpty) {
-        item(key = "empty") { NuvioSurfaceCard { Note(stringResource(if (wholeTime) Res.string.insights_empty else Res.string.curio_stats_empty)) } }
-        return
-    }
-    item(key = "time") { TimeCard(stats, wholeTime) }
-    if (stats.genres.isNotEmpty()) item(key = "genres") { GenresCard(stats, diceFor, onOpenTitle, onDice) }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LevelCard(points: Long, traits: List<CurioTrait>) {
+internal fun LevelCard(points: Long, traits: List<CurioTrait>, posters: List<String> = emptyList()) {
     val level = CurioLevels.levelOf(points)
     val rank = CurioLevels.rankOf(level)
-    val color = MaterialTheme.colorScheme.primary
+    val color = GenreColors[0]
     var open by rememberSaveable { mutableStateOf(false) }
-    NuvioSurfaceCard {
+    StatsHero(posters) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
@@ -204,7 +105,7 @@ internal fun LevelCard(points: Long, traits: List<CurioTrait>) {
                     val topLeft = Offset(width / 2, width / 2)
                     val area = Size(size.width - width, size.height - width)
                     drawArc(track, 135f, 270f, false, topLeft, area, style = Stroke(width, cap = StrokeCap.Round))
-                    drawArc(color, 135f, 270f * CurioLevels.progress(points).coerceAtLeast(0.01f), false, topLeft, area, style = Stroke(width, cap = StrokeCap.Round))
+                    drawArc(Brush.linearGradient(listOf(GenreColors[4], GenreColors[6], color)), 135f, 270f * CurioLevels.progress(points).coerceAtLeast(0.01f), false, topLeft, area, style = Stroke(width, cap = StrokeCap.Round))
                 }
                 Text(level.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
@@ -249,50 +150,16 @@ private fun OpenRow(text: String, open: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun timeText(minutes: Long): String {
-    val hours = minutes / 60
-    return if (hours >= 24) stringResource(Res.string.insights_days, (hours / 24).toInt(), (hours % 24).toInt())
-    else stringResource(Res.string.insights_hours, hours.toInt(), (minutes % 60).toInt())
-}
-
-@Composable
-private fun TimeCard(stats: CurioStats, wholeTime: Boolean) {
-    val films = GenreColors[1]
-    val series = GenreColors[0]
-    NuvioSurfaceCard {
-        Text(stringResource(Res.string.insights_watch_time), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(timeText(stats.minutes), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-        if (stats.minutes > 0) SplitBar(listOf(stats.filmShare to films, 1f - stats.filmShare to series), Modifier.padding(vertical = 12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Half(stringResource(Res.string.curio_type_movies), stringResource(Res.string.curio_stats_films, stats.films), timeText(stats.filmMinutes), films, Modifier.weight(1f))
-            Half(stringResource(Res.string.curio_type_series), stringResource(Res.string.curio_stats_episodes, stats.episodes), timeText(stats.showMinutes), series, Modifier.weight(1f))
-        }
-        Note(stringResource(if (wholeTime) Res.string.insights_watch_time_desc else Res.string.curio_stats_timed), Modifier.padding(top = 10.dp))
-    }
-}
-
-@Composable
-private fun Half(title: String, count: String, time: String, color: Color, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.padding(top = 5.dp).size(10.dp).background(color, CircleShape))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            Text(time, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun GenresCard(stats: CurioStats, diceFor: (String) -> CurioDiceFilter?, onOpenTitle: (HistoryTitle) -> Unit, onDice: (CurioDiceFilter) -> Unit) {
+internal fun GenresCard(stats: CurioStats, diceFor: (String) -> CurioDiceFilter?, onOpenTitle: (HistoryTitle) -> Unit, onDice: (CurioDiceFilter) -> Unit) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val others = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     NuvioSurfaceCard {
         Text(stringResource(Res.string.curio_stats_genres), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         Note(stringResource(Res.string.curio_stats_genres_sub))
-        SplitBar(
-            stats.genres.mapIndexed { index, genre -> genre.percent.toFloat() to GenreColors[index] } + (stats.othersPercent.toFloat() to others),
-            Modifier.padding(top = 12.dp, bottom = 6.dp),
+        val biggest = stats.genres.firstOrNull() ?: return@NuvioSurfaceCard
+        GenreRing(
+            stats.genres.mapIndexed { index, genre -> genre.percent to GenreColors[index] } + listOfNotNull((stats.othersPercent to others).takeIf { stats.othersPercent > 0 }),
+            if (biggest.name == ANIME_GENRE) stringResource(Res.string.insights_anime) else biggest.name, biggest.percent,
         )
         stats.genres.forEachIndexed { index, genre ->
             GenreRow(if (genre.name == ANIME_GENRE) stringResource(Res.string.insights_anime) else genre.name, genre.percent, GenreColors[index], open == genre.name) {
@@ -352,7 +219,7 @@ internal fun RatingsCard(lists: List<RatedList>) {
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             lists.forEachIndexed { index, list ->
                 ColorTile(
-                    label = list.keys.size.toString(), detail = stringResource(list.label), icon = list.icon, color = MaterialTheme.colorScheme.primary,
+                    label = list.keys.size.toString(), detail = stringResource(list.label), icon = list.icon, color = listOf(GenreColors[4], GenreColors[2], GenreColors[1])[index % 3],
                     selected = open == index, enabled = list.keys.isNotEmpty(), onClick = { open = index.takeIf { open != it } }, modifier = Modifier.weight(1f),
                 )
             }
@@ -397,7 +264,7 @@ internal fun LearnedCard(taste: CurioTasteSummary, health: CurioHealth?) {
             val most = bars.maxOf { it.share }.coerceAtLeast(0.01f)
             bars.take(5).forEach { bar ->
                 Text(bar.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
-                Meter(bar.share / most, MaterialTheme.colorScheme.primary)
+                Meter(bar.share / most, GenreColors[0])
             }
         }
         if (health != null && health.shown > 0) {

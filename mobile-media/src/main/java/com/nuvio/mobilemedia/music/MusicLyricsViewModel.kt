@@ -20,7 +20,7 @@ class MusicLyricsViewModel constructor() : ViewModel() {
         data object Idle : State
         data object Loading : State
         data class Ready(val lyrics: MusicLyricsRepository.Lyrics) : State
-        data class Unavailable(val message: String) : State
+        data object Unavailable : State
     }
 
     private val _state = MutableStateFlow<State>(State.Idle)
@@ -29,23 +29,23 @@ class MusicLyricsViewModel constructor() : ViewModel() {
     private var loadJob: Job? = null
     private var loadedVideoId: String? = null
 
-    fun load(song: Song?) {
+    fun load(song: Song?, album: Song? = null) {
         if (song == null) {
             loadJob?.cancel()
             loadedVideoId = null
             _state.value = State.Idle
             return
         }
-        if (song.videoId == loadedVideoId && _state.value is State.Ready) return
+        if (song.videoId == loadedVideoId && (_state.value is State.Ready || loadJob?.isActive == true)) return
         loadedVideoId = song.videoId
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.value = State.Loading
-            val result = runCatching { MusicLyricsRepository.lyrics(song) }.getOrNull()
+            val result = runCatching { MusicLyricsRepository.lyrics(song, album) }.getOrNull()
             _state.value = if (result != null) {
                 State.Ready(result)
             } else {
-                State.Unavailable("No lyrics found for this track.")
+                State.Unavailable
             }
         }
     }

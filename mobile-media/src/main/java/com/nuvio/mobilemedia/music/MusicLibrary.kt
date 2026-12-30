@@ -36,7 +36,7 @@ data class StoredSong(
     fun toSong(): Song = Song(
         videoId = videoId,
         title = title,
-        artist = artist,
+        artist = tidyArtist(artist),
         thumbnailUrl = thumbnailUrl,
         durationText = durationText,
         artistId = artistId,
@@ -151,21 +151,17 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         }
     }
 
-    fun isLiked(videoId: String): Boolean = _liked.value.any { it.videoId == videoId }
+    /** Kept on this phone; the heart itself goes through [toggleLike], which knows the account's likes too. */
+    fun like(song: Song) {
+        if (song.videoId.isBlank() || _liked.value.any { it.videoId == song.videoId }) return
+        _liked.value = listOf(song.toStored()) + _liked.value
+        persist(KEY_LIKED, _liked.value)
+    }
 
-    /** Returns true when the song is liked after the toggle. */
-    fun toggleLike(song: Song): Boolean {
-        if (song.videoId.isBlank()) return false
-        val current = _liked.value
-        val existing = current.firstOrNull { it.videoId == song.videoId }
-        val next = if (existing != null) {
-            current.filterNot { it.videoId == song.videoId }
-        } else {
-            listOf(song.toStored()) + current
-        }
-        _liked.value = next
-        persist(KEY_LIKED, next)
-        return existing == null
+    fun unlike(videoIds: Set<String>) {
+        if (_liked.value.none { it.videoId in videoIds }) return
+        _liked.value = _liked.value.filterNot { it.videoId in videoIds }
+        persist(KEY_LIKED, _liked.value)
     }
 
     /** Moves [song] to the front of Recently Played, keeping one entry per video. */

@@ -48,6 +48,7 @@ internal class MusicRuntime(val profile: Int, val account: AccountScope) {
     val musicPartyManager by lazy { MusicPartyManagerStore(this) }
     val musicPhoneSetup by lazy { MusicPhoneSetupStore() }
     val musicPlayer by lazy { MusicPlayerStore(this) }
+    val musicPlays by lazy { MusicPlaysStore(this) }
     val musicQueueStore by lazy { MusicQueueStorage(this) }
     val musicScrobbler by lazy { MusicScrobblerStore(this) }
     val musicSecurePreferences by lazy { MusicSecurePreferencesStore(this) }
@@ -120,6 +121,7 @@ val MusicNavidromeSetup get() = library.musicNavidromeSetup
 val MusicPartyManager get() = library.musicPartyManager
 val MusicPhoneSetup get() = library.musicPhoneSetup
 val MusicPlayer get() = library.musicPlayer
+internal val MusicPlays get() = library.musicPlays
 internal val MusicQueueStore get() = library.musicQueueStore
 val MusicScrobbler get() = library.musicScrobbler
 internal val MusicSecurePreferences get() = library.musicSecurePreferences

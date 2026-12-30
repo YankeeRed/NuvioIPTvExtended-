@@ -36,17 +36,6 @@ internal data class WatchedTitle(val id: String, val type: String, val episodes:
     val key: String get() = "$type:$id"
 }
 
-internal data class GenreShare(val genre: String, val percent: Int)
-
-internal data class InsightsSummary(
-    val minutes: Long,
-    val films: Int,
-    val episodes: Int,
-    /** Biggest first; what is left over is [othersPercent]. */
-    val genres: List<GenreShare>,
-    val othersPercent: Int,
-)
-
 /** The genre given to Japanese animation; shown translated. */
 internal const val ANIME_GENRE = "Anime"
 
@@ -85,32 +74,6 @@ internal fun factsOf(meta: MetaDetails, released: List<MetaVideo>, nowMs: Long =
 }
 
 internal const val GENRES_SHOWN = 7
-
-internal fun summarize(titles: List<WatchedTitle>, facts: Map<String, TitleFacts>): InsightsSummary {
-    var minutes = 0L
-    var episodes = 0
-    val weights = HashMap<String, Double>()
-    titles.forEach { title ->
-        val fact = facts[title.key]
-        val count = if (!title.isShow) 1 else title.episodes.takeIf { it > 0 } ?: fact?.episodes ?: 0
-        if (title.isShow) episodes += count
-        if (fact == null) return@forEach
-        minutes += count.toLong() * (fact.minutes ?: 0)
-        // Every title counts once, shared between its genres.
-        fact.genres.forEach { weights[it] = (weights[it] ?: 0.0) + 1.0 / fact.genres.size }
-    }
-    val total = weights.values.sum()
-    val top = weights.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key }).take(GENRES_SHOWN)
-    val rest = (total - top.sumOf { it.value }).takeIf { it > 0.000_001 } ?: 0.0
-    val percents = wholePercents(top.map { it.value } + rest)
-    return InsightsSummary(
-        minutes = minutes,
-        films = titles.count { !it.isShow },
-        episodes = episodes,
-        genres = top.mapIndexed { i, entry -> GenreShare(entry.key, percents[i]) }.filter { it.percent > 0 },
-        othersPercent = percents.last(),
-    )
-}
 
 /** Whole percentages of [parts] that add up to exactly 100 (all 0 when there is nothing). */
 internal fun wholePercents(parts: List<Double>): List<Int> {

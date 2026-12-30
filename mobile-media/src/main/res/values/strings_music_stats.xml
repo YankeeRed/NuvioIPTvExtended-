@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mstats_title">Your listening</string>
+    <string name="mstats_pin">Top artists, songs and time</string>
+    <string name="mstats_week">7 days</string>
+    <string name="mstats_month">30 days</string>
+    <string name="mstats_year">Year</string>
+    <string name="mstats_all">All time</string>
+    <string name="mstats_hours">%1$d h %2$d min</string>
+    <string name="mstats_minutes">%1$d min</string>
+    <string name="mstats_listened">listened</string>
+    <string name="mstats_up">%1$d%% more than the %2$d days before</string>
+    <string name="mstats_down">%1$d%% less than the %2$d days before</string>
+    <string name="mstats_same">The same as the %1$d days before</string>
+    <string name="mstats_counted">Plays from before this page existed are counted, but not their time.</string>
+    <string name="mstats_tile_plays">Plays</string>
+    <string name="mstats_tile_songs">Songs</string>
+    <string name="mstats_tile_artists">Artists</string>
+    <string name="mstats_streak">%1$d days in a row</string>
+    <string name="mstats_hour">Most around %1$s</string>
+    <string name="mstats_artists">Top artists</string>
+    <string name="mstats_songs">Top songs</string>
+    <string name="mstats_albums">Top albums</string>
+    <string name="mstats_recent">Recently played</string>
+    <string name="mstats_more">Show more</string>
+    <string name="mstats_empty">Nothing yet. Play some music and your top artists, songs and listening time show up here.</string>
+    <string name="mstats_empty_range">No music in this time. Try a longer one.</string>
+    <string name="mstats_clear">Clear listening stats</string>
+    <string name="mstats_clear_title">Clear your listening stats?</string>
+    <string name="mstats_clear_text">This removes every play on this page. Your likes, playlists and History stay.</string>
+    <plurals name="mstats_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <plurals name="mstats_new_artists">
+        <item quantity="one">%1$d new artist</item>
+        <item quantity="other">%1$d new artists</item>
+    </plurals>
+</resources>

@@ -77,11 +77,43 @@ class WatchHistoryTest {
         val plays = listOf(1L, 2L, 3L, 8L, 9L, 10L).map { at(it * day, 0, watched = 10 * minute, finished = it == 10L) } +
             at(10 * day + minute, 0, watched = 1000)
         val totals = historyTotals(plays, 10 * day + minute) { it / day }
-        assertEquals(listOf(10L, 30L, 60L), listOf(totals.todayMs, totals.weekMs, totals.allMs).map { it / minute })
+        assertEquals(10 * minute, totals.todayMs)
         assertEquals(3 to 3, totals.streak to totals.longestStreak)
-        assertEquals(1 to 0, totals.episodesFinished to totals.filmsFinished)
-        assertEquals(listOf(0L, 0L, 0L, 0L, 10L, 10L, 10L), totals.week.map { it.watchedMs / minute })
-        assertEquals(show.key to 60 * minute, totals.favourite)
+        val week = stats(plays, 7, 10 * day + minute)
+        assertEquals(30 * minute, week.ms)
+        assertEquals(1 to 0, week.episodes to week.films)
+        assertEquals(listOf(0L, 0L, 0L, 0L, 10L, 10L, 10L), week.bars.map { it.ms / minute })
+        assertEquals(listOf(show.key to 30 * minute), week.top)
+        assertEquals(3, week.activeDays)
+        // Nothing is known of the whole week before.
+        assertEquals(null, week.beforeMs)
+        assertEquals(30 * minute, stats(plays, 5, 10 * day + minute).beforeMs)
+        assertEquals(60 * minute, stats(plays, null, 10 * day + minute).ms)
+    }
+
+    private fun stats(plays: List<WatchPlay>, days: Int?, now: Long) =
+        spanStats(plays, days, now, dayOf = { it / day }, hourOf = { (it % day / (60 * minute)).toInt() }, monthOf = { (it / 30).toString() })
+
+    @Test
+    fun `episodes after each other are one sitting`() {
+        fun play(start: Long, minutes: Int, title: String = show.key) = WatchPlay(
+            title = title, videoId = "$start", season = 1, episode = start.toInt(), startedAtMs = 5 * day + start * minute,
+            endedAtMs = 5 * day + (start + minutes) * minute, watchedMs = minutes * minute, finished = true,
+        )
+        val stats = stats(listOf(play(600, 20), play(625, 20), play(700, 30), play(1300, 90, "movie:x")), 7, 6 * day)
+        assertEquals(90 * minute, stats.longestSittingMs)
+        assertEquals(40 * minute, stats(listOf(play(600, 20), play(625, 20), play(700, 30)), 7, 6 * day).longestSittingMs)
+        assertEquals(StatsBar(5, 90 * minute, 70 * minute), stats.bestDay)
+        assertEquals(40 * minute, stats.hours[10])
+        assertEquals(listOf("movie:x", show.key), stats.top.map { it.first })
+    }
+
+    @Test
+    fun `everything is shown by month once there is more than a month`() {
+        val stats = stats(listOf(at(10 * day, 0, watched = 10 * minute), at(100 * day, 0, watched = 20 * minute)), null, 100 * day)
+        assertEquals(true, stats.monthly)
+        assertEquals(listOf(10L, 0L, 0L, 20L), stats.bars.map { it.ms / minute })
+        assertEquals(30, stats(listOf(at(90 * day, 0, watched = 10 * minute)), null, 100 * day).bars.size)
     }
 
     @Test

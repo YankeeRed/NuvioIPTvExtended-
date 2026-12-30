@@ -84,6 +84,20 @@ class HomeUpcomingEpisodesTest {
     }
 
     @Test
+    fun `what came out today stays until it is watched`() {
+        fun result(vararg seen: String) = homeUpcomingEpisodes(
+            calendar = state(own("tt1", "Monogatari", 1, now - 50), own("tt1", "Monogatari", 2, now + 900), own("tt3", "Yesterday", 1, now - 200)),
+            listed = listOf(live("tt2", "All day", 1, now - 100), live("tt4", "Seen", 1, now - 10).copy(watched = true)),
+            continueWatching = emptyList(),
+            nowMs = now,
+            todayStartMs = now - 100,
+            isWatched = { it.key in seen },
+        ).map { it.key }
+        assertEquals(listOf("tt2|1|1", "tt1|1|1"), result())
+        assertEquals(listOf("tt2|1|1", "tt1|1|2"), result("tt1|1|1"))
+    }
+
+    @Test
     fun `a show taken off the calendar is not listed`() {
         val result = homeUpcomingEpisodes(
             calendar = state(own("tt1", "A", 1, now + 100), own("tt2", "B", 1, now + 200)),

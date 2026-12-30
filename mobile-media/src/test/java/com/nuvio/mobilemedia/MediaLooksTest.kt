@@ -2,7 +2,9 @@ package com.nuvio.mobilemedia
 
 import android.app.Application
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,7 +23,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -38,12 +42,23 @@ import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
+import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.WatchTarget
 import com.nuvio.mobilemedia.music.ArtistActions
+import com.nuvio.mobilemedia.music.MusicLyricsRepository
+import com.nuvio.mobilemedia.music.MusicLyricsViewModel
+import com.nuvio.mobilemedia.music.MusicPlay
+import com.nuvio.mobilemedia.music.MusicStatsPage
+import com.nuvio.mobilemedia.music.MusicVideoActions
+import com.nuvio.mobilemedia.music.MusicVideoContent
+import com.nuvio.mobilemedia.music.NowPlayingActions
+import com.nuvio.mobilemedia.music.NowPlayingContent
+import com.nuvio.mobilemedia.music.NowPlayingPanel
+import com.nuvio.mobilemedia.music.SongDownloadState
 import com.nuvio.mobilemedia.music.ArtistDetails
 import com.nuvio.mobilemedia.music.SongLinks
 import com.nuvio.mobilemedia.music.YourArtistSongs
@@ -307,6 +322,97 @@ class MediaLooksTest {
         picture("nutube-signin")
         compose.onNodeWithText("Sign in").performClick()
         assertEquals(true, signIn)
+    }
+
+    /** A page that fills the screen, without the side margins. */
+    private fun showFull(content: @Composable () -> Unit) = compose.setContent {
+        MaterialTheme(darkColorScheme(primary = Color.White, onPrimary = Color.Black)) { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) { Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0E))) { content() } } } }
+    }
+
+    private val playing = MusicPlayerStore.State(
+        song = songs[1].copy(title = "The Final Episode (Let's Change the Channel)", artist = "Asking Alexandria"), queue = songs, index = 1,
+        playbackSource = "YouTube", audioCodec = "opus", audioSampleRateHz = 48_000, positionMs = 81_000, durationMs = 224_000, shuffle = true, videoSong = songs[2])
+    private val words = MusicLyricsViewModel.State.Ready(MusicLyricsRepository.Lyrics("test", listOf("Walking down the empty road tonight",
+        "Every window has a different light", "Tell me where the river goes", "We are never coming home again", "Hold the lantern closer to me", "Until the morning finds us")
+        .mapIndexed { i, text -> LyricLine(60_000L + i * 8_000L, text) }, mayBeOff = true))
+
+    @Test
+    fun nowPlayingUpright() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        var liked = 0
+        showFull { NowPlayingContent(playing, liked = true, download = SongDownloadState(progress = 0.4f), lyrics = words, actions = NowPlayingActions(like = { liked++ })) }
+        listOf("Lyrics", "Radio", "Save", "1:21", "3:44", "Asking Alexandria", "Glass Garden").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        picture("player-upright")
+        compose.onNodeWithContentDescription("Liked").performClick()
+        assertEquals(1, liked)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun nowPlayingSideways() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        showFull { NowPlayingContent(playing, liked = false, download = SongDownloadState(), lyrics = words, actions = NowPlayingActions()) }
+        listOf("1:21", "3:44", "Lyrics", "Download").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithContentDescription("Play").assertIsDisplayed()
+        picture("player-sideways")
+    }
+
+    @Test
+    fun lyricsCanBeMovedAndAskedAgain() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        var lyrics by mutableStateOf<MusicLyricsViewModel.State>(words)
+        var shift by mutableStateOf(0L)
+        var asked = 0
+        var place = 0L
+        showFull { NowPlayingContent(playing, false, SongDownloadState(done = true), lyrics, lyricsShiftMs = shift, startPanel = NowPlayingPanel.LYRICS,
+            actions = NowPlayingActions(shiftLyrics = { shift = it }, retryLyrics = { asked++ }, seek = { place = it })) }
+        picture("player-lyrics")
+        compose.onNodeWithContentDescription("Lyrics half a second later").performClick()
+        assertEquals(500L, shift)
+        compose.onNodeWithText("Tell me where the river goes").performClick()
+        assertEquals(76_500L, place)
+        lyrics = MusicLyricsViewModel.State.Unavailable
+        compose.onNodeWithText("No lyrics found").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, asked)
+        picture("player-no-lyrics")
+    }
+
+    @Composable
+    private fun VideoPage() = MusicVideoContent(songs[2], playing = false, waiting = false, positionMs = 81_000, durationMs = 224_000, error = null, state = playing,
+        liked = true, lyrics = words, lyricsShiftMs = 0L, actions = MusicVideoActions(), picture = { Box(it.background(Color(0xFF2A4A6A))) })
+
+    @Test
+    fun musicVideoUpright() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        showFull { VideoPage() }
+        compose.onNodeWithText("1:21").assertIsDisplayed()
+        compose.onNodeWithText("Midnight Bakery").assertIsDisplayed()
+        picture("video-upright")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun musicVideoSideways() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        showFull { VideoPage() }
+        listOf("1:21", "3:44", "Glass Garden").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        picture("video-sideways")
+    }
+
+    @Test
+    fun yourListening() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        val now = java.time.LocalDateTime.of(2026, 12, 30, 20, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val log = (0 until 60).map { i ->
+            val song = songs[(i * i) % songs.size]
+            MusicPlay(now - (i % 13) * 86_400_000L - i * 60_000L, song.videoId, song.title, song.artist, album = "Album ${i % 3}", art = song.thumbnailUrl,
+                length = "3:20", ms = 60_000L + (i % 5) * 35_000L)
+        }.sortedBy { it.at }
+        showFull { MusicStatsPage(log, {}, { _, _ -> }, { _, _, _ -> }, { _, _, _, _ -> }, {}, now = now) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("listened").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Top artists").assertIsDisplayed()
+        picture("music-stats")
     }
 
     private fun picture(name: String) {

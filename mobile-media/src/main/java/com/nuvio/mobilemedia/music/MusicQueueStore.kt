@@ -125,7 +125,7 @@ internal class MusicQueueStorage internal constructor(private val library: Music
         return Song(
             videoId = videoId,
             title = json.optString("title", videoId),
-            artist = json.optString("artist"),
+            artist = tidyArtist(json.optString("artist")),
             thumbnailUrl = json.stringOrNull("thumbnailUrl"),
             durationText = json.stringOrNull("durationText"),
             artistId = json.stringOrNull("artistId"),

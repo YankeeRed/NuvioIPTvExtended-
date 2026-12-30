@@ -5,8 +5,8 @@
 
 package com.nuvio.mobilemedia.music
 
-import android.graphics.Color as AndroidColor
 import android.content.Context
+import android.graphics.Color as AndroidColor
 import android.os.SystemClock
 import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
@@ -16,6 +16,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,9 +25,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -36,16 +41,18 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Replay10
@@ -53,6 +60,8 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,26 +71,24 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -89,28 +96,24 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import com.nuvio.mobilemedia.youtube.HttpStreamRecovery
-import com.nuvio.mobilemedia.youtube.mediaHttpStatus
-import com.nuvio.mobilemedia.youtube.recoverVideo
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import com.music.bitchord.data.model.durationMillis
 import androidx.media3.ui.PlayerView
-import com.nuvio.mobilemedia.R
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.durationMillis
+import com.nuvio.mobilemedia.R
+import com.nuvio.mobilemedia.youtube.HttpStreamRecovery
+import com.nuvio.mobilemedia.youtube.mediaHttpStatus
+import com.nuvio.mobilemedia.youtube.recoverVideo
 import kotlinx.coroutines.delay
-import androidx.compose.ui.res.stringResource
 
 /**
  * The full-screen YouTube music video for the current song. Music playback is paused before this
  * opens; the video brings its own audio. Leaving the screen releases the video player and returns
  * to Now Playing at the matching moment in the song.
  *
- * The control row matches the TV version: previous/next, seek, play/pause, shuffle, repeat,
- * Up next and switch-to-audio. Lyrics open over the video without interrupting it.
+ * The song picked in the queue is shown as its music video; lyrics follow the video, not the album version.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -150,20 +153,14 @@ internal fun MusicVideoPlayerScreen(
     var listenedMs by remember(video.videoId) { mutableLongStateOf(0L) }
     var lastListenTickMs by remember(video.videoId) { mutableLongStateOf(0L) }
     var listenRecorded by remember(video.videoId) { mutableStateOf(false) }
-    var showQueue by remember { mutableStateOf(false) }
-    var showLyrics by remember { mutableStateOf(false) }
-    var controlsVisible by remember { mutableStateOf(true) }
-    var controlsTick by remember { mutableStateOf(0) }
-    val playFocus = remember { FocusRequester() }
-    val controlsBottomClearance = maxOf(0.dp, 56.dp) + 12.dp
-
-    BackHandler(enabled = !minimized) {
-        when {
-            showQueue -> showQueue = false
-            showLyrics -> showLyrics = false
-            else -> onClose(positionMs)
-        }
-    }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val shifts by MusicSettings.lyricsShift.collectAsState()
+    val liked by MusicLibrary.liked.collectAsState()
+    val accountLikes by MusicAccountRepository.likedSongs.collectAsState()
+    /** The queue holds songs; the one shown is the video of it. */
+    var shown by remember(video.videoId) { mutableStateOf(video) }
+    /** The place in the song the queue holds, for going back to it. */
+    fun songPosition(): Long = com.music.bitchord.data.YtMusicRepository.versionTimeMap(shown.videoId, video.videoId)?.map(positionMs) ?: positionMs
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { player?.pause() }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -187,8 +184,12 @@ internal fun MusicVideoPlayerScreen(
         isPlaying = false
         loading = true
         error = null
+        val picked = if (video.isMusicVideo()) video else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.music.bitchord.data.YtMusicRepository.resolveVideo(video) }.getOrNull()
+        } ?: video
+        shown = picked
         val stream = resolver.previewVideo(com.nuvio.mobilemedia.videoCard(
-            video.videoId, video.title, video.artist, video.thumbnailUrl
+            picked.videoId, picked.title, picked.artist, picked.thumbnailUrl
         ))
         if (stream == null) {
             error = context.getString(R.string.touch_music_ui_this_music_video_couldn_t_be_loaded)
@@ -265,9 +266,11 @@ internal fun MusicVideoPlayerScreen(
                     lastListenTickMs = now
                     val duration = it.duration.takeIf { value -> value > 0L } ?: video.durationMillis()
                     val threshold = if (duration > 0L) minOf(30_000L, duration / 2) else 30_000L
+                    if (listenRecorded) MusicPlays.heard(listenedMs)
                     if (!listenRecorded && listenedMs >= threshold) {
                         listenRecorded = true
                         MusicListeningStore.record(video)
+                        MusicPlays.start(video, listenedMs)
                         MusicPlayer.markListened(video.videoId)
                     }
                 } else {
@@ -297,30 +300,19 @@ internal fun MusicVideoPlayerScreen(
         }
     }
 
-    // The lyrics are loaded lazily, only once the panel is opened.
-    LaunchedEffect(showLyrics, video.videoId) {
-        if (showLyrics) lyricsViewModel.load(video)
-    }
-
-    LaunchedEffect(Unit) {
-        if (minimized) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { playFocus.requestFocus() }
-    }
-
-    // Controls fade away while the video plays; any touch brings them back.
-    LaunchedEffect(controlsVisible, controlsTick, isPlaying, loading, error, showQueue, showLyrics, minimized) {
-        if (minimized || !controlsVisible || showQueue || showLyrics || loading || error != null ||
-            !isPlaying
-        ) {
-            return@LaunchedEffect
+    fun toggle() {
+        player?.let {
+            when {
+                it.playbackState == Player.STATE_ENDED -> { it.seekTo(0L); it.play() }
+                it.isPlaying -> it.pause()
+                else -> it.play()
+            }
         }
-        delay(3_000L)
-        controlsVisible = false
     }
-
-    LaunchedEffect(minimized) {
-        if (!minimized) controlsVisible = true
+    fun seek(ms: Long) {
+        val end = durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+        positionMs = ms.coerceIn(0L, end)
+        player?.seekTo(positionMs)
     }
 
     if (minimized) {
@@ -332,457 +324,265 @@ internal fun MusicVideoPlayerScreen(
             loading = loading,
             error = error,
             isPlaying = isPlaying,
-            onTogglePlay = {
-                player?.let {
-                    when {
-                        it.playbackState == Player.STATE_ENDED -> {
-                            it.seekTo(0L)
-                            it.play()
-                        }
-                        it.isPlaying -> it.pause()
-                        else -> it.play()
-                    }
-                }
-            },
+            onTogglePlay = ::toggle,
             onExpand = { onExpand(positionMs) },
-            onClose = { onClose(positionMs) },
+            onClose = { onClose(songPosition()) },
             pipGestureModifier = pipGestureModifier,
         )
         return
     }
 
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+    // Its own window, like Now Playing: the app's menu bar and headings stay behind it.
+    Dialog(onDismissRequest = { onClose(songPosition()) },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val asSong = musicState.song?.takeIf { !it.isMusicVideo() && (it.videoId == video.videoId || musicState.videoSong?.videoId == shown.videoId) }
+        MusicVideoContent(
+            song = shown, playing = isPlaying, waiting = loading, positionMs = positionMs, durationMs = durationMs, error = error,
+            state = musicState, liked = remember(liked, accountLikes, shown, asSong) { (asSong ?: shown) in Likes(liked, accountLikes) },
+            lyrics = lyricsState, lyricsShiftMs = shifts[shown.videoId] ?: 0L,
+            actions = MusicVideoActions(
+                close = { onClose(songPosition()) }, minimize = { onMinimize(positionMs) }, toggle = ::toggle, seek = ::seek, skip = onSkip,
+                shuffle = { MusicPlayer.setShuffle(!musicState.shuffle) }, repeat = MusicPlayer::cycleRepeat,
+                like = { toggleLike(asSong ?: shown, scope) }, jump = onSelectQueue,
+                loadLyrics = { lyricsViewModel.load(shown, asSong) },
+                shiftLyrics = { MusicSettings.setLyricsShift(shown.videoId, it) },
+            ),
+            picture = { place ->
+                player?.let { exo ->
+                    AndroidView(factory = { ctx -> musicVideoPlayerView(ctx, exo).apply { keepScreenOn = true } }, update = { it.player = exo }, modifier = place)
+                }
+            },
+        )
+    }
+}
+
+/** What the video page's buttons do, so it can be drawn without a player. */
+internal class MusicVideoActions(
+    val close: () -> Unit = {}, val minimize: () -> Unit = {}, val toggle: () -> Unit = {}, val seek: (Long) -> Unit = {}, val skip: (Int) -> Unit = {},
+    val shuffle: () -> Unit = {}, val repeat: () -> Unit = {}, val like: () -> Unit = {}, val jump: (Int) -> Unit = {},
+    val loadLyrics: () -> Unit = {}, val shiftLyrics: (Long) -> Unit = {},
+)
+
+private enum class VideoPanel(val labelRes: Int) { QUEUE(R.string.mplay_next_up), LYRICS(R.string.touch_music_ui_lyrics) }
+
+/** Upright: the video on top, its buttons and the queue or the words below. Sideways: the video fills the screen. */
+@Composable
+internal fun MusicVideoContent(
+    song: Song, playing: Boolean, waiting: Boolean, positionMs: Long, durationMs: Long, error: String?, state: MusicPlayerStore.State, liked: Boolean,
+    lyrics: MusicLyricsViewModel.State, lyricsShiftMs: Long, actions: MusicVideoActions, modifier: Modifier = Modifier,
+    picture: @Composable (Modifier) -> Unit,
+) {
+    var panel by remember { mutableStateOf(VideoPanel.QUEUE) }
+    var overlay by remember { mutableStateOf(false) }
+    var controls by remember { mutableStateOf(true) }
+    var touched by remember { mutableStateOf(0) }
+    var hint by remember { mutableStateOf(0) }
+    val context = LocalContext.current
+    val place by androidx.compose.runtime.rememberUpdatedState(positionMs)
+    val act by androidx.compose.runtime.rememberUpdatedState(actions)
+    val turn = remember(context) { ScreenTurn(context) }
+    DisposableEffect(turn) { onDispose { turn.release() } }
+    LaunchedEffect(panel, song.videoId) { if (panel == VideoPanel.LYRICS) actions.loadLyrics() }
+    LaunchedEffect(hint) { if (hint != 0) { delay(600L); hint = 0 } }
+    fun open(which: VideoPanel) { panel = which; overlay = true }
+
+    BoxWithConstraints(modifier.fillMaxSize().playerBackdrop(rememberCoverColor(song.thumbnailUrl))) {
+        val sideways = maxWidth > maxHeight
+        HideSystemBars(sideways)
+        BackHandler(sideways && !overlay && turn.asked) { turn.upright() }
+        BackHandler(sideways && overlay) { overlay = false }
+        LaunchedEffect(sideways) { if (!sideways) overlay = false; controls = true }
+        LaunchedEffect(controls, touched, playing, waiting, overlay, sideways) {
+            if (sideways && controls && playing && !waiting && !overlay) { delay(3_500L); controls = false }
+        }
+        val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 60.dp
+        val pictureHeight = minOf(maxWidth * 9f / 16f, maxHeight * 0.45f)
+
+        // One place for the picture whichever way the phone is held, so turning it doesn't restart the surface.
+        Box((if (sideways) Modifier.fillMaxSize() else Modifier.padding(top = top).fillMaxWidth().height(pictureHeight)).background(Color.Black)
             .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent(PointerEventPass.Initial)
-                        controlsVisible = true
-                        controlsTick++
-                    }
-                }
-            }
-    ) {
-        player?.let { exo ->
-            AndroidView(
-                factory = { ctx -> musicVideoPlayerView(ctx, exo) },
-                update = { it.player = exo },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(170.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent)
-                    )
+                detectTapGestures(
+                    onTap = { controls = !controls; touched++ },
+                    onDoubleTap = {
+                        val step = if (it.x < size.width / 2) -10_000L else 10_000L
+                        hint = if (step < 0L) -1 else 1
+                        touched++
+                        act.seek(place + step)
+                    },
                 )
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(210.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f))
-                    )
-                )
-        )
-
-        AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp, vertical = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            VideoCircleButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                label = stringResource(R.string.touch_music_ui_back_to_now_playing),
-                onClick = { onClose(positionMs) }
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.touch_music_video_label),
-                    color = MusicPalette.accentTeal,
-                    fontSize = 10.sp,
-                    letterSpacing = 2.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = video.title,
-                    color = Color.White,
-                    fontFamily = MusicDisplay,
-                    fontSize = 28.sp,
-                    lineHeight = 31.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = video.artist,
-                    color = Color.White.copy(alpha = 0.62f),
-                    fontSize = 12.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            VideoCircleButton(
-                icon = Icons.Default.PictureInPictureAlt,
-                label = stringResource(R.string.touch_music_video_minimize),
-                onClick = { onMinimize(positionMs) }
-            )
-        }
-        }
-
-        if (loading) {
-            CircularProgressIndicator(
-                color = MusicPalette.accent,
-                strokeWidth = 3.dp,
-                modifier = Modifier.align(Alignment.Center).size(42.dp)
-            )
-        }
-
-        error?.let { message ->
-            Column(
-                Modifier
-                    .align(Alignment.Center)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 36.dp, vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = stringResource(R.string.touch_music_ui_video_unavailable),
-                    color = Color.White,
-                    fontFamily = MusicDisplay,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = message,
-                    color = Color.White.copy(alpha = 0.62f),
-                    fontSize = 13.sp
-                )
-                Spacer(Modifier.height(18.dp))
-                LibraryActionButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    label = stringResource(R.string.touch_music_ui_back_to_song),
-                    onClick = { onClose(positionMs) }
-                )
+            }, contentAlignment = Alignment.Center) {
+            picture(Modifier.fillMaxSize())
+            if (hint != 0) Icon(if (hint < 0) Icons.Default.Replay10 else Icons.Default.Forward10, null,
+                Modifier.align(if (hint < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 40.dp).size(54.dp), tint = Color.White)
+            if (!sideways) {
+                if (waiting) CircularProgressIndicator(Modifier.size(42.dp), color = Color.White, strokeWidth = 3.dp)
+                if (error != null) VideoProblem(error, actions)
+                PlayerRoundButton(Icons.Default.Fullscreen, stringResource(R.string.mplay_full_screen), Modifier.align(Alignment.BottomEnd).padding(6.dp), size = 44.dp,
+                    filled = true) { turn.sideways() }
             }
         }
 
-        AnimatedVisibility(
-            visible = controlsVisible,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = controlsBottomClearance)
-        ) {
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-        ) {
-            val compact = maxWidth < 600.dp
-            val horizontalPadding = if (compact) 18.dp else 56.dp
-            val buttonSize = if (compact) 46.dp else 50.dp
-            val buttonGap = if (compact) 8.dp else 14.dp
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = horizontalPadding,
-                        vertical = if (compact) 14.dp else 30.dp
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val duration = durationMs.coerceAtLeast(1L)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = formatMusicTime(positionMs),
-                        color = Color.White.copy(alpha = 0.62f),
-                        fontSize = 11.sp
-                    )
-                    Text(
-                        text = formatMusicTime(durationMs),
-                        color = Color.White.copy(alpha = 0.62f),
-                        fontSize = 11.sp
-                    )
-                }
-                Spacer(Modifier.height(5.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color.White.copy(alpha = 0.18f))
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth((positionMs.toFloat() / duration).coerceIn(0f, 1f))
-                            .height(3.dp)
-                            .background(MusicPalette.accent)
-                    )
-                }
-                Spacer(Modifier.height(if (compact) 12.dp else 16.dp))
-
-                val transportControls: @Composable () -> Unit = {
-                    VideoCircleButton(
-                        icon = Icons.Default.SkipPrevious,
-                        label = stringResource(R.string.touch_music_ui_previous_track),
-                        size = buttonSize,
-                        onClick = { onSkip(-1) }
-                    )
-                    VideoCircleButton(
-                        icon = Icons.Default.Replay10,
-                        label = stringResource(R.string.touch_music_ui_back_10_seconds),
-                        size = buttonSize,
-                        onClick = {
-                            player?.let {
-                                it.seekTo((it.currentPosition - 10_000L).coerceAtLeast(0L))
-                            }
+        if (sideways) {
+            AnimatedVisibility(controls || error != null, enter = fadeIn(), exit = fadeOut()) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.72f), 0.35f to Color.Black.copy(alpha = 0.28f),
+                    0.6f to Color.Black.copy(alpha = 0.34f), 1f to Color.Black.copy(alpha = 0.82f))).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Row(Modifier.fillMaxWidth().align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PlayerRoundButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.touch_music_ui_back_to_song), iconSize = 30.dp, onClick = actions.close)
+                        Column(Modifier.weight(1f)) {
+                            Text(song.title, color = Color.White, fontFamily = MusicDisplay, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(tidyArtist(song.artist), color = PlayerDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                    )
-                    VideoCircleButton(
-                        icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        label = if (isPlaying) {
-                            stringResource(R.string.touch_compose_action_pause)
-                        } else {
-                            stringResource(R.string.touch_action_play)
-                        },
-                        modifier = Modifier.focusRequester(playFocus),
-                        size = buttonSize,
-                        onClick = {
-                            player?.let {
-                                when {
-                                    it.playbackState == Player.STATE_ENDED -> {
-                                        it.seekTo(0L)
-                                        it.play()
-                                    }
-                                    it.isPlaying -> it.pause()
-                                    else -> it.play()
-                                }
-                            }
-                        }
-                    )
-                    VideoCircleButton(
-                        icon = Icons.Default.Forward10,
-                        label = stringResource(R.string.touch_music_ui_forward_10_seconds),
-                        size = buttonSize,
-                        onClick = {
-                            player?.let {
-                                val max = it.duration.takeIf { d -> d > 0L } ?: Long.MAX_VALUE
-                                it.seekTo((it.currentPosition + 10_000L).coerceAtMost(max))
-                            }
-                        }
-                    )
-                    VideoCircleButton(
-                        icon = Icons.Default.SkipNext,
-                        label = stringResource(R.string.touch_music_ui_next_track),
-                        size = buttonSize,
-                        onClick = { onSkip(1) }
-                    )
-                }
-
-                val modeControls: @Composable () -> Unit = {
-                    VideoCircleButton(
-                        icon = Icons.Default.Shuffle,
-                        label = if (musicState.shuffle) {
-                            stringResource(R.string.touch_music_ui_shuffle_on)
-                        } else {
-                            stringResource(R.string.touch_music_ui_shuffle)
-                        },
-                        size = buttonSize,
-                        active = musicState.shuffle,
-                        onClick = { MusicPlayer.setShuffle(!musicState.shuffle) }
-                    )
-                    VideoCircleButton(
-                        icon = if (musicState.repeatMode == RepeatMode.ONE) {
-                            Icons.Default.RepeatOne
-                        } else {
-                            Icons.Default.Repeat
-                        },
-                        label = when (musicState.repeatMode) {
-                            RepeatMode.OFF -> stringResource(R.string.touch_music_ui_repeat)
-                            RepeatMode.ALL -> stringResource(R.string.touch_music_ui_repeat_all)
-                            RepeatMode.ONE -> stringResource(R.string.touch_music_ui_repeat_one)
-                        },
-                        size = buttonSize,
-                        active = musicState.repeatMode != RepeatMode.OFF,
-                        onClick = { MusicPlayer.cycleRepeat() }
-                    )
-                    if (musicState.queue.isNotEmpty()) {
-                        VideoCircleButton(
-                            icon = Icons.AutoMirrored.Filled.QueueMusic,
-                            label = stringResource(R.string.touch_music_ui_up_next),
-                            size = buttonSize,
-                            onClick = {
-                                showLyrics = false
-                                showQueue = true
-                            }
-                        )
+                        SongVideoSwitch(true, actions.close, {})
+                        PlayerRoundButton(Icons.Default.PictureInPictureAlt, stringResource(R.string.mplay_floating), onClick = { turn.release(); actions.minimize() })
                     }
-                    VideoCircleButton(
-                        icon = Icons.Default.Lyrics,
-                        label = stringResource(R.string.touch_music_ui_lyrics),
-                        size = buttonSize,
-                        active = showLyrics,
-                        onClick = {
-                            showQueue = false
-                            showLyrics = !showLyrics
-                        }
-                    )
-                    VideoCircleButton(
-                        icon = Icons.Default.Headphones,
-                        label = stringResource(R.string.touch_music_ui_switch_to_audio),
-                        size = buttonSize,
-                        onClick = { onClose(positionMs) }
-                    )
-                }
-
-                if (compact) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(buttonGap)
-                    ) {
-                        transportControls()
+                    if (error != null) Box(Modifier.align(Alignment.Center)) { VideoProblem(error, actions) }
+                    else Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                        VideoTransport(playing, waiting, positionMs, actions, 68.dp) { touched++ }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(buttonGap)
-                    ) {
-                        modeControls()
-                    }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(buttonGap)
-                    ) {
-                        transportControls()
-                        modeControls()
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.touch_music_ui_back_resumes_the_song),
-                    color = Color.White.copy(alpha = 0.34f),
-                    fontSize = 10.sp
-                )
-            }
-        }
-        }
-
-        if (showQueue) {
-            BoxWithConstraints(
-                Modifier
-                    .fillMaxSize()
-                    .background(MusicPalette.background)
-            ) {
-                val overlayHorizontal = if (maxWidth < 600.dp) 20.dp else 56.dp
-                val overlayVertical = if (maxWidth < 600.dp) 20.dp else 36.dp
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = overlayHorizontal, vertical = overlayVertical)
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.touch_music_ui_up_next),
-                            color = Color.White,
-                            fontFamily = MusicDisplay,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        VideoTextButton(
-                            label = stringResource(R.string.touch_music_ui_close),
-                            onClick = { showQueue = false }
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    LazyColumn(
-                        Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        itemsIndexed(
-                            items = musicState.queue,
-                            key = { index, song -> "${song.videoId}#$index" }
-                        ) { index, song ->
-                            VideoQueueRow(
-                                index = index,
-                                title = song.title,
-                                durationText = song.durationText,
-                                current = index == musicState.index,
-                                onClick = {
-                                    onSelectQueue(index)
-                                    showQueue = false
-                                }
-                            )
+                    Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
+                        PlayerSeekBar(positionMs, durationMs, { touched++; actions.seek(it) }, barHeight = 32.dp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ModeButtons(state, liked, actions)
+                            Spacer(Modifier.weight(1f))
+                            PlayerRoundButton(Icons.Default.Lyrics, stringResource(R.string.touch_music_ui_lyrics)) { open(VideoPanel.LYRICS) }
+                            PlayerRoundButton(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.mplay_next_up)) { open(VideoPanel.QUEUE) }
+                            PlayerRoundButton(Icons.Default.FullscreenExit, stringResource(R.string.mplay_leave_full_screen)) { turn.upright() }
                         }
                     }
                 }
             }
-        }
-
-        if (showLyrics) {
-            BoxWithConstraints(
-                Modifier
-                    .fillMaxSize()
-                    .background(MusicPalette.background)
-            ) {
-                val overlayHorizontal = if (maxWidth < 600.dp) 20.dp else 56.dp
-                val overlayVertical = if (maxWidth < 600.dp) 20.dp else 36.dp
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = overlayHorizontal, vertical = overlayVertical)
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.touch_music_ui_lyrics),
-                            color = Color.White,
-                            fontFamily = MusicDisplay,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        VideoTextButton(
-                            label = stringResource(R.string.touch_music_ui_close),
-                            onClick = { showLyrics = false }
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    LyricsPanel(
-                        state = lyricsState,
-                        positionMs = positionMs,
-                        expanded = true,
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                    )
+            if (overlay) Column(Modifier.fillMaxSize().background(PlayerInk.copy(alpha = 0.9f)).clickable(remember { MutableInteractionSource() }, null) {}
+                .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 28.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(panel.labelRes), Modifier.weight(1f), color = Color.White, fontFamily = MusicDisplay, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    PlayerRoundButton(Icons.Default.Close, stringResource(R.string.touch_action_close), filled = true) { overlay = false }
                 }
+                VideoPanelBody(panel, state, lyrics, positionMs, playing, lyricsShiftMs, actions, Modifier.weight(1f).fillMaxWidth()) { overlay = false }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                PlayerRoundButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.touch_music_ui_back_to_song), iconSize = 30.dp, onClick = actions.close)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SongVideoSwitch(true, actions.close, {}) }
+                PlayerRoundButton(Icons.Default.PictureInPictureAlt, stringResource(R.string.mplay_floating), onClick = actions.minimize)
+            }
+            Column(Modifier.fillMaxSize().padding(top = top + pictureHeight).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .padding(horizontal = 20.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(song.title, color = Color.White, fontFamily = MusicDisplay, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis)
+                        Text(tidyArtist(song.artist), Modifier.padding(top = 2.dp), color = PlayerDim, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    LikeButton(liked, actions.like)
+                }
+                PlayerSeekBar(positionMs, durationMs, actions.seek, Modifier.padding(top = 4.dp), barHeight = 36.dp)
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    VideoTransport(playing, waiting, positionMs, actions, 64.dp) {}
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VideoPanel.entries.forEach { which ->
+                        Text(stringResource(which.labelRes), Modifier.clip(CircleShape).background(Color.White.copy(alpha = if (panel == which) 0.92f else 0.12f))
+                            .clickable { panel = which }.padding(horizontal = 16.dp, vertical = 9.dp), color = if (panel == which) PlayerInk else Color.White,
+                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    ModeButtons(state, null, actions)
+                }
+                VideoPanelBody(panel, state, lyrics, positionMs, playing, lyricsShiftMs, actions, Modifier.weight(1f).fillMaxWidth()) {}
             }
         }
+    }
+}
+
+@Composable
+private fun VideoTransport(playing: Boolean, waiting: Boolean, positionMs: Long, actions: MusicVideoActions, playSize: Dp, touched: () -> Unit) {
+    PlayerRoundButton(Icons.Default.SkipPrevious, stringResource(R.string.touch_music_ui_previous_track), size = 52.dp, iconSize = 34.dp) { actions.skip(-1) }
+    PlayerRoundButton(Icons.Default.Replay10, stringResource(R.string.touch_music_ui_back_10_seconds), size = 52.dp, iconSize = 30.dp) { touched(); actions.seek(positionMs - 10_000L) }
+    PlayPauseButton(playing, waiting, playSize) { touched(); actions.toggle() }
+    PlayerRoundButton(Icons.Default.Forward10, stringResource(R.string.touch_music_ui_forward_10_seconds), size = 52.dp, iconSize = 30.dp) { touched(); actions.seek(positionMs + 10_000L) }
+    PlayerRoundButton(Icons.Default.SkipNext, stringResource(R.string.touch_music_ui_next_track), size = 52.dp, iconSize = 34.dp) { actions.skip(1) }
+}
+
+@Composable
+private fun LikeButton(liked: Boolean, onClick: () -> Unit) = PlayerRoundButton(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+    stringResource(if (liked) R.string.touch_youtube_ui_liked else R.string.touch_music_ui_like), iconSize = 28.dp, tint = if (liked) LikedRed else Color.White, onClick = onClick)
+
+@Composable
+private fun ModeButtons(state: MusicPlayerStore.State, liked: Boolean?, actions: MusicVideoActions) {
+    if (liked != null) LikeButton(liked, actions.like)
+    PlayerRoundButton(Icons.Default.Shuffle, stringResource(if (state.shuffle) R.string.touch_music_ui_shuffle_on else R.string.touch_music_ui_shuffle), on = state.shuffle,
+        tint = if (state.shuffle) Color.White else PlayerDim, onClick = actions.shuffle)
+    val repeats = state.repeatMode != RepeatMode.OFF
+    PlayerRoundButton(if (state.repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, stringResource(when (state.repeatMode) {
+        RepeatMode.OFF -> R.string.touch_music_ui_repeat
+        RepeatMode.ALL -> R.string.touch_music_ui_repeat_all
+        RepeatMode.ONE -> R.string.touch_music_ui_repeat_one
+    }), on = repeats, tint = if (repeats) Color.White else PlayerDim, onClick = actions.repeat)
+}
+
+@Composable
+private fun VideoPanelBody(
+    panel: VideoPanel, state: MusicPlayerStore.State, lyrics: MusicLyricsViewModel.State, positionMs: Long, playing: Boolean, shiftMs: Long,
+    actions: MusicVideoActions, modifier: Modifier, picked: () -> Unit,
+) {
+    if (panel == VideoPanel.LYRICS) {
+        LyricsPanel(lyrics, positionMs, playing, shiftMs, actions.shiftLyrics, actions.seek, actions.loadLyrics, modifier)
+        return
+    }
+    // From the one playing on, with what was before it above.
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(state.index.coerceAtLeast(0))
+    LaunchedEffect(state.index) { if (state.index in state.queue.indices) list.animateScrollToItem(state.index) }
+    LazyColumn(modifier, list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        itemsIndexed(state.queue, key = { index, song -> "${song.videoId}#$index" }) { index, song ->
+            PlayerQueueRow(song, index == state.index) { if (index != state.index) { actions.jump(index); picked() } }
+        }
+    }
+}
+
+@Composable
+private fun VideoProblem(message: String, actions: MusicVideoActions) {
+    Column(Modifier.padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.78f)).padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(message, color = Color.White, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        androidx.compose.material3.TextButton(actions.close) { Text(stringResource(R.string.touch_music_ui_back_to_song), color = Color.White, fontWeight = FontWeight.Bold) }
+    }
+}
+
+/** Turns the screen for the full-screen button, and gives the app its own way back afterwards. */
+private class ScreenTurn(context: Context) {
+    private val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()
+    private var before: Int? = null
+    var asked by mutableStateOf(false)
+        private set
+
+    private fun ask(orientation: Int) {
+        val owner = activity ?: return
+        if (before == null) before = owner.requestedOrientation
+        owner.requestedOrientation = orientation
+    }
+
+    fun sideways() { ask(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); asked = activity != null }
+
+    /** Upright also when the phone itself is still held sideways; closing the video lets it turn freely again. */
+    fun upright() { ask(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); asked = false }
+
+    fun release() {
+        before?.let { activity?.requestedOrientation = it }
+        before = null
+        asked = false
+    }
+}
+
+@Composable
+private fun HideSystemBars(hide: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, hide) {
+        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        val controller = if (hide) window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) } else null
+        controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
     }
 }
 
@@ -825,9 +625,9 @@ private fun MiniVideoPlayerSurface(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 8.sp,
+                Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -899,127 +699,5 @@ private fun MiniVideoButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun VideoCircleButton(
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    size: Dp = 50.dp,
-    active: Boolean = false,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(
-                when {
-                    focused -> Color.White
-                    active -> MusicPalette.accent.copy(alpha = 0.24f)
-                    else -> Color.White.copy(alpha = 0.14f)
-                }
-            )
-            .border(
-                2.dp,
-                when {
-                    focused -> Color.White
-                    active -> MusicPalette.accent.copy(alpha = 0.75f)
-                    else -> Color.White.copy(alpha = 0.22f)
-                },
-                CircleShape
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = when {
-                focused -> MusicPalette.background
-                active -> MusicPalette.accent
-                else -> Color.White
-            },
-            modifier = Modifier.size(if (size < 48.dp) 21.dp else 23.dp)
-        )
-    }
-}
-
-@Composable
-private fun VideoTextButton(
-    label: String,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Text(
-        text = label,
-        color = if (focused) MusicPalette.background else Color.White.copy(alpha = 0.78f),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) Color.White else Color.White.copy(alpha = 0.10f))
-            .border(
-                1.dp,
-                if (focused) Color.White else Color.White.copy(alpha = 0.18f),
-                RoundedCornerShape(10.dp)
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-    )
-}
-
-@Composable
-private fun VideoQueueRow(
-    index: Int,
-    title: String,
-    durationText: String?,
-    current: Boolean,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                when {
-                    focused -> Color.White.copy(alpha = 0.14f)
-                    current -> MusicPalette.accent.copy(alpha = 0.18f)
-                    else -> Color.Transparent
-                }
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "${index + 1}",
-            color = Color.White.copy(alpha = 0.4f),
-            fontSize = 11.sp,
-            modifier = Modifier.width(30.dp)
-        )
-        Text(
-            text = title,
-            color = if (current) MusicPalette.accent else Color.White,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        durationText?.let {
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = it,
-                color = Color.White.copy(alpha = 0.45f),
-                fontSize = 11.sp
-            )
-        }
     }
 }

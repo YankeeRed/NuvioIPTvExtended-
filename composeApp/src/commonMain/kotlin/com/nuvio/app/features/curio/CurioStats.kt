@@ -99,8 +99,6 @@ internal fun curioStatsOfLast(
     )
 }
 
-private val WatchPlay.isFilm: Boolean get() = title.startsWith(HistoryTitle.FILM + ":")
-
 private fun timed(plays: List<WatchPlay>, films: Boolean): Long =
     plays.filter { it.counts && it.isFilm == films }.sumOf { it.watchedMs } / 60_000L
 
@@ -132,7 +130,7 @@ internal object CurioLevels {
     /** On top of a point for every minute. */
     private const val POINTS_PER_FINISHED = 20
 
-    /** The levels a new rank starts at. There is a name for each in [CurioStatsScreen]. */
+    /** The levels a new rank starts at. There is a name for each in [CurioRankNames]. */
     val rankStarts: List<Int> = listOf(1, 3, 6, 10, 15, 21, 28, 38, 50)
 
     fun points(stats: CurioStats): Long = stats.minutes + POINTS_PER_FINISHED.toLong() * (stats.films + stats.episodes)

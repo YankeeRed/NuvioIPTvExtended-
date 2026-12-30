@@ -21,6 +21,10 @@ import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -65,6 +69,10 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
         val liked: List<Song>,
         val playlists: List<MusicAccountPlaylist>
     )
+
+    private val _likedSongs = MutableStateFlow<List<Song>>(emptyList())
+    /** The account's liked songs: the saved copy at first, then as last read or changed here. */
+    val likedSongs: StateFlow<List<Song>> = _likedSongs.asStateFlow()
 
     // The last library read from the account, kept on the device so Library opens at once.
     @Serializable
@@ -142,6 +150,7 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
     /** Drops the saved copy, after a sign-in, sign-out or account switch. */
     fun forgetSavedLibrary() {
         libraryAt = 0L
+        _likedSongs.value = emptyList()
         savedFile()?.let { runCatching { it.delete() } }
     }
 
@@ -150,9 +159,15 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
 
     @Synchronized
     fun init(context: Context) {
+        if (appContext != null) return
         appContext = context.applicationContext
         GlobalPreferences.instance(context.applicationContext)
         YouTubeServiceManager.instance()
+        // Hearts are right from the start, wherever the player is opened.
+        scope.launch {
+            val saved = savedLibrary()?.liked.orEmpty()
+            if (saved.isNotEmpty()) _likedSongs.compareAndSet(emptyList(), saved)
+        }
     }
 
     fun isSignedIn(): Boolean =
@@ -202,6 +217,7 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
         persistSession()
         libraryAt = System.currentTimeMillis()
         saveLibrary(result)
+        _likedSongs.value = result.liked
         result
     }
 
@@ -307,6 +323,11 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
     /** Best-effort sync of the heart to the account's Liked Music. The local like is immediate. */
     fun syncLike(song: Song, liked: Boolean) {
         if (song.videoId.isBlank() || song.localUri != null || !isSignedIn()) return
+        val before = _likedSongs.value.indexOfFirst { it.videoId == song.videoId }
+        _likedSongs.update { all ->
+            val others = all.filterNot { it.videoId == song.videoId }
+            if (liked) listOf(song) + others else others
+        }
         scope.launch {
             runCatching {
                 val item = YouTubeMediaItem.fromIds(song.videoId, song.artistId)
@@ -320,6 +341,15 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
                 invalidate()
             }.onFailure {
                 Log.w(TAG, "Could not sync like for ${song.videoId}", it)
+                // YouTube didn't take it: its list is as it was.
+                _likedSongs.update { all ->
+                    val others = all.filterNot { it.videoId == song.videoId }
+                    when {
+                        before < 0 -> others
+                        liked -> all
+                        else -> others.toMutableList().apply { add(before.coerceAtMost(size), song) }
+                    }
+                }
             }
         }
     }
