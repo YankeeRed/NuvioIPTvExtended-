@@ -98,6 +98,13 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onPageClick = onPageClick,
                         )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsPageRow(
+                            page = SettingsPage.Sports,
+                            description = Res.string.settings_root_sports_description,
+                            isTablet = isTablet,
+                            onPageClick = onPageClick,
+                        )
                         if (com.nuvio.app.features.livetv.ui.MediaPages.videosAvailable) {
                             SettingsGroupDivider(isTablet = isTablet)
                             SettingsPageRow(

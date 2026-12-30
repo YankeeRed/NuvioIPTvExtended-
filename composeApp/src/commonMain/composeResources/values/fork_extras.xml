@@ -808,4 +808,14 @@
     <string name="backup_offer_yes">See backup</string>
     <string name="music_imports_title">Imports</string>
     <string name="music_imports_desc">Bring playlists and podcasts over from Spotify</string>
+    <string name="settings_root_sports_description">Leagues, scores, alerts and channels</string>
+    <string name="sports_section_games">Games</string>
+    <string name="sports_section_scores">Scores</string>
+    <string name="sports_section_channels">Channels</string>
+    <string name="sports_section_looks">Cards and replays</string>
+    <string name="sports_section_menu">Menu</string>
+    <string name="sports_leagues_desc">Choose which leagues show, and in what order</string>
+    <string name="sports_region_desc">Shows the leagues of your part of the world first</string>
+    <string name="sports_channels_from_desc">Only offer channels from this country for a game</string>
+    <string name="sports_fixes_cleared">Your channel picks are forgotten</string>
 </resources>

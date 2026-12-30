@@ -133,7 +133,17 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
     row(Res.string.livetv_vod_tab_position, Res.string.livetv_vod_tab_position_description)
     row(Res.string.livetv_vod_autoplay, Res.string.livetv_vod_autoplay_description)
 
+    // Sports has its own page (Settings › Sports).
+    targetPage = SettingsPage.Sports
     section = Res.string.livetv_sports
+    val sportsTitle = stringResource(Res.string.livetv_sports)
+    entries.add(SettingsSearchEntry("sports-page", sportsTitle, stringResource(Res.string.settings_root_sports_description), sportsTitle, "", "", SettingsPage.Sports.icon, SettingsSearchTarget.Page(SettingsPage.Sports)))
+    row(Res.string.livetv_sports_edit_league_list, Res.string.sports_leagues_desc)
+    row(Res.string.livetv_sports_region, Res.string.sports_region_desc)
+    row(Res.string.livetv_sports_only_my_channels, Res.string.livetv_sports_only_my_channels_description)
+    row(Res.string.livetv_sports_channels_from, Res.string.sports_channels_from_desc)
+    row(Res.string.livetv_sports_include_hidden_groups, Res.string.livetv_sports_include_hidden_groups_description)
+    row(Res.string.livetv_sports_clear_fixes, Res.string.livetv_sports_clear_fixes_description)
     row(Res.string.livetv_game_alerts, Res.string.livetv_game_alerts_description)
     row(Res.string.livetv_sports_preferred_groups)
     row(Res.string.livetv_sports_show, Res.string.livetv_sports_show_description)
@@ -148,6 +158,7 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
     if (!sports.hideScores) row(Res.string.livetv_goal_popups, Res.string.livetv_goal_popups_description)
     row(Res.string.livetv_sports_show_highlights, Res.string.livetv_sports_show_highlights_description)
     row(Res.string.livetv_sports_show_condensed, Res.string.livetv_sports_show_condensed_description)
+    targetPage = page
 
     section = Res.string.livetv_parental
     row(Res.string.livetv_parental_pin, Res.string.livetv_parental_pin_description)

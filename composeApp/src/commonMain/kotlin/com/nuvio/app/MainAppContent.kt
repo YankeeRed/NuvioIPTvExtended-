@@ -328,6 +328,8 @@ internal fun MainAppContent(
         val focusManager = LocalFocusManager.current
         val uriHandler = LocalUriHandler.current
         var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
+        // Sports is a section of its own: leaving it goes back to the page it was opened from.
+        var beforeSports by rememberSaveable { mutableStateOf(AppScreenTab.Home) }
         remember { if (freshLaunch) selectedTab = initialTab }
         var searchFocusRequestCount by remember { mutableStateOf(0) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -507,6 +509,7 @@ internal fun MainAppContent(
         if (useNativeNavigation && onActivate != null) {
             onActivate(tab)
         } else {
+            if (tab == AppScreenTab.Sports && selectedTab != tab) beforeSports = selectedTab
             selectedTab = tab
         }
     }
@@ -1983,7 +1986,7 @@ internal fun MainAppContent(
                                 onLiveTvRecordingsClick = { navController.navigate(LiveTvRecordingsRoute(liveTvRecordingsTitle)) },
                                 onLiveTvGuideClick = { navController.navigate(LiveTvGuideRoute(liveTvGuideTitle)) },
                                 onLiveTvSportsClick = ::openSportsRoot,
-                                onSportsBack = { activateTab(AppScreenTab.Home) },
+                                onSportsBack = { activateTab(beforeSports) },
                                 sportsActions = sportsActions,
                                 onLiveTvMultiviewClick = { navController.navigate(LiveTvMultiviewRoute()) { launchSingleTop = true } },
                                 onLiveTvManageClick = { navController.navigate(LiveTvManageRoute(liveTvManageTitle)) },
@@ -2036,7 +2039,9 @@ internal fun MainAppContent(
                             )
                         },
                         onBack = {
-                            if (selectedTab != AppScreenTab.Home) {
+                            if (selectedTab == AppScreenTab.Sports) {
+                                activateTab(beforeSports)
+                            } else if (selectedTab != AppScreenTab.Home) {
                                 activateTab(AppScreenTab.Home)
                             } else {
                                 showExitConfirmation = !showExitConfirmation
