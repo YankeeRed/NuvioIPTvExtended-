@@ -62,6 +62,8 @@ data class StreamItem(
     val cloudFileKey: String? = null,
     /** Text from the add-on between its sources, such as AIOStreams' statistics and errors. Nothing to play. */
     val isNotice: Boolean = false,
+    /** The add-on inside AIOStreams this came from, when its server is set to say so. */
+    val sourceAddon: String? = null,
 ) {
     val streamLabel: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Stream"

@@ -784,6 +784,7 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
                     onAddonsClick = onAddonsClick,
+                    onAddonUsefulnessClick = { onPageChange(SettingsPage.AddonUsefulness) },
                     onPluginsClick = onPluginsClick,
                     onMediaServersClick = { onPageChange(SettingsPage.MediaServers) },
                     onCatalogsClick = onCatalogsClick,
@@ -798,6 +799,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = false)
                 SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = false)
                 SettingsPage.UsenetStats -> usenetStatsContent(isTablet = false)
+                SettingsPage.AddonUsefulness -> addonUsefulnessContent(isTablet = false)
                 SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
                     isTablet = false,
@@ -1227,6 +1229,7 @@ private fun TabletSettingsScreen(
                         isTablet = true,
                         showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
                         onAddonsClick = { openInlinePage(SettingsPage.Addons) },
+                        onAddonUsefulnessClick = { openInlinePage(SettingsPage.AddonUsefulness) },
                         onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
                         onMediaServersClick = { openInlinePage(SettingsPage.MediaServers) },
                         onCatalogsClick = { openInlinePage(SettingsPage.Catalogs) },
@@ -1241,6 +1244,7 @@ private fun TabletSettingsScreen(
                     SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = true)
                     SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = true)
                     SettingsPage.UsenetStats -> usenetStatsContent(isTablet = true)
+                    SettingsPage.AddonUsefulness -> addonUsefulnessContent(isTablet = true)
                     SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                     SettingsPage.MediaServers -> mediaServersSettingsContent(
                         isTablet = true,

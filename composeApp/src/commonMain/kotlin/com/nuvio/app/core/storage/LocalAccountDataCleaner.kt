@@ -93,6 +93,7 @@ internal object LocalAccountDataCleaner {
         if (keepSetup) TorrentSearchRepository.forget() else TorrentSearchRepository.clearLocalState()
         com.nuvio.app.features.anilist.AniListAccounts.clearLocalState()
         com.nuvio.app.features.tracking.PrivateViewing.clearLocalState()
+        if (!keepSetup) com.nuvio.app.features.streams.useful.AddonUsefulness.clearLocalState()
         if (keepSetup) com.nuvio.app.features.home.sagas.MySagas.forget() else com.nuvio.app.features.home.sagas.MySagas.clearLocalState()
         com.nuvio.app.features.curio.engine.CurioData.clearLocalState()
         CatalogRepository.clear()

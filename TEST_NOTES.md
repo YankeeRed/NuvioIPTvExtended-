@@ -25,6 +25,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **New: Add-on usefulness.** See which add-ons inside AIOStreams are worth keeping and which are only clutter. It's in Settings › Content & Discovery. Each add-on gets Keep, Extra or Turn off, with the reason. It is only advice and changes nothing by itself.
+  - It counts AIOStreams' own statistics, so Statistic Streams has to be on there (Results › Also in the list). An add-on gets advice after 5 movies or episodes, or as soon as you pick one of its sources.
+  - It also checks if the sources are right: openings and trailers, another episode, an episode in place of a movie, or a movie from another year count as wrong. When the name leaves room for doubt, such as other numbering in anime, it says "Doubtful". Tap an add-on to see the files.
+  - AIOStreams keeps one copy of a file that several add-ons find, so "Extra" can still be a decent add-on. The last 60 searches of each profile are kept on this device only, and nothing is kept during private viewing.
 - **AIOStreams statistics show up where they belong.** They now stay at the top or bottom of the source list, as you set in AIOStreams, also with filters on.
   - "Season packs first" used to move season packs without a stated quality to the very top, above the statistics. Errors from AIOStreams are kept in view the same way. They are never played or downloaded.
 - **Music and NuTube have a new look.** Bigger text, more room for covers and videos, rounder tabs and search boxes, and helpful messages on empty pages. A video, song or channel now has a ⋮ button next to its name that opens a clear list of what you can do with it.
