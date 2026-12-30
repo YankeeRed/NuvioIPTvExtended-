@@ -1,7 +1,10 @@
 package com.nuvio.app.features.livetv.ui.sports
 
 import com.nuvio.app.features.livetv.ui.liveTvSideInsets
+import com.nuvio.app.core.ui.LocalBottomInsetsConsumed
 import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.features.livetv.ui.MediaPages
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,8 +18,8 @@ import com.nuvio.app.features.livetv.sports.SportsCatalog
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,14 +34,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
@@ -46,6 +49,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,7 +106,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.livetv_sports
-import nuvio.composeapp.generated.resources.livetv_sports_all_events
 import nuvio.composeapp.generated.resources.livetv_sports_channels_legend
 import nuvio.composeapp.generated.resources.livetv_sports_close_all
 import nuvio.composeapp.generated.resources.livetv_sports_day_on
@@ -136,7 +140,6 @@ import nuvio.composeapp.generated.resources.livetv_sports_video_cant_play_now
 import nuvio.composeapp.generated.resources.livetv_sports_pick_teams
 import nuvio.composeapp.generated.resources.livetv_sports_place_in
 import nuvio.composeapp.generated.resources.livetv_sports_refresh
-import nuvio.composeapp.generated.resources.livetv_sports_search
 import nuvio.composeapp.generated.resources.livetv_sports_settings
 import nuvio.composeapp.generated.resources.livetv_sports_show_scores
 import nuvio.composeapp.generated.resources.livetv_sports_showing_leagues
@@ -164,15 +167,13 @@ data class SportsActions(
     val onOpenAddons: () -> Unit = {},
 )
 
-private enum class SportsTab { MINE, ALL, FOLLOWING, NETWORKS }
-
 private const val SPORTS_HUB_TICK_MS = 15_000L
 
 /**
- * The Sports hub: My Sports (your teams' big card, then a row per team, league and name you
- * follow), All Events (every game by day: the big card, live on your channels, then each league
- * folded), Following (manage what you follow) and Networks. The search bar at the top of My
- * Sports and All Events finds teams, leagues and names. Tap a game for its page.
+ * The Sports section: My Sports (your teams' big card, then a row per team, league and name you
+ * follow), Games (every game by day: the big card, live on your channels, then each league
+ * folded), Search (teams, leagues and names), Following (manage what you follow) and Networks.
+ * The bottom row switches between them. Tap a game for its page.
  */
 @Composable
 fun SportsScreen(
@@ -204,10 +205,15 @@ fun SportsScreen(
             delay(SPORTS_HUB_TICK_MS - currentTime.mod(SPORTS_HUB_TICK_MS))
         }
     }
-    var tabIndex by rememberSaveable { mutableIntStateOf(if (follows.isEmpty) SportsTab.ALL.ordinal else SportsTab.MINE.ordinal) }
-    val tab = SportsTab.entries[tabIndex.coerceIn(0, SportsTab.entries.lastIndex)]
+    val place = SportsPlaces.now(follows)
+    val home = SportsPlaces.home(follows)
+    val pages = rememberSaveableStateHolder()
+    val placesInBar = LocalSportsPlacesInBar.current
+    val mediaShowing by MediaPages.showing.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) { onDispose { SportsPlaces.reset() } }
+    PlatformBackHandler(enabled = screenActive && mediaShowing == null && place != home) { SportsPlaces.pick(home, follows) }
     androidx.compose.runtime.SideEffect {
-        if (tab == SportsTab.MINE) SportsWatchSelection.select(mine = true)
+        if (place == SportsPlace.MINE) SportsWatchSelection.select(mine = true)
     }
     var showSettings by remember { mutableStateOf(false) }
     var showTeamPicker by remember { mutableStateOf(false) }
@@ -231,63 +237,76 @@ fun SportsScreen(
             time = sportsClock(now),
             onBack = onBack,
             actions = {
-                if (loading || matching) NuvioLoadingIndicator(size = NuvioTokens.Space.s16)
                 if (isMultiviewSupported) {
                     IconButton(onClick = actions.onOpenMultiview) {
                         Icon(Icons.Filled.GridView, contentDescription = stringResource(Res.string.livetv_sports_open_multiview), tint = tokens.colors.textPrimary)
                     }
                 }
-                IconButton(onClick = { repo.refreshNow() }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(Res.string.livetv_sports_refresh), tint = tokens.colors.textPrimary)
+                IconButton(onClick = { repo.updateSettings { it.copy(hideScores = !it.hideScores) } }) {
+                    Icon(
+                        imageVector = if (settings.hideScores) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = stringResource(
+                            if (settings.hideScores) Res.string.livetv_sports_show_scores else Res.string.livetv_sports_hide_scores
+                        ),
+                        tint = if (settings.hideScores) tokens.colors.accent else tokens.colors.textPrimary,
+                    )
+                }
+                // While games are being fetched, the button turns into the loading circle.
+                IconButton(onClick = { repo.refreshNow() }, enabled = !(loading || matching)) {
+                    if (loading || matching) NuvioLoadingIndicator(size = NuvioTokens.Space.s16)
+                    else Icon(Icons.Filled.Refresh, contentDescription = stringResource(Res.string.livetv_sports_refresh), tint = tokens.colors.textPrimary)
                 }
                 IconButton(onClick = { showSettings = true }) {
-                    Icon(Icons.Filled.Tune, contentDescription = stringResource(Res.string.livetv_sports_settings), tint = tokens.colors.textPrimary)
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.livetv_sports_settings), tint = tokens.colors.textPrimary)
                 }
             },
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s12),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(vertical = NuvioTokens.Space.s6),
-                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-            ) {
-                Chip(stringResource(Res.string.livetv_sports_my_sports), selected = tab == SportsTab.MINE, onClick = { tabIndex = SportsTab.MINE.ordinal })
-                Chip(stringResource(Res.string.livetv_sports_all_events), selected = tab == SportsTab.ALL, onClick = { tabIndex = SportsTab.ALL.ordinal })
-                Chip(stringResource(Res.string.livetv_sports_following), selected = tab == SportsTab.FOLLOWING, onClick = { tabIndex = SportsTab.FOLLOWING.ordinal })
-                Chip(stringResource(Res.string.livetv_sports_networks), selected = tab == SportsTab.NETWORKS, onClick = { tabIndex = SportsTab.NETWORKS.ordinal })
-            }
-            IconButton(onClick = { repo.updateSettings { it.copy(hideScores = !it.hideScores) } }) {
-                Icon(
-                    imageVector = if (settings.hideScores) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = stringResource(
-                        if (settings.hideScores) Res.string.livetv_sports_show_scores else Res.string.livetv_sports_hide_scores
-                    ),
-                    tint = if (settings.hideScores) tokens.colors.accent else tokens.colors.textPrimary,
-                )
-            }
-        }
         problem?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger, modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        val withSearch = tab == SportsTab.MINE || tab == SportsTab.ALL
-        if (withSearch) {
-            SportsSearchBar(searchQuery, { searchQuery = it }, Modifier.padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4))
+        CompositionLocalProvider(LocalBottomInsetsConsumed provides (LocalBottomInsetsConsumed.current || !placesInBar)) {
+            Box(Modifier.weight(1f)) {
+                pages.SaveableStateProvider(place.name) {
+                    when (place) {
+                        SportsPlace.MINE -> MySportsTab(known, follows, settings, matches, now, use24h, actions, onHighlights, onPick = { showTeamPicker = true })
+                        SportsPlace.GAMES -> AllEventsTab(events, known, follows, settings, matches, now, use24h, loading, actions, onHighlights)
+                        SportsPlace.SEARCH -> Column {
+                            SportsSearchBar(searchQuery, { searchQuery = it }, Modifier.padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s4))
+                            SportsSearchTab(known, follows, actions, searchQuery)
+                        }
+                        SportsPlace.FOLLOWING -> SportsFollowingTab(follows, actions, onPickTeams = { showTeamPicker = true })
+                        SportsPlace.NETWORKS -> SportsNetworksTab(actions)
+                    }
+                }
+            }
         }
-        if (withSearch && searchQuery.isNotBlank()) {
-            SportsSearchTab(known, follows, actions, searchQuery)
-        } else when (tab) {
-            SportsTab.MINE -> MySportsTab(known, follows, settings, matches, now, use24h, actions, onHighlights, onPick = { showTeamPicker = true })
-            SportsTab.ALL -> AllEventsTab(events, known, follows, settings, matches, now, use24h, loading, actions, onHighlights)
-            SportsTab.FOLLOWING -> SportsFollowingTab(follows, actions, onPickTeams = { showTeamPicker = true })
-            SportsTab.NETWORKS -> SportsNetworksTab(actions)
-        }
+        if (!placesInBar) SportsPlacesRow(sportsSectionTabs(follows)) { SportsPlaces.pick(it, follows) }
     }
 
-    if (screenActive && showSettings) SportsSettingsSheet(settings, onDismiss = { showSettings = false })
+    if (screenActive && showSettings) SportsSettingsSheet(onDismiss = { showSettings = false })
     if (screenActive && showTeamPicker) PickYourTeamsSheet(settings, follows, onDismiss = { showTeamPicker = false })
     if (screenActive) GameAlertsOffer()
+}
+
+/**
+ * The open place touched again in the bottom row: its list goes back to the top. A list that is at
+ * the top also stays there when [top] (what its first rows show) comes in later, above the rest.
+ */
+@Composable
+private fun ToTheTop(list: LazyListState, top: Any?) {
+    var scrolled by remember { mutableStateOf(list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0) }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress }.collect { moving ->
+            if (moving) scrolled = true
+            else if (scrolled) scrolled = list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0
+        }
+    }
+    LaunchedEffect(top) { if (!scrolled) list.requestScrollToItem(0) }
+    val taps = SportsPlaces.taps
+    var seen by remember { mutableIntStateOf(taps) }
+    LaunchedEffect(taps) {
+        if (taps != seen) { seen = taps; list.animateScrollToItem(0) }
+    }
 }
 
 @Composable
@@ -303,6 +322,7 @@ internal fun SportsHubHeader(
             NuvioScreenHeader(
                 title = title,
                 onBack = onBack,
+                singleLineTitle = true,
                 topPadding = MaterialTheme.nuvio.spacing.screenTop,
                 modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8),
                 actions = {
@@ -380,7 +400,10 @@ private fun MySportsTab(
         EmptyNote(stringResource(Res.string.livetv_sports_nothing_followed), stringResource(Res.string.livetv_sports_pick_teams), onPick)
         return
     }
+    val list = rememberLazyListState()
+    ToTheTop(list, page.heroes.isEmpty())
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = NuvioTokens.Space.s8, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s18),
@@ -630,7 +653,10 @@ private fun AllEventsTab(
         val empty = all.isEmpty()
         val pickedLeague = pick?.let { id -> sportLeagues.firstOrNull { it.id == id } }
         val dayName = if (day == 0) stringResource(Res.string.livetv_sports_day_today) else if (day == 1) stringResource(Res.string.livetv_sports_day_tomorrow) else if (day == -1) stringResource(Res.string.livetv_sports_day_yesterday) else stringResource(Res.string.livetv_sports_day_on, SportsDates.dayLabel(dayStart + 12 * 3_600_000L))
+        val list = rememberLazyListState()
+        ToTheTop(list, Pair(heroes.isEmpty(), liveItems.isEmpty()))
         LazyColumn(
+            state = list,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = NuvioTokens.Space.s16, end = NuvioTokens.Space.s16, top = NuvioTokens.Space.s8, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),

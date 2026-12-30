@@ -44,6 +44,10 @@ import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.ui.MediaPages
 import com.nuvio.app.features.livetv.ui.MediaPagesInline
 import com.nuvio.app.features.livetv.sports.SportsRepository
+import com.nuvio.app.features.livetv.ui.sports.LocalSportsPlacesInBar
+import com.nuvio.app.features.livetv.ui.sports.SportsPlace
+import com.nuvio.app.features.livetv.ui.sports.SportsPlaces
+import com.nuvio.app.features.livetv.ui.sports.sportsSectionTabs
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
 import com.nuvio.app.features.settings.NavBarStyle
@@ -228,14 +232,23 @@ internal fun MainTabsDestination(
                 },
             ),
         )
-        // Free-Tube and Music are sections of their own: while one is open, the bar shows its places.
-        val section = if (MediaPages.hostedInline) MediaPages.section else emptyList()
+        // Free-Tube, Music and Sports are sections of their own: while one is open, the bar shows its places.
+        val sportsOpen = selectedTab == AppScreenTab.Sports && availableTab == AppScreenTab.Sports
+        val sportsFollows by remember { SportsRepository.follows }.collectAsStateWithLifecycle()
+        val section = when {
+            MediaPages.hostedInline -> MediaPages.section
+            sportsOpen -> sportsSectionTabs(sportsFollows)
+            else -> emptyList()
+        }
+        fun pickSection(id: String) {
+            if (MediaPages.hostedInline) MediaPages.pickSection(id) else SportsPlaces.pick(SportsPlace.valueOf(id), sportsFollows)
+        }
         LaunchedEffect(section.isEmpty(), navBarStyleSetting) {
             if (section.isNotEmpty() && navBarStyleSetting == NavBarStyle.ADAPTIVE) navBarScrollState.expand()
         }
         val floatingNavigationItems = when {
             section.isNotEmpty() -> section.map { tab ->
-                FloatingNavigationItem(selected = tab.selected, onClick = { MediaPages.pickSection(tab.id) }, icon = tab.icon, label = tab.label)
+                FloatingNavigationItem(selected = tab.selected, onClick = { pickSection(tab.id) }, icon = tab.icon, label = tab.label)
             }
             useMenu -> menuItems
             else -> legacyNavigationItems
@@ -254,7 +267,7 @@ internal fun MainTabsDestination(
                 if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC && section.isNotEmpty()) {
                     NuvioClassicNavigationBar(itemCount = section.size) {
                         section.forEach { tab ->
-                            NavItem(selected = tab.selected, onClick = { MediaPages.pickSection(tab.id) }, icon = tab.icon, contentDescription = tab.label)
+                            NavItem(selected = tab.selected, onClick = { pickSection(tab.id) }, icon = tab.icon, contentDescription = tab.label)
                         }
                     }
                 } else if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC && useMenu) {
@@ -351,6 +364,7 @@ internal fun MainTabsDestination(
                 CompositionLocalProvider(
                     LocalNuvioBottomNavigationOverlayPadding provides (if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navBarStyleSetting != NavBarStyle.CLASSIC) 72.dp else 0.dp) + musicBarRoom,
                     LocalNuvioNavBarScrollState provides navBarScrollState,
+                    LocalSportsPlacesInBar provides !useNativeBottomTabs,
                 ) {
                     AppTabHost(
                         selectedTab = selectedTab,

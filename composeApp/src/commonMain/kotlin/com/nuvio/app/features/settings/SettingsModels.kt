@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.QueuePlayNext
 import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.SmartDisplay
+import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoSettings
@@ -281,6 +282,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Watch,
         parentPage = Root,
     ),
+    Sports(
+        titleRes = Res.string.livetv_sports,
+        category = SettingsCategory.Watch,
+        parentPage = Root,
+    ),
     NuTube(
         titleRes = Res.string.mobile_videos_enabled,
         category = SettingsCategory.Watch,
@@ -362,6 +368,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.PlaybackBuffer -> Icons.Default.NetworkCheck
         SettingsPage.PlaybackP2p -> Icons.Default.Hub
         SettingsPage.LiveTv -> Icons.Default.LiveTv
+        SettingsPage.Sports -> Icons.Default.SportsSoccer
         SettingsPage.NuTube -> Icons.Default.OndemandVideo
         SettingsPage.Music -> Icons.Default.MusicNote
         SettingsPage.PhoneMenu -> Icons.Default.Edit

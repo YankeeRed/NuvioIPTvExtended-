@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import com.nuvio.app.features.backup.backupContent
 import com.nuvio.app.features.livetv.ui.musicSettingsContent
 import com.nuvio.app.features.livetv.ui.nuTubeSettingsContent
+import com.nuvio.app.features.livetv.ui.sports.sportsSettingsContent
 import com.nuvio.app.phoneMenuSettingsContent
 import com.nuvio.app.core.build.AppFeaturePolicy
 
@@ -862,6 +863,7 @@ private fun MobileSettingsScreen(
                     onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
                 )
                 SettingsPage.LiveTv -> liveTvSettingsContent(isTablet = false, onOpenSync = { com.nuvio.app.features.sharing.SharingLaunch.openSection.value = SHARING_SYNC; com.nuvio.app.features.sharing.SharingLaunch.pending.value = true })
+                SettingsPage.Sports -> sportsSettingsContent(isTablet = false)
                 SettingsPage.NuTube -> nuTubeSettingsContent(isTablet = false)
                 SettingsPage.Music -> musicSettingsContent(isTablet = false)
                 SettingsPage.PhoneMenu -> phoneMenuSettingsContent(isTablet = false)
@@ -1309,6 +1311,7 @@ private fun TabletSettingsScreen(
                         onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
                     )
                     SettingsPage.LiveTv -> liveTvSettingsContent(isTablet = true, onOpenSync = { com.nuvio.app.features.sharing.SharingLaunch.openSection.value = SHARING_SYNC; com.nuvio.app.features.sharing.SharingLaunch.pending.value = true })
+                    SettingsPage.Sports -> sportsSettingsContent(isTablet = true)
                     SettingsPage.NuTube -> nuTubeSettingsContent(isTablet = true)
                     SettingsPage.Music -> musicSettingsContent(isTablet = true)
                     SettingsPage.PhoneMenu -> phoneMenuSettingsContent(isTablet = true)
