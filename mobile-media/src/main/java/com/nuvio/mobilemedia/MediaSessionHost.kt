@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -299,60 +300,77 @@ internal fun Choice(label: String, selected: Boolean = false, action: () -> Unit
 }
 
 @Composable
-internal fun Entry(name: String, detail: String? = null, artwork: String? = null,
-                   more: (() -> Unit)? = null, choose: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = choose).padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (!artwork.isNullOrBlank()) AsyncImage(artwork, null, Modifier.size(94.dp, 58.dp).padding(end = 8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-        }
-        if (more != null) TextButton(onClick = more) { Text("More") }
-    }
-}
-
-@Composable
 internal fun Accounts(accounts: YouTubeAccountViewModel, name: String) {
     val context = LocalContext.current
     val state by accounts.state.collectAsState()
-    LazyColumn {
-        item {
-            Text("$name account", style = MaterialTheme.typography.titleLarge)
-            Text("This sign-in is specific to $name and the current profile.")
-            if (!state.checked) LinearProgressIndicator()
-            state.error?.let { Text(it) }
+    val code = state.code
+    // Open the sign-in page once for each new code, in a browser (never the YouTube app).
+    var openedFor by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(code) {
+        if (code != null && code != openedFor) {
+            openedFor = code
+            state.activateLink?.let { YouTubeSignInReturn.openActivatePage(context, it) }
         }
-        items(state.accounts) { account ->
-            Entry(account.name, if (account.selected) "Selected" else account.detail) {
-                if (!account.selected) accounts.selectAccount(account.id)
+    }
+    val clipboard = LocalClipboardManager.current
+    AccountPage(state, name,
+        select = accounts::selectAccount, signIn = accounts::startSignIn, signOut = accounts::signOut, cancel = accounts::cancelSignIn,
+        refresh = { if (state.signedIn) accounts.refreshAccountInfo() else accounts.refresh() },
+        openPage = { state.activateLink?.let { YouTubeSignInReturn.openActivatePage(context, it) } },
+        copy = { clipboard.setText(AnnotatedString(it)) })
+}
+
+@Composable
+internal fun AccountPage(state: YouTubeAccountState, name: String, select: (Int) -> Unit, signIn: () -> Unit, signOut: () -> Unit,
+                         cancel: () -> Unit, refresh: () -> Unit, openPage: () -> Unit, copy: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Text(stringResource(R.string.look_account_about, name), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (!state.checked) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
+            state.error?.let { Text(it, Modifier.padding(top = 10.dp), color = colors.error) }
+        }
+        items(state.accounts, key = { it.id }) { account ->
+            MediaCard(Modifier.clickable(enabled = !account.selected) { select(account.id) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(colors.surfaceVariant),
+                        contentAlignment = Alignment.Center) {
+                        Text(account.name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant)
+                        if (!account.avatar.isNullOrBlank()) AsyncImage(account.avatar, null, Modifier.fillMaxSize(),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        Text(account.name, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        account.detail?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (account.selected) Text(stringResource(R.string.look_selected), color = colors.primary, style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
         item {
             val code = state.code
-            // Open the sign-in page once for each new code, in a browser (never the YouTube app).
-            var openedFor by rememberSaveable { mutableStateOf<String?>(null) }
-            LaunchedEffect(code) {
-                if (code != null && code != openedFor) {
-                    openedFor = code
-                    state.activateLink?.let { YouTubeSignInReturn.openActivatePage(context, it) }
-                }
-            }
-            if (code != null) {
-                val clipboard = LocalClipboardManager.current
-                Text("Enter $code at ${state.url}", style = MaterialTheme.typography.titleMedium)
-                Strip {
-                    Choice("Open activation") {
-                        state.activateLink?.let { YouTubeSignInReturn.openActivatePage(context, it) }
+            if (code != null) MediaCard {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.look_code_title), color = colors.onSurfaceVariant)
+                    Text(code, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineLarge, color = colors.primary,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
+                    Text(stringResource(R.string.look_code_at, state.url), Modifier.padding(top = 4.dp, bottom = 14.dp), color = colors.onSurface)
+                    Button(openPage, Modifier.fillMaxWidth()) { Text(stringResource(R.string.look_open_page)) }
+                    Row {
+                        TextButton({ copy(code) }) { Text(stringResource(R.string.nutube_copy_code)) }
+                        TextButton(cancel) { Text(stringResource(R.string.touch_action_cancel)) }
                     }
-                    Choice(stringResource(R.string.nutube_copy_code)) { clipboard.setText(AnnotatedString(code)) }
-                    Choice("Cancel") { accounts.cancelSignIn() }
                 }
-            } else if (state.checked) Strip {
-                Choice(if (state.signedIn) "Add account" else "Sign in") { accounts.startSignIn() }
-                if (state.signedIn) Choice("Sign out") { accounts.signOut() }
-                Choice("Refresh") { if (state.signedIn) accounts.refreshAccountInfo() else accounts.refresh() }
+            } else if (state.checked) Column {
+                Button(signIn, Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (state.signedIn) R.string.look_add_account else R.string.look_sign_in))
+                }
+                Row {
+                    TextButton(refresh) { Text(stringResource(R.string.look_refresh)) }
+                    if (state.signedIn) TextButton(signOut) { Text(stringResource(R.string.look_sign_out), color = colors.error) }
+                }
             }
         }
     }

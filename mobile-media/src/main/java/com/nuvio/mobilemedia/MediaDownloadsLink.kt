@@ -48,6 +48,13 @@ internal object SharedDownloadRules {
     fun wifiOnly(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("wifi_only", false)
     fun keepGoing(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("keep_going", true)
 
+    /** The phone has a connection that reaches the internet (Wi-Fi, mobile data or a VPN over them). */
+    fun online(context: Context): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     /** False while "Only on Wi-Fi" is on and the phone is on mobile data (or offline). */
     fun networkAllowed(context: Context): Boolean {
         if (!wifiOnly(context)) return true

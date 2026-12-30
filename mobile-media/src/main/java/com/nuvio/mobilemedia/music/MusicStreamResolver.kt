@@ -106,9 +106,8 @@ class MusicStreamResolverStore internal constructor(private val library: MusicRu
 
     private fun resolveYouTube(videoId: String, refresh: Boolean): ResolvedMusicStream {
         val context = appContext ?: error("MusicStreamResolver.init() has not been called")
-        // Music has its own YouTube sign-in. Make the engine hold Music's profiles before asking
-        // for the stream; otherwise it resolves with whichever profile NuTube used last.
-        val manager = YouTubeAccountScopes.engine(context, library.account)
+        // Music has its own YouTube sign-in; while NuTube is open the look-up goes through NuTube's.
+        val manager = YouTubeAccountScopes.musicEngine(library.account)
 
         if (refresh) PlaybackFormats.forgetLastFormat()
         runCatching { manager.resetPlaybackClient() }
@@ -174,8 +173,7 @@ class MusicStreamResolverStore internal constructor(private val library: MusicRu
             } ?: error("This song can't be downloaded.")
             return SongFileSource(stream.url, 0L, ext, "")
         }
-        val context = appContext ?: error("MusicStreamResolver.init() has not been called")
-        val manager = YouTubeAccountScopes.engine(context, library.account)
+        val manager = YouTubeAccountScopes.musicEngine(library.account)
         runCatching { manager.resetPlaybackClient() }
         var info = manager.mediaItemService.getFormatInfoObserve(videoId).blockingFirst()
         var attempts = 0
@@ -209,6 +207,9 @@ class MusicStreamResolverStore internal constructor(private val library: MusicRu
             client = info.clientInfo?.clientName.orEmpty(),
         )
     }
+
+    /** Drops the kept link of one song, so the next try looks it up again. */
+    fun forget(videoId: String) { cache.remove(videoId) }
 
     /** Drops every cached stream; used when playback keeps failing. */
     fun clearCache() = cache.clear()

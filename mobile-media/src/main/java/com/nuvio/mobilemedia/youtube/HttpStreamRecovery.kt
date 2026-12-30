@@ -111,6 +111,27 @@ internal class HttpStreamRecovery(
     }
 }
 
+/** The Retry button on a video that stopped: looks the video up again, since the link that failed may be dead. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal suspend fun retryVideo(player: ExoPlayer, video: YtPlayable, feed: YouTubeViewModel) {
+    val fresh = if (video.isLive) null else withTimeoutOrNull(45_000L) {
+        try {
+            runInterruptible(Dispatchers.IO) { feed.refreshPlayback(video) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+    if (fresh != null) {
+        player.setMediaSource(
+            DefaultMediaSourceFactory(videoDataSource(fresh.headers)).createMediaSource(MediaItem.fromUri(fresh.url)),
+            player.currentPosition.coerceAtLeast(0L))
+    }
+    player.prepare()
+    player.play()
+}
+
 /** Keep the selected tracks, current audio focus and any pause made during the lookup. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun HttpStreamRecovery.recoverVideo(

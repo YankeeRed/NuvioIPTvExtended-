@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +110,7 @@ internal fun MusicSearchScreen(
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 26.dp, end = 26.dp, top = 22.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp)
                 .height(52.dp)
                 .clip(RoundedCornerShape(26.dp))
                 .background(MusicPalette.surface)
@@ -175,6 +176,8 @@ internal fun MusicSearchScreen(
                         inner()
                     }
                 )
+                // Room for the ✕, which is drawn last so a tap on it isn't taken by the box.
+                if (state.query.isNotEmpty()) Spacer(Modifier.size(24.dp))
             }
             if (!editing) {
                 Box(
@@ -187,10 +190,23 @@ internal fun MusicSearchScreen(
                         }
                 )
             }
+            if (state.query.isNotEmpty()) {
+                androidx.compose.material3.IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.align(Alignment.CenterEnd).size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.look_clear),
+                        tint = MusicPalette.textSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
 
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(start = 26.dp, end = 26.dp, top = 12.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -207,7 +223,7 @@ internal fun MusicSearchScreen(
 
         if (state.suggestions.isNotEmpty() && state.query.isNotBlank()) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 26.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 10.dp)
             ) {
@@ -247,7 +263,7 @@ internal fun MusicSearchScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = 26.dp, end = 26.dp, top = 6.dp, bottom = 4.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -261,13 +277,13 @@ internal fun MusicSearchScreen(
                         Text(
                             text = state.rows.size.toString(),
                             color = MusicPalette.textMuted,
-                            fontSize = 11.5.sp
+                            fontSize = 13.sp
                         )
                     }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         itemsIndexed(
@@ -339,7 +355,8 @@ private fun TrackResult(
         index = index,
         isCurrent = playingSongId == song.videoId,
         isPlaying = playing && playingSongId == song.videoId,
-        onClick = { onTrackClick(song) }
+        onClick = { onTrackClick(song) },
+        compact = true
     )
 }
 

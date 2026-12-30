@@ -174,7 +174,7 @@ internal fun BigVideoCard(
     Column(modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu(item) })) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(if (item.isShorts) 9f / 16f else 16f / 9f)
-                .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(
                 model = item.thumbnail,
@@ -187,7 +187,6 @@ internal fun BigVideoCard(
                 LaunchedEffect(item.videoId) { playable = resolvePreview(item) }
                 playable?.let { PreviewVideo(it, previewPlayer, soundOn, onSoundChange, Modifier.fillMaxSize()) }
             }
-            VideoMenuButton(item, Modifier.align(Alignment.TopStart))
             item.badge?.let {
                 Text(
                     it,
@@ -205,9 +204,9 @@ internal fun BigVideoCard(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 18.dp, start = 4.dp, end = 4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp)) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 if (channelName.isBlank()) {
@@ -223,10 +222,12 @@ internal fun BigVideoCard(
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 if (details.isNotBlank()) {
                     Text(
                         details,
+                        modifier = Modifier.padding(top = 3.dp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
@@ -234,6 +235,7 @@ internal fun BigVideoCard(
                     )
                 }
             }
+            VideoMenuButton(item)
         }
     }
 }
@@ -396,10 +398,10 @@ internal val LocalVideoMenu = androidx.compose.runtime.staticCompositionLocalOf<
 }
 
 @Composable
-internal fun VideoMenuButton(item: YtItem, modifier: Modifier) {
+internal fun VideoMenuButton(item: YtItem) {
     val menu = LocalVideoMenu.current
-    androidx.compose.material3.IconButton(onClick = { menu(item) }, modifier = modifier) {
+    androidx.compose.material3.IconButton(onClick = { menu(item) }, modifier = Modifier.size(40.dp)) {
         Icon(com.nuvio.mobilemedia.MediaIcons.More, stringResource(R.string.media_more_options),
-            Modifier.background(Color.Black.copy(alpha = .6f), CircleShape).padding(4.dp), tint = Color.White)
+            Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -22,45 +22,6 @@ import kotlinx.coroutines.*
 
 import com.music.bitchord.data.model.Song
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable
-internal fun Queue(state: MusicPlayerStore.State, select: (Song) -> Unit) {
-    val player = MusicPlayer
-    val current = state.song
-    LazyColumn {
-        item {
-            if (current == null) Text("Choose a track to start a queue.")
-            else {
-                Entry(current.title, listOfNotNull(current.artist, state.playbackSource).joinToString(" · "), current.thumbnailUrl) {
-                    select(current)
-                }
-                if (state.durationMs > 0) Slider(state.positionMs.toFloat().coerceIn(0f, state.durationMs.toFloat()),
-                    { player.seekTo(it.toLong()) }, valueRange = 0f..state.durationMs.toFloat())
-                Strip {
-                    Choice("Shuffle", state.shuffle) { player.setShuffle(!state.shuffle) }
-                    Choice("Repeat ${state.repeatMode}") { player.cycleRepeat() }
-                    Choice("Save queue") { MusicLibrary.importPlaylist(current.title, state.queue) }
-                    Choice("Clear upcoming") { player.clearUpcoming(); MusicPartyManager.clearAdditions() }
-                }
-                Text("Sleep timer")
-                Strip { listOf(0, 15, 30, 45, 60, 90).forEach {
-                    Choice(if (it == 0) "Off" else "$it min", (state.sleepTimerMinutes ?: 0) == it) {
-                        player.setSleepTimer(it.takeIf { value -> value != 0 })
-                    }
-                } }
-            }
-        }
-        itemsIndexed(state.queue) { i, song ->
-            val guest = MusicPartyManager.addedBy(song.videoId)
-            val detail = listOfNotNull(if (i == state.index) "Playing" else song.artist, guest?.let { "Added by $it" })
-            Entry(song.title, detail.joinToString(" · "), song.thumbnailUrl, { select(song) }) { player.jumpTo(i) }
-            if (i > state.index) Choice("Remove") {
-                if (player.removeUpcoming(song.videoId)) MusicPartyManager.forgetAddition(song.videoId)
-            }
-        }
-    }
-}
-
 /** Google Drive for downloaded songs (opened from Music › Local's ⋯): connect, upload them all, disconnect. */
 @Composable
 internal fun MusicDrivePage() {

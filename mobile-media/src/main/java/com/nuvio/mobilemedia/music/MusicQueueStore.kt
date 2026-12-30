@@ -31,6 +31,7 @@ data class RestoredMusicQueue(
 internal class MusicQueueStorage internal constructor(private val library: MusicRuntime) {
     private val PREFS = "nuvio_music_queue"
     private val KEY_SNAPSHOT = "snapshot"
+    private val KEY_POSITION = "position"
 
     fun save(context: Context, state: MusicPlayerStore.State) {
         if (library.removed) return
@@ -54,7 +55,14 @@ internal class MusicQueueStorage internal constructor(private val library: Music
         library.musicSecurePreferences.open(context, PREFS)
             .edit()
             .putString(KEY_SNAPSHOT, json.toString())
+            .remove(KEY_POSITION)
             .apply()
+    }
+
+    /** The place in the playing song, saved every few seconds without writing the whole queue again. */
+    fun savePosition(context: Context, state: MusicPlayerStore.State) {
+        val id = state.song?.videoId ?: return
+        library.musicSecurePreferences.open(context, PREFS).edit().putString(KEY_POSITION, "${state.positionMs} $id").apply()
     }
 
     fun restore(context: Context): RestoredMusicQueue? = runCatching {
@@ -77,7 +85,8 @@ internal class MusicQueueStorage internal constructor(private val library: Music
         RestoredMusicQueue(
             songs = songs,
             index = index,
-            positionMs = json.optLong("positionMs", 0L).coerceAtLeast(0L),
+            positionMs = savedPosition(library.musicSecurePreferences.open(context, PREFS).getString(KEY_POSITION, null), songs[index].videoId)
+                ?: json.optLong("positionMs", 0L).coerceAtLeast(0L),
             durationMs = json.optLong("durationMs", 0L).coerceAtLeast(0L),
             repeatMode = repeat,
             shuffle = json.optBoolean("shuffle", false)
@@ -88,6 +97,7 @@ internal class MusicQueueStorage internal constructor(private val library: Music
         library.musicSecurePreferences.open(context, PREFS)
             .edit()
             .remove(KEY_SNAPSHOT)
+            .remove(KEY_POSITION)
             .apply()
     }
 
@@ -134,3 +144,7 @@ internal class MusicQueueStorage internal constructor(private val library: Music
     private fun JSONObject.stringOrNull(name: String): String? =
         if (isNull(name)) null else optString(name).takeIf { it.isNotBlank() }
 }
+
+/** The place saved by savePosition ("12345 videoId"), when it's for the song [videoId]. */
+internal fun savedPosition(raw: String?, videoId: String): Long? =
+    raw?.takeIf { it.substringAfter(' ', "") == videoId }?.substringBefore(' ')?.toLongOrNull()?.takeIf { it >= 0L }

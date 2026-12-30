@@ -1,6 +1,5 @@
 package com.nuvio.mobilemedia
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,29 +105,26 @@ internal fun MediaTabRow(content: @Composable RowScope.() -> Unit) {
     )
 }
 
-/** The app's chip (Settings, Library, Search filters): outlined, with a light fill when picked. */
+/** The page's chip: a soft pill, filled with the theme colour when picked. */
 @Composable
 internal fun MediaChip(label: String, selected: Boolean = false, onClick: () -> Unit) {
     val text = MaterialTheme.colorScheme.onSurface
     Surface(
         selected = selected,
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) text.copy(alpha = 0.14f) else Color.Transparent,
-        contentColor = if (selected) text else MaterialTheme.colorScheme.onSurfaceVariant,
-        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else ChipBorder),
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .7f),
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else text,
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
     }
 }
-
-private val ChipBorder = Color(0xFF3A4040)
 
 /** The few icons the pages need, drawn here so this module needs no icon library. */
 internal object MediaIcons {

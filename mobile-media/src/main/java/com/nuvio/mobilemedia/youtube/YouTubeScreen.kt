@@ -83,7 +83,7 @@ internal fun FeedRows(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = 340.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.rows.forEachIndexed { rowIndex, row ->
@@ -91,8 +91,9 @@ internal fun FeedRows(
                 item(span = { GridItemSpan(maxLineSpan) }, key = "h:$rowIndex") {
                     Text(
                         row.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 10.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 10.dp),
                     )
                 }
             }
@@ -194,7 +195,7 @@ internal fun FeedGrid(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = if (allShorts) 150.dp else 340.dp),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (allShorts) 12.dp else 0.dp),
     ) {
@@ -251,7 +252,6 @@ internal fun VideoCard(item: YtItem, modifier: Modifier, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
-            VideoMenuButton(item, Modifier.align(Alignment.TopStart))
             item.badge?.let {
                 Text(
                     it,
@@ -270,9 +270,15 @@ internal fun VideoCard(item: YtItem, modifier: Modifier, onClick: () -> Unit) {
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-        item.author?.let {
-            Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row {
+            Column(Modifier.weight(1f)) {
+                Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                item.author?.let {
+                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            VideoMenuButton(item)
         }
     }
 }

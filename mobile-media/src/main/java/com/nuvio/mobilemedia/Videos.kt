@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -137,14 +138,16 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
             else -> {
                 // The search box shows once the heading's Search is pressed (or while a search is shown).
                 if (ui.searchOpen || query.isNotEmpty()) {
-                    SearchBox(query, "Search NuTube", { query = it; searching = true; feed.suggest(it) }) { search(query) }
+                    SearchBox(query, stringResource(R.string.look_search_videos), { query = it; searching = true; feed.suggest(it) }) { search(query) }
                 }
-                if (searching) Strip { suggestions.forEach { Choice(it) { search(it) } } }
-                if (resolving != null || state.loading || state.loadingMore) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (searching) SuggestionList(suggestions, ::search)
+                if (resolving != null || state.loadingMore || (state.loading && !state.isEmpty)) LinearProgressIndicator(Modifier.fillMaxWidth())
                 val compact = LocalConfiguration.current.screenWidthDp < 600
                 val previews = YouTubeSettings.videoPreviews(app) && menu == null && !searching && resolving == null
-                if (feed.canGoBack) Choice("Back") { feed.back() }
-                state.subTitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                if (feed.canGoBack) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ feed.back() }) { Icon(MediaIcons.Back, stringResource(R.string.media_back)) }
+                    Text(state.subTitle.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else state.subTitle?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
                 // YouTube's filter chips over search results; picking one swaps the results in place.
                 state.search?.let { search ->
                     Strip {
@@ -155,8 +158,16 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
                         }
                     }
                 }
-                (error ?: state.error)?.let { Text(it) }
-                if (!account.signedIn && state.tab.needsSignIn) Choice("Sign in") { panel = "Account" }
+                val needsSignIn = account.checked && !account.signedIn && state.tab.needsSignIn && state.subTitle == null && state.search == null
+                val problem = error ?: state.error
+                if (needsSignIn) MediaNotice(MediaIcons.Account, stringResource(R.string.look_sign_in_title), stringResource(R.string.look_sign_in_sub),
+                    stringResource(R.string.look_sign_in)) { panel = "Account" }
+                else if (problem != null && state.isEmpty) MediaNotice(androidx.compose.material.icons.Icons.Default.CloudOff,
+                    stringResource(R.string.look_video_problem), problem, stringResource(R.string.touch_whats_new_retry)) {
+                    val query = state.search
+                    if (query != null) search(query.query) else feed.selectTab(state.tab)
+                }
+                else problem?.let { Text(it, Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.error) }
                 if (state.tab == YtTab.HOME && state.subTitle == null) Strip {
                     YouTubeSettings.pinnedPlaylists(app).forEach { (id, title) ->
                         Choice(title) { feed.openPlaylistById(id, title) }
@@ -169,8 +180,11 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
                 ) {
                     feedScroll.SaveableStateProvider("feed") { key(state.tab, state.subTitle, state.search?.filter) {
                         when {
-                            state.isEmpty && !state.loading && state.error == null ->
-                                Text(androidx.compose.ui.res.stringResource(R.string.touch_youtube_empty_nothing))
+                            needsSignIn && state.isEmpty -> Unit
+                            state.isEmpty && state.loading -> FeedSkeleton()
+                            state.isEmpty && problem == null -> if (state.search != null) MediaNotice(MediaIcons.Search,
+                                stringResource(R.string.look_no_results), stringResource(R.string.look_no_results_sub))
+                            else MediaNotice(MediaIcons.Play, stringResource(R.string.look_nothing_here), stringResource(R.string.look_nothing_videos))
                             // Subscriptions like the YouTube app: your channels along the top, then their videos.
                             state.tab == YtTab.SUBSCRIPTIONS && state.subTitle == null && state.search == null && state.subs != null ->
                                 SubscriptionsFeed(state, feed, previews, feed::feedPreview, ::choose)
@@ -186,39 +200,23 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
             }
         }
         menu?.let { m ->
-            val item = m.item
-            var name by remember(item) { mutableStateOf("") }
-            var deleting by remember(item) { mutableStateOf(false) }
-            AlertDialog(onDismissRequest = feed::closeMenu, title = { Text(item.title, maxLines = 2) },
-                confirmButton = { TextButton(onClick = feed::closeMenu) { Text("Done") } },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        if (m.busy || m.loadingPlaylists || m.loadingChannel) LinearProgressIndicator()
-                        m.message?.let { Text(it) }
-                        item.videoId?.takeIf { item.kind == YtKind.VIDEO }?.let { id ->
-                            if (!item.isLive && YouTubeSettings.videoPreviews(app)) MutedPreview(item, feed)
-                            ClipActions(id, item.title, item.author.orEmpty(), item.isLive, save, download)
-                        }
-                        item.channelId?.let { id ->
-                            Choice("View channel") { feed.closeMenu(); feed.openChannel(id, item.author ?: item.title) }
-                            if (m.subscribed != null) Choice(if (m.subscribed) "Unsubscribe" else "Subscribe") { feed.menuToggleSubscribe() }
-                            Choice("Hide channel") { feed.menuBlockChannel() }
-                        }
-                        if (item.kind == YtKind.PLAYLIST) {
-                            Choice(if (m.pinned) "Unpin" else "Pin playlist") { feed.menuTogglePinned() }
-                            if (m.signedIn) Choice(if (deleting) "Confirm delete" else "Delete playlist") {
-                                if (deleting) feed.menuDeletePlaylist() else deleting = true
-                            }
-                        }
-                        if (m.signedIn) {
-                            Choice("Not interested") { feed.menuNotInterested() }
-                            m.playlists?.forEach { row -> Choice(row.title, row.contains) { feed.menuTogglePlaylist(row) } }
-                            if (m.playlists != null) SearchBox(name, "New playlist", { name = it }, "Create") {
-                                if (name.isNotBlank()) { feed.menuCreatePlaylist(name.trim()); name = "" }
-                            }
-                        }
-                    }
-                })
+            VideoMenu(m, feed::closeMenu, preview = {
+                if (m.item.kind == YtKind.VIDEO && !m.item.isLive && YouTubeSettings.videoPreviews(app)) MutedPreview(m.item, feed)
+            }, act = { action ->
+                val item = m.item
+                val id = item.videoId
+                when (action) {
+                    VideoMenuAction.Download -> if (id != null) { feed.closeMenu(); download(id, item.title, item.author.orEmpty()) }
+                    VideoMenuAction.Save -> if (id != null) { save("saved", id, item.title, item.author.orEmpty()); feed.closeMenu() }
+                    VideoMenuAction.WatchLater -> if (id != null) { save("later", id, item.title, item.author.orEmpty()); feed.closeMenu() }
+                    VideoMenuAction.Channel -> item.channelId?.let { feed.closeMenu(); feed.openChannel(it, item.author ?: item.title) }
+                    VideoMenuAction.Subscribe -> feed.menuToggleSubscribe()
+                    VideoMenuAction.HideChannel -> feed.menuBlockChannel()
+                    VideoMenuAction.Pin -> feed.menuTogglePinned()
+                    VideoMenuAction.DeletePlaylist -> feed.menuDeletePlaylist()
+                    VideoMenuAction.NotInterested -> feed.menuNotInterested()
+                }
+            }, togglePlaylist = feed::menuTogglePlaylist, createPlaylist = feed::menuCreatePlaylist)
         }
     }
 
@@ -227,26 +225,6 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
         if (video != null) Watch(video, feed, details, ::play, download, save, docked = docked,
             dock = { if (video.isShorts && !video.isLive) closeVideo() else docked = true },
             expand = { docked = false }, close = ::closeVideo)
-    }
-}
-
-@Composable
-internal fun ClipActions(id: String, title: String, channel: String, live: Boolean, save: SaveClip, download: Download) {
-    Strip {
-        if (!live) Choice("Download") { download(id, title, channel) }
-        Choice("Save") { save("saved", id, title, channel) }
-        Choice("Watch later") { save("later", id, title, channel) }
-    }
-}
-
-@Composable
-internal fun SearchBox(value: String, label: String, update: (String) -> Unit,
-                       button: String = "Search", run: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(value, update, Modifier.weight(1f), label = { Text(label) }, singleLine = true,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { run() }))
-        TextButton(onClick = run) { Text(button) }
     }
 }
 

@@ -85,7 +85,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
@@ -411,7 +410,7 @@ internal fun MusicCard(
             Text(
                 text = subtitle,
                 color = MusicPalette.textSecondary,
-                fontSize = 10.5.sp,
+                fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -432,7 +431,7 @@ internal fun MusicShelfRow(
         Column(
             Modifier.then(if (onTitleHold != null) Modifier.combinedClickable(onClick = {}, onLongClick = onTitleHold) else Modifier)
                 .padding(
-                start = if (compact) 24.dp else 26.dp,
+                start = if (compact) 16.dp else 26.dp,
                 end = if (compact) 16.dp else 26.dp
             )
         ) {
@@ -440,8 +439,8 @@ internal fun MusicShelfRow(
                 text = shelf.title,
                 color = MusicPalette.text,
                 fontFamily = MusicDisplay,
-                fontSize = if (compact) 19.sp else 21.sp,
-                lineHeight = if (compact) 22.sp else 24.sp,
+                fontSize = if (compact) 20.sp else 21.sp,
+                lineHeight = if (compact) 24.sp else 25.sp,
                 fontWeight = FontWeight.Bold
             )
             val shelfSubtitle = shelf.subtitle.withoutMusicServiceBrand()
@@ -450,7 +449,7 @@ internal fun MusicShelfRow(
                 Text(
                     text = shelfSubtitle,
                     color = MusicPalette.textSecondary,
-                    fontSize = 10.5.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -458,8 +457,9 @@ internal fun MusicShelfRow(
         }
         Spacer(Modifier.height(10.dp))
         LazyRow(
-            contentPadding = PaddingValues(horizontal = if (compact) 16.dp else 27.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
+            // A card keeps 6 dp around its cover, so covers line up with the title.
+            contentPadding = PaddingValues(horizontal = if (compact) 10.dp else 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp)
         ) {
             itemsIndexed(
                 items = shelf.items,
@@ -498,7 +498,7 @@ internal fun MusicTrackRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = if (compact) 54.dp else 64.dp)
+            .heightIn(min = if (compact) 60.dp else 64.dp)
             .onFocusChanged { focused = it.isFocused }
             .combinedClickable(onClick = onClick, onLongClick = { menu(song) })
             .clip(RoundedCornerShape(10.dp))
@@ -508,9 +508,9 @@ internal fun MusicTrackRow(
                 color = if (focused) Color.White else Color.Transparent,
                 shape = RoundedCornerShape(10.dp)
             )
-            .padding(horizontal = if (compact) 6.dp else 14.dp),
+            .padding(start = if (compact) 4.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
     ) {
         Box(Modifier.width(if (compact) 23.dp else 26.dp), contentAlignment = Alignment.Center) {
             if (isCurrent) {
@@ -531,7 +531,7 @@ internal fun MusicTrackRow(
         if (showArtwork) {
             MusicArtwork(
                 url = song.thumbnailUrl,
-                modifier = Modifier.size(if (compact) 40.dp else 44.dp),
+                modifier = Modifier.size(if (compact) 46.dp else 48.dp),
                 cornerRadius = 7.dp,
                 iconSize = 18.dp
             )
@@ -540,8 +540,8 @@ internal fun MusicTrackRow(
             Text(
                 text = song.title,
                 color = if (isCurrent) MusicPalette.accent else MusicPalette.text,
-                fontSize = if (compact) 13.sp else 14.sp,
-                lineHeight = if (compact) 17.sp else TextUnit.Unspecified,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -556,8 +556,8 @@ internal fun MusicTrackRow(
                     }
                 },
                 color = MusicPalette.textSecondary,
-                fontSize = 11.sp,
-                lineHeight = if (compact) 15.sp else TextUnit.Unspecified,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -566,7 +566,15 @@ internal fun MusicTrackRow(
             Text(
                 text = duration,
                 color = MusicPalette.textMuted,
-                fontSize = 11.sp
+                fontSize = 12.sp
+            )
+        }
+        androidx.compose.material3.IconButton(onClick = { menu(song) }, modifier = Modifier.size(40.dp)) {
+            Icon(
+                com.nuvio.mobilemedia.MediaIcons.More,
+                contentDescription = stringResource(R.string.music_lib_song_options),
+                tint = MusicPalette.textSecondary,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -595,7 +603,7 @@ internal fun MusicBrowseRow(
                 color = if (focused) Color.White else Color.Transparent,
                 shape = RoundedCornerShape(10.dp)
             )
-            .padding(horizontal = 14.dp),
+            .padding(start = 4.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -612,7 +620,7 @@ internal fun MusicBrowseRow(
                 text = title,
                 color = MusicPalette.text,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -621,7 +629,7 @@ internal fun MusicBrowseRow(
                 Text(
                     text = cleanSubtitle,
                     color = MusicPalette.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -635,7 +643,7 @@ internal fun MusicBrowseRow(
                 BrowseType.OTHER -> ""
             },
             color = MusicPalette.textMuted,
-            fontSize = 11.sp
+            fontSize = 12.sp
         )
     }
 }
@@ -658,7 +666,7 @@ internal fun MusicPill(
         targetValue = when {
             selected -> MusicPalette.text
             focused -> MusicPalette.surfaceFocused
-            else -> MusicPalette.surface
+            else -> MusicPalette.surfaceRaised
         },
         animationSpec = tween(140),
         label = stringResource(R.string.touch_music_ui_musicpillbackground)
@@ -683,15 +691,15 @@ internal fun MusicPill(
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(
-                horizontal = if (compact) 11.dp else 20.dp,
-                vertical = if (compact) 7.dp else 9.dp
+                horizontal = if (compact) 14.dp else 20.dp,
+                vertical = if (compact) 9.dp else 9.dp
             ),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             color = if (selected) MusicPalette.background else MusicPalette.text,
-            fontSize = if (compact) 12.sp else 14.sp,
+            fontSize = if (compact) 13.sp else 14.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
@@ -704,7 +712,7 @@ internal fun MusicSectionHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 16.dp else 26.dp)) {
         Text(
             text = title,
             color = MusicPalette.text,
@@ -718,7 +726,7 @@ internal fun MusicSectionHeader(
             Text(
                 text = subtitle,
                 color = MusicPalette.textSecondary,
-                fontSize = 10.5.sp,
+                fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -752,14 +760,16 @@ internal fun MusicErrorState(
         Text(
             text = stringResource(R.string.touch_person_something_wrong),
             color = MusicPalette.text,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = message,
             color = MusicPalette.textSecondary,
-            fontSize = 14.sp
+            fontSize = 14.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Spacer(Modifier.height(20.dp))
         Row(
@@ -822,14 +832,16 @@ internal fun MusicEmptyState(
         Text(
             text = title,
             color = MusicPalette.text,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
         Text(
             text = message,
             color = MusicPalette.textSecondary,
-            fontSize = 14.sp
+            fontSize = 14.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
 }

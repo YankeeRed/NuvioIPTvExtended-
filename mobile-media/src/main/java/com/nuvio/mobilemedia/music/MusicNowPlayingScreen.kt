@@ -405,7 +405,7 @@ internal fun MusicNowPlayingScreen(
                             style = androidx.compose.material3.LocalTextStyle.current.copy(
                                 shadow = Shadow(Color.Black, Offset(0f, 1f), blurRadius = 4f)
                             ),
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 1.8.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -422,8 +422,8 @@ internal fun MusicNowPlayingScreen(
                         )
                         Text(
                             text = song?.artist.orEmpty(),
-                            color = Color.White.copy(alpha = 0.78f),
-                            fontSize = 15.sp,
+                            color = Color.White.copy(alpha = 0.82f),
+                            fontSize = 17.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = if (openArtist != null) Modifier.clickable(onClick = openArtist) else Modifier
@@ -432,7 +432,7 @@ internal fun MusicNowPlayingScreen(
                             Text(
                                 text = song?.albumName.orEmpty(),
                                 color = Color.White.copy(alpha = 0.58f),
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = if (openAlbum != null) Modifier.clickable(onClick = openAlbum) else Modifier
@@ -513,8 +513,8 @@ internal fun MusicNowPlayingScreen(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(formatMusicTime(state.positionMs), color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp)
-                            Text(formatMusicTime(state.durationMs), color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp)
+                            Text(formatMusicTime(state.positionMs), color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
+                            Text(formatMusicTime(state.durationMs), color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
                         }
                         Spacer(Modifier.height(5.dp))
                         SignalPathButton(state = state, onClick = { showSignalPath = true })
@@ -565,7 +565,7 @@ internal fun MusicNowPlayingScreen(
                             ) { MusicPlayer.cycleRepeat() }
                         }
                         state.error?.let { error ->
-                            Text(error, color = MusicPalette.error, fontSize = 12.sp)
+                            Text(error, color = MusicPalette.error, fontSize = 13.sp)
                         }
                     }
                 }
@@ -597,7 +597,7 @@ internal fun MusicNowPlayingScreen(
                             style = androidx.compose.material3.LocalTextStyle.current.copy(
                                 shadow = Shadow(Color.Black, Offset(0f, 1f), blurRadius = 4f)
                             ),
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 1.8.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -630,7 +630,7 @@ internal fun MusicNowPlayingScreen(
                             Text(
                                 text = song?.albumName.orEmpty(),
                                 color = Color.White.copy(alpha = 0.44f),
-                                fontSize = 11.5.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = if (openAlbum != null) {
@@ -734,12 +734,12 @@ internal fun MusicNowPlayingScreen(
                             Text(
                                 text = formatMusicTime(state.positionMs),
                                 color = Color.White.copy(alpha = 0.42f),
-                                fontSize = 10.sp
+                                fontSize = 12.sp
                             )
                             Text(
                                 text = formatMusicTime(state.durationMs),
                                 color = Color.White.copy(alpha = 0.42f),
-                                fontSize = 10.sp
+                                fontSize = 12.sp
                             )
                         }
 
@@ -861,7 +861,7 @@ internal fun MusicNowPlayingScreen(
                             Text(
                                 text = error,
                                 color = MusicPalette.error,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -1007,7 +1007,7 @@ internal fun MusicNowPlayingScreen(
                             Text(
                                 text = listOfNotNull(song?.title, song?.artist).joinToString(" · "),
                                 color = Color.White.copy(alpha = 0.58f),
-                                fontSize = 11.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1081,7 +1081,7 @@ private fun SignalPathButton(state: MusicPlayerStore.State, onClick: () -> Unit)
             Text(
                 text = summary.ifBlank { stringResource(R.string.touch_music_signal_path_title) },
                 color = Color.White.copy(alpha = 0.9f),
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Text("›", color = Color.White.copy(alpha = 0.74f), fontSize = 17.sp, lineHeight = 16.sp)
@@ -1146,11 +1146,11 @@ private fun SignalPathDialog(
                         Text(
                             stringResource(R.string.touch_music_signal_path_subtitle),
                             color = Color.White.copy(alpha = 0.64f),
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                         )
                     }
                     TextButton(onClick = onCheckPath) {
-                        Text(stringResource(R.string.touch_music_signal_path_refresh), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.touch_music_signal_path_refresh), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     NowHeaderButton(
                         icon = Icons.Default.Close,
@@ -1186,7 +1186,7 @@ private fun SignalPathSection(title: String, value: String, detail: String) {
         Spacer(Modifier.height(5.dp))
         Text(value, color = Color.White.copy(alpha = 0.91f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(3.dp))
-        Text(detail, color = Color.White.copy(alpha = 0.62f), fontSize = 11.sp, lineHeight = 15.sp)
+        Text(detail, color = Color.White.copy(alpha = 0.62f), fontSize = 13.sp, lineHeight = 15.sp)
     }
 }
 
@@ -1298,7 +1298,7 @@ private fun NowPlayingTabButton(
         Text(
             text = label.uppercase(),
             color = if (selected) Color.White else Color.White.copy(alpha = 0.44f),
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             letterSpacing = 1.2.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -1356,14 +1356,14 @@ private fun QueuePanel(
         contentPadding = PaddingValues(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        item { com.nuvio.mobilemedia.Choice("Manage queue & sleep timer") { onManage() } }
+        item { com.nuvio.mobilemedia.Choice(stringResource(R.string.look_queue_timer)) { onManage() } }
         if (state.upNext.isEmpty()) item {
             Text(
                 text = stringResource(if (state.repeatMode == RepeatMode.ALL)
                     R.string.touch_music_ui_the_queue_starts_over_when_this_ends
                 else R.string.touch_music_ui_this_is_the_last_track_in_the_queue),
                 color = MusicPalette.textMuted,
-                fontSize = 12.sp
+                fontSize = 13.sp
             )
         }
         itemsIndexed(
@@ -1480,7 +1480,7 @@ private fun NowInfoPanel(song: Song?, state: MusicPlayerStore.State, isLiked: Bo
                         Text(
                             text = label.uppercase(),
                             color = Color.White.copy(alpha = 0.52f),
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 1.1.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1574,7 +1574,7 @@ internal fun LyricsPanel(
                             Text(
                                 text = stringResource(R.string.touch_music_ui_lyrics_aren_t_time_synced_for_this_track),
                                 color = MusicPalette.textMuted,
-                                fontSize = 10.5.sp
+                                fontSize = 12.sp
                             )
                         }
                     }
@@ -1731,7 +1731,7 @@ private fun MusicActionChip(
                 active -> MusicPalette.accent
                 else -> MusicPalette.textSecondary
             },
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false
@@ -1877,7 +1877,7 @@ private fun UpNextRow(
         Text(
             text = (index + 1).toString(),
             color = MusicPalette.textMuted,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             modifier = Modifier.width(18.dp)
         )
         MusicArtwork(
@@ -1898,13 +1898,13 @@ private fun UpNextRow(
             Text(
                 text = song.artist,
                 color = MusicPalette.textSecondary,
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         song.durationText?.let {
-            Text(text = it, color = MusicPalette.textMuted, fontSize = 11.sp)
+            Text(text = it, color = MusicPalette.textMuted, fontSize = 13.sp)
         }
     }
 }
@@ -1919,7 +1919,7 @@ private fun TransportButton(
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier
-            .size(42.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(if (focused) Color(0x44FFFFFF) else Color.Transparent)
             .border(
@@ -1935,7 +1935,7 @@ private fun TransportButton(
             icon,
             contentDescription = label,
             tint = if (active) MusicPalette.accent else Color.White,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(26.dp)
         )
     }
 }
