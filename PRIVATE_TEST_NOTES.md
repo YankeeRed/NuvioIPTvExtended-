@@ -22,6 +22,3 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Subtitles no longer start in a random language.** Your subtitle choice for a show is now found again by its language and name. If you pick English "Signs & Songs" in one episode, the next one starts with it too, or follows your preferred language when it isn't there.
-  - The app used to go by the track's number in the file. Another release has its tracks in another order, so the same number could be Vietnamese.
-  - If you picked full subtitles, a track with only signs and songs is now used only when there is nothing else in that language.
