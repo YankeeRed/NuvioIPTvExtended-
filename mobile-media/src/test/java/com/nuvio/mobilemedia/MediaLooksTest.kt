@@ -2,12 +2,12 @@ package com.nuvio.mobilemedia
 
 import android.app.Application
 import android.graphics.Bitmap
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,8 +34,10 @@ import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
 import com.music.bitchord.data.model.Song
 import com.nuvio.mobilemedia.music.LocalTrackMenu
 import com.nuvio.mobilemedia.music.MusicPlayerStore
+import com.nuvio.mobilemedia.music.MusicRuntime
 import com.nuvio.mobilemedia.music.MusicTheme
 import com.nuvio.mobilemedia.music.MusicTrackRow
+import com.nuvio.mobilemedia.youtube.AccountScope
 import com.nuvio.mobilemedia.youtube.FeedGrid
 import com.nuvio.mobilemedia.youtube.LocalVideoMenu
 import com.nuvio.mobilemedia.youtube.YouTubeAccountState
@@ -78,14 +80,19 @@ class MediaLooksTest {
     }
 
     @After
-    fun reset() = SingletonImageLoader.reset()
+    fun reset() {
+        SingletonImageLoader.reset()
+        MusicRuntime::class.java.getDeclaredField("current").apply { isAccessible = true }.set(null, null)
+    }
 
     private fun show(content: @Composable () -> Unit) = compose.setContent {
         MaterialTheme(darkColorScheme(
             primary = Color(0xFF4DD0B5), onPrimary = Color(0xFF00382D), background = Color(0xFF0B0F0F), surface = Color(0xFF141A1A),
             surfaceVariant = Color(0xFF232B2B), onBackground = Color(0xFFF1F5F4), onSurface = Color(0xFFF1F5F4), onSurfaceVariant = Color(0xFFA9B5B3),
         )) {
-            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp)) { content() }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { content() }
+            }
         }
     }
 
@@ -95,6 +102,7 @@ class MediaLooksTest {
 
     @Test
     fun queue() {
+        MusicRuntime.attach(1, AccountScope(Any()))
         var asked: Song? = null
         show { MusicTheme {
             MediaHeader("Queue", {})
