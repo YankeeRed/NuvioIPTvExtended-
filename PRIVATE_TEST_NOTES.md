@@ -45,6 +45,3 @@ Keep every item on one line.
   - Sending plays to a real Last.fm account is still possible in Music settings, with your own key.
 - **Better music picks from how you listen.** Quick picks, Daily Mixes and Discover Weekly now look at how long you listened, not only at what you started. A song you keep skipping is left out.
   - A song heard to the end counts fully, half a song counts half, and skipping within 30 seconds counts against it. After two skips the song is no longer picked, until you play it yourself. Everything fades over about three weeks.
-- **Subtitles no longer start in a random language.** Your subtitle choice for a show is now found again by its language and name. If you pick English "Signs & Songs" in one episode, the next one starts with it too, or follows your preferred language when it isn't there.
-  - The app used to go by the track's number in the file. Another release has its tracks in another order, so the same number could be Vietnamese.
-  - If you picked full subtitles, a track with only signs and songs is now used only when there is nothing else in that language.

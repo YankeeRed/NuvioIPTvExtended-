@@ -134,6 +134,12 @@ class MusicPlayerLogicTest {
     }
 
     @Test
+    fun aDuoKeepsItsNameAndADuetCountsForTheFirst() {
+        val log = listOf(play(1, "One", "Brooks & Dunn"), play(1, "Two", "Brooks & Dunn"), play(1, "Three", "Mara Vale & Odd Lanterns"), play(1, "Four", "Mara Vale"))
+        assertEquals(setOf("Brooks & Dunn", "Mara Vale"), listeningStats(log, StatsRange.WEEK, now, ZoneOffset.UTC).artists.map { it.name }.toSet())
+    }
+
+    @Test
     fun aLongerListenReplacesItsLine() {
         val line = """{"at":5,"id":"a","title":"T","artist":"A","ms":30000}"""
         val read = readPlays(listOf(line, line.replace("30000", "90000"), """{"at":9,"id":"b","ti"""))

@@ -210,6 +210,9 @@ internal data class ListeningStats(
 private fun artistKey(play: MusicPlay): String =
     MusicFilters.normalizeArtistName(MusicFilters.splitArtistNames(play.artist).firstOrNull() ?: play.artist)
 
+/** Two names joined into one, without a guest. */
+private val pair = Regex("(?i)(?!.*\\b(feat|ft|featuring)\\b)[^,&]+ & [^,&]+")
+
 /** What was listened to in [range], ending with today. */
 internal fun listeningStats(log: List<MusicPlay>, range: StatsRange, now: Long, zone: ZoneId = ZoneId.systemDefault()): ListeningStats {
     val plays = log.filterNot { it.skipped }
@@ -228,9 +231,11 @@ internal fun listeningStats(log: List<MusicPlay>, range: StatsRange, now: Long, 
         }.sortedWith(compareByDescending<RankedMusic> { it.plays }.thenByDescending { it.ms })
 
     val songs = rank({ sameSongKey(it.title, it.artist).ifEmpty { it.id } }, { it.title }, { it.artist }, { null })
-    // A duet counts for its first artist, whose own page id it only has when nobody else is named.
-    val artists = rank(::artistKey, { MusicFilters.cleanArtistName(MusicFilters.splitArtistNames(it.artist).firstOrNull() ?: it.artist) }, { "" },
-        { play -> play.artistId.takeIf { MusicFilters.splitArtistNames(play.artist).size <= 1 } })
+    // A duet counts for its first artist. But "Brooks & Dunn" is one name: that is how it reads when they are never without the other.
+    val credits = plays.groupBy(::artistKey) { it.artist.trim() }.mapValues { (_, names) -> names.distinct().singleOrNull()?.takeIf { pair.matches(it) } }
+    fun leading(play: MusicPlay) = credits[artistKey(play)] ?: MusicFilters.cleanArtistName(MusicFilters.splitArtistNames(play.artist).firstOrNull() ?: play.artist)
+    val artists = rank(::artistKey, ::leading, { "" },
+        { play -> play.artistId.takeIf { credits[artistKey(play)] != null || MusicFilters.splitArtistNames(play.artist).size <= 1 } })
     val albums = rank({ it.albumId ?: it.album?.let { album -> artistKey(it) + "|" + album.lowercase() }.orEmpty() }, { it.album.orEmpty() }, { it.artist }, { it.albumId })
         .filter { it.name.isNotBlank() }
 

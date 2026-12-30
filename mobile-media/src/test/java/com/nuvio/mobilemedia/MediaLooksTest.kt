@@ -326,7 +326,7 @@ class MediaLooksTest {
 
     /** A page that fills the screen, without the side margins. */
     private fun showFull(content: @Composable () -> Unit) = compose.setContent {
-        MaterialTheme(darkColorScheme(primary = Color.White, onPrimary = Color.Black)) { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}, content = content) } }
+        MaterialTheme(darkColorScheme(primary = Color.White, onPrimary = Color.Black)) { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) { Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0E))) { content() } } } }
     }
 
     private val playing = MusicPlayerStore.State(
