@@ -50,13 +50,24 @@ internal data class CloudTitleGroup(val title: CloudTitle?, val items: List<Clou
             val all = items.flatMap { item -> item.playableFiles.map { item to it } }
             if (title?.isSeries != true) return all
             return all.sortedWith(
-                compareBy({ (item, file) -> episodeOf(item, file).first ?: Int.MAX_VALUE }, { (item, file) -> episodeOf(item, file).second ?: Int.MAX_VALUE }),
+                compareBy({ (item, file) -> seasonPlace(episodeOf(item, file).first) }, { (item, file) -> episodeOf(item, file).second ?: Int.MAX_VALUE }),
             )
         }
 }
 
-/** Season and episode of [file], the season from the item's own name when the file doesn't say. */
-internal fun episodeOf(item: CloudLibraryItem, file: CloudLibraryFile): Pair<Int?, Int?> {
+/** Specials come after the seasons, and what names no season at the very end. */
+internal fun seasonPlace(season: Int?): Int = when (season) {
+    null -> Int.MAX_VALUE
+    0 -> Int.MAX_VALUE - 1
+    else -> season
+}
+
+/** Season and episode of [file]: what it was found or picked to be, or else what its name says. */
+internal fun episodeOf(item: CloudLibraryItem, file: CloudLibraryFile): Pair<Int?, Int?> =
+    CloudEpisodeFixes.numbers.value[item.playbackVideoId(file)]?.let { it.season to it.episode } ?: namedEpisodeOf(item, file)
+
+/** Season and episode in the name of [file], the season from the item's own name when the file doesn't say. */
+internal fun namedEpisodeOf(item: CloudLibraryItem, file: CloudLibraryFile): Pair<Int?, Int?> {
     val name = ReleaseName.parse(file.name)
     return (name?.season ?: ReleaseName.parse(item.name)?.season?.takeUnless { namesSeveralSeasons(item) }) to name?.episode
 }
@@ -86,7 +97,7 @@ internal fun CloudTitleGroup.episodes(): List<CloudEpisode> {
                 ),
             )
         }
-        .sortedWith(compareBy({ it.season ?: Int.MAX_VALUE }, { it.episode })) +
+        .sortedWith(compareBy({ seasonPlace(it.season) }, { it.episode })) +
         other.map { (_, copy) -> CloudEpisode(null, null, listOf(copy)) }
 }
 
@@ -149,6 +160,7 @@ internal object CloudTitles {
     suspend fun remembered(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
         if (!loaded) lock.withLock { loadAnswers() }
         CloudTitleFixes.load()
+        CloudEpisodeFixes.load()
         publish(items.map { it.stableKey to lookupOf(it) })
     }
 
@@ -181,6 +193,7 @@ internal object CloudTitles {
         lock.withLock {
             loadAnswers()
             CloudTitleFixes.load()
+            CloudEpisodeFixes.load()
             val names = items.map { it.stableKey to lookupOf(it) }
             publish(names)
             val now = LiveTvClock.nowMs()

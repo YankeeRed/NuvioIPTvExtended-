@@ -22,6 +22,11 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **OVAs are no longer saved as "episode 11".** Many releases count the OVA after a season of ten as its episode 11. Library › Cloud and Downloads now put it under Specials, with its own name and picture. Ones you already downloaded move when you open the show in Downloads.
+  - The app only does this when it's sure: as many OVAs came out between that season and the next as there are episodes too many. Nothing is downloaded again.
+  - Specials come after the seasons, so Play on a show's page starts with the real first episode.
+- **You can change which episode a file is.** In Downloads, tap the dots next to an episode, then Change episode. In Library › Cloud, tap the pencil, or hold any episode. Then pick the right one from the show's list.
+  - Cloud remembers your choice on this phone, for watched marks, sources and season downloads too, and has Undo change. Files under "Other files" can be given an episode the same way.
 - **Every artist in Music › Library opens the new page.** Tapping an artist you don't follow used to show only a plain list of your songs. Now you get the artist's picture, albums, singles and story, just as for the ones you follow.
   - Your own songs are one tap away: "24 songs by … in your library" on the artist's page opens the list, and its play button plays them. It counts liked songs, downloads and your own playlists.
   - The page opens at once with a loading sign. When it can't be loaded, or YouTube Music has none, your songs are still there.

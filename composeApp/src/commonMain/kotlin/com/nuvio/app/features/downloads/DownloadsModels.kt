@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.cloud.seasonPlace
 import com.nuvio.app.features.player.SubtitleAddonRequest
 import com.nuvio.app.features.streams.StreamSubtitle
 import com.nuvio.app.features.livetv.ondemand.PlaylistDownloadSource
@@ -138,7 +139,7 @@ internal fun List<DownloadItem>.sortedForSeriesDownloads(): List<DownloadItem> =
     sortedWith(downloadSeriesEpisodeComparator)
 
 internal val downloadSeriesEpisodeComparator: Comparator<DownloadItem> =
-    compareBy<DownloadItem> { it.seasonNumber ?: Int.MAX_VALUE }
+    compareBy<DownloadItem> { seasonPlace(it.seasonNumber) }
         .thenBy { it.episodeNumber ?: Int.MAX_VALUE }
         .thenBy { it.episodeTitle?.trim().orEmpty().lowercase() }
         .thenBy { it.title.trim().lowercase() }

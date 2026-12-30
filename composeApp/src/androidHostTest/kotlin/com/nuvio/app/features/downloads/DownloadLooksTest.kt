@@ -26,6 +26,8 @@ import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.library.EpisodePickList
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -100,6 +102,18 @@ class DownloadLooksTest {
         assertEquals(3, played?.episodeNumber)
         assertEquals(1, nextToWatch(episodes) { DownloadWatchStatus(isWatched = true) }?.episodeNumber)
         assertEquals(listOf(3, 3, 6, 8), listOf(320.dp, 411.dp, 800.dp, 2000.dp).map(::downloadColumns))
+    }
+
+    @Test fun aWrongEpisodeIsPickedFromTheSpecials() {
+        fun video(season: Int, episode: Int, title: String, day: String) = MetaVideo("s:$season:$episode", title, day, thumbnail = "still $season $episode", season = season, episode = episode, runtime = 24)
+        val videos = (1..4).map { video(1, it, "Episode name $it", "2016-01-1$it") } + video(0, 1, "The Picnic", "2016-06-24") + video(0, 2, "A Second Picnic With a Name That Is Rather Long", "2017-07-24")
+        var picked: MetaVideo? = null
+        page { EpisodePickList(videos) { picked = it } }
+        picture("episode-pick")
+        compose.onNodeWithText("The Picnic", substring = true).performClick()
+        assertEquals("s:0:1", picked?.id)
+        compose.onNodeWithText("Season 1").performClick()
+        compose.onNodeWithText("Episode name 3", substring = true).assertIsDisplayed()
     }
 
     private fun picture(name: String) {

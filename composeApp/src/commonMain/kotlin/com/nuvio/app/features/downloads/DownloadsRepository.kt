@@ -1,5 +1,8 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.cloud.EpisodeNumber
+import com.nuvio.app.features.cloud.ovasAfterSeasons
+import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.buildP2pMagnetUri
 import com.nuvio.app.features.player.SubtitleRequestExtras
@@ -522,6 +525,28 @@ object DownloadsRepository {
         )
 
         activeHandles[item.id] = handle
+    }
+
+    /** Makes a saved episode the one [video] is, a special for example. False when that one is in Downloads already. */
+    internal fun renumber(downloadId: String, video: MetaVideo): Boolean {
+        ensureLoaded()
+        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return false
+        val now = item.numberedAs(video) ?: return false
+        if (_uiState.value.items.any { it.id != downloadId && it.logicalContentKey == now.logicalContentKey }) return false
+        val subtitles = if (item.subtitleRequests.isEmpty()) emptyList() else addonSubtitleRequests(type = item.contentType, videoId = now.videoId)
+        if (item.logicalContentKey in _smartSettings.value.locked) {
+            updateSmartSettings { it.lock(item, false).lock(now, true) }
+        }
+        mutateItem(downloadId) { current -> current.numberedAs(video)?.copy(subtitleRequests = subtitles, updatedAtEpochMs = DownloadsClock.nowEpochMs()) ?: current }
+        return true
+    }
+
+    /** Files of a show that were saved as an episode after the last one of a season, but are the OVA that came after it. */
+    internal fun numberOvas(showId: String, videos: List<MetaVideo>) {
+        val unnamed = _uiState.value.items.filter { it.parentMetaId == showId && it.isEpisode && it.episodeTitle.isNullOrBlank() }
+        if (unnamed.isEmpty()) return
+        val ovas = ovasAfterSeasons(unnamed.map { EpisodeNumber(it.seasonNumber!!, it.episodeNumber!!) }, videos)
+        unnamed.forEach { item -> ovas[EpisodeNumber(item.seasonNumber!!, item.episodeNumber!!)]?.let { renumber(item.id, it) } }
     }
 
     private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {

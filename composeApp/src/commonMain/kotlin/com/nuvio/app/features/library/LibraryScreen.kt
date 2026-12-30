@@ -1284,6 +1284,8 @@ internal fun CloudLibraryFileRow(
     modifier: Modifier = Modifier,
     /** Where the file is, after its size. */
     detail: String? = null,
+    /** Says which episode it is. */
+    onEdit: (() -> Unit)? = null,
 ) {
     Surface(
         modifier = modifier
@@ -1332,6 +1334,7 @@ internal fun CloudLibraryFileRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (onEdit != null) EditEpisodeButton(onEdit)
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = stringResource(Res.string.cloud_library_play_file),

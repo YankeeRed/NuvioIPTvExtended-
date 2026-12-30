@@ -345,6 +345,11 @@
     <string name="season_pack_on_its_way">Added to TorBox. The season downloads to this phone once TorBox has it.</string>
     <string name="season_pack_started">%1$s, season %2$d: %3$d episodes are being saved</string>
     <string name="cloud_season_download">Download season (%1$d)</string>
+    <string name="cloud_specials_download">Download specials (%1$d)</string>
+    <string name="episode_fix_title">Change episode</string>
+    <string name="episode_fix_nothing">No list of episodes was found for this show. Try again later.</string>
+    <string name="episode_fix_reset">Undo change</string>
+    <string name="episode_fix_taken">That episode is in Downloads already</string>
     <string name="cloud_season_downloaded">Season in Downloads</string>
     <string name="cloud_season_download_title">Download season %1$d</string>
     <string name="cloud_season_download_message">Episodes to save on this phone: %1$d. Those already in Downloads are skipped.</string>

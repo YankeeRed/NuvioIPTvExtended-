@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
@@ -43,6 +44,7 @@ import nuvio.composeapp.generated.resources.downloads_lock
 import nuvio.composeapp.generated.resources.downloads_locked_with_show
 import nuvio.composeapp.generated.resources.downloads_open_file
 import nuvio.composeapp.generated.resources.downloads_unlock
+import nuvio.composeapp.generated.resources.episode_fix_title
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +60,7 @@ internal fun DownloadActionSheet(
     locked: Boolean = false,
     showLocked: Boolean = false,
     onLock: (Boolean) -> Unit = {},
+    onChangeEpisode: () -> Unit = {},
 ) {
     if (item == null) return
     val tokens = MaterialTheme.nuvio
@@ -118,6 +121,11 @@ internal fun DownloadActionSheet(
                 icon = Icons.Rounded.Info,
                 title = stringResource(Res.string.cw_action_go_to_details),
                 onClick = { dismissAfter(onOpenDetails) },
+            )
+            if (item.isEpisode && item.playlistSource == null) NuvioBottomSheetActionRow(
+                icon = Icons.Rounded.Edit,
+                title = stringResource(Res.string.episode_fix_title),
+                onClick = { dismissAfter(onChangeEpisode) },
             )
             // A locked show keeps all its episodes; it is unlocked on the show's page.
             if (!item.isFile) NuvioBottomSheetActionRow(

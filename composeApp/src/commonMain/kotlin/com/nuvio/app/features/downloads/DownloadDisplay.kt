@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.details.MetaVideo
 import androidx.compose.runtime.Composable
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
@@ -60,4 +61,14 @@ internal fun formatBytes(bytes: Long): String {
         value >= kib -> "${((value / kib) * 10.0).toInt() / 10.0} ${localizedByteUnit("KB")}"
         else -> "$bytes ${localizedByteUnit("B")}"
     }
+}
+
+/** The same file as the episode [video] is; null when that has no number. */
+internal fun DownloadItem.numberedAs(video: MetaVideo): DownloadItem? {
+    val season = video.season ?: return null
+    val episode = video.episode ?: return null
+    return copy(
+        videoId = video.id.ifBlank { "$parentMetaId:$season:$episode" }, seasonNumber = season, episodeNumber = episode,
+        episodeTitle = video.title, episodeThumbnail = video.thumbnail,
+    )
 }

@@ -44,7 +44,11 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.features.cloud.seasonPlace
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.library.EpisodePickDialog
 import com.nuvio.app.features.watched.WatchedRepository
+import kotlinx.coroutines.CancellationException
 import com.nuvio.app.features.profiles.ProfileRepository
 import nuvio.composeapp.generated.resources.dlp_downloading
 import nuvio.composeapp.generated.resources.downloads_status_failed
@@ -79,6 +83,7 @@ import nuvio.composeapp.generated.resources.dlp_music
 import nuvio.composeapp.generated.resources.dlp_open_music
 import nuvio.composeapp.generated.resources.dlp_settings
 import nuvio.composeapp.generated.resources.dlp_videos
+import nuvio.composeapp.generated.resources.episode_fix_taken
 import nuvio.composeapp.generated.resources.episodes_season
 import nuvio.composeapp.generated.resources.episodes_specials
 import org.jetbrains.compose.resources.pluralStringResource
@@ -118,6 +123,7 @@ fun DownloadsScreen(
 
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var fixItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val smartSettings by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
     val speeds = rememberDownloadSpeeds(uiState.items)
@@ -126,6 +132,20 @@ fun DownloadsScreen(
     }
     val openDownloadsDirectoryFailedText = stringResource(Res.string.downloads_open_directory_failed)
     val onOpenActions: (DownloadItem) -> Unit = { actionsItemId = it.id }
+
+    // An OVA saved as an episode the season doesn't have gets its own number.
+    val unnamed = selectedShowId?.let { id -> uiState.items.filter { it.parentMetaId == id && it.isEpisode && it.episodeTitle.isNullOrBlank() } }.orEmpty()
+    LaunchedEffect(selectedShowId, unnamed.map { it.id }) {
+        val first = unnamed.firstOrNull() ?: return@LaunchedEffect
+        val videos = try {
+            MetaDetailsRepository.fetch(first.parentMetaType, first.parentMetaId)?.videos.orEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
+        DownloadsRepository.numberOvas(first.parentMetaId, videos)
+    }
 
     PlatformBackHandler(enabled = selectedShowId != null && onBackFromShow == null) {
         selectedShowId = null
@@ -230,7 +250,22 @@ fun DownloadsScreen(
         locked = actionsItem?.let(smartSettings::isLocked) == true,
         showLocked = actionsItem?.let { it.isEpisode && smartSettings.isShowLocked(it.parentMetaId) } == true,
         onLock = { on -> actionsItem?.let { item -> DownloadsRepository.updateSmartSettings { it.lock(item, on) } } },
+        onChangeEpisode = { fixItemId = actionsItem?.id },
     )
+    fixItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }?.let { item ->
+        val taken = stringResource(Res.string.episode_fix_taken)
+        EpisodePickDialog(
+            showType = item.parentMetaType,
+            showId = item.parentMetaId,
+            fileName = item.fileName,
+            onPick = { video ->
+                fixItemId = null
+                val same = video.season == item.seasonNumber && video.episode == item.episodeNumber
+                if (!same && !DownloadsRepository.renumber(item.id, video)) NuvioToastController.show(taken)
+            },
+            onDismiss = { fixItemId = null },
+        )
+    }
     media?.Host()
 
     val deleteItem = deleteItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
@@ -443,7 +478,7 @@ private fun LazyListScope.downloadsShowContent(
     episodes
         .groupBy { it.seasonNumber ?: 0 }
         .toList()
-        .sortedBy { (season, _) -> season }
+        .sortedBy { (season, _) -> seasonPlace(season) }
         .forEach { (season, seasonEpisodes) ->
             item(key = "season_$season") {
                 SectionHeader(

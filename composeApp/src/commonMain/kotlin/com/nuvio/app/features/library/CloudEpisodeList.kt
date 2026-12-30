@@ -1,21 +1,24 @@
 package com.nuvio.app.features.library
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -26,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,11 +40,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.cloud.CloudEpisode
+import com.nuvio.app.features.cloud.CloudEpisodeFixes
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudTitle
 import com.nuvio.app.features.cloud.CloudTitleGroup
+import com.nuvio.app.features.cloud.EpisodeNumber
 import com.nuvio.app.features.cloud.episodes
+import com.nuvio.app.features.cloud.playbackVideoId
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.downloads.CloudSeasonDownload
 import com.nuvio.app.features.downloads.CloudSeasonPick
@@ -52,6 +59,7 @@ import com.nuvio.app.features.streams.releaseResolution
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -62,14 +70,17 @@ internal fun CloudEpisodeList(
     onFileSelected: (CloudLibraryItem, CloudLibraryFile) -> Unit,
 ) {
     val title = group.title ?: return
-    val episodes = remember(group) { group.episodes() }
+    val fixes by CloudEpisodeFixes.numbers.collectAsStateWithLifecycle()
+    val episodes = remember(group, fixes) { group.episodes() }
+    var fixing by remember(title.id) { mutableStateOf<List<Pair<CloudLibraryItem, CloudLibraryFile>>?>(null) }
+    val scope = rememberCoroutineScope()
     if (episodes.isEmpty()) return
     // Null for the files that name no season.
     val seasons = remember(episodes) { episodes.map { it.season }.distinct() }
     var picked by rememberSaveable(title.id) { mutableStateOf(seasons.first() ?: OTHER) }
     val season = seasons.firstOrNull { (it ?: OTHER) == picked } ?: seasons.first()
     var open by rememberSaveable(title.id, season) { mutableStateOf<Int?>(null) }
-    val names by produceState(emptyMap<Pair<Int?, Int?>, String>(), title.id) {
+    val names by produceState(emptyMap<Pair<Int?, Int?>, String>(), title.id, group.items) {
         val details = try {
             MetaDetailsRepository.fetch(title.type, title.id)
         } catch (cancelled: CancellationException) {
@@ -77,6 +88,7 @@ internal fun CloudEpisodeList(
         } catch (_: Exception) {
             null
         }
+        CloudEpisodeFixes.learn(group.items, details?.videos.orEmpty())
         value = details?.videos.orEmpty().associate { (it.season to it.episode) to it.title }
     }
 
@@ -88,7 +100,7 @@ internal fun CloudEpisodeList(
             seasons.forEach { number ->
                 LibraryChip(
                     label = if (number == null) stringResource(Res.string.cloud_library_other_files)
-                    else stringResource(Res.string.episodes_season, number),
+                    else seasonLabel(number),
                     selected = number == season,
                     onClick = { picked = number ?: OTHER },
                 )
@@ -114,7 +126,7 @@ internal fun CloudEpisodeList(
     episodes.filter { it.season == season }.forEach { entry ->
         val number = entry.episode
         if (number == null) {
-            entry.copies.forEach { (item, file) -> CloudLibraryFileRow(file = file, onClick = { onFileSelected(item, file) }) }
+            entry.copies.forEach { (item, file) -> CloudLibraryFileRow(file = file, onClick = { onFileSelected(item, file) }, onEdit = { fixing = listOf(item to file) }) }
             return@forEach
         }
         val isOpen = open == number
@@ -123,6 +135,8 @@ internal fun CloudEpisodeList(
             name = names[entry.season to number]?.takeIf { it.isNotBlank() },
             isOpen = isOpen,
             isWatched = number in watched,
+            isUnknown = names.isNotEmpty() && names[entry.season to number] == null,
+            onEdit = { fixing = entry.copies },
             onClick = {
                 val only = entry.copies.singleOrNull()
                 if (only != null) onFileSelected(only.first, only.second) else open = number.takeUnless { isOpen }
@@ -131,15 +145,39 @@ internal fun CloudEpisodeList(
         if (isOpen && entry.copies.size > 1) {
             Column(modifier = Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 entry.copies.forEach { (item, file) ->
-                    CloudLibraryFileRow(file = file, onClick = { onFileSelected(item, file) }, detail = item.providerName)
+                    CloudLibraryFileRow(file = file, onClick = { onFileSelected(item, file) }, detail = item.providerName, onEdit = { fixing = listOf(item to file) })
                 }
             }
         }
     }
+    fixing?.let { copies ->
+        val keys = copies.map { (item, file) -> item.playbackVideoId(file) }
+        fun fix(number: EpisodeNumber?) {
+            fixing = null
+            scope.launch { CloudEpisodeFixes.set(keys, number) }
+        }
+        EpisodePickDialog(
+            showType = title.type,
+            showId = title.id,
+            fileName = copies.joinToString("\n") { it.second.name.substringAfterLast('/') },
+            onPick = { fix(EpisodeNumber(it.season!!, it.episode!!)) },
+            onDismiss = { fixing = null },
+            onReset = if (keys.any(CloudEpisodeFixes::isByHand)) ({ fix(null) }) else null,
+        )
+    }
 }
 
 @Composable
-private fun CloudEpisodeRow(entry: CloudEpisode, name: String?, isOpen: Boolean, isWatched: Boolean, onClick: () -> Unit) {
+private fun CloudEpisodeRow(
+    entry: CloudEpisode,
+    name: String?,
+    isOpen: Boolean,
+    isWatched: Boolean,
+    /** The show has no such episode. */
+    isUnknown: Boolean,
+    onEdit: () -> Unit,
+    onClick: () -> Unit,
+) {
     val number = entry.episode ?: return
     val qualities = remember(entry) {
         entry.copies.mapNotNull { (item, file) -> releaseResolution("${file.name} ${item.name}") }.distinct()
@@ -148,7 +186,7 @@ private fun CloudEpisodeRow(entry: CloudEpisode, name: String?, isOpen: Boolean,
     val watched = if (isWatched) stringResource(Res.string.download_picker_watched) else null
     val provider = entry.copies.map { it.first.providerName }.distinct().joinToString(", ")
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClickLabel = stringResource(Res.string.episode_fix_title), onLongClick = onEdit),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.58f),
     ) {
@@ -175,6 +213,7 @@ private fun CloudEpisodeRow(entry: CloudEpisode, name: String?, isOpen: Boolean,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (isUnknown) EditEpisodeButton(onEdit)
             Icon(
                 imageVector = when {
                     copies == null -> Icons.Rounded.PlayArrow
@@ -185,6 +224,16 @@ private fun CloudEpisodeRow(entry: CloudEpisode, name: String?, isOpen: Boolean,
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
+    }
+}
+
+@Composable
+internal fun EditEpisodeButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
+        Icon(
+            Icons.Rounded.Edit, stringResource(Res.string.episode_fix_title), Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -211,6 +260,7 @@ private fun CloudSeasonDownloadButton(title: CloudTitle, episodes: List<CloudEpi
             when {
                 isStarting -> stringResource(Res.string.download_picker_starting)
                 whole.isEmpty() -> stringResource(Res.string.cloud_season_downloaded)
+                season == 0 -> stringResource(Res.string.cloud_specials_download, whole.size)
                 else -> stringResource(Res.string.cloud_season_download, whole.size)
             },
         )
@@ -222,7 +272,7 @@ private fun CloudSeasonDownloadButton(title: CloudTitle, episodes: List<CloudEpi
     }
     AlertDialog(
         onDismissRequest = { asking = false },
-        title = { Text(stringResource(Res.string.cloud_season_download_title, season)) },
+        title = { Text(if (season == 0) seasonLabel(0) else stringResource(Res.string.cloud_season_download_title, season)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(Res.string.cloud_season_download_message, best.size))
