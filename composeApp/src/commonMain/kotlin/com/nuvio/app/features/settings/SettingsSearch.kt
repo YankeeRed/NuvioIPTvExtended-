@@ -291,6 +291,12 @@ internal fun settingsSearchEntries(
         title = notificationsPage,
         description = stringResource(Res.string.compose_settings_root_notifications_description),
     )
+    if (com.nuvio.app.features.datause.DataUsePlatform.available) addPage(
+        page = SettingsPage.DataUsage,
+        key = "data-usage",
+        title = stringResource(Res.string.data_use_title),
+        description = stringResource(Res.string.data_use_desc),
+    )
     if (supportersContributorsPageEnabled) {
         addPage(
             page = SettingsPage.SupportersContributors,

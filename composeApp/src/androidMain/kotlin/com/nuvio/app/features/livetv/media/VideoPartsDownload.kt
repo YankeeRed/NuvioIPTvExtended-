@@ -112,6 +112,7 @@ internal object VideoPartsDownload {
                                 out.write(buffer, 0, n)
                                 at += n
                                 got += n
+                                com.nuvio.app.features.datause.DataUseMeter.add(com.nuvio.app.features.datause.DataKind.DOWNLOADS, n.toLong())
                                 onBytes(at)
                             }
                             if (got <= 0L) throw IOException("YouTube sent nothing")

@@ -7,6 +7,8 @@ import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
 import com.nuvio.app.core.i18n.localizedP2pUnknownTorrentError
+import com.nuvio.app.features.datause.DataKind
+import com.nuvio.app.features.datause.DataUseMeter
 import com.nuvio.engine.NuvioEngine
 import com.nuvio.engine.NuvioEngineConfig
 import com.nuvio.engine.NuvioEventType
@@ -676,11 +678,20 @@ actual object P2pStreamingEngine {
         )
     }
 
+    /** A torrent is being saved and none is playing. */
+    private fun onlyDownloading(): Boolean = synchronized(lifecycleLock) {
+        currentStreamId == null && downloadStreamIds.isNotEmpty() && _state.value !is P2pStreamingState.Connecting
+    }
+
     private fun observeEngineEvents(activeEngine: NuvioEngine) {
         engineEventsJob?.cancel()
         engineEventsJob = scope.launch {
             launch {
+                var counted = activeEngine.stats.value.totalPayloadDownloadBytes
                 activeEngine.stats.collect { stats ->
+                    val loaded = stats.totalPayloadDownloadBytes - counted
+                    counted = stats.totalPayloadDownloadBytes
+                    DataUseMeter.add(if (onlyDownloading()) DataKind.DOWNLOADS else DataKind.VIDEOS, loaded)
                     if (engine === activeEngine) {
                         updateCacheState(stats.diskCacheUsedBytes, stats.diskCacheProtectedBytes)
                     }

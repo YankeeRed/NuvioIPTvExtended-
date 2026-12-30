@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -161,6 +162,11 @@ internal enum class SettingsPage(
     ),
     Notifications(
         titleRes = Res.string.compose_settings_page_notifications,
+        category = SettingsCategory.System,
+        parentPage = Root,
+    ),
+    DataUsage(
+        titleRes = Res.string.data_use_title,
         category = SettingsCategory.System,
         parentPage = Root,
     ),
@@ -317,6 +323,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Streams -> Icons.AutoMirrored.Filled.ViewList
         SettingsPage.Advanced -> Icons.Default.Build
         SettingsPage.Notifications -> Icons.Rounded.Notifications
+        SettingsPage.DataUsage -> Icons.Rounded.DataUsage
         SettingsPage.ContinueWatching -> Icons.Default.History
         SettingsPage.PosterCustomization -> Icons.Default.RoundedCorner
         SettingsPage.ContentDiscovery -> Icons.Default.Explore

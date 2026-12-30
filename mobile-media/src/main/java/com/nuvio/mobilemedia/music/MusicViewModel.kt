@@ -1293,6 +1293,11 @@ class MusicViewModel constructor(
         MusicPlayer.playQueue(items, startIndex)
     }
 
+    /** Plays a card of a row the app made; what was just heard is left out of what follows. */
+    fun playMix(items: List<Song>, startIndex: Int) {
+        MusicPlayer.playMix(items, startIndex)
+    }
+
     fun playShelfItem(shelf: HomeShelf, itemIndex: Int) {
         val songs = shelf.items.mapNotNull { item ->
             item.videoId?.let { id ->
@@ -1308,7 +1313,7 @@ class MusicViewModel constructor(
         if (songs.isEmpty()) return
         val clicked = shelf.items.getOrNull(itemIndex) ?: return
         val start = songs.indexOfFirst { it.videoId == clicked.videoId }.coerceAtLeast(0)
-        MusicPlayer.playQueue(songs, start)
+        MusicPlayer.playMix(songs, start)
     }
 
     /** Plays the whole detail page from [startIndex]. */

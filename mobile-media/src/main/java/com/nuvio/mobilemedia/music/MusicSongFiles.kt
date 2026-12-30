@@ -379,6 +379,7 @@ internal class SongFileStore(private val library: MusicRuntime, private val scop
                                     if (n < 0) break
                                     out.write(buffer, 0, n)
                                     bytes += n
+                                    com.nuvio.mobilemedia.MobileMedia.dataUsed(com.nuvio.mobilemedia.MediaData.DOWNLOAD, n.toLong())
                                     val now = System.currentTimeMillis()
                                     if (now - lastSave > 400) {
                                         lastSave = now

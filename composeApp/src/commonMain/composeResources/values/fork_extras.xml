@@ -725,4 +725,27 @@
     <string name="addon_use_problem_small">very small for a video</string>
     <string name="addon_use_problem_numbering">numbered differently, may be another episode</string>
     <string name="addon_use_problem_name">another name, may be another title</string>
+    <string name="data_use_title">Data usage</string>
+    <string name="data_use_desc">Downloads, videos, music and YouTube, over Wi-Fi and mobile data</string>
+    <string name="data_use_total">Used by the app</string>
+    <string name="data_use_wifi">Wi-Fi</string>
+    <string name="data_use_mobile">Mobile data</string>
+    <string name="data_use_week">7 days</string>
+    <string name="data_use_month">This month</string>
+    <string name="data_use_last_month">Last month</string>
+    <string name="data_use_downloads">Downloads</string>
+    <string name="data_use_downloads_text">Everything saved to this phone, songs and recordings too</string>
+    <string name="data_use_videos">Videos</string>
+    <string name="data_use_videos_text">Movies, shows, trailers and Live TV</string>
+    <string name="data_use_music">Music</string>
+    <string name="data_use_music_text">Songs and music videos you play</string>
+    <string name="data_use_youtube">YouTube</string>
+    <string name="data_use_youtube_text">Videos, Shorts and previews</string>
+    <string name="data_use_other">Everything else</string>
+    <string name="data_use_other_text">Posters, searches, uploads and updates</string>
+    <string name="data_use_since">Counted since: %1$s</string>
+    <string name="data_use_note">Casting and other player apps use data of their own, so they are not counted here. Your mobile company may count a little differently.</string>
+    <string name="data_use_reset">Start counting again</string>
+    <string name="data_use_reset_desc">Sets every number on this page back to zero</string>
+    <string name="data_use_reset_text">All the numbers on this page go back to zero. Nothing else changes.</string>
 </resources>

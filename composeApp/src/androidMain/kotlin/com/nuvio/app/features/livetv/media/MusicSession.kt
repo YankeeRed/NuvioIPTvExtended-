@@ -196,7 +196,9 @@ internal class MusicSession(private val app: Context, val profile: Int) {
                 }
                 chain.proceed(request)
             }.build()
-        val factory = DefaultDataSource.Factory(app, OkHttpDataSource.Factory(client))
+        val factory = DefaultDataSource.Factory(
+            app, OkHttpDataSource.Factory(client).setTransferListener(com.nuvio.app.features.datause.DataUseListener(com.nuvio.app.features.datause.DataKind.MUSIC)),
+        )
         return ExoPlayer.Builder(app)
             .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
             .setAudioAttributes(AudioAttributes.DEFAULT, true)

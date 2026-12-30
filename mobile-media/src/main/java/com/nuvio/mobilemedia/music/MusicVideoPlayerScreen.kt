@@ -204,7 +204,7 @@ internal fun MusicVideoPlayerScreen(
                     .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
             )
         }
-        val httpFactory = com.nuvio.mobilemedia.youtube.videoDataSource(stream.headers)
+        val httpFactory = com.nuvio.mobilemedia.youtube.videoDataSource(stream.headers, com.nuvio.mobilemedia.MediaData.MUSIC)
         val exo = ExoPlayer.Builder(context)
             .setTrackSelector(selector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))

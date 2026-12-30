@@ -51,9 +51,31 @@ class MusicQueueTest {
     }
 
     @Test
-    fun radioLeavesOutSongsJustHeard() {
-        assertEquals("cd", newRadioSongs(queue("ab"), queue("bcdc")).ids())
-        assertTrue(newRadioSongs(queue("ab"), queue("ab")).isEmpty())
+    fun autoplayLeavesOutWhatIsInTheQueueOrWasJustHeard() {
+        assertEquals("cd", moreSongs(queue("ab"), listOf(queue("bcdc")), emptySet()) { false }.ids())
+        // In turn from each radio.
+        assertEquals("cxd", moreSongs(queue("ab"), listOf(queue("cd"), queue("x")), emptySet()) { false }.ids())
+        assertEquals("d", moreSongs(queue("ab"), listOf(queue("cde")), setOf(song("c").sameSong())) { it.videoId == "e" }.ids())
+        assertTrue(moreSongs(queue("ab"), listOf(queue("ab")), emptySet()) { false }.isEmpty())
+        // Nothing new at all: something heard earlier is better than silence, but not the end of this queue.
+        assertEquals("c", moreSongs(queue("ab"), listOf(queue("abc")), setOf(song("c").sameSong())) { false }.ids())
+    }
+
+    @Test
+    fun autoplayKnowsTheMusicVideoOfASongAndMixesArtists() {
+        fun by(id: String, title: String, artist: String) = Song(videoId = id, title = title, artist = artist, thumbnailUrl = null)
+        val queue = listOf(by("a1", "Last Night", "Morgan Wallen"))
+        val radio = listOf(by("v1", "Last Night (Official Video)", "Morgan Wallen")) + (1..6).map { by("m$it", "Song $it", "Midland") }
+        assertEquals(listOf("m1", "m2", "m3"), moreSongs(queue, listOf(radio), emptySet()) { false }.map { it.videoId })
+    }
+
+    @Test
+    fun aRowGoesOnWithoutWhatWasJustHeard() {
+        fun heard(vararg ids: String) = ids.withIndex().associate { (i, id) -> song(id).sameSong() to i.toLong() }
+        assertEquals("cdab", mixFrom(queue("abcd"), 2, emptyMap()).ids())
+        assertEquals("cdb", mixFrom(queue("abcd"), 2, heard("a")).ids())
+        // Mostly heard songs, as in Recently played: they stay, longest ago first.
+        assertEquals("adbc", mixFrom(queue("abcd"), 0, heard("b", "c")).ids())
     }
 
     @Test

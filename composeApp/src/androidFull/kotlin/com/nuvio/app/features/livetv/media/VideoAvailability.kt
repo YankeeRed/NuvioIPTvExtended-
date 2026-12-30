@@ -17,6 +17,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
+import com.nuvio.app.features.datause.DataKind
+import com.nuvio.app.features.datause.DataUseMeter
+import com.nuvio.mobilemedia.MediaData
 import com.nuvio.mobilemedia.MobileMedia
 
 internal const val includesVideos = true
@@ -30,6 +33,16 @@ internal fun LinkedLifecycle(app: Context, profile: Int, enabled: Boolean, backg
     SideEffect {
         MobileMedia.beforeMusic = MusicPlayback::pause
         MobileMedia.report = com.nuvio.app.features.livetv.model.LiveTvLoadReport::add
+        MobileMedia.dataUsed = { use, bytes ->
+            DataUseMeter.add(
+                when (use) {
+                    MediaData.MUSIC -> DataKind.MUSIC
+                    MediaData.YOUTUBE -> DataKind.YOUTUBE
+                    MediaData.DOWNLOAD -> DataKind.DOWNLOADS
+                },
+                bytes,
+            )
+        }
     }
     LaunchedEffect(app, profile, enabled) { MobileMedia.checkProfile(app, profile, enabled) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {

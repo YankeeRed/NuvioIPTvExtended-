@@ -483,6 +483,7 @@ class MusicDownloadsStore internal constructor(private val library: MusicRuntime
     private fun downloadUpstreamFactory(): DataSource.Factory {
         val http = OkHttpDataSource.Factory(okhttp3.OkHttpClient.Builder().dns(com.nuvio.mobilemedia.core.network.IPv4FirstDns()).build())
             .setUserAgent(DEFAULT_USER_AGENT)
+            .setTransferListener(com.nuvio.mobilemedia.MediaDataListener(com.nuvio.mobilemedia.MediaData.DOWNLOAD))
         return DataSource.Factory { com.nuvio.mobilemedia.youtube.VideoSource(http.createDataSource(), allowLocalMusic = true) }
     }
 
