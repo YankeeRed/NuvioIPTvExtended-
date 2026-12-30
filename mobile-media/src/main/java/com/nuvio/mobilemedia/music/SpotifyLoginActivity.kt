@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -78,6 +79,8 @@ class SpotifyLoginActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun page(): WebView = WebView(this).also { view ->
         web = view
+        // Without this the page is told that it is 0 high, and Spotify's form, as high as the page, stays out of sight.
+        view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         view.settings.javaScriptEnabled = true
         view.settings.domStorageEnabled = true
         // Spotify turns away browsers inside apps that say so.
