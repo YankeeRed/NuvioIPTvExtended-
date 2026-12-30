@@ -1182,6 +1182,11 @@ object YtMusicRepository {
         InnertubeParser.parseArtistPage(Innertube.browse(browseId))
     }
 
+    /** Everything behind a shelf's "more" link. */
+    suspend fun shelfItems(browseId: String, params: String?): Result<List<ShelfItem>> = call("shelf:$browseId") {
+        itemsPaged(browseId, params)
+    }
+
     /**
      * The queue a watch target starts — a mix, a playlist radio, or an artist's
      * Mix or Shuffle button. Music videos are dropped, as everywhere a queue is

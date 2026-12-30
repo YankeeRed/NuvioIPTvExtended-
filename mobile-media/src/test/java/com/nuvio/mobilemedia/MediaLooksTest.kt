@@ -11,6 +11,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -20,7 +23,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -31,7 +38,15 @@ import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
+import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.WatchTarget
+import com.nuvio.mobilemedia.music.ArtistDetails
+import com.nuvio.mobilemedia.music.MusicDetailScreen
+import com.nuvio.mobilemedia.music.MusicDetailState
+import com.nuvio.mobilemedia.music.latestRelease
 import com.nuvio.mobilemedia.music.AccountTaste
 import com.nuvio.mobilemedia.music.GeminiPicksProblem
 import com.nuvio.mobilemedia.music.GeminiPicksRow
@@ -148,6 +163,42 @@ class MediaLooksTest {
         compose.onNodeWithText("Night Drive").assertIsDisplayed()
         compose.onNodeWithText("Everything by this artist").assertIsDisplayed()
         picture("music-artist-songs")
+    }
+
+    @Test
+    fun artistPageShowsAlbumsAndTheArtist() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        fun item(title: String, about: String, id: String, video: Boolean = false) =
+            ShelfItem(title, about, "https://example.com/$id.jpg", if (video) id else null, if (video) null else id, video)
+        val albums = HomeShelf("Albums", listOf(item("Open Water", "2025", "MPREa1"), item("Lanterns", "2022", "MPREa2"), item("First Light", "2019", "MPREa3")))
+        val state = MusicDetailState(
+            open = true, browseId = "UCx", title = "Neon Harbour", type = BrowseType.ARTIST, thumbnailUrl = "https://example.com/a2.jpg", songs = songs,
+            description = "Neon Harbour started in a garage by the sea and still write every song together. ".repeat(6),
+            sections = listOf(albums, HomeShelf("Singles & EPs", listOf(item("Tide", "Single • 2026", "MPREs1"), item("Signals", "Single • 2024", "MPREs2"))),
+                HomeShelf("Fans might also like", listOf(item("Paper Lanterns", "", "UCa"), item("Mara Vale", "", "UCb"), item("Iron Meadow", "", "UCc")))),
+            artist = ArtistDetails("3.4M monthly audience", "1.2M subscribers", "VLall", radio = WatchTarget("RDx")),
+        )
+        assertEquals("Tide", latestRelease(state.sections)?.title)
+        var now by mutableStateOf(state)
+        var opened = ""
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
+            MusicDetailScreen(now, {}, {}, {}, { shelf, i -> opened = shelf.items[i].title }, {}, {}, yours = songs.take(2))
+        } } }
+        compose.onNodeWithText("Latest release").assertIsDisplayed()
+        picture("music-artist-page")
+        compose.onNodeWithText("Latest release").performClick()
+        assertEquals("Tide", opened)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Popular songs"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("About Neon Harbour"))
+        compose.onNodeWithText("Read more").performScrollTo()
+        picture("music-artist-page-2")
+        now = state.copy(artist = state.artist!!.copy(openShelves = setOf("Albums")))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("First Light"))
+        compose.onNodeWithText("First Light").assertIsDisplayed()
+        now = MusicDetailState(open = true, browseId = "MPREa1", title = "Open Water", subtitle = "Neon Harbour • 2025", type = BrowseType.ALBUM,
+            thumbnailUrl = "https://example.com/a1.jpg", songs = songs)
+        compose.onNodeWithText("Album • Neon Harbour • 2025").assertIsDisplayed()
+        picture("music-album-page")
     }
 
     @Test

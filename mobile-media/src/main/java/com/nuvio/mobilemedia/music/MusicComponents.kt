@@ -129,6 +129,7 @@ internal object MusicPalette {
     val textSecondary get() = cs.onSurfaceVariant
     val textMuted get() = cs.onSurfaceVariant.copy(alpha = 0.7f)
     val accent get() = cs.primary
+    val onAccent get() = cs.onPrimary
     val accentPurple get() = cs.secondary
     val accentSoft get() = cs.primary.copy(alpha = 0.18f).compositeOver(cs.surface)
     val accentTeal get() = cs.secondary

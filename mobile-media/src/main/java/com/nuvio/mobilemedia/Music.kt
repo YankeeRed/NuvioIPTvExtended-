@@ -83,8 +83,16 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     val scope = rememberCoroutineScope()
     LaunchedEffect(account.checked, account.accounts) {
         if (account.checked) {
-            if (last != null && last != account.accounts) { vm.closeDetail(); vm.reloadForAccount() }
+            if (last != null && last != account.accounts) { vm.closeAllDetails(); vm.reloadForAccount() }
             last = account.accounts
+        }
+    }
+    val detailPlaces = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val yours = remember(detail.type, detail.title, likedTracks, state.accountLibrary.liked) {
+        if (detail.type != BrowseType.ARTIST) emptyList()
+        else MusicFilters.normalizeArtistName(detail.title).let { name ->
+            (likedTracks.map { it.toSong() } + state.accountLibrary.liked).distinctBy { it.videoId }
+                .filter { MusicFilters.normalizeArtistName(leadArtist(it)) == name }
         }
     }
     var showNowPlaying by remember { mutableStateOf(false) }
@@ -122,7 +130,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     // The tab picked in the page's tab row (Search comes from the heading's Search button).
     LaunchedEffect(ui.musicTab) {
         if (state.tab == ui.musicTab && !detail.open && playlist == null && explore.selected == null) return@LaunchedEffect
-        vm.closeDetail()
+        vm.closeAllDetails()
         vm.closeMood()
         panel = ""
         playlist = null
@@ -265,7 +273,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                         "Drive" -> MusicDrivePage()
                         "Queue" -> Queue(playerState.value, { selected = it })
                         else -> when {
-                            state.detail.open -> MusicDetailScreen(
+                            state.detail.open -> detailPlaces.SaveableStateProvider(state.detail.browseId) { MusicDetailScreen(
                                 state = state.detail,
                                 onBack = vm::closeDetail,
                                 onPlay = { index ->
@@ -285,8 +293,20 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                 },
                                 onShelfItemClick = ::openShelfItem,
                                 onDownload = vm::downloadDetail,
-                                onLoadMore = vm::loadMoreDetail
-                            )
+                                onLoadMore = vm::loadMoreDetail,
+                                onShuffle = { musicVideo = null; vm.shuffleDetail(); showNowPlaying = true },
+                                onMix = { musicVideo = null; vm.mixDetail(); showNowPlaying = true },
+                                yours = yours,
+                                artistActions = ArtistActions(
+                                    onAllSongs = {
+                                        state.detail.artist?.allSongsId?.let {
+                                            vm.openDetail(it, state.detail.title, "", state.detail.thumbnailUrl, BrowseType.PLAYLIST)
+                                        }
+                                    },
+                                    onShelf = vm::toggleArtistShelf,
+                                    onPlayYours = { play(yours, 0) },
+                                ),
+                            ) }
                             openPlaylist != null -> Playlist(openPlaylist, { playlist = null }) { play(openPlaylist.songs.map { it.toSong() }, it) }
                             state.tab == MusicTab.HOME -> MusicHomeScreen(
                                 state = state.home,

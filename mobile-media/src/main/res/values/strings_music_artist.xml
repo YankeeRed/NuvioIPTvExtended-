@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_artist_latest">Latest release</string>
+    <string name="music_artist_popular">Popular songs</string>
+    <string name="music_artist_all_songs">All songs</string>
+    <string name="music_artist_show_all">Show all</string>
+    <string name="music_artist_less">Show less</string>
+    <string name="music_artist_more">Read more</string>
+    <string name="music_artist_about">About %1$s</string>
+    <string name="music_artist_mix">Mix</string>
+    <plurals name="music_artist_yours">
+        <item quantity="one">You like %1$d song by %2$s</item>
+        <item quantity="other">You like %1$d songs by %2$s</item>
+    </plurals>
+</resources>
