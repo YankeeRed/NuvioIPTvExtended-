@@ -22,3 +22,11 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Your YouTube account now fills your music library.** Library › Artists and Albums are built from all your liked songs, not only the ones you liked in this app. Artists you follow on YouTube are there too. Tap an artist to see your own songs by them, with a button to everything they made.
+  - YouTube sends liked songs with only the artist's name. The app needed a link to the artist's page to list them, which is why just one showed up. Albums are looked up song by song, so they fill in over several minutes while Music is open. A song that came out as a single doesn't count as an album.
+  - YouTube doesn't say which of your subscriptions are artists. The app looks each one up once in YouTube Music, so now and then a YouTuber who also makes music may show up.
+- **Music Home knows your taste better.** Mixes, quick picks and "Because you listened to" now also use your liked songs, the artists you follow and what you played on YouTube.
+  - They only used what you played, liked or saved in this app before. The watch history is read again every few hours, only songs are taken from it, and it stays on this phone.
+- **New: Picked by Gemini.** A row with songs Gemini thinks you'll like, once a day, with a New picks button. It starts switched off: turn it on in Music › ⚙ › Home rows.
+  - It uses the Gemini key you added for your sagas. While it's on, the names of up to 30 artists and 40 songs go to Google. Only songs that are found in YouTube Music under that name and artist are shown.
+- **"Because you listened to" is no longer said twice.**

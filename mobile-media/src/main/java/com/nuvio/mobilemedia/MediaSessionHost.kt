@@ -45,6 +45,8 @@ object MobileMedia {
     /** Fixed playback stage, HTTP code and timing only. Never include URLs or account data. */
     @Volatile var report: (String) -> Unit = {}
     var beforeMusic: () -> Unit = {}
+    /** Asks Gemini with the user's own key. Null without a key; throws when no answer came. */
+    @Volatile var askGemini: suspend (String) -> String? = { null }
     /** The app's download folder (a picked folder's address), for Music's "Save songs to › With your other downloads". */
     @Volatile var downloadsFolder: () -> String? = { null }
     /** Where the phone's own music page opens when Music › Local sends you there (navidrome, webdav, queues); read once. */

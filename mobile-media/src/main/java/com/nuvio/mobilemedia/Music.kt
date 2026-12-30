@@ -72,6 +72,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     val playlists by MusicLibrary.playlists.collectAsState()
     val likedTracks by MusicLibrary.liked.collectAsState()
     val recents by MusicLibrary.recents.collectAsState()
+    val accountTaste by MusicAccountTaste.taste.collectAsState()
     // Account, Settings and Party open from the page heading; Queue and Lyrics from the player bar.
     var panel by ui::panel
     var selected by remember { mutableStateOf<Song?>(null) }
@@ -303,6 +304,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                     vm.openDetail(item.browseId, item.name, artistLabel, item.thumbnailUrl, BrowseType.ARTIST)
                                 },
                                 onEditRows = { editRows = true },
+                                onNewGeminiPicks = { vm.loadGeminiPicks(force = true) },
                                 onLoadMore = vm::loadMoreHome,
                                 onRetry = vm::loadHome
                             )
@@ -342,6 +344,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                 accountName = account.accountName,
                                 accountLiked = state.accountLibrary.liked,
                                 accountPlaylists = state.accountLibrary.playlists,
+                                accountTaste = accountTaste,
                                 accountLoading = state.accountLibrary.loading,
                                 onRefreshAccount = vm::refreshAccountLibrary,
                                 onSignIn = {
@@ -367,7 +370,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                     vm.openDetail(id, title, artist, cover, BrowseType.ALBUM)
                                 },
                                 onOpenArtist = { id, name, cover ->
-                                    vm.openDetail(id, name, artistLabel, cover, BrowseType.ARTIST)
+                                    if (id.isBlank()) vm.openArtistNamed(name, artistLabel, cover)
+                                    else vm.openDetail(id, name, artistLabel, cover, BrowseType.ARTIST)
                                 },
                                 onOpenDownloaded = { ui.musicTab = MusicTab.LOCAL }
                             )

@@ -266,10 +266,28 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
         loadAllGroupItems(group).mapNotNull { it.toSong() }
     }
 
+    /** What the account watched lately, newest first: songs and every other video. */
+    internal fun history(): List<Song> {
+        check(isSignedIn()) { "Not signed in to Music" }
+        val first = service().contentService.getHistoryObserve().timeout(20, TimeUnit.SECONDS).blockingFirst()
+        return loadAllGroupItems(first, maxPages = 6).mapNotNull { it.toSong() }
+    }
+
+    /** The channels the account subscribes to: artists and all others. */
+    internal fun subscriptions(): List<AccountChannel> {
+        check(isSignedIn()) { "Not signed in to Music" }
+        val first = service().contentService.getSubscribedChannelsByNameObserve().timeout(20, TimeUnit.SECONDS).blockingFirst()
+        return loadAllGroupItems(first).mapNotNull { item ->
+            val name = item.title?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            AccountChannel(name, item.cardImageUrl ?: item.backgroundImageUrl)
+        }
+    }
+
     /** Every item in [first], following the service's continuation pages. */
     private fun loadAllGroupItems(
         first: MediaGroup?,
-        onMorePages: ((List<MediaItem>) -> Unit)? = null
+        onMorePages: ((List<MediaItem>) -> Unit)? = null,
+        maxPages: Int = MAX_PAGES
     ): List<MediaItem> {
         if (first == null) return emptyList()
         val items = mutableListOf<MediaItem>()
@@ -279,7 +297,7 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
             val current = group
             items += current.mediaItems.orEmpty()
             val cursor = current.nextPageKey
-            if (cursor.isNullOrBlank() || seen.size >= MAX_PAGES || !seen.add(cursor)) break
+            if (cursor.isNullOrBlank() || seen.size >= maxPages || !seen.add(cursor)) break
             onMorePages?.invoke(items)
             group = runCatching { service().contentService.continueGroup(current) }.getOrNull()
         }

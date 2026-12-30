@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="mhome_made_for_you">Made for you</string>
+    <string name="mhome_gemini">Picked by Gemini</string>
+    <string name="mhome_row_gemini_sub">New songs for your taste, once a day. Sends the names of your artists and some songs to Google with your own Gemini key.</string>
+    <string name="mhome_gemini_new">New picks</string>
+    <string name="mhome_gemini_retry">Try again</string>
+    <string name="mhome_gemini_loading">Gemini is looking for songs you may like…</string>
+    <string name="mhome_gemini_key">This needs your Gemini key. Add it where you create your own saga, then come back.</string>
+    <string name="mhome_gemini_taste">Play or like a few songs first, so Gemini knows your taste.</string>
+    <string name="mhome_gemini_failed">Gemini had no songs this time. It may be busy.</string>
     <string name="mhome_tag_mix">MIX</string>
     <string name="mhome_tag_repeat">REPEAT</string>
     <string name="mhome_tag_for_you">FOR YOU</string>
@@ -21,7 +29,7 @@
     <string name="mhome_row_recents_sub">Songs you played lately</string>
     <string name="mhome_row_playlists_sub">Playlists you made here</string>
     <string name="mhome_row_because">Because you listened to…</string>
-    <string name="mhome_row_because_sub">One row per favourite artist</string>
+    <string name="mhome_row_because_sub">One row for each song you played lately</string>
     <string name="mhome_row_releases_sub">From artists you play, and artists like them</string>
     <string name="mhome_row_videos_sub">Opens the video player</string>
     <string name="mhome_row_service">Music service rows</string>

@@ -32,7 +32,14 @@ import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
 import com.music.bitchord.data.model.Song
+import com.nuvio.mobilemedia.music.AccountTaste
+import com.nuvio.mobilemedia.music.GeminiPicksProblem
+import com.nuvio.mobilemedia.music.GeminiPicksRow
+import com.nuvio.mobilemedia.music.GeminiPicksState
 import com.nuvio.mobilemedia.music.LocalTrackMenu
+import com.nuvio.mobilemedia.music.MusicLibraryScreen
+import com.nuvio.mobilemedia.music.SavedLibraryItem
+import com.nuvio.mobilemedia.music.StoredSong
 import com.nuvio.mobilemedia.music.MusicPlayerStore
 import com.nuvio.mobilemedia.music.MusicRuntime
 import com.nuvio.mobilemedia.music.MusicTheme
@@ -114,6 +121,46 @@ class MediaLooksTest {
         picture("music-queue")
         compose.onAllNodesWithContentDescription("Song options").onFirst().performClick()
         assertEquals("Slow Train Home", asked?.title)
+    }
+
+    @Test
+    fun libraryListsTheArtistsOfLikedSongs() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        fun song(id: Int, title: String, artist: String) = Song("lib$id", title, artist, "https://example.com/l$id.jpg", "3:20")
+        val liked = listOf(song(1, "Night Drive", "Neon Harbour"), song(2, "Last Light", "Paper Lanterns"), song(3, "Signals", "Neon Harbour"),
+            song(4, "Undertow", "The Quiet Miles"), song(5, "Glass", "Mara Vale"))
+        val taste = AccountTaste(
+            history = listOf(StoredSong("h1", "Embers", "Coastline Radio", "https://example.com/h1.jpg")),
+            followed = listOf(SavedLibraryItem("UC1", "Iron Meadow", thumbnailUrl = "https://example.com/a1.jpg")),
+        )
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
+            MusicLibraryScreen(
+                liked = emptyList(), recents = emptyList(), playlists = emptyList(), accountName = "You", accountLiked = liked,
+                accountPlaylists = emptyList(), accountTaste = taste, accountLoading = false, onRefreshAccount = {}, onSignIn = {},
+                onPlay = { _, _ -> }, onOpenAccountPlaylist = {}, onOpenPlaylist = {}, onCreatePlaylist = {},
+                onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { _, _, _ -> }, onOpenDownloaded = {},
+            )
+        } } }
+        compose.onNodeWithText("Artists").performClick()
+        listOf("Neon Harbour", "Iron Meadow", "Coastline Radio", "2 songs").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        picture("music-artists")
+        compose.onNodeWithText("Neon Harbour").performClick()
+        compose.onNodeWithText("Night Drive").assertIsDisplayed()
+        compose.onNodeWithText("Everything by this artist").assertIsDisplayed()
+        picture("music-artist-songs")
+    }
+
+    @Test
+    fun geminisRowShowsItsSongsOrWhatItNeeds() {
+        var asked = 0
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
+            GeminiPicksRow(GeminiPicksState(songs), {}, { asked++ }) {}
+            GeminiPicksRow(GeminiPicksState(problem = GeminiPicksProblem.KEY), {}, {}) {}
+        } } }
+        picture("music-gemini")
+        compose.onNodeWithText("New picks").performClick()
+        assertEquals(1, asked)
+        compose.onNodeWithText("Try again").assertIsDisplayed()
     }
 
     @Test

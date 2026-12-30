@@ -137,8 +137,27 @@ internal object SagaAi {
         throw SagaAiException(problem, detail)
     }
 
+    /** Gemini's answer to any other [prompt], for Music. Null without a key; throws [SagaAiException]. */
+    suspend fun write(prompt: String): String? = withContext(Dispatchers.Default) {
+        ensureLoaded()
+        val key = _key.value ?: return@withContext null
+        var failure = SagaAiException(SagaAiProblem.Unreachable)
+        for ((pause, model) in listOf(0L to LIGHT, 3_000L to LIGHT, 0L to BEST)) {
+            delay(pause)
+            try {
+                val response = generate(model, key, prompt, thoughts = false, book = null)
+                if (response.status in 200..299) return@withContext writtenIn(response.body)
+                failure = SagaAiException(problemOf(response), detailOf(response))
+            } catch (error: SagaAiException) {
+                failure = error
+            }
+            if (failure.problem == SagaAiProblem.Key) break
+        }
+        throw failure
+    }
+
     /** Streamed, so a long answer isn't taken for a dead connection. */
-    private suspend fun generate(model: String, key: String, prompt: String, thoughts: Boolean, book: SagaLogBook): RawHttpResponse {
+    private suspend fun generate(model: String, key: String, prompt: String, thoughts: Boolean, book: SagaLogBook?): RawHttpResponse {
         val body = buildJsonObject {
             put("contents", buildJsonArray { add(buildJsonObject { put("role", "user"); put("parts", buildJsonArray { add(buildJsonObject { put("text", prompt) }) }) }) })
             put("generationConfig", buildJsonObject {
@@ -159,7 +178,7 @@ internal object SagaAi {
             answer = "No answer: ${error.detail ?: error.problem.name}"
             throw error
         } finally {
-            book.tried(model, since, answer)
+            book?.tried(model, since, answer)
         }
     }
 

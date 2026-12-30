@@ -124,5 +124,6 @@ private suspend fun playerDownloadLinks(
 internal fun installMediaOptions() {
     com.nuvio.app.features.livetv.ui.MediaPages.options = { videos, profile -> MobileMedia.Options(profile, videos) }
     NuTubeDownloads.links = ::playerDownloadLinks
+    MobileMedia.askGemini = { com.nuvio.app.features.home.sagas.SagaAi.write(it) }
     MobileMedia.musicSwitches = { com.nuvio.app.features.livetv.ui.MusicPageSwitches() }
 }
