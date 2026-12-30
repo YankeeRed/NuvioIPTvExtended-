@@ -810,6 +810,7 @@
     <string name="music_imports_desc">Bring playlists and podcasts over from Spotify</string>
     <string name="settings_root_sports_description">Leagues, scores, alerts and channels</string>
     <string name="sports_section_games">Games</string>
+    <string name="sports_place_tv">TV</string>
     <string name="sports_section_scores">Scores</string>
     <string name="sports_section_channels">Channels</string>
     <string name="sports_section_looks">Cards and replays</string>

@@ -22,7 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-- **Sports is its own section.** Open Sports and the bottom row changes to My Sports, Games, Search, Following and Networks, the same way it works in Music and Free-Tube.
+- **Sports is its own section.** Open Sports and the bottom row changes to Home, Games, Search, Teams and TV, the same way it works in Music and Free-Tube.
+  - Home is what was called My Sports, Teams is what you follow (teams, leagues and names), and TV is the networks with the channels you picked for them.
   - The buttons that used to sit along the top are gone, and search has a page of its own, so more of the screen shows games.
   - The arrow at the top goes back to the page you came from. Your phone's Back button goes to the first page of Sports first, then out.
   - Touch the button of the page you are on to go back to the top of it. Your day, sport and place on the page are kept while you switch.

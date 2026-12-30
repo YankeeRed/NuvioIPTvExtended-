@@ -121,10 +121,10 @@ class SportsSectionTest {
 
     @Test fun aPageOfItsOwnHasARowWithLargeButtons() {
         show { SportsScreen(onBack = {}, actions = actions) }
-        SportsPlace.entries.map { if (it == SportsPlace.MINE) "My Sports" else it.name.lowercase().replaceFirstChar(Char::uppercase) }.forEach {
+        listOf("Home", "Games", "Search", "Teams", "TV").forEach {
             compose.onNodeWithContentDescription(it).assertIsDisplayed().assertHeightIsAtLeast(44.dp).assertWidthIsAtLeast(44.dp)
         }
-        compose.onNodeWithContentDescription("Following").performTouchInput { click() }
+        compose.onNodeWithContentDescription("Teams").performTouchInput { click() }
         compose.runOnIdle { assertEquals(SportsPlace.FOLLOWING, SportsPlaces.now(follows)) }
         settle(); picture("sports-following")
     }

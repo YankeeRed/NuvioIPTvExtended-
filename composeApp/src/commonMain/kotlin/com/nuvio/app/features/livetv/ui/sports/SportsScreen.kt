@@ -288,9 +288,20 @@ fun SportsScreen(
     if (screenActive) GameAlertsOffer()
 }
 
-/** The open place touched again in the bottom row: its list goes back to the top. */
+/**
+ * The open place touched again in the bottom row: its list goes back to the top. A list that is at
+ * the top also stays there when [top] (what its first rows show) comes in later, above the rest.
+ */
 @Composable
-private fun ToTheTop(list: LazyListState) {
+private fun ToTheTop(list: LazyListState, top: Any?) {
+    var scrolled by remember { mutableStateOf(list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0) }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress }.collect { moving ->
+            if (moving) scrolled = true
+            else if (scrolled) scrolled = list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0
+        }
+    }
+    LaunchedEffect(top) { if (!scrolled) list.requestScrollToItem(0) }
     val taps = SportsPlaces.taps
     var seen by remember { mutableIntStateOf(taps) }
     LaunchedEffect(taps) {
@@ -311,6 +322,7 @@ internal fun SportsHubHeader(
             NuvioScreenHeader(
                 title = title,
                 onBack = onBack,
+                singleLineTitle = true,
                 topPadding = MaterialTheme.nuvio.spacing.screenTop,
                 modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8),
                 actions = {
@@ -389,7 +401,7 @@ private fun MySportsTab(
         return
     }
     val list = rememberLazyListState()
-    ToTheTop(list)
+    ToTheTop(list, page.heroes.isEmpty())
     LazyColumn(
         state = list,
         modifier = Modifier.fillMaxSize(),
@@ -642,7 +654,7 @@ private fun AllEventsTab(
         val pickedLeague = pick?.let { id -> sportLeagues.firstOrNull { it.id == id } }
         val dayName = if (day == 0) stringResource(Res.string.livetv_sports_day_today) else if (day == 1) stringResource(Res.string.livetv_sports_day_tomorrow) else if (day == -1) stringResource(Res.string.livetv_sports_day_yesterday) else stringResource(Res.string.livetv_sports_day_on, SportsDates.dayLabel(dayStart + 12 * 3_600_000L))
         val list = rememberLazyListState()
-        ToTheTop(list)
+        ToTheTop(list, Pair(heroes.isEmpty(), liveItems.isEmpty()))
         LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize(),
