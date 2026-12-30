@@ -78,6 +78,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     var panel by ui::panel
     var selected by remember { mutableStateOf<Song?>(null) }
     var playlist by remember { mutableStateOf<String?>(null) }
+    // The playlist to open once the page has changed to Library (from Imports).
+    var openNext by remember { mutableStateOf<String?>(null) }
     var last by remember { mutableStateOf<List<YtAccount>?>(null) }
     val detail = state.detail
     val explore = state.explore
@@ -129,7 +131,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     fun back() {
         when {
             showNowPlaying -> showNowPlaying = false
-            panel.isNotEmpty() -> panel = ""
+            panel.isNotEmpty() -> panel = if (panel == "Import") "Settings" else ""
             yoursOpen -> showYours = false
             detail.open -> vm.closeDetail()
             playlist != null -> playlist = null
@@ -137,15 +139,19 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         }
     }
     BackHandler(showNowPlaying || panel.isNotEmpty() || detail.open || playlist != null || explore.selected != null) { back() }
-    // The tab picked in the page's tab row (Search comes from the heading's Search button).
-    LaunchedEffect(ui.musicTab) {
-        if (state.tab == ui.musicTab && !detail.open && playlist == null && explore.selected == null) return@LaunchedEffect
+    // The place picked in the bottom row (touching the one that's open goes back to its start).
+    LaunchedEffect(ui.musicTab, ui.tabTaps) {
+        val open = openNext
+        openNext = null
+        if (open == null && state.tab == ui.musicTab && !detail.open && playlist == null && explore.selected == null) return@LaunchedEffect
         vm.closeAllDetails()
         vm.closeMood()
         panel = ""
-        playlist = null
+        playlist = open
         vm.selectTab(ui.musicTab)
     }
+    // A touch of the bottom row while a music video fills the page: it goes on in its small bar.
+    LaunchedEffect(ui.taps) { if (musicVideo != null) musicVideoMinimized = true }
     error?.takeUnless { showNowPlaying }?.let { Text(it, Modifier.padding(bottom = 8.dp), color = MusicPalette.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     fun play(items: List<Song>, index: Int, mix: Boolean = false) {
         if (index !in items.indices) return
@@ -281,10 +287,10 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                 Box(Modifier.weight(1f).then(if (browsing) Modifier.bleed(16.dp) else Modifier)) {
                     when (panel) {
                         "Account" -> Accounts(accounts, "Music")
-                        "Settings" -> MusicOptions()
+                        "Settings" -> MusicOptions(onImports = { panel = "Import" })
                         "Party" -> Party()
                         "Drive" -> MusicDrivePage()
-                        "Import" -> MusicImportPage(onOpen = { panel = ""; ui.musicTab = MusicTab.LIBRARY; playlist = it })
+                        "Import" -> MusicImportPage(onOpen = { openNext = it; ui.musicTab = MusicTab.LIBRARY; ui.tabTaps++ })
                         "Queue" -> Queue(playerState.value, { selected = it })
                         else -> when {
                             yoursOpen -> YourArtistSongs(
@@ -387,7 +393,6 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                 likesWhole = state.accountLibrary.likesWhole,
                                 onOpenShow = { vm.openDetail(it.browseId, it.title, it.subtitle, it.thumbnailUrl, BrowseType.PODCAST) },
                                 onFindPodcasts = { vm.setSearchFilter(SearchFilter.PODCASTS); ui.musicTab = MusicTab.SEARCH },
-                                onImport = { panel = "Import" },
                                 onRefreshAccount = vm::refreshAccountLibrary,
                                 onSignIn = {
                                     panel = "Account"

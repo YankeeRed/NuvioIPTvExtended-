@@ -185,7 +185,6 @@ internal fun MusicLibraryScreen(
     likesWhole: Boolean = true,
     onOpenShow: (SavedLibraryItem) -> Unit = {},
     onFindPodcasts: () -> Unit = {},
-    onImport: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = remember { LibraryView(context.applicationContext) }
@@ -518,18 +517,6 @@ internal fun MusicLibraryScreen(
                     Text(stringResource(R.string.music_lib_likes_cut, accountLiked.size), color = MusicPalette.textSecondary, fontSize = 13.sp, lineHeight = 18.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                 }
-                if (kind == null || kind == LibraryKind.PLAYLISTS) item(key = "import") {
-                    LineShell(onClick = onImport) {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MusicPalette.surfaceRaised), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Download, null, tint = MusicPalette.text, modifier = Modifier.size(24.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.mimp_entry), color = MusicPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.mimp_entry_sub), color = MusicPalette.textMuted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
                 if (kind == LibraryKind.PODCASTS) {
                     val begun = episodes.unfinished().take(20)
                     if (begun.isNotEmpty()) {
@@ -541,17 +528,17 @@ internal fun MusicLibraryScreen(
                             EpisodeRow(song, begun[index], current, current && playing.isPlaying, { onPlay(listOf(song), 0) }, Modifier.padding(horizontal = 8.dp), showName = true)
                         }
                     }
+                    item(key = "findpods") {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                            com.nuvio.mobilemedia.Choice(stringResource(R.string.mpod_find), action = onFindPodcasts)
+                        }
+                    }
                     if (shown.isNotEmpty()) item(key = "shows") { PodcastHeading(stringResource(R.string.mpod_shows)) }
                     if (begun.isEmpty() && shown.isEmpty()) item(key = "nopods") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(stringResource(R.string.mpod_none), color = MusicPalette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text(stringResource(R.string.mpod_none_sub), Modifier.padding(top = 6.dp, bottom = 10.dp), color = MusicPalette.textSecondary, fontSize = 14.sp,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                    item(key = "findpods") {
-                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-                            com.nuvio.mobilemedia.Choice(stringResource(R.string.mpod_find), action = onFindPodcasts)
                         }
                     }
                 }

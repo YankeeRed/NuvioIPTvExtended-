@@ -22,7 +22,7 @@
     <string name="mobile_show_all_channels_group_desc">Ta med en snarvei til alle tilgjengelige kanaler i guiden.</string>
     <string name="mobile_remember_last_group">Husk guidegruppe</string>
     <string name="mobile_remember_last_group_desc">Åpne den sist valgte kanalgruppen igjen.</string>
-    <string name="mobile_videos_enabled">NuTube</string>
+    <string name="mobile_videos_enabled">Free-Tube</string>
     <string name="mobile_videos_enabled_desc">Søk etter, spill av og last ned videoer.</string>
     <string name="mobile_music_enabled">Musikk</string>
     <string name="mobile_music_enabled_desc">Spill av musikk fra ditt eget bibliotek.</string>

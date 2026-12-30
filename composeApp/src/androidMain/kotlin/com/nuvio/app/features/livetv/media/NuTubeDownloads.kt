@@ -383,7 +383,7 @@ object NuTubeDownloads {
 
     /** One line in the debug report about a video download. */
     internal fun report(clip: Clip, what: String) {
-        com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("NuTube download \"${clip.title}\": $what")
+        com.nuvio.app.features.livetv.model.LiveTvLoadReport.add("Free-Tube download \"${clip.title}\": $what")
     }
 
     /** The error in a few words, never with a link in it. */
@@ -499,7 +499,7 @@ internal class VideoDownloadService : Service() {
         val clip = request.clip
         val channel = "nutube_downloads"
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(channel, "NuTube", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(channel, "Free-Tube", NotificationManager.IMPORTANCE_LOW))
         }
         val cancel = PendingIntent.getService(this, id.hashCode(), Intent(this, VideoDownloadService::class.java)
             .setAction("cancel").putExtra("request", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

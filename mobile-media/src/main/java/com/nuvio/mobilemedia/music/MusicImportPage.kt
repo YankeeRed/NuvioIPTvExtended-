@@ -45,12 +45,12 @@ import kotlinx.coroutines.withContext
 /** What the import page's buttons do, so it can be drawn without an account. */
 internal class ImportActions(
     val files: () -> Unit = {}, val text: (String) -> Unit = {}, val signIn: (String) -> Unit = {}, val signOut: () -> Unit = {}, val load: () -> Unit = {},
-    val import: (List<SpotifyList>) -> Unit = {}, val copy: (String) -> Unit = {}, val go: () -> Unit = {}, val open: (String) -> Unit = {},
+    val import: (List<SpotifyList>) -> Unit = {}, val copy: (String) -> Unit = {}, val go: () -> Unit = {}, val open: ((String) -> Unit)? = {},
     val forget: (String) -> Unit = {}, val pick: (String, ImportTrack, StoredSong?) -> Unit = { _, _, _ -> },
 )
 
 @Composable
-internal fun MusicImportPage(onOpen: (String) -> Unit) {
+internal fun MusicImportPage(onOpen: ((String) -> Unit)?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -104,7 +104,7 @@ internal fun MusicImportContent(account: SpotifyState, status: ImportStatus, not
     val chosen = remember { mutableStateListOf<String>() }
     val liked = SpotifyList(SpotifyAccountStore.LIKED_ID, stringResource(R.string.mimp_liked), null)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Words(stringResource(R.string.mimp_about)) }
+        item { Head(stringResource(R.string.mimp_spotify)); Words(stringResource(R.string.mimp_about)) }
         if (note != null) item(key = "note") { Text(note, color = MusicPalette.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         if (status.jobs.isNotEmpty()) {
             item(key = "jobs") {
@@ -197,7 +197,7 @@ private fun JobCard(job: ImportJob, running: Boolean, open: Boolean, toggle: () 
         }
         if (waiting > 0 && job.songs.isNotEmpty()) LinearProgressIndicator({ (job.songs.size - waiting).toFloat() / job.songs.size }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
         Strip {
-            if (found > 0) Choice(stringResource(R.string.mimp_open)) { actions.open(job.id) }
+            if (found > 0 && actions.open != null) Choice(stringResource(R.string.mimp_open)) { actions.open.invoke(job.id) }
             if (toCheck.isNotEmpty()) Choice(stringResource(R.string.mimp_check, toCheck.size), open, toggle)
         }
         if (open) toCheck.forEach { song ->

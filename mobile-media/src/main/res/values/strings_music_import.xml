@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mimp_title">Import from Spotify</string>
-    <string name="mimp_entry">Import from Spotify</string>
-    <string name="mimp_entry_sub">Bring your playlists over, played from YouTube Music</string>
+    <string name="mimp_title">Imports</string>
+    <string name="mimp_spotify">From Spotify</string>
+    <string name="mimp_entry_sub">Bring your Spotify playlists over, played from YouTube Music</string>
     <string name="mimp_about">Every song is looked up in YouTube Music and played from there, without ads. Nothing is played from Spotify. This is a copy: import a playlist again to add what is new in it.</string>
     <string name="mimp_jobs">Your imports</string>
     <string name="mimp_job_running">%1$d of %2$d songs found so far</string>

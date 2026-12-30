@@ -75,22 +75,22 @@ internal fun installMediaPages(app: Context) {
     MediaPages.content = { videos, profile, close, inline ->
         key(profile, videos) {
             val tokens = MaterialTheme.nuvio
-            val title = if (videos) "NuTube" else stringResource(R.string.nt_music)
+            val title = if (videos) "Free-Tube" else stringResource(R.string.nt_music)
             // The page itself: its heading (name and icons), tabs and content, like the app's other pages.
             @Composable
             fun Page(onBack: (() -> Unit)?) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                    LinkedMedia(videos, profile, title, onBack) {
+                    LinkedMedia(videos, profile, title, onBack, inline = inline != null) {
                         if (videos) VideoPage(profile) else MusicPage(profile)
                     }
                 }
             }
             if (inline != null) {
-                // In the menu bar: a page under the bar, which stays on screen. Back leaves the page.
+                // A section of its own: the bar below shows its places in place of the app's pages. Back leaves it.
                 androidx.activity.compose.BackHandler(onBack = close)
                 Surface(color = tokens.colors.background, contentColor = tokens.colors.textPrimary, modifier = Modifier.fillMaxSize()) {
                     // Keep the bar's clearance inside the surface so the tab below cannot show or receive taps.
-                    Box(inline.statusBarsPadding()) { Page(onBack = null) }
+                    Box(inline.statusBarsPadding()) { Page(onBack = close) }
                 }
             } else {
                 // Opened from another page (More, Live TV, Settings): over everything, with a back arrow.

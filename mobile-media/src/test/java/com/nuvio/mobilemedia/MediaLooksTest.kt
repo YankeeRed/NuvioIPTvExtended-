@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -90,6 +91,7 @@ import com.nuvio.mobilemedia.youtube.YtItem
 import com.nuvio.mobilemedia.youtube.YtItemMenu
 import com.nuvio.mobilemedia.youtube.YtKind
 import com.nuvio.mobilemedia.youtube.YtPlaylistRow
+import com.nuvio.mobilemedia.youtube.YtTab
 import com.nuvio.mobilemedia.youtube.YtUiState
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -279,15 +281,39 @@ class MediaLooksTest {
     @Test
     fun videoFeed() {
         var asked: YtItem? = null
+        var place = ""
         show { CompositionLocalProvider(LocalVideoMenu provides { asked = it }) {
-            MediaHeader("NuTube", null)
-            MediaTabRow { listOf("Home", "Subscriptions", "History", "Playlists").forEachIndexed { i, tab -> MediaChip(tab, i == 0) {} } }
-            FeedGrid(YtUiState(loading = false, grid = listOf(video(0, "How a lighthouse keeper spends a winter alone", "Coastline • 1.2M views • 3 days ago"),
-                video(1, "I rebuilt a 1970s synth from parts", "Bench Notes • 88K views • 1 week ago"))), false, { null }, {}, {})
+            MediaHeader("Free-Tube", {}) { MediaIconButton(MediaIcons.Account, "Account") {}; MediaIconButton(MediaIcons.Settings, "Settings") {} }
+            MediaTabRow { listOf("Home", "Live", "Music", "Gaming", "News", "Sports").forEachIndexed { i, tab -> MediaChip(tab, i == 0) {} } }
+            Box(Modifier.weight(1f)) { FeedGrid(YtUiState(loading = false, grid = listOf(video(0, "How a lighthouse keeper spends a winter alone", "Coastline • 1.2M views • 3 days ago"),
+                video(1, "I rebuilt a 1970s synth from parts", "Bench Notes • 88K views • 1 week ago"))), false, { null }, {}, {}) }
+            SectionRow(tubeTabs(YtTab.entries, TubeSection.HOME)) { place = it }
         } }
         picture("nutube-feed")
         compose.onAllNodesWithContentDescription("More options").onFirst().performClick()
         assertEquals("video0", asked?.videoId)
+        compose.onNodeWithText("Library").performClick()
+        assertEquals("LIBRARY", place)
+    }
+
+    @Test
+    fun theFeedsAreSpreadOverTheBottomRow() {
+        assertEquals(TubeSection.entries, tubeSections(YtTab.entries))
+        YtTab.entries.forEach { assertEquals(true, it in sectionOf(it).feeds) }
+        // Feeds switched off in Settings: Search and Library stay.
+        assertEquals(listOf(TubeSection.HOME, TubeSection.SEARCH, TubeSection.LIBRARY), tubeSections(listOf(YtTab.GAMING, YtTab.NEWS)))
+        assertEquals(YtTab.GAMING, TubeSection.HOME.opensOn(listOf(YtTab.GAMING, YtTab.NEWS)))
+        assertEquals(null, TubeSection.LIBRARY.opensOn(listOf(YtTab.GAMING)))
+    }
+
+    @Test
+    fun importsAreInTheMusicSettings() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        show { MusicOptions(appSwitches = false) }
+        compose.onNodeWithText("Imports").assertIsDisplayed()
+        picture("music-settings")
+        compose.onNodeWithText("Imports").performClick()
+        compose.onNodeWithText("From Spotify").assertIsDisplayed()
     }
 
     @Test
@@ -309,7 +335,7 @@ class MediaLooksTest {
         show {
             MediaHeader("Account", {})
             AccountPage(YouTubeAccountState(signedIn = true, checked = true, accounts = listOf(YtAccount(1, "Sam", "sam@example.com", null, true),
-                YtAccount(2, "Family", null, null, false)), code = "ABCD-EFGH"), "NuTube", {}, {}, {}, {}, {}, {}, {})
+                YtAccount(2, "Family", null, null, false)), code = "ABCD-EFGH"), "Free-Tube", {}, {}, {}, {}, {}, {}, {})
         }
         compose.onNodeWithText("ABCD-EFGH").assertIsDisplayed()
         picture("nutube-account")
@@ -390,8 +416,7 @@ class MediaLooksTest {
                 onCreatePlaylist = {}, onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { _, _, _ -> }, onOpenDownloaded = {}, likesWhole = false,
             )
         } } }
-        compose.onNodeWithText("Import from Spotify").assertIsDisplayed()
-        picture("library-import")
+        compose.onAllNodesWithText("Import from Spotify").assertCountEquals(0)
         compose.onNodeWithText("Podcasts").performScrollTo().performClick()
         listOf("Continue listening", "What the tide brought back", "Podcasts you follow", "Salt and Stories").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         picture("library-podcasts")

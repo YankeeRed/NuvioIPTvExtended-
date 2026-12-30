@@ -22,6 +22,7 @@ internal fun LinkedMedia(
     profile: Int,
     title: String,
     onBack: (() -> Unit)?,
+    inline: Boolean = false,
     local: @androidx.compose.runtime.Composable () -> Unit,
 ) {
     // No online services in this build: the page's heading, then what's on this phone.

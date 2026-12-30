@@ -22,3 +22,11 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Music and Free-Tube are their own sections.** While you are in one, the bottom row shows its own places in place of Nuvio's. The arrow at the top takes you back to Nuvio.
+  - Music: Home, Explore, Search, Library, Local. Free-Tube: Home, Shorts, Search, Subscriptions, Library.
+  - Free-Tube's Live, Music, Gaming, News and Sports are the buttons at the top of its Home. History, Playlists and Saved are in its Library. Feeds you switched off stay off.
+  - Your phone's Back goes to the section's Home first, then out of the section. Touching the place you are on goes back to its start.
+  - Touching the bottom row while a video plays keeps it going in the small bar. A Short closes.
+- **NuTube is now called Free-Tube.** Only the name changed. Your sign-in, settings, saved videos and downloads stay.
+- **Imports are in the Music settings.** Open Music, touch the gear, then Imports. It is also in Settings › Music. The Spotify row is gone from the Library.
+- **Find podcasts is easier to reach.** The button is now above the list of podcasts you follow.

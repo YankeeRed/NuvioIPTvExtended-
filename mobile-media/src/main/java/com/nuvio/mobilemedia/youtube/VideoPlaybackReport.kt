@@ -66,7 +66,7 @@ internal class VideoPlaybackReport(preference: String, firstMime: String, displa
     }
 
     override fun onPlayerError(eventTime: EventTime, error: PlaybackException) {
-        MobileMedia.report("NuTube: preference $choice, decoder $initializedDecoder, error ${error.errorCode}")
+        MobileMedia.report("Free-Tube: preference $choice, decoder $initializedDecoder, error ${error.errorCode}")
     }
 
     // An adaptive switch can reuse the decoder without another first-frame event. Report the last
@@ -75,7 +75,7 @@ internal class VideoPlaybackReport(preference: String, firstMime: String, displa
 
     private fun publish() {
         val decoder = renderedDecoder ?: return
-        val line = "NuTube: preference $choice, playing ${picture ?: "unknown"}, decoder $decoder, " +
+        val line = "Free-Tube: preference $choice, playing ${picture ?: "unknown"}, decoder $decoder, " +
             "display HDR support ${displayTypes(displayHdr)}"
         if (line == lastLine) return
         MobileMedia.report(line)
