@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,16 @@ import com.nuvio.app.features.curio.engine.CurioTasteBar
 import com.nuvio.app.features.curio.engine.CurioTasteSummary
 import com.nuvio.app.features.curio.engine.CurioTitleKind
 import com.nuvio.app.features.insights.HistoryTitle
+import com.nuvio.app.features.insights.HoursCard
+import com.nuvio.app.features.insights.MostWatchedCard
+import com.nuvio.app.features.insights.SpanStats
+import com.nuvio.app.features.insights.StatsBar
+import com.nuvio.app.features.insights.StatsHighlights
+import com.nuvio.app.features.insights.StatsTimeCard
+import com.nuvio.app.features.insights.WatchPlay
+import com.nuvio.app.features.insights.historyTotals
+import com.nuvio.app.features.insights.localEpochDay
+import com.nuvio.app.features.insights.spanStats
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.curio_love
 import org.junit.After
@@ -134,15 +143,50 @@ class CurioLooksTest {
         var rolled: CurioDiceFilter? = null
         show {
             LevelCard(CurioLevels.points(stats), listOf(CurioTrait.AnimeFan, CurioTrait.Binger, CurioTrait.Streak))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                curioStatCards(stats, wholeTime = true, diceFor = { AnyDiceFilter.copy(genre = it) }, onOpenTitle = {}, onDice = { rolled = it })
-            }
+            GenresCard(stats, diceFor = { AnyDiceFilter.copy(genre = it) }, onOpenTitle = {}, onDice = { rolled = it })
         }
         compose.onNodeWithText("Drama").performClick()
         compose.waitForIdle()
         picture("curio-stats")
         compose.onNodeWithText("Roll one like this").performClick()
         assertEquals("Drama", rolled?.genre)
+    }
+
+    @Test fun theStatsPageShowsTimeHighlightsAndTopTitles() {
+        val day = 86_400_000L
+        val now = com.nuvio.app.core.time.EpisodeReleaseDatePlatform.nowEpochMs()
+        val plays = (0..26).map { i ->
+            val film = i % 9 == 4
+            WatchPlay(
+                title = if (film) "movie:f" else "series:s${i % 3}", videoId = "$i", season = 1, episode = i, startedAtMs = now - (i % 7) * day - (i % 5) * 3_600_000L,
+                endedAtMs = now - (i % 7) * day - (i % 5) * 3_600_000L + 1, watchedMs = (24 + i * 3) * 60_000L, finished = true,
+            )
+        }
+        val week = spanStats(plays, 7, now, ::localEpochDay, hourOf = { ((it / 3_600_000) % 24).toInt() }, monthOf = { "" })
+        val titles = (0..2).map { HistoryTitle("s$it", "series", "A show with a name $it", "https://example.com/s$it.jpg") } + HistoryTitle("f", "movie", "One film", null)
+        show {
+            LevelCard(110_383, listOf(CurioTrait.SeriesFan, CurioTrait.AnimeFan), titles.mapNotNull { it.poster })
+            StatsTimeCard(week, 7, null, plays.minOf { it.startedAtMs })
+            StatsHighlights(week, historyTotals(plays, now, ::localEpochDay), null)
+        }
+        compose.onNodeWithText("Longest sitting").assertIsDisplayed()
+        picture("stats-overview")
+    }
+
+    @Test fun theStatsPageShowsTopTitlesAndHours() {
+        val titles = (0..3).map { HistoryTitle("s$it", if (it == 2) "movie" else "series", "A show with a name $it", "https://example.com/s$it.jpg") }
+        val hours = List(24) { hour -> if (hour in 1..7) 0L else hour * hour * 60_000L }
+        val month = SpanStats(9_000_000, 90_000_000, 60_000_000, List(30) { StatsBar(20_000L + it, if (it % 6 == 0) 5_000_000L else 0L, (it % 5) * 2_000_000L) }, false, 25, 80, 4, null, 0, hours, emptyList())
+        var opened = ""
+        show {
+            StatsTimeCard(month, 30, null, null)
+            MostWatchedCard(titles.mapIndexed { i, title -> title to (9L - i * 2) * 3_600_000 }, estimated = false) { opened = it }
+            HoursCard(hours)
+        }
+        compose.onNodeWithText("When you watch").assertIsDisplayed()
+        picture("stats-top")
+        compose.onNodeWithText("A show with a name 2").performClick()
+        assertEquals("movie:s2", opened)
     }
 
     @Test fun ratingsAndTasteFit() {

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.insights
 
+import com.nuvio.app.features.curio.curioStatsOfAll
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.watched.WatchedItem
 import kotlin.test.Test
@@ -19,8 +20,9 @@ class InsightsTest {
 
     @Test
     fun timeAndGenresAreAddedUp() {
-        val summary = summarize(
-            listOf(WatchedTitle("a", "movie", 0), WatchedTitle("b", "series", 3), WatchedTitle("c", "series", 0), WatchedTitle("d", "movie", 0)),
+        val summary = curioStatsOfAll(
+            listOf(mark("a", "movie"), mark("b", "series", 1, 1), mark("b", "series", 1, 2), mark("b", "series", 1, 3), mark("c", "series"), mark("d", "movie")),
+            emptyList(), emptyMap(),
             mapOf(
                 "movie:a" to TitleFacts(100, listOf("Comedy", "Drama")),
                 "series:b" to TitleFacts(20, listOf("Drama"), episodes = 10),
@@ -29,7 +31,7 @@ class InsightsTest {
         )
         assertEquals(100L + 60 + 120, summary.minutes)
         assertEquals(2 to 7, summary.films to summary.episodes)
-        assertEquals(listOf(GenreShare("Drama", 67), GenreShare("Comedy", 33)), summary.genres)
+        assertEquals(listOf("Drama" to 67, "Comedy" to 33), summary.genres.map { it.name to it.percent })
         assertEquals(0, summary.othersPercent)
     }
 

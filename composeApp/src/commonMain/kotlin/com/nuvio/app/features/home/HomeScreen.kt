@@ -732,12 +732,20 @@ fun HomeScreen(
     val upcomingItems = if (showUpcomingEpisodes) emptyList() else splitUpcoming
     val nuvioCalendar by CalendarRepository.uiState.collectAsStateWithLifecycle()
     val calendarHidden by com.nuvio.app.features.livetv.calendar.CalendarRepository.hidden.collectAsStateWithLifecycle()
-    val upcomingEpisodes = remember(showUpcomingEpisodes, projectedAt, nuvioCalendar, calendarState.entries, splitUpcoming, calendarHidden) {
+    val upcomingEpisodes = remember(showUpcomingEpisodes, projectedAt, nuvioCalendar, calendarState.entries, splitUpcoming, calendarHidden, watchedUiState.watchedKeys) {
         if (!showUpcomingEpisodes) emptyList()
-        else homeUpcomingEpisodes(
-            nuvioCalendar, calendarState.entries, splitUpcoming, WatchProgressClock.nowEpochMs(),
-            hiddenIds = calendarHidden.mapTo(HashSet()) { it.id },
-        )
+        else {
+            val now = WatchProgressClock.nowEpochMs()
+            homeUpcomingEpisodes(
+                nuvioCalendar, calendarState.entries, splitUpcoming, now,
+                hiddenIds = calendarHidden.mapTo(HashSet()) { it.id },
+                todayStartMs = com.nuvio.app.features.watchstats.watchStatsLocalDay(now).startMs,
+                isWatched = { episode ->
+                    com.nuvio.app.features.watched.watchedItemKeys(episode.contentType, episode.contentId, episode.season, episode.episode)
+                        .any { it in watchedUiState.watchedKeys }
+                },
+            )
+        }
     }
     ScreenActivityEffect(activeProfileId, showUpcomingEpisodes) { active ->
         if (!active || !showUpcomingEpisodes) return@ScreenActivityEffect

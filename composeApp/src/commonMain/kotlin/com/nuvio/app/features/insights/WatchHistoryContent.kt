@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.format.formatLocalTime
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
-import com.nuvio.app.core.i18n.localizedShortWeekdayName
 import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioScreen
@@ -84,82 +83,6 @@ private fun TitleStatus.label(): String = stringResource(
         TitleStatus.FINISHED -> Res.string.insights_finished
     },
 )
-
-/** Overview: what the player timed itself. */
-@Composable
-internal fun ActivityCard(totals: HistoryTotals, titles: Map<String, HistoryTitle>) {
-    NuvioSurfaceCard {
-        CardTitle(stringResource(Res.string.insights_activity))
-        val since = totals.sinceMs
-        if (since == null) {
-            Note(stringResource(Res.string.insights_activity_start))
-            return@NuvioSurfaceCard
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Figure(durationText(totals.todayMs), stringResource(Res.string.watch_stats_today), Modifier.weight(1f))
-            Figure(durationText(totals.weekMs), stringResource(Res.string.insights_seven_days), Modifier.weight(1f))
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Figure(durationText(totals.monthMs), stringResource(Res.string.insights_thirty_days), Modifier.weight(1f))
-            Figure(durationText(totals.allMs), stringResource(Res.string.watch_stats_all_time), Modifier.weight(1f))
-        }
-        WeekBars(totals.week)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Note(stringResource(Res.string.insights_finished_here, totals.episodesFinished, totals.filmsFinished))
-            if (totals.longestStreak > 1) Note(stringResource(Res.string.insights_streak, totals.streak, totals.longestStreak))
-            totals.favourite?.let { (key, ms) ->
-                titles[key]?.let { Note(stringResource(Res.string.insights_favourite, it.name, durationText(ms))) }
-            }
-            Note(stringResource(Res.string.insights_activity_since, dayText(since)))
-        }
-    }
-}
-
-@Composable
-private fun WeekBars(week: List<HistoryDay>) {
-    val most = week.maxOf { it.watchedMs }
-    if (most <= 0) {
-        Box(Modifier.height(12.dp))
-        return
-    }
-    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.Bottom) {
-        week.forEach { day ->
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                val minutes = (day.watchedMs + 30_000) / 60_000
-                Text(
-                    when {
-                        minutes <= 0 -> ""
-                        minutes < 60 -> stringResource(Res.string.insights_bar_minutes, minutes.toInt())
-                        else -> stringResource(Res.string.insights_bar_hours, "${minutes / 60}.${minutes % 60 / 6}")
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
-                Box(
-                    Modifier.padding(vertical = 4.dp).width(20.dp)
-                        .height(if (day.watchedMs > 0) (90f * day.watchedMs / most).coerceAtLeast(3f).dp else 1.dp)
-                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                        .background(if (day.watchedMs > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                )
-                Text(
-                    localizedShortWeekdayName(day.weekday),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Figure(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-        Note(label)
-    }
-}
 
 /** One film or show: how far, how much is left, and since when. */
 @Composable

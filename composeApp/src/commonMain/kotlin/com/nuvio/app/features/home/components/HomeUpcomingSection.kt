@@ -39,6 +39,7 @@ import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_episode_badge
+import nuvio.composeapp.generated.resources.upcoming_out_today
 import nuvio.composeapp.generated.resources.upcoming_section_title
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -65,7 +66,7 @@ internal data class HomeUpcomingEpisode(
  * then the shows on the Calendar page, then the cards Continue Watching would have shown. An episode the
  * Calendar page lists too gets the date from there, so both always say the same day.
  * The same episode from two of them is listed once, also when they use different ids for the show. Two shows that
- * only share their name both stay.
+ * only share their name both stay. One that came out since [todayStartMs] stays for the rest of the day, until it is watched.
  */
 internal fun homeUpcomingEpisodes(
     calendar: CalendarUiState,
@@ -73,6 +74,8 @@ internal fun homeUpcomingEpisodes(
     continueWatching: List<ContinueWatchingItem>,
     nowMs: Long,
     hiddenIds: Set<String> = emptySet(),
+    todayStartMs: Long = nowMs + 1,
+    isWatched: (HomeUpcomingEpisode) -> Boolean = { false },
 ): List<HomeUpcomingEpisode> {
     val own = calendar.days.asSequence().flatMap { it.entries }.map { entry ->
         val artwork = entry.artworkUrl(calendar.useEpisodeThumbnails)
@@ -135,16 +138,18 @@ internal fun homeUpcomingEpisodes(
     }
     // Shows the add-ons know under another id than the Calendar page.
     val sameShow = HashMap<String, String>()
-    val dated = (own + watching).map { episode ->
+    val dated = (own + watching).mapNotNull { episode ->
         val entry = byId[episode.key]
             ?: byName["${episode.name.trim().lowercase()}|${episode.season}|${episode.episode}"]
-            ?: return@map episode
+            ?: return@mapNotNull episode
         sameShow[episode.contentId] = entry.contentId
         val at = entry.airMs ?: entry.dayMs
+        if (entry.watched && at <= nowMs) return@mapNotNull null
         episode.copy(released = Instant.fromEpochMilliseconds(at).toString(), releasedAtMs = at)
     }.toList()
     return (dated.asSequence() + live)
-        .filter { it.releasedAtMs > nowMs && it.contentId !in hiddenIds && (sameShow[it.contentId] ?: it.contentId) !in hiddenIds }
+        .filter { it.releasedAtMs > nowMs || (it.releasedAtMs >= todayStartMs && !isWatched(it)) }
+        .filter { it.contentId !in hiddenIds && (sameShow[it.contentId] ?: it.contentId) !in hiddenIds }
         .sortedWith(compareBy({ it.releasedAtMs }, { it.name }, { it.season }, { it.episode }))
         // Before the names: or the show would come back under its other id with the episode after that.
         .distinctBy { sameShow[it.contentId] ?: it.contentId }
@@ -203,7 +208,9 @@ private fun UpcomingCard(
             modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, androidx.compose.ui.Alignment.CenterVertically),
         ) {
-            computeAirDateBadgeText(episode.released, todayIso)?.let { badge ->
+            (computeAirDateBadgeText(episode.released, todayIso)
+                // Already out, and still here because that was today.
+                ?: stringResource(Res.string.upcoming_out_today)).let { badge ->
                 Text(
                     text = badge.uppercase(),
                     style = MaterialTheme.typography.labelSmall,

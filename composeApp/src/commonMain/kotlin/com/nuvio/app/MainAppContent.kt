@@ -2272,6 +2272,7 @@ internal fun MainAppContent(
                         onBack = rememberGuardedPopBackStack(navController, route),
                         onAddPastWatches = { navController.navigate(PastWatchesRoute()) },
                         onOpenTitle = { navController.navigate(DetailRoute(type = it.type, id = it.id, title = it.name)) },
+                        onDice = { navController.navigate(CurioDiceRoute()) },
                     )
                 }
                 entry<SagaRoute> { route ->
@@ -2301,7 +2302,7 @@ internal fun MainAppContent(
                         onBack = rememberGuardedPopBackStack(navController, route),
                         onOpen = navController::openPreview,
                         onDice = { navController.navigate(CurioDiceRoute()) },
-                        onStats = { navController.navigate(CurioStatsRoute()) },
+                        onStats = { navController.navigate(InsightsRoute()) },
                         onSettings = { navController.navigate(CurioSettingsRoute()) },
                     )
                 }
@@ -2309,13 +2310,6 @@ internal fun MainAppContent(
                     com.nuvio.app.features.curio.CurioDiceScreen(
                         onBack = rememberGuardedPopBackStack(navController, route),
                         onOpen = navController::openPreview,
-                    )
-                }
-                entry<CurioStatsRoute> { route ->
-                    com.nuvio.app.features.curio.CurioStatsScreen(
-                        onBack = rememberGuardedPopBackStack(navController, route),
-                        onOpenTitle = { navController.navigate(DetailRoute(type = it.type, id = it.id, title = it.name)) },
-                        onDice = { navController.navigate(CurioDiceRoute()) },
                     )
                 }
                 entry<CurioSettingsRoute> { route ->

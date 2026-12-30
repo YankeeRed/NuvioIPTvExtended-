@@ -27,6 +27,8 @@ internal data class WatchPlay(
 ) {
     val fraction: Float get() = if (finished) 1f else if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
+    val isFilm: Boolean get() = title.startsWith(HistoryTitle.FILM + ":")
+
     /** Not one opened by mistake or only to try a source. */
     val counts: Boolean get() = finished || watchedMs >= 60_000L
 }
@@ -196,22 +198,11 @@ internal fun titleHistories(
     }.sortedByDescending { it.lastAtMs }
 }
 
-internal data class HistoryDay(val epochDay: Long, val weekday: Int, val watchedMs: Long)
-
 internal data class HistoryTotals(
     val todayMs: Long,
-    val weekMs: Long,
-    val monthMs: Long,
-    val allMs: Long,
-    /** The last seven days, today last. */
-    val week: List<HistoryDay>,
-    val episodesFinished: Int,
-    val filmsFinished: Int,
     /** Days in a row with something watched, up to today or yesterday. */
     val streak: Int,
     val longestStreak: Int,
-    /** The title most time went into over the last 30 days: its key and that time. */
-    val favourite: Pair<String, Long>?,
     val sinceMs: Long?,
 )
 
@@ -219,29 +210,18 @@ internal data class HistoryTotals(
 internal fun historyTotals(plays: List<WatchPlay>, nowMs: Long, dayOf: (Long) -> Long): HistoryTotals {
     val counted = plays.filter { it.counts }
     val today = dayOf(nowMs)
-    val byDay = counted.groupBy { dayOf(it.startedAtMs) }.mapValues { (_, those) -> those.sumOf { it.watchedMs } }
-    fun lastDays(count: Int) = byDay.filterKeys { it > today - count && it <= today }.values.sum()
     var longest = 0
     var run = 0
     var previous = Long.MIN_VALUE
-    byDay.keys.sorted().forEach { day ->
+    counted.map { dayOf(it.startedAtMs) }.distinct().sorted().forEach { day ->
         run = if (day - 1 == previous) run + 1 else 1
         previous = day
         longest = maxOf(longest, run)
     }
-    val finished = counted.filter { it.finished }
     return HistoryTotals(
-        todayMs = byDay[today] ?: 0L,
-        weekMs = lastDays(7),
-        monthMs = lastDays(30),
-        allMs = byDay.values.sum(),
-        week = (6 downTo 0).map { back -> HistoryDay(today - back, ((today - back + 3).mod(7L)).toInt(), byDay[today - back] ?: 0L) },
-        episodesFinished = finished.count { it.episode != null },
-        filmsFinished = finished.count { it.title.startsWith(HistoryTitle.FILM + ":") },
+        todayMs = counted.filter { dayOf(it.startedAtMs) == today }.sumOf { it.watchedMs },
         streak = if (previous >= today - 1) run else 0,
         longestStreak = longest,
-        favourite = counted.filter { dayOf(it.startedAtMs) > today - 30 }.groupBy { it.title }
-            .mapValues { (_, those) -> those.sumOf { it.watchedMs } }.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.toPair(),
         sinceMs = counted.minOfOrNull { it.startedAtMs },
     )
 }
