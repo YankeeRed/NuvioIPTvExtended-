@@ -48,6 +48,12 @@ class MusicAccountTasteTest {
     }
 
     @Test
+    fun songsYouTubeMusicDoesntKnowAreNotAskedForAgain() {
+        val links = linksOf(listOf("a", "b"), listOf(Song("a", "Pain", "Three Days Grace", null, artistId = "UC1", albumId = "MPRE1", albumName = "One-X")))
+        assertEquals(mapOf("a" to SongLinks("UC1", "MPRE1", "One-X"), "b" to SongLinks()), links)
+    }
+
+    @Test
     fun geminisAnswerIsRead() {
         val answer = "```json\n{\"songs\":[{\"title\":\"Animals\",\"artist\":\"Nickelback\"},{\"title\":\"\",\"artist\":\"x\"},{\"title\":\"animals\",\"artist\":\"nickelback\"}]}\n```"
         assertEquals(listOf(SongIdea("Animals", "Nickelback")), MusicGeminiPicks.ideasIn(answer))

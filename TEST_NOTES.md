@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Fixed: "YouTube Music is temporarily limiting requests".** The last update asked YouTube about each of your liked songs separately, which was too much at once. Albums now fill in much faster and with far fewer requests.
+  - 50 songs now go into one request, so 500 liked songs take about 10 requests in place of 500. Followed channels are looked up one every 10 seconds, at most 20 an hour, and not at all when you already have songs by them.
+  - When YouTube Music still says no, these lookups stop for 6 hours, so search and playback aren't held up by them. Gemini's songs are looked up one by one, too.
 - **Your YouTube account now fills your music library.** Library › Artists and Albums are built from all your liked songs, not only the ones you liked in this app. Artists you follow on YouTube are there too. Tap an artist to see your own songs by them, with a button to everything they made.
   - YouTube sends liked songs with only the artist's name. The app needed a link to the artist's page to list them, which is why just one showed up. Albums are looked up song by song, so they fill in over several minutes while Music is open. A song that came out as a single doesn't count as an album.
   - YouTube doesn't say which of your subscriptions are artists. The app looks each one up once in YouTube Music, so now and then a YouTuber who also makes music may show up.

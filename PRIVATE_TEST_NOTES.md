@@ -22,3 +22,6 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Fixed: "YouTube Music is temporarily limiting requests".** The last update asked YouTube about each of your liked songs separately, which was too much at once. Albums now fill in much faster and with far fewer requests.
+  - 50 songs now go into one request, so 500 liked songs take about 10 requests in place of 500. Followed channels are looked up one every 10 seconds, at most 20 an hour, and not at all when you already have songs by them.
+  - When YouTube Music still says no, these lookups stop for 6 hours, so search and playback aren't held up by them. Gemini's songs are looked up one by one, too.

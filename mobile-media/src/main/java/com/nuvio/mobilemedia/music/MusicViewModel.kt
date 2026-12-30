@@ -354,7 +354,8 @@ class MusicViewModel constructor(
         val artists = (liked + MusicLibrary.recents.value).mapTo(HashSet()) { MusicFilters.normalizeArtistName(leadArtist(it.toSong())) }
         MusicAccountTaste.readHistory(context, artists - "")
         // Looking up the subscriptions can take a while. They count from the next time on.
-        viewModelScope.launch { MusicAccountTaste.readFollowed(context) }
+        viewModelScope.launch { MusicAccountTaste.readFollowed(context, artists - "" +
+            MusicAccountTaste.taste.value.history.map { MusicFilters.normalizeArtistName(leadArtist(it.toSong())) }) }
         return liked
     }
 

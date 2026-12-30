@@ -612,6 +612,11 @@ object Innertube {
         put("isAudioOnly", true)
     }
 
+    /** Queue rows for a whole list of tracks in one request. */
+    suspend fun queue(videoIds: List<String>): JsonObject = postMusicAnonymous("music/get_queue") {
+        putJsonArray("videoIds") { videoIds.forEach { add(it) } }
+    }
+
     /**
      * A watch queue started from a playlist rather than a track: a mix such as
      * My Supermix, a playlist radio (`RDAMPL…`), or an artist's Mix / Shuffle

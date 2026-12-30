@@ -15,11 +15,7 @@ import com.nuvio.mobilemedia.MobileMedia
 import com.nuvio.mobilemedia.music.MusicFilters.isUsable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -75,17 +71,14 @@ internal object MusicGeminiPicks {
             return@withContext GeminiPicksState(problem = GeminiPicksProblem.FAILED)
         } ?: return@withContext GeminiPicksState(problem = GeminiPicksProblem.KEY)
         val ideas = ideasIn(answer)
-        val gate = Semaphore(3)
-        val found = coroutineScope {
-            ideas.map { idea ->
-                async {
-                    gate.withPermit {
-                        songFor(idea, YtMusicRepository.search("${idea.artist} ${idea.title}", SearchFilter.SONGS).getOrNull().orEmpty())
-                    }
-                }
-            }.awaitAll()
+        // One after the other and no more than needed: YouTube Music refuses everything for a while after too many.
+        var songs = emptyList<Song>()
+        for (idea in ideas) {
+            val results = YtMusicRepository.search("${idea.artist} ${idea.title}", SearchFilter.SONGS).getOrNull() ?: break
+            songFor(idea, results)?.let { songs = newSongs(songs + it, known) }
+            if (songs.size >= SHOWN) break
+            delay(400L)
         }
-        val songs = newSongs(found.filterNotNull(), known).take(SHOWN)
         if (songs.isEmpty()) return@withContext GeminiPicksState(problem = GeminiPicksProblem.FAILED)
         val named = (ideas.map { "${it.artist} - ${it.title}" } + before.named).distinct().take(REMEMBERED)
         runCatching { target.writeText(json.encodeToString(GeminiPicks(songs.map { it.toStoredSong() }, named, System.currentTimeMillis()))) }
