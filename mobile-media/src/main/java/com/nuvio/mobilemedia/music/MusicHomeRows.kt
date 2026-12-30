@@ -46,6 +46,7 @@ internal enum class MusicHomeRow(val id: String, @StringRes val nameRes: Int, @S
     JUMP_BACK("jump", R.string.touch_music_ui_jump_back_in, R.string.mhome_row_jump_sub),
     QUICK_PICKS("quick", R.string.touch_music_home_quick_picks, R.string.mhome_row_quick_sub),
     MADE_FOR_YOU("made", R.string.mhome_made_for_you, R.string.mhome_row_made_sub),
+    GEMINI("gemini", R.string.mhome_gemini, R.string.mhome_row_gemini_sub),
     RECENTS("recents", R.string.touch_music_ui_recently_played, R.string.mhome_row_recents_sub),
     PLAYLISTS("playlists", R.string.touch_music_home_your_playlists, R.string.mhome_row_playlists_sub),
     BECAUSE("because", R.string.mhome_row_because, R.string.mhome_row_because_sub),
@@ -60,10 +61,19 @@ internal enum class MusicHomeRow(val id: String, @StringRes val nameRes: Int, @S
 
 internal data class MusicHomeLayout(
     val order: List<MusicHomeRow> = MusicHomeRow.entries,
-    val hidden: Set<MusicHomeRow> = emptySet(),
+    /** Gemini's row sends names to Google, so it starts switched off. */
+    val hidden: Set<MusicHomeRow> = setOf(MusicHomeRow.GEMINI),
 ) {
     val visible: List<MusicHomeRow> get() = order.filterNot { it in hidden }
     fun shows(row: MusicHomeRow) = row !in hidden
+}
+
+/** The rows as they were saved. A save from before Gemini's row doesn't name it: it stays off, behind Made for you. */
+internal fun homeLayoutOf(saved: List<MusicHomeRow>, hidden: Set<MusicHomeRow>): MusicHomeLayout {
+    if (MusicHomeRow.GEMINI in saved) return MusicHomeLayout((saved + MusicHomeRow.entries).distinct(), hidden)
+    val order = (saved + (MusicHomeRow.entries - MusicHomeRow.GEMINI)).distinct().toMutableList()
+    order.add(order.indexOf(MusicHomeRow.MADE_FOR_YOU) + 1, MusicHomeRow.GEMINI)
+    return MusicHomeLayout(order, hidden + MusicHomeRow.GEMINI)
 }
 
 /** Kept per profile on this phone (file nuvio_music_home_rows_p<id>, removed with the profile). */
@@ -84,8 +94,7 @@ internal object MusicHomeRows {
         profile = profileId
         val store = prefs() ?: return
         val saved = store.getString(ORDER, "").orEmpty().split(',').mapNotNull(MusicHomeRow::of)
-        val hidden = store.getString(HIDDEN, "").orEmpty().split(',').mapNotNull(MusicHomeRow::of).toSet()
-        _layout.value = MusicHomeLayout((saved + MusicHomeRow.entries).distinct(), hidden)
+        _layout.value = homeLayoutOf(saved, store.getString(HIDDEN, "").orEmpty().split(',').mapNotNull(MusicHomeRow::of).toSet())
     }
 
     fun setOrder(order: List<MusicHomeRow>) = save(_layout.value.copy(order = order))

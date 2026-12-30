@@ -31,6 +31,7 @@ internal class MusicRuntime(val profile: Int, val account: AccountScope) {
     fun name(base: String) = "${base}_p$profile"
     val localMusicRepository by lazy { LocalMusicRepositoryStore(this) }
     val musicAccountRepository by lazy { MusicAccountRepositoryStore(this) }
+    internal val musicAccountTaste by lazy { MusicAccountTasteStore(this) }
     val musicAddonRegistry by lazy { MusicAddonRegistryStore(this) }
     val musicDownloads by lazy { MusicDownloadsStore(this) }
     val integrations by lazy { IntegrationKeys(this) }
@@ -103,6 +104,7 @@ internal class MusicRuntime(val profile: Int, val account: AccountScope) {
 internal val library get() = checkNotNull(MusicRuntime.current) { "Music is closed" }
 val LocalMusicRepository get() = library.localMusicRepository
 val MusicAccountRepository get() = library.musicAccountRepository
+internal val MusicAccountTaste get() = library.musicAccountTaste
 val MusicAddonRegistry get() = library.musicAddonRegistry
 val MusicDownloads get() = library.musicDownloads
 val MusicDriveUploader get() = library.musicDriveUploader

@@ -44,7 +44,7 @@ data class MusicCuratedMix(
     val tracks: List<Song>
 )
 
-/** A "Because you listened to…" row. */
+/** A "Because you listened to…" row. [title]: the song it is about. */
 data class MusicCuratedFeed(
     val title: String,
     val tracks: List<Song>
@@ -155,7 +155,8 @@ internal object MusicCurator {
     private fun buildTaste(
         liked: List<Song>,
         recents: List<Song>,
-        playlists: List<StoredPlaylist>
+        playlists: List<StoredPlaylist>,
+        account: AccountTaste
     ): Taste {
         val now = System.currentTimeMillis()
         val weights = HashMap<String, Double>()
@@ -187,12 +188,18 @@ internal object MusicCurator {
             playlist.songs.forEach { stored -> add(stored.toSong(), 0.5) }
         }
         recents.take(20).forEach { add(it, 1.0) }
+        // What the YouTube account played elsewhere. Its channel ids aren't always those of YouTube Music's artists.
+        val history = account.history.map { it.toSong() }
+        history.forEachIndexed { index, song -> add(song.copy(artistId = null), if (index < 60) 1.5 else 0.6) }
+        account.followed.forEach { artist ->
+            add(Song(videoId = "", title = "", artist = artist.title, thumbnailUrl = null, artistId = artist.browseId), 1.2)
+        }
 
         val artists = weights.entries.sortedByDescending { it.value }
             .map { ArtistTaste(it.key, names[it.key] ?: it.key, it.value) }
 
         val playsById = listens.associateBy { it.videoId }
-        val own = (recents + liked + playlists.flatMap { playlist -> playlist.songs.map { it.toSong() } })
+        val own = (recents + liked + playlists.flatMap { playlist -> playlist.songs.map { it.toSong() } } + history)
             .filter { it.isYouTubeTrack() }
             .distinctBy { it.videoId }
         val likedIds = liked.mapTo(HashSet()) { it.videoId }
@@ -204,11 +211,12 @@ internal object MusicCurator {
             }
         }
 
-        // Seeds: most-played-lately tracks first, then fresh likes, one per artist.
-        val seedPool = listens.sortedByDescending { it.plays * decay(it.lastPlayedMs, now) }
+        // Seeds: most-played-lately tracks first, in turn with the account's history, then fresh likes, one per artist.
+        val played = listens.sortedByDescending { it.plays * decay(it.lastPlayedMs, now) }
             .mapNotNull { track ->
                 own.firstOrNull { it.videoId == track.videoId } ?: listenSong(track)
-            } + recents + liked
+            } + recents
+        val seedPool = interleave(played, history) + liked
         val seeds = seedPool.filter { !MusicFilters.isVariant(it.title) }
             .distinctBy(::artistKey)
             .take(12)
@@ -226,12 +234,22 @@ internal object MusicCurator {
     internal fun fingerprint(
         liked: List<StoredSong>,
         recents: List<StoredSong>,
-        playlists: List<StoredPlaylist>
+        playlists: List<StoredPlaylist>,
+        account: AccountTaste
     ): String = buildTaste(
         liked.map { it.toSong() },
         recents.map { it.toSong() },
-        playlists
+        playlists,
+        account
     ).fingerprint
+
+    /** The names of the listener's artists, strongest first. */
+    internal fun favouriteArtists(
+        liked: List<StoredSong>,
+        recents: List<StoredSong>,
+        playlists: List<StoredPlaylist>,
+        account: AccountTaste
+    ): List<String> = buildTaste(liked.map { it.toSong() }, recents.map { it.toSong() }, playlists, account).artists.map { it.name }
 
     private suspend fun radio(seed: Song): List<Song> = radioGate.withPermit {
         YtMusicRepository.radio(seed.videoId)
@@ -332,11 +350,12 @@ internal object MusicCurator {
     internal suspend fun build(
         likedStored: List<StoredSong>,
         recentsStored: List<StoredSong>,
-        playlists: List<StoredPlaylist>
+        playlists: List<StoredPlaylist>,
+        account: AccountTaste
     ): MusicCuration = withContext(Dispatchers.IO) {
         val liked = likedStored.map { it.toSong() }
         val recents = recentsStored.map { it.toSong() }
-        val taste = buildTaste(liked, recents, playlists)
+        val taste = buildTaste(liked, recents, playlists, account)
         if (taste.artists.isEmpty()) return@withContext MusicCuration()
 
         val today = LocalDate.now()
@@ -351,9 +370,9 @@ internal object MusicCurator {
         val anchors = taste.artists.take(4)
         val anchorSeeds = anchors.mapNotNull { artist -> taste.ownByArtist[artist.key]?.firstOrNull() }
         val quickSeeds = taste.seeds.take(3)
-        val recentSeeds = recents.filter { it.isUsable() }.distinctBy(::artistKey)
+        val recentSeeds = interleave(recents, account.history.map { it.toSong() }).filter { it.isUsable() }.distinctBy(::artistKey)
             .filter { recent -> quickSeeds.none { it.videoId == recent.videoId } }
-            .take(2)
+            .take(3)
         // Edge seeds: liked songs by artists the listener barely plays, so Discover
         // Weekly reaches past the usual circle. Rotates weekly.
         val edgeSeeds = liked.filter {
@@ -460,8 +479,7 @@ internal object MusicCurator {
                 null
             } else {
                 MusicCuratedFeed(
-                    "Because you listened to " +
-                        MusicFilters.cleanSongTitle(seed.title, seed.artist).ifBlank { seed.title },
+                    MusicFilters.cleanSongTitle(seed.title, seed.artist).ifBlank { seed.title },
                     items
                 )
             }
@@ -621,7 +639,7 @@ internal object MusicCurator {
             onRepeat = cached.onRepeat.map { it.toSong() },
             forgotten = cached.forgotten.map { it.toSong() },
             because = cached.because.map { feed ->
-                MusicCuratedFeed(feed.title, feed.tracks.map { it.toSong() })
+                MusicCuratedFeed(feed.title.removePrefix("Because you listened to "), feed.tracks.map { it.toSong() })
             },
             discoverWeekly = cached.discoverWeekly?.toMix(),
             releaseRadar = cached.releaseRadar.map {

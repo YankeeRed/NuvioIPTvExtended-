@@ -58,6 +58,7 @@ internal fun MusicHomeScreen(
     onOpenRelease: (MusicRelease) -> Unit = {},
     onOpenArtist: (MusicRelatedArtist) -> Unit = {},
     onEditRows: () -> Unit = {},
+    onNewGeminiPicks: () -> Unit = {},
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
@@ -84,6 +85,7 @@ internal fun MusicHomeScreen(
             onOpenRelease = onOpenRelease,
             onOpenArtist = onOpenArtist,
             onEditRows = onEditRows,
+            onNewGeminiPicks = onNewGeminiPicks,
             onLoadMore = onLoadMore,
             modifier = modifier
         )
@@ -106,6 +108,7 @@ private fun MusicHomeFeed(
     onOpenRelease: (MusicRelease) -> Unit,
     onOpenArtist: (MusicRelatedArtist) -> Unit,
     onEditRows: () -> Unit,
+    onNewGeminiPicks: () -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -183,6 +186,9 @@ private fun MusicHomeFeed(
                 }
                 MusicHomeRow.MADE_FOR_YOU -> if (made.isNotEmpty()) item(key = "made-for-you") {
                     MadeForYou(made, onEditRows) { card -> onPlayCurated(card.tracks, 0) }
+                }
+                MusicHomeRow.GEMINI -> item(key = "gemini") {
+                    GeminiPicksRow(state.gemini, onEditRows, onNewGeminiPicks) { index -> onPlayCurated(state.gemini.songs, index) }
                 }
                 MusicHomeRow.RECENTS -> if (recentSongs.isNotEmpty()) item(key = "personal-recents") {
                     MusicShelfRow(
@@ -394,6 +400,38 @@ private fun QuickPicks(songs: List<Song>, onEditRows: () -> Unit, onPlay: (Int) 
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Picked by Gemini: songs side by side, or what is needed to get them. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun GeminiPicksRow(picks: GeminiPicksState, onEditRows: () -> Unit, onNew: () -> Unit, onPlay: (Int) -> Unit) {
+    val menu = LocalTrackMenu.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RowTitle(stringResource(R.string.mhome_gemini), onEditRows,
+            if (picks.loading) null else stringResource(if (picks.songs.isEmpty()) R.string.mhome_gemini_retry else R.string.mhome_gemini_new), onNew)
+        val note = when {
+            picks.loading -> R.string.mhome_gemini_loading
+            picks.problem == GeminiPicksProblem.KEY -> R.string.mhome_gemini_key
+            picks.problem == GeminiPicksProblem.TASTE -> R.string.mhome_gemini_taste
+            picks.problem == GeminiPicksProblem.FAILED -> R.string.mhome_gemini_failed
+            else -> null
+        }
+        if (note != null) Text(stringResource(note), Modifier.padding(horizontal = 16.dp), color = MusicPalette.textSecondary,
+            fontSize = 13.sp, lineHeight = 18.sp)
+        if (picks.songs.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(picks.songs.size, key = { picks.songs[it].videoId }) { index ->
+                val song = picks.songs[index]
+                Column(Modifier.width(128.dp).clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = { onPlay(index) }, onLongClick = { menu(song) }),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    MusicArtwork(song.thumbnailUrl, Modifier.size(128.dp), cornerRadius = 12.dp, artworkPx = 360)
+                    Text(song.title, Modifier.padding(top = 4.dp), color = MusicPalette.text, fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.artist, color = MusicPalette.textSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

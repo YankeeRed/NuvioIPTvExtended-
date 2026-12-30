@@ -31,9 +31,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The top tabs of the Music section. Library and Settings join these in a later wave. */
 enum class MusicTab(val title: String, @StringRes val titleRes: Int) {
@@ -54,7 +56,8 @@ data class MusicHomeState(
     val account: Boolean = false,
     /** Local, personal Home/Discover sections built from listening history and the library. */
     val curation: MusicCuration = MusicCuration(),
-    val curationLoading: Boolean = false
+    val curationLoading: Boolean = false,
+    val gemini: GeminiPicksState = GeminiPicksState()
 )
 
 data class MusicSearchState(
@@ -189,6 +192,7 @@ class MusicViewModel constructor(
     private var searchJob: Job? = null
     private var curationJob: Job? = null
     private var searchMoreJob: Job? = null
+    private var geminiJob: Job? = null
     private var addonSearchJob: Job? = null
     private var suggestionJob: Job? = null
     private var detailJob: Job? = null
@@ -204,6 +208,13 @@ class MusicViewModel constructor(
     init {
         MusicAccountRepository.init(context)
         MusicAddonRegistry.init(context)
+        // Gemini is asked as soon as its row is switched on, and never while it's off.
+        MusicHomeRows.load(context, library.profile)
+        viewModelScope.launch {
+            MusicHomeRows.layout.map { it.shows(MusicHomeRow.GEMINI) }.distinctUntilChanged().collect { shown ->
+                if (shown) loadGeminiPicks() else geminiJob?.cancel()
+            }
+        }
         viewModelScope.launch {
             // Show the last feed at once; the network refresh replaces it when it arrives.
             val cached = withContext(Dispatchers.IO) { MusicFeedCache.load(context) }
@@ -271,7 +282,16 @@ class MusicViewModel constructor(
                 loadExplore()
             }
             MusicTab.SEARCH -> Unit
-            MusicTab.LIBRARY -> loadAccountLibrary()
+            MusicTab.LIBRARY -> {
+                loadAccountLibrary()
+                viewModelScope.launch {
+                    val liked = readAccountTaste()
+                    // Once every like has come in, their albums.
+                    accountJob?.join()
+                    val all = liked.map { it.toSong() } + _state.value.accountLibrary.liked
+                    if (MusicAccountRepository.isSignedIn()) MusicAccountTaste.readLinks(context, all)
+                }
+            }
             MusicTab.LOCAL -> Unit
         }
     }
@@ -283,6 +303,7 @@ class MusicViewModel constructor(
      * network build runs behind it and never blanks the screen on failure.
      */
     private fun loadCuration() {
+        loadGeminiPicks()
         if (_state.value.home.curationLoading) return
         MusicPlayer.init(context)
         MusicCurator.loadCached(context)?.let { cached ->
@@ -290,11 +311,12 @@ class MusicViewModel constructor(
         }
         curationJob?.cancel()
         curationJob = viewModelScope.launch {
-            val liked = MusicLibrary.liked.value
             val recents = MusicLibrary.recents.value
             val playlists = MusicLibrary.playlists.value
+            val liked = readAccountTaste()
+            val account = MusicAccountTaste.taste.value
             val fingerprint = withContext(Dispatchers.Default) {
-                MusicCurator.fingerprint(liked, recents, playlists)
+                MusicCurator.fingerprint(liked, recents, playlists, account)
             }
             val cached = MusicCurator.loadCached(context)
             if (cached != null && !MusicCurator.isStale(cached, fingerprint)) {
@@ -305,7 +327,7 @@ class MusicViewModel constructor(
             }
             _state.update { it.copy(home = it.home.copy(curationLoading = true)) }
             val built = withContext(Dispatchers.IO) {
-                runCatching { MusicCurator.build(liked, recents, playlists) }.getOrNull()
+                runCatching { MusicCurator.build(liked, recents, playlists, account) }.getOrNull()
             }
             if (built != null && (!built.isEmpty || cached == null)) {
                 MusicCurator.save(context, built)
@@ -316,6 +338,63 @@ class MusicViewModel constructor(
                 // Throttled or empty build: keep the last good curation on screen.
                 _state.update { it.copy(home = it.home.copy(curationLoading = false)) }
             }
+        }
+    }
+
+    /** The likes made here and those of the YouTube account, whose history is read along with them. */
+    private suspend fun readAccountTaste(): List<StoredSong> {
+        val own = MusicLibrary.liked.value
+        if (!MusicAccountRepository.isSignedIn()) return own
+        loadAccountLibrary()
+        // The first page of likes is enough to begin with.
+        withTimeoutOrNull(20_000L) {
+            while (_state.value.accountLibrary.liked.isEmpty() && accountJob?.isActive == true) delay(200L)
+        }
+        val liked = (own + _state.value.accountLibrary.liked.take(1_000).map { it.toStoredSong() }).distinctBy { it.videoId }
+        val artists = (liked + MusicLibrary.recents.value).mapTo(HashSet()) { MusicFilters.normalizeArtistName(leadArtist(it.toSong())) }
+        MusicAccountTaste.readHistory(context, artists - "")
+        // Looking up the subscriptions can take a while. They count from the next time on.
+        viewModelScope.launch { MusicAccountTaste.readFollowed(context) }
+        return liked
+    }
+
+    /** Songs from Gemini: once a day, or at once with [force]. Only while its row is on. */
+    fun loadGeminiPicks(force: Boolean = false) {
+        if (!MusicHomeRows.layout.value.shows(MusicHomeRow.GEMINI)) return
+        if (geminiJob?.isActive == true) return
+        geminiJob = viewModelScope.launch {
+            val kept = withContext(Dispatchers.IO) { MusicGeminiPicks.load(context) }
+            val songs = kept.songs.map { it.toSong() }
+            val fresh = !force && MusicGeminiPicks.isFresh(kept)
+            // One failure is enough until the next try by hand or the next start.
+            val failed = !force && _state.value.home.gemini.problem != null
+            if (fresh || failed) {
+                if (fresh) _state.update { it.copy(home = it.home.copy(gemini = GeminiPicksState(songs))) }
+                return@launch
+            }
+            _state.update { it.copy(home = it.home.copy(gemini = GeminiPicksState(songs, loading = true))) }
+            try {
+                val liked = readAccountTaste()
+                val recents = MusicLibrary.recents.value
+                val account = MusicAccountTaste.taste.value
+                val artists = withContext(Dispatchers.Default) {
+                    MusicCurator.favouriteArtists(liked, recents, MusicLibrary.playlists.value, account)
+                }
+                val known = (recents.take(15) + account.history.take(15) + liked + recents + account.history).distinctBy { it.videoId }
+                val picks = MusicGeminiPicks.ask(context, artists, known.map { it.toSong() })
+                _state.update { it.copy(home = it.home.copy(gemini = if (picks.songs.isEmpty()) picks.copy(songs = songs) else picks)) }
+            } finally {
+                _state.update { it.copy(home = it.home.copy(gemini = it.home.gemini.copy(loading = false))) }
+            }
+        }
+    }
+
+    /** Opens the page of an artist only known by name. */
+    fun openArtistNamed(name: String, subtitle: String, thumbnailUrl: String?) {
+        viewModelScope.launch {
+            val id = YtMusicRepository.findArtistPageId(name).getOrNull()
+            if (id != null) openDetail(id, name, subtitle, thumbnailUrl, BrowseType.ARTIST)
+            else android.widget.Toast.makeText(context, text(R.string.music_lib_no_artist_page, name), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -416,6 +495,11 @@ class MusicViewModel constructor(
     fun reloadForAccount() {
         MusicAccountRepository.invalidate()
         MusicAccountRepository.forgetSavedLibrary()
+        MusicAccountTaste.clear(context)
+        geminiJob?.cancel()
+        curationJob?.cancel()
+        MusicGeminiPicks.clear(context)
+        _state.update { it.copy(home = it.home.copy(gemini = GeminiPicksState(), curationLoading = false)) }
         accountJob?.cancel()
         _state.update { it.copy(accountLibrary = MusicAccountLibraryState()) }
         loadHome()
