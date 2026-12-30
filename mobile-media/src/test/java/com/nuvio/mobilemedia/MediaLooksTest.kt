@@ -43,7 +43,14 @@ import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.WatchTarget
+import com.nuvio.mobilemedia.music.ArtistActions
 import com.nuvio.mobilemedia.music.ArtistDetails
+import com.nuvio.mobilemedia.music.SongLinks
+import com.nuvio.mobilemedia.music.YourArtistSongs
+import com.nuvio.mobilemedia.music.keptSongs
+import com.nuvio.mobilemedia.music.mergeLiked
+import com.nuvio.mobilemedia.music.pageIdOf
+import com.nuvio.mobilemedia.music.songsBy
 import com.nuvio.mobilemedia.music.MusicDetailScreen
 import com.nuvio.mobilemedia.music.MusicDetailState
 import com.nuvio.mobilemedia.music.latestRelease
@@ -146,22 +153,45 @@ class MediaLooksTest {
             song(4, "Undertow", "The Quiet Miles"), song(5, "Glass", "Mara Vale"))
         val taste = AccountTaste(
             history = listOf(StoredSong("h1", "Embers", "Coastline Radio", "https://example.com/h1.jpg")),
+            links = mapOf("lib3" to SongLinks(artistId = "UCnh")),
             followed = listOf(SavedLibraryItem("UC1", "Iron Meadow", thumbnailUrl = "https://example.com/a1.jpg")),
         )
+        var opened = ""
         show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
             MusicLibraryScreen(
                 liked = emptyList(), recents = emptyList(), playlists = emptyList(), accountName = "You", accountLiked = liked,
                 accountPlaylists = emptyList(), accountTaste = taste, accountLoading = false, onRefreshAccount = {}, onSignIn = {},
                 onPlay = { _, _ -> }, onOpenAccountPlaylist = {}, onOpenPlaylist = {}, onCreatePlaylist = {},
-                onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { _, _, _ -> }, onOpenDownloaded = {},
+                onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { id, name, _ -> opened = "$name $id" }, onOpenDownloaded = {},
             )
         } } }
         compose.onNodeWithText("Artists").performClick()
         listOf("Neon Harbour", "Iron Meadow", "Coastline Radio", "2 songs").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         picture("music-artists")
         compose.onNodeWithText("Neon Harbour").performClick()
+        // Followed or not: the artist's page opens, by its id when one of the songs names it.
+        assertEquals("Neon Harbour UCnh", opened)
+        compose.onNodeWithText("Mara Vale").performClick()
+        assertEquals("Mara Vale ", opened)
+    }
+
+    @Test
+    fun yourSongsByAnArtistAreOnePageAway() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        fun song(id: String, title: String, artist: String) = Song(id, title, artist, "https://example.com/$id.jpg", "3:20")
+        val liked = mergeLiked(emptyList(), listOf(song("1", "Night Drive", "Neon Harbour"), song("2", "Glass", "Mara Vale"), song("3", "Nova", "N. Harbour")), emptySet())
+        val all = keptSongs(liked, listOf(song("4", "Embers", "Neon Harbour"), song("1", "Night Drive", "Neon Harbour")), emptyList(), mapOf("3" to SongLinks(artistId = "UCnh")))
+        val mine = songsBy(all, "NEON HARBOUR", "UCnh")
+        assertEquals(listOf("Night Drive", "Nova", "Embers"), mine.map { it.song.title })
+        assertEquals("", pageIdOf(listOf(song("5", "Duet", "Neon Harbour & Mara Vale").copy(artistId = "UCguest"))))
+        var list by mutableStateOf(false)
+        val offline = MusicDetailState(open = true, browseId = "UCnh", title = "Neon Harbour", type = BrowseType.ARTIST, thumbnailUrl = "https://example.com/a2.jpg", error = "No connection")
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
+            if (list) YourArtistSongs("Neon Harbour", offline.thumbnailUrl, mine, { list = false }) { _, _ -> }
+            else MusicDetailScreen(offline, {}, {}, {}, { _, _ -> }, {}, {}, yours = mine.map { it.song }, artistActions = ArtistActions(onOpenYours = { list = true }))
+        } } }
+        compose.onNodeWithText("3 songs by Neon Harbour in your library").performClick()
         compose.onNodeWithText("Night Drive").assertIsDisplayed()
-        compose.onNodeWithText("Everything by this artist").assertIsDisplayed()
         picture("music-artist-songs")
     }
 

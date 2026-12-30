@@ -8,8 +8,9 @@
     <string name="music_artist_more">Read more</string>
     <string name="music_artist_about">About %1$s</string>
     <string name="music_artist_mix">Mix</string>
+    <string name="music_artist_play_yours">Play your songs</string>
     <plurals name="music_artist_yours">
-        <item quantity="one">You like %1$d song by %2$s</item>
-        <item quantity="other">You like %1$d songs by %2$s</item>
+        <item quantity="one">%1$d song by %2$s in your library</item>
+        <item quantity="other">%1$d songs by %2$s in your library</item>
     </plurals>
 </resources>

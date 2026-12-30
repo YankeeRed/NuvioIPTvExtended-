@@ -26,6 +26,43 @@ class CloudTitlesTest {
         assertNull(ReleaseName.parse("..."))
     }
 
+    @Test
+    fun everyWayANameIsWrittenIsFound() {
+        fun check(raw: String, vararg names: String) = assertEquals(names.toList(), namesIn(raw), raw)
+
+        check(
+            "[Judas] Kinsou no Vermeil Gakeppuchi Majutsushi (Vermeil in Gold) (Season 01) [1080p][HEVC x265 10bit]",
+            "Vermeil in Gold", "Kinsou no Vermeil Gakeppuchi Majutsushi",
+        )
+        check("[TakaNishi] Itai no wa Iya nano de Omoimasu (Bofuri) S2 - 12 [2160p][46E4B1F4].mkv", "Bofuri", "Itai no wa Iya nano de Omoimasu")
+        check("[Judas] 29-sai Dokushin no Nichijou  (An Adventurer`s Daily Grind at Age 29) (Season 01) [1080p]", "An Adventurer's Daily Grind at Age 29", "29-sai Dokushin no Nichijou")
+        check(
+            "[Judas] Netoge no Yome (Season 1) [BD 1080p][Dual-Audio][Eng-Subs] (And You Thought There Is Never a Girl Online)",
+            "And You Thought There Is Never a Girl Online", "Netoge no Yome",
+        )
+        check(
+            "[NC-Raws] 因为太怕痛就全点防御力了。第二季 Itai Bougyoryoku ni Omoimasu. 2 - 02 (B-Global 3840x2160 HEVC AAC MKV)",
+            "Itai Bougyoryoku ni Omoimasu 2", "Itai Bougyoryoku ni Omoimasu", "因为太怕痛就全点防御力了",
+        )
+        check("Клаус.2019.WEB-DL.2160p", "Klaus", "Клаус")
+        check("[Erai-raws] Tensei Shitara Ken Deshita II - 11 [720p HIDIVE WEB-DL AVC AAC][3DFC7D63]", "Tensei Shitara Ken Deshita II", "Tensei Shitara Ken Deshita")
+        check("[sandoe41] SAO Abridged 01 - 19", "SAO Abridged 01", "SAO Abridged")
+        check("Blade.Runner.1982.(Final.Cut).1080p", "Blade Runner")
+        check("[Group] Kaiju No. 8 - 03 (1080p)", "Kaiju No 8")
+    }
+
+    @Test
+    fun theSeasonAtTheEndOfATitleIsKnown() {
+        fun season(raw: String) = ReleaseName.parse(raw)?.seasonInTitle
+        assertEquals(2, season("[Erai-raws] Tensei Shitara Ken Deshita II - 11 [720p]"))
+        assertEquals(2, season("[NC-Raws] 因为太怕痛就全点防御力了。第二季 Itai Omoimasu. 2 - 02 (HEVC)"))
+        assertNull(season("[Group] Kaiju No. 8 - 03 (1080p)"))
+        assertNull(season("[Group] Mob Psycho 100 - 05"))
+        assertNull(season("Toy Story 2 1999 1080p"))
+        assertEquals(true, isSeasonOf(2, "Reincarnated as a Sword"))
+        assertEquals(false, isSeasonOf(2, "Tiger & Bunny II"))
+    }
+
     private fun file(name: String) = CloudLibraryFile(id = name, name = name)
     private fun item(id: String, name: String, vararg files: String) =
         CloudLibraryItem("torbox", "Torbox", id, CloudLibraryItemType.Torrent, name, files = files.map(::file))

@@ -181,6 +181,9 @@ class MusicViewModel constructor(
 ) : ViewModel() {
     private companion object {
         const val TAG = "MusicVM"
+
+        /** In place of a page id while only the artist's name is known. */
+        const val NAMED_ARTIST = "artist-name:"
     }
 
     private fun text(@StringRes id: Int, vararg args: Any): String =
@@ -394,10 +397,23 @@ class MusicViewModel constructor(
 
     /** Opens the page of an artist only known by name. */
     fun openArtistNamed(name: String, subtitle: String, thumbnailUrl: String?) {
-        viewModelScope.launch {
-            val id = YtMusicRepository.findArtistPageId(name).getOrNull()
-            if (id != null) openDetail(id, name, subtitle, thumbnailUrl, BrowseType.ARTIST)
-            else android.widget.Toast.makeText(context, text(R.string.music_lib_no_artist_page, name), android.widget.Toast.LENGTH_SHORT).show()
+        val place = NAMED_ARTIST + name
+        rememberDetail(place)
+        detailJob?.cancel()
+        detailMoreJob?.cancel()
+        // The page opens at once; which one it is comes a moment later.
+        _state.update {
+            it.copy(detail = MusicDetailState(
+                open = true, loading = true, browseId = place, title = name, subtitle = subtitle, thumbnailUrl = thumbnailUrl, type = BrowseType.ARTIST,
+            ))
+        }
+        detailJob = viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) { YtMusicRepository.findArtistPageId(name) }
+            if (_state.value.detail.browseId != place) return@launch
+            val id = found.getOrNull()
+            if (id != null) return@launch openDetail(id, name, subtitle, thumbnailUrl, BrowseType.ARTIST)
+            val problem = found.exceptionOrNull()?.let { friendlyMusicError(it, text(R.string.music_error_page)) } ?: text(R.string.music_lib_no_artist_page, name)
+            _state.update { if (it.detail.browseId != place) it else it.copy(detail = it.detail.copy(loading = false, error = problem)) }
         }
     }
 
@@ -789,6 +805,7 @@ class MusicViewModel constructor(
         type: BrowseType
     ) {
         if (browseId.isBlank()) return
+        if (browseId.startsWith(NAMED_ARTIST)) return openArtistNamed(browseId.removePrefix(NAMED_ARTIST), subtitle, thumbnailUrl)
         rememberDetail(browseId)
         if (browseId.startsWith("account:")) {
             openAccountDetail(browseId, title, subtitle, thumbnailUrl, type)

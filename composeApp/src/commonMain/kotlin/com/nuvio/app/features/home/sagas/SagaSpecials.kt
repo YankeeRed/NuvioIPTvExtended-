@@ -61,11 +61,11 @@ private fun sameButForShow(one: String, other: String, show: String): Boolean {
     return (a - its).let { own -> own == b - its && own.any { it.length >= 4 } } && a.intersect(its).size >= 3 && b.intersect(its).size >= 3
 }
 
-private const val OVA_MINUTES = 15
+internal const val OVA_MINUTES = 15
 internal const val FILM_MINUTES = 60
 private const val MOST_OVAS = 12
 private const val ADD_MS = 20_000L
-private val NO_STORY = Regex("""\b(recap|summary|digest|compilation|making|interview|behind the scenes|preview|promo|trailer|commentary|concert|event)\b""", RegexOption.IGNORE_CASE)
+internal val NO_STORY = Regex("""\b(recap|summary|digest|compilation|making|interview|behind the scenes|preview|promo|trailer|commentary|concert|event)\b""", RegexOption.IGNORE_CASE)
 
 /** As long as an episode, so not a clip. One without a length could be anything. */
 internal val MetaVideo.isOva: Boolean get() = (runtime ?: 0) >= OVA_MINUTES && releaseYear != null && !NO_STORY.containsMatchIn(title)

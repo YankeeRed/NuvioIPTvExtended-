@@ -97,7 +97,8 @@ private fun DownloadedPoster(
     val watched = items.count { watchStatusOf(it).isWatched }
     val progress = if (movie != null) watchStatusOf(movie).progress else if (watched < items.size) watched / items.size.toFloat() else 0f
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).combinedClickable(onClick = onOpen, onLongClick = movie?.let { { onOpenActions(it) } }),
+        // Only rounded at the top: a round corner below would cut into the text.
+        modifier.clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).combinedClickable(onClick = onOpen, onLongClick = movie?.let { { onOpenActions(it) } }),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Box(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {

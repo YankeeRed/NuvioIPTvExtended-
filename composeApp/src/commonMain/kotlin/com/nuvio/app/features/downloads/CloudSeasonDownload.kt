@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.cloud.CloudEpisode
+import com.nuvio.app.features.cloud.CloudEpisodeFixes
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudStreams
@@ -68,7 +69,7 @@ internal fun List<DownloadItem>.isEpisodeDownloaded(
 internal fun packEpisodes(item: CloudLibraryItem, title: CloudTitle, season: Int): List<CloudEpisode> {
     val episodes = CloudTitleGroup(title, listOf(item)).episodes()
     val saysSeason = namesSeveralSeasons(item) || (item.playableFiles.map { it.name } + item.name).any { ReleaseName.parse(it)?.season != null }
-    return if (saysSeason) episodes else episodes.filter { it.episode != null }.map { it.copy(season = season) }
+    return if (saysSeason) episodes else episodes.filter { it.episode != null }.map { if (it.season == 0) it else it.copy(season = season) }
 }
 
 /** Saves a season to the phone from the copies in the cloud. */
@@ -103,21 +104,25 @@ internal object CloudSeasonDownload {
     suspend fun saveFrom(item: CloudLibraryItem, title: CloudTitle, season: Int): Int {
         DownloadsRepository.ensureLoaded()
         CloudStreams.know(item)
+        CloudEpisodeFixes.load()
+        CloudEpisodeFixes.learn(listOf(item), detailsOf(title)?.videos.orEmpty())
         val saved = savedEpisodes(DownloadsRepository.uiState.value.items, title.id)
         val picks = cloudSeasonPicks(packEpisodes(item, title, season), season, saved, smallest = false)
             .filterNot { DownloadsRepository.smartSettings.value.onlyUnwatched && WatchedRepository.isWatched(title.id, title.type, it.season, it.episode) }
         return if (picks.isEmpty()) 0 else begin(title, picks)
     }
 
+    private suspend fun detailsOf(title: CloudTitle) = try {
+        MetaDetailsRepository.fetch(title.type, title.id)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+
     private suspend fun begin(title: CloudTitle, picks: List<CloudSeasonPick>): Int {
         val profile = ProfileRepository.activeProfileId
-        val details = try {
-            MetaDetailsRepository.fetch(title.type, title.id)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
+        val details = detailsOf(title)
         val group = getString(Res.string.cloud_source_group)
         var started = 0
         // One after another, so the service isn't asked for a whole season at once.

@@ -90,7 +90,7 @@ internal fun MusicDetailScreen(
     modifier: Modifier = Modifier,
     onShuffle: () -> Unit = {},
     onMix: () -> Unit = {},
-    /** The liked songs of the artist this page is about. */
+    /** The songs you keep by the artist this page is about. */
     yours: List<Song> = emptyList(),
     artistActions: ArtistActions = ArtistActions(),
 ) {
@@ -144,12 +144,15 @@ internal fun MusicDetailScreen(
             state.loading -> item(key = "detail-loading") {
                 MusicLoading(Modifier.fillMaxWidth().height(240.dp))
             }
-            state.error != null -> item(key = "detail-error") {
-                MusicErrorState(
-                    message = state.error,
-                    onRetry = onRetry,
-                    modifier = Modifier.fillMaxWidth().height(260.dp)
-                )
+            state.error != null -> {
+                if (state.type == BrowseType.ARTIST) yourSongs(state, yours, compact, artistActions)
+                item(key = "detail-error") {
+                    MusicErrorState(
+                        message = state.error,
+                        onRetry = onRetry,
+                        modifier = Modifier.fillMaxWidth().height(260.dp)
+                    )
+                }
             }
             state.type == BrowseType.ARTIST && (state.songs.isNotEmpty() || state.sections.isNotEmpty()) -> artistContent(
                 state, yours, compact, playback.song?.videoId, playback.isPlaying, artistActions, onPlay, onShelfItemClick,

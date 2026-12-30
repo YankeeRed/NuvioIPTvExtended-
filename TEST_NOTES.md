@@ -25,6 +25,20 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Many more files in Library › Cloud find their title by themselves.** Anime saved under a Japanese, Chinese or Russian name now gets its poster and name too, and so do files that carry the English name in brackets. Everything that wasn't found before is looked up again once.
+  - The app now tries every name in a file: the one in brackets, the Japanese, Chinese and Latin parts apart, and Russian names in Latin letters. For anime that is still unknown, it asks AniList what the title is called in English. That needs no account, but AniList is sent the name.
+  - AniList only allows about thirty questions a minute, so the hardest files come last and can take a few minutes. A title is only used when a name really fits, so some files stay unknown.
+  - "Show II - 11" and the Chinese for "season 2" now count as season 2, once the show is known.
+- **Picking a title yourself is easier.** The window in Library › Cloud now shows the likeliest titles first and lists every name in the file to search with one tap. There's also a button to clear the search, and Match automatically really looks again.
+- **OVAs are no longer saved as "episode 11".** Many releases count the OVA after a season of ten as its episode 11. Library › Cloud and Downloads now put it under Specials, with its own name and picture. Ones you already downloaded move when you open the show in Downloads.
+  - The app only does this when it's sure: as many OVAs came out between that season and the next as there are episodes too many. Nothing is downloaded again.
+  - Specials come after the seasons, so Play on a show's page starts with the real first episode.
+- **You can change which episode a file is.** In Downloads, tap the dots next to an episode, then Change episode. In Library › Cloud, tap the pencil, or hold any episode. Then pick the right one from the show's list.
+  - Cloud remembers your choice on this phone, for watched marks, sources and season downloads too, and has Undo change. Files under "Other files" can be given an episode the same way.
+- **Every artist in Music › Library opens the new page.** Tapping an artist you don't follow used to show only a plain list of your songs. Now you get the artist's picture, albums, singles and story, just as for the ones you follow.
+  - Your own songs are one tap away: "24 songs by … in your library" on the artist's page opens the list, and its play button plays them. It counts liked songs, downloads and your own playlists.
+  - The page opens at once with a loading sign. When it can't be loaded, or YouTube Music has none, your songs are still there.
+- **Downloads: the size below a poster is no longer cut off.** A round corner took a bit of the first digit.
 - **Downloads look better: posters in place of a list.** Your films and shows are now posters, three in a row, with a mark for watched and locked. A show has a page with its picture, a normal-sized name and a button that plays the next episode.
   - The button goes on with an episode you began, or else plays the first one you haven't watched. Hold a film's poster, or tap its dots, for its options. Episode names get two lines, and the bar shows how much of a show you have watched.
   - A long name used to fill half the page, because it was written in the size of a page title.

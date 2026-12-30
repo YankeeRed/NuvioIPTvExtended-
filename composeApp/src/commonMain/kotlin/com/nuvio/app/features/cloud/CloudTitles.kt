@@ -50,16 +50,32 @@ internal data class CloudTitleGroup(val title: CloudTitle?, val items: List<Clou
             val all = items.flatMap { item -> item.playableFiles.map { item to it } }
             if (title?.isSeries != true) return all
             return all.sortedWith(
-                compareBy({ (item, file) -> episodeOf(item, file).first ?: Int.MAX_VALUE }, { (item, file) -> episodeOf(item, file).second ?: Int.MAX_VALUE }),
+                compareBy({ (item, file) -> seasonPlace(episodeOf(item, file).first) }, { (item, file) -> episodeOf(item, file).second ?: Int.MAX_VALUE }),
             )
         }
 }
 
-/** Season and episode of [file], the season from the item's own name when the file doesn't say. */
-internal fun episodeOf(item: CloudLibraryItem, file: CloudLibraryFile): Pair<Int?, Int?> {
-    val name = ReleaseName.parse(file.name)
-    return (name?.season ?: ReleaseName.parse(item.name)?.season?.takeUnless { namesSeveralSeasons(item) }) to name?.episode
+/** Specials come after the seasons, and what names no season at the very end. */
+internal fun seasonPlace(season: Int?): Int = when (season) {
+    null -> Int.MAX_VALUE
+    0 -> Int.MAX_VALUE - 1
+    else -> season
 }
+
+/** Season and episode of [file]: what it was found or picked to be, or else what its name says. */
+internal fun episodeOf(item: CloudLibraryItem, file: CloudLibraryFile): Pair<Int?, Int?> =
+    CloudEpisodeFixes.numbers.value[item.playbackVideoId(file)]?.let { it.season to it.episode } ?: namedEpisodeOf(item, file)
+
+/** Season and episode in the name of [file], the season from the item's own name when the file doesn't say. */
+internal fun namedEpisodeOf(item: CloudLibraryItem, file: CloudLibraryFile): Pair<Int?, Int?> {
+    val name = ReleaseName.parse(file.name)
+    val season = name?.season ?: ReleaseName.parse(item.name)?.season?.takeUnless { namesSeveralSeasons(item) }
+        ?: name?.seasonInTitle?.takeIf { number -> CloudTitles.titles.value[item.stableKey]?.let { isSeasonOf(number, it.name) } == true }
+    return season to name?.episode
+}
+
+/** "Show 2 - 05" is of season 2, unless the show itself is called "Show 2". */
+internal fun isSeasonOf(number: Int, title: String): Boolean = number.toString() !in TitleLookup.wordsOf(title)
 
 private val SEVERAL_SEASONS = Regex("""(?i)\bs\d{1,2}\s*-\s*s?\d{1,2}\b|\bseasons?[ ._]*\d{1,2}\s*(?:-|to|&)\s*\d{1,2}\b""")
 
@@ -86,7 +102,7 @@ internal fun CloudTitleGroup.episodes(): List<CloudEpisode> {
                 ),
             )
         }
-        .sortedWith(compareBy({ it.season ?: Int.MAX_VALUE }, { it.episode })) +
+        .sortedWith(compareBy({ seasonPlace(it.season) }, { it.episode })) +
         other.map { (_, copy) -> CloudEpisode(null, null, listOf(copy)) }
 }
 
@@ -103,16 +119,23 @@ internal fun groupCloudItems(items: List<CloudLibraryItem>, titleOf: (CloudLibra
 /** Finds the film or show behind each cloud item by its name, and remembers it on this device. */
 internal object CloudTitles {
     @Serializable
-    private data class Answer(val title: CloudTitle? = null, val askedAt: Long = 0L)
+    private data class Answer(val title: CloudTitle? = null, val askedAt: Long = 0L, val rules: Int = 0)
 
     private const val FILE = "cloud_titles_2.json"
     private const val ASK_AGAIN_MS = 3 * 24 * 3_600_000L
     private const val SAVE_EVERY = 12
+
+    /** Counted up when titles are found better than before: what wasn't found until then is looked up again. */
+    private const val RULES = 1
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
     @Volatile private var loaded = false
     private val answers = MutableStateFlow<Map<String, Answer>>(emptyMap())
     private val _titles = MutableStateFlow<Map<String, CloudTitle>>(emptyMap())
+
+    /** Names the usual search doesn't know, since the app was started, and how many calls wait for their turn. */
+    private val hard = MutableStateFlow<Set<String>>(emptySet())
+    private val waiting = MutableStateFlow(0)
 
     /** By [CloudLibraryItem.stableKey]. */
     val titles: StateFlow<Map<String, CloudTitle>> = _titles.asStateFlow()
@@ -125,7 +148,8 @@ internal object CloudTitles {
         return file?.takeIf { own == null || it.isSeries || it.year != null } ?: own
     }
 
-    private data class Lookup(val name: ReleaseName, val titles: List<String>) {
+    /** [titles] are what it is remembered by, [names] every way to look for it. */
+    private data class Lookup(val name: ReleaseName, val titles: List<String>, val names: List<String>) {
         val key: String get() = name.lookupKey() + titles.drop(1).joinToString("") { "|${plain(it)}" }
     }
 
@@ -133,9 +157,13 @@ internal object CloudTitles {
     private fun lookupOf(item: CloudLibraryItem): Lookup? {
         val name = nameOf(item) ?: return null
         val parts = item.name.split('/', '|').takeIf { it.size > 1 }.orEmpty().mapNotNull { ReleaseName.parse(it)?.title }
-        val file = item.playableFiles.maxByOrNull { it.sizeBytes ?: 0L }?.let { ReleaseName.parse(it.name) }?.takeIf { it.isSeries }?.title
+        val video = item.playableFiles.maxByOrNull { it.sizeBytes ?: 0L }?.name
+        val file = video?.let(ReleaseName::parse)?.takeIf { it.isSeries }?.title
         val others = (parts + listOfNotNull(file)).filter { title -> title.count(Char::isLetter) >= 3 }
-        return Lookup(name, (listOf(name.title) + others).distinctBy(::plain).take(3))
+        val titles = (listOf(name.title) + others).distinctBy(::plain).take(3)
+        val own = namesIn(item.name).takeIf { ReleaseName.parse(item.name) == name || file == null }.orEmpty()
+        val names = (own + (if (file != null || own.isEmpty()) video?.let(::namesIn).orEmpty() else emptyList()).take(2)).distinctBy(::plain).take(4)
+        return Lookup(name, titles, (names + titles).distinctBy(::plain))
     }
 
     private fun plain(title: String) = title.lowercase().filter(Char::isLetterOrDigit)
@@ -143,12 +171,13 @@ internal object CloudTitles {
     private fun ReleaseName.lookupKey() = "${plain(title)}|${if (isSeries) "" else year ?: ""}|$isSeries"
 
     /** What the titles are called in the item's own name and its files. */
-    internal fun namesOf(item: CloudLibraryItem): Pair<ReleaseName, List<String>>? = lookupOf(item)?.let { it.name to it.titles }
+    internal fun namesOf(item: CloudLibraryItem): Pair<ReleaseName, List<String>>? = lookupOf(item)?.let { it.name to it.names }
 
     /** Puts what was found out earlier in [titles], without asking anyone or waiting for those who do. */
     suspend fun remembered(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
         if (!loaded) lock.withLock { loadAnswers() }
         CloudTitleFixes.load()
+        CloudEpisodeFixes.load()
         publish(items.map { it.stableKey to lookupOf(it) })
     }
 
@@ -167,6 +196,9 @@ internal object CloudTitles {
     suspend fun fix(items: List<CloudLibraryItem>, title: CloudTitle?, byName: Boolean, all: List<CloudLibraryItem>) {
         val nameKeys = if (byName || title == null) withContext(Dispatchers.Default) { items.mapNotNull { lookupOf(it)?.key } } else emptyList()
         CloudTitleFixes.set(items.map { it.stableKey }, nameKeys, title)
+        // "Match automatically" really looks again.
+        if (title == null) answers.update { known -> known.filterNot { (key, answer) -> key in nameKeys && answer.title == null } }
+        if (title == null) hard.update { it - nameKeys.toSet() }
         remembered(all.ifEmpty { items })
     }
 
@@ -178,23 +210,35 @@ internal object CloudTitles {
     }
 
     suspend fun identify(items: List<CloudLibraryItem>) = withContext(Dispatchers.Default) {
-        lock.withLock {
+        waiting.update { it + 1 }
+        try {
+            lock.lock()
+        } finally {
+            waiting.update { it - 1 }
+        }
+        try {
             loadAnswers()
             CloudTitleFixes.load()
+            CloudEpisodeFixes.load()
             val names = items.map { it.stableKey to lookupOf(it) }
             publish(names)
             val now = LiveTvClock.nowMs()
             val wanted = names.filter { (key, name) -> CloudTitleFixes.titleOf(key, name?.key) == null }.mapNotNull { it.second }.distinctBy { it.key }.filter { name ->
                 val answer = answers.value[name.key]
-                answer == null || (answer.title == null && now - answer.askedAt > ASK_AGAIN_MS)
+                answer == null || (answer.title == null && (answer.rules < RULES || now - answer.askedAt > ASK_AGAIN_MS))
             }
             val gate = Semaphore(5)
-            wanted.chunked(SAVE_EVERY).forEach { batch ->
+            fun save() = runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(answers.value)) }
+            wanted.filter { it.key !in hard.value }.chunked(SAVE_EVERY).forEach { batch ->
                 coroutineScope {
                     batch.map { name ->
                         async {
                             gate.withPermit {
                                 look(name)?.let { answer ->
+                                    if (answer.title == null) {
+                                        hard.update { it + name.key }
+                                        return@let
+                                    }
                                     answers.update { it + (name.key to answer) }
                                     // Each poster shows as soon as it is found, not after the slowest of the batch.
                                     publish(names)
@@ -203,13 +247,31 @@ internal object CloudTitles {
                         }
                     }.awaitAll()
                 }
-                runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(answers.value)) }
+                save()
             }
+            // One after the other, as AniList allows few questions, and last, so nothing easy waits for it.
+            val left = wanted.filter { it.key in hard.value }
+            for ((place, name) in left.withIndex()) {
+                // Something new, or a title to match again, goes first. The rest follows after it.
+                if (waiting.value > 0) break
+                lookHarder(name)?.let { answer ->
+                    answers.update { it + (name.key to answer) }
+                    publish(names)
+                }
+                if (place % SAVE_EVERY == SAVE_EVERY - 1 || place == left.lastIndex) save()
+            }
+        } finally {
+            lock.unlock()
         }
+        Unit
     }
 
     /** Null when nobody answered: asked again next time. */
-    private suspend fun look(lookup: Lookup): Answer? {
+    private suspend fun look(lookup: Lookup): Answer? = ask(lookup) { series -> TitleLookup.identify(lookup.names, series, lookup.name.year) }
+
+    private suspend fun lookHarder(lookup: Lookup): Answer? = ask(lookup) { series -> TitleLookup.identifyAnime(lookup.names, series, lookup.name.year) }
+
+    private suspend fun ask(lookup: Lookup, who: suspend (series: Boolean) -> Pair<MetaPreview?, Boolean>): Answer? {
         val name = lookup.name
         val kinds = if (name.isSeries) listOf(true) else listOf(false, true)
         var answered = false
@@ -217,7 +279,7 @@ internal object CloudTitles {
             // Without a year or an episode a name could be anything: only a film is guessed at.
             if (series && !name.isSeries && name.year == null) continue
             val result = try {
-                TitleLookup.identify(lookup.titles, series, name.year)
+                who(series)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -225,9 +287,9 @@ internal object CloudTitles {
             }
             answered = answered || result.second
             val match = result.first ?: continue
-            return Answer(CloudTitle(match.id, match.type, match.name, match.poster, match.releaseInfo), LiveTvClock.nowMs())
+            return Answer(CloudTitle(match.id, match.type, match.name, match.poster, match.releaseInfo), LiveTvClock.nowMs(), RULES)
         }
-        return if (answered) Answer(null, LiveTvClock.nowMs()) else null
+        return if (answered) Answer(null, LiveTvClock.nowMs(), RULES) else null
     }
 
     /** [entry] (a finished cloud file) as the film or episode it is, so it counts as watched there. Null when unknown. */

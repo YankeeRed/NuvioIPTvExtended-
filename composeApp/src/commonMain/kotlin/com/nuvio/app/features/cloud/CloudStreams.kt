@@ -96,6 +96,7 @@ internal object CloudStreams {
             season = season.takeUnless { isMovie },
             episode = episode.takeUnless { isMovie },
         )
+        if (!isMovie && meta != null) CloudEpisodeFixes.learn(items.filter { it.isTitle(CloudTitles.titles.value[it.stableKey], wanted) }, meta.videos)
         val group = getString(Res.string.cloud_source_group)
         return cloudFilesFor(items, CloudTitles.titles.value, wanted).map { (item, file) -> cloudStream(item, file, group) }
     }
