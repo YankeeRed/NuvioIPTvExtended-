@@ -411,6 +411,9 @@ private fun Problem(error: String?) {
 private fun QueuePanel(state: MusicPlayerStore.State, actions: NowPlayingActions, modifier: Modifier) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item { com.nuvio.mobilemedia.Choice(stringResource(R.string.look_queue_timer)) { actions.manageQueue() } }
+        if (state.repeatMode == RepeatMode.ALL && state.upNext.isNotEmpty()) item {
+            com.nuvio.mobilemedia.Choice(stringResource(R.string.mplay_repeat_off)) { MusicPlayer.setRepeatMode(RepeatMode.OFF) }
+        }
         if (state.upNext.isEmpty()) item {
             Text(stringResource(if (state.repeatMode == RepeatMode.ALL) R.string.touch_music_ui_the_queue_starts_over_when_this_ends
                 else R.string.touch_music_ui_this_is_the_last_track_in_the_queue), Modifier.padding(top = 12.dp), color = PlayerDim, fontSize = 14.sp)

@@ -25,4 +25,5 @@
     <string name="mplay_lyrics_later_label">Lyrics half a second later</string>
     <string name="mplay_lyrics_sooner_label">Lyrics half a second earlier</string>
     <string name="mopt_songs_not_videos">Play the song instead of its music video</string>
+    <string name="mplay_repeat_off">Repeat all is on. Turn it off</string>
 </resources>

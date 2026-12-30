@@ -22,6 +22,11 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Music stops playing the same list over and over.** Up next now leaves out songs you just heard and adds new ones before the list runs out.
+  - Tapping a song in a Home row used to queue that row as it was, every time. Songs you heard or skipped in the last 12 hours are now left out of what follows. Rows made of songs you already heard, like Recently played, keep them, with the longest ago first.
+  - Pressing Next on the last song used to start the same list again. With Autoplay on, it now goes on with new songs.
+  - With three songs left, Autoplay adds up to 25 more, based on the last song, another song from the list and one you enjoyed before. It never adds more than three by one artist at a time, and it knows that a song and its music video are the same.
+  - Albums and playlists still play complete and in order. If Repeat all is on, Up next now says so and lets you turn it off there.
 - **See how much data the app uses.** Settings has a new Data usage page. It shows how much went to downloads, videos, music and YouTube, each split into Wi-Fi and mobile data, for today, 7 days, this month, last month or all time.
   - Bars show each day of the week or month; tap one to see that day. Start counting again sets everything back to zero.
   - Downloads are everything saved to the phone, songs, YouTube videos and recordings too. Videos are movies, shows, trailers, torrents and Live TV. Music videos played in Music count as Music.

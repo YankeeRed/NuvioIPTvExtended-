@@ -145,10 +145,10 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         vm.selectTab(ui.musicTab)
     }
     error?.takeUnless { showNowPlaying }?.let { Text(it, Modifier.padding(bottom = 8.dp), color = MusicPalette.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-    fun play(items: List<Song>, index: Int) {
+    fun play(items: List<Song>, index: Int, mix: Boolean = false) {
         if (index !in items.indices) return
         musicVideo = null
-        vm.play(items, index)
+        if (mix) vm.playMix(items, index) else vm.play(items, index)
         showNowPlaying = true
     }
     fun openShelfItem(shelf: HomeShelf, index: Int) {
@@ -327,7 +327,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                 curation = state.home.curation,
                                 curationLoading = state.home.curationLoading,
                                 onShelfItemClick = ::openShelfItem,
-                                onPlayCurated = { songs, index -> play(songs, index) },
+                                onPlayCurated = { songs, index -> play(songs, index, mix = true) },
                                 onOpenLocalPlaylist = { playlist = it.id },
                                 onOpenRelease = { item ->
                                     vm.openDetail(item.browseId, item.title, item.artist, item.thumbnailUrl, BrowseType.ALBUM)
@@ -349,7 +349,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                 onShelfItemClick = ::openShelfItem,
                                 onPlayShelfItem = ::openShelfItem,
                                 onRetry = vm::loadExplore,
-                                onPlayCurated = { songs, index -> play(songs, index) },
+                                onPlayCurated = { songs, index -> play(songs, index, mix = true) },
                                 onOpenRelease = { release ->
                                     vm.openDetail(
                                         browseId = release.browseId,

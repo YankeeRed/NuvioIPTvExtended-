@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -117,6 +118,9 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     private var sleepTimerEndsAt: Long? = null
     /** The queue before shuffle; used to restore the original order. */
     private var originalQueue: List<Song> = emptyList()
+    /** Counts the lists started, so songs looked up for one aren't added to the next. */
+    private var queueGeneration = 0
+    private var topUpJob: Job? = null
     private var resolvedVideoSong: Song? = null
     private var videoPreparedFor: String? = null
 
@@ -249,6 +253,10 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         ensureTicker()
     }
 
+    /** Plays a row the app put together, without the songs of it that were just heard. */
+    fun playMix(songs: List<Song>, startIndex: Int = 0) =
+        playQueue(mixFrom(songs, startIndex, justHeard(MusicPlays.plays.value, System.currentTimeMillis())))
+
     /** Plays [songs] from [startIndex]. The list becomes the up-next queue. */
     fun playQueue(songs: List<Song>, startIndex: Int = 0) {
         if (player == null) appContext?.let { init(it) }
@@ -256,6 +264,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         if (playable.isEmpty()) return
         resumeVideoId = null
         resumePositionMs = 0L
+        queueGeneration++
+        topUpJob?.cancel()
         originalQueue = playable
         val safeStart = startIndex.coerceIn(0, playable.lastIndex)
         val shuffled = _state.value.shuffle
@@ -338,18 +348,12 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                 _state.update { it.copy(index = 0) }
                 playCurrent()
             }
+            // Next on the last song goes on too, instead of starting the same list again.
+            MusicSettings.autoplay.value && current.song.canSeedRadio() -> continueWithRadio(auto)
             auto -> {
-                val seed = current.song
-                if (MusicSettings.autoplay.value && seed != null &&
-                    seed.localUri == null && seed.videoId.isNotBlank() &&
-                    !MusicAddonRegistry.isAddonTrack(seed.videoId)
-                ) {
-                    continueWithRadio(seed)
-                } else {
-                    player?.pause()
-                    _state.update { it.copy(isPlaying = false, positionMs = it.durationMs) }
-                    persistQueue()
-                }
+                player?.pause()
+                _state.update { it.copy(isPlaying = false, positionMs = it.durationMs) }
+                persistQueue()
             }
             else -> {
                 _state.update { it.copy(index = 0) }
@@ -504,6 +508,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     fun clearUpcoming() {
         val current = _state.value
         val song = current.queue.getOrNull(current.index) ?: return
+        queueGeneration++
+        topUpJob?.cancel()
         _state.update { it.copy(queue = listOf(song), index = 0) }
         originalQueue = listOf(song)
         persistQueue()
@@ -633,18 +639,61 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         }
     }
 
+    private fun Song?.canSeedRadio(): Boolean =
+        this != null && localUri == null && videoId.isNotBlank() && !MusicAddonRegistry.isAddonTrack(videoId)
+
     /**
-     * Autoplay at the end of the queue: adds songs like [seed] after it and carries on. Songs already in the queue
-     * are left out, so it doesn't start by repeating the one that just ended.
+     * Songs to go on with after the queue: like its last song, like another one of it and like something enjoyed
+     * before, so it doesn't circle around one song.
      */
-    private fun continueWithRadio(seed: Song) {
+    private suspend fun songsAfterQueue(): List<Song> = withContext(Dispatchers.Default) {
+        val queue = _state.value.queue
+        val now = System.currentTimeMillis()
+        val log = MusicPlays.plays.value
+        val taste = ListenTaste(log, now)
+        val other = queue.dropLast(1).filter { it.canSeedRadio() }.randomOrNull()
+        val enjoyed = log.filter { !it.skipped }.takeLast(300).map { it.toSong() }
+            .filter { it.canSeedRadio() && !taste.isUnwanted(it) }.randomOrNull()
+        val seeds = listOfNotNull(queue.lastOrNull { it.canSeedRadio() }, other, enjoyed).distinctBy { it.videoId }
+        val radios = seeds.map { seed -> async(Dispatchers.IO) { YtMusicRepository.radio(seed.videoId).getOrNull().orEmpty() } }.awaitAll()
+        moreSongs(queue, radios, justHeard(log, now).keys, taste::isUnwanted)
+    }
+
+    /** Adds songs while the last few of the queue are still to come, so Up next shows what follows. */
+    private fun topUpQueue() {
+        val state = _state.value
+        if (!MusicSettings.autoplay.value || state.repeatMode != RepeatMode.OFF || state.queue.size - 1 - state.index > TOP_UP_AT ||
+            state.queue.none { it.canSeedRadio() } || topUpJob?.isActive == true || !online()
+        ) return
+        val generation = queueGeneration
+        topUpJob = scope.launch {
+            val more = songsAfterQueue()
+            val now = _state.value
+            // Another list was started, or repeat turned on, while looking.
+            if (more.isEmpty() || generation != queueGeneration || now.repeatMode != RepeatMode.OFF) return@launch
+            val known = now.queue.mapTo(HashSet()) { it.videoId }
+            val added = more.filter { it.videoId !in known }
+            originalQueue = originalQueue + added
+            _state.update { it.copy(queue = it.queue + added) }
+            persistQueue()
+            prefetchNext()
+        }
+    }
+
+    /** Autoplay when the queue is over and nothing could be added earlier. Without songs, Next ([auto] false) starts the list again. */
+    private fun continueWithRadio(auto: Boolean) {
+        topUpJob?.cancel()
         _state.update { it.copy(isBuffering = true) }
         stayAwake(true)
         resolutionJob?.cancel()
         resolutionJob = scope.launch {
-            val songs = withContext(Dispatchers.IO) { YtMusicRepository.radio(seed.videoId) }.getOrNull().orEmpty()
-            val more = newRadioSongs(_state.value.queue, songs)
+            val more = songsAfterQueue()
             if (more.isEmpty()) {
+                if (!auto) {
+                    _state.update { it.copy(index = 0) }
+                    playCurrent()
+                    return@launch
+                }
                 stayAwake(false)
                 _state.update {
                     it.copy(isPlaying = false, isBuffering = false, positionMs = it.durationMs,
@@ -757,6 +806,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         recovery = HttpStreamRecovery("Music")
         val chosen = _state.value.queue.getOrNull(_state.value.index) ?: return
         val p = player ?: return
+        topUpQueue()
         val paused = startPaused
         if (!paused) {
             com.nuvio.mobilemedia.MobileMedia.beforeMusic()
@@ -1431,12 +1481,6 @@ internal fun nextAfterFailure(index: Int, size: Int, repeat: RepeatMode, failure
     index < size - 1 -> index + 1
     repeat == RepeatMode.ALL -> 0
     else -> null
-}
-
-/** The radio's songs that aren't in the last part of the queue yet. */
-internal fun newRadioSongs(queue: List<Song>, radio: List<Song>): List<Song> {
-    val heard = queue.takeLast(50).mapTo(HashSet()) { it.videoId }
-    return radio.filter { it.videoId.isNotBlank() && it.videoId !in heard }.distinctBy { it.videoId }
 }
 
 /** The queue with [song] right after [index], and where the playing song is then. */
