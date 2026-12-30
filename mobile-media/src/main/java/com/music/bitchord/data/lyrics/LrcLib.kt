@@ -12,21 +12,20 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
  * Lyrics from LRCLIB — a free, key-less, community lyrics database.
  *
- * Two calls: an exact `get` keyed on artist + title + duration, and a fuzzy
- * `search` when that misses (YouTube Music titles carry "(From ...)" and
- * "| Official Video" noise that the exact endpoint won't match). Results are
+ * Asked by artist and title first, then by free text. Results are
  * line-synced `[mm:ss.xx]` LRC — LRCLIB has no word-level timing, so
- * highlighting is per line.
+ * highlighting is per line — or the plain words when nobody timed them.
  */
 object LrcLib {
 
@@ -35,53 +34,72 @@ object LrcLib {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Synced lyrics for a track, or null when nothing usable is published. */
-    suspend fun lyrics(title: String, artist: String, durationMs: Long): List<LyricLine>? =
-        withContext(Dispatchers.IO) {
-            val cleanTitle = title.clean()
-            val cleanArtist = artist.clean()
-            val seconds = (durationMs / 1000).toInt()
+    /** A song on LRCLIB, as far as we need it. */
+    internal data class Hit(val title: String, val artist: String, val seconds: Double, val synced: String?, val plain: String?)
 
-            val exact = runCatching { exactMatch(cleanTitle, cleanArtist, seconds) }.getOrNull()
-            val synced = exact ?: runCatching { bestSearchHit(cleanTitle, cleanArtist, seconds) }
-                .getOrNull()
-            synced?.let(::parseLrc)?.takeIf { it.isNotEmpty() }
+    /** LRCLIB can take a while to answer, longer than the other sources are given. */
+    private val client by lazy { Http.client.newBuilder().callTimeout(12, TimeUnit.SECONDS).build() }
+
+    /** Lyrics for a track under any of its [names] (title to artist), or null when nothing usable is published. */
+    suspend fun find(names: List<Pair<String, String>>, durationMs: Long): List<LyricLine>? = withContext(Dispatchers.IO) {
+        val seconds = (durationMs / 1000).toInt()
+        val hits = mutableListOf<Hit>()
+        for ((title, artist) in names) {
+            if (artist.isBlank()) continue
+            val page = search("track_name" to title, "artist_name" to artist).filter { it.isFor(title, artist) }
+            best(page, seconds)?.takeIf { it.first }?.let { return@withContext it.second }
+            hits += page
         }
-
-    private fun exactMatch(title: String, artist: String, seconds: Int): String? {
-        val url = "$BASE/get".toHttpUrl().newBuilder()
-            .addQueryParameter("track_name", title)
-            .addQueryParameter("artist_name", artist)
-            .addQueryParameter("duration", seconds.toString())
-            .build()
-        val body = get(url.toString()) ?: return null
-        return (json.parseToJsonElement(body) as? JsonObject)
-            ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
+        // Any word may match here, so the song has to be recognised in the answer.
+        val (title, artist) = names.lastOrNull() ?: return@withContext null
+        hits += search("q" to "$artist $title".trim()).filter { hit -> names.any { hit.isFor(it.first, it.second) } }
+        best(hits, seconds)?.second
     }
 
     /**
-     * Fuzzy fallback. Prefers whichever hit is closest in length to what we're
-     * actually playing — same song, different edit, would drift otherwise.
+     * The best of [hits] and whether its lines are timed. Timings only fit a version of about the same length; from
+     * another one (a video with a long intro) the words are shown without them.
      */
-    private fun bestSearchHit(title: String, artist: String, seconds: Int): String? {
-        val url = "$BASE/search".toHttpUrl().newBuilder()
-            .addQueryParameter("track_name", title)
-            .addQueryParameter("artist_name", artist)
-            .build()
-        val body = get(url.toString()) ?: return null
-        val hits = json.parseToJsonElement(body) as? JsonArray ?: return null
-        return hits.mapNotNull { it as? JsonObject }
-            .filter { it["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.isNotBlank() == true }
-            .minByOrNull {
-                val d = it["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
-                abs(d - seconds)
-            }
-            ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
+    internal fun best(hits: List<Hit>, seconds: Int): Pair<Boolean, List<LyricLine>>? {
+        val near = hits.sortedBy { if (seconds > 0) abs(it.seconds - seconds) else 0.0 }
+        near.filter { seconds <= 0 || abs(it.seconds - seconds) <= SAME_LENGTH_SECONDS }.forEach { hit ->
+            hit.synced?.let(::parseLrc)?.takeIf { lines -> lines.any { it.text.isNotBlank() } }?.let { return true to it }
+        }
+        near.forEach { hit ->
+            val words = hit.plain?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.map { LyricLine(0L, it) }?.toList().orEmpty()
+                .ifEmpty { hit.synced?.let(::parseLrc).orEmpty().filter { it.text.isNotBlank() }.map { LyricLine(0L, it.text) } }
+            if (words.isNotEmpty()) return false to words
+        }
+        return null
     }
+
+    /** The same title, with or without what's in brackets, by one of the same artists. */
+    internal fun Hit.isFor(wantedTitle: String, wantedArtist: String): Boolean {
+        val wantedBy = wantedArtist.words()
+        return title.words().let { it.isNotEmpty() && (it == wantedTitle.words() || title.core() == wantedTitle.core()) } &&
+            artist.words().any { it in wantedBy }
+    }
+
+    private fun String.core(): Set<String> = replace(BRACKETS, " ").words().ifEmpty { words() }
+
+    private fun String.words(): Set<String> =
+        lowercase().replace("'", "").replace("’", "").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() && it != "the" }.toSet()
+
+    private fun search(vararg query: Pair<String, String>): List<Hit> = runCatching {
+        val url = "$BASE/search".toHttpUrl().newBuilder().apply { query.forEach { (name, value) -> addQueryParameter(name, value) } }.build()
+        parseHits(get(url.toString()) ?: return emptyList())
+    }.getOrDefault(emptyList())
+
+    internal fun parseHits(body: String): List<Hit> = (json.parseToJsonElement(body) as? JsonArray).orEmpty()
+        .mapNotNull { it as? JsonObject }.map {
+            fun text(name: String) = (it[name] as? JsonPrimitive)?.contentOrNull?.takeIf { value -> value.isNotBlank() }
+            Hit(text("trackName") ?: text("name").orEmpty(), text("artistName").orEmpty(),
+                (it["duration"] as? JsonPrimitive)?.doubleOrNull ?: 0.0, text("syncedLyrics"), text("plainLyrics"))
+        }
 
     private fun get(url: String): String? {
         val request = Request.Builder().url(url).header("User-Agent", AGENT).build()
-        Http.client.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             return response.body?.string()
         }
@@ -152,17 +170,7 @@ object LrcLib {
     }
 
     private const val ALIGNMENT_MARKER = "<R>"
-
-    /**
-     * YouTube Music titles are noisy — "(From "Raees")", "| Official Video",
-     * "(Lyrical)" — and LRCLIB matches on the plain song name.
-     */
-    private fun String.clean(): String = this
-        .replace(NOISE, " ")
-        .substringBefore(" | ")
-        .replace(Regex("\\s+"), " ")
-        .trim()
-        .ifBlank { this }
+    private const val SAME_LENGTH_SECONDS = 8
 
     /**
      * The `<mm:ss.xx>` runs of an "enhanced" A2 line, as words.
@@ -205,11 +213,7 @@ object LrcLib {
         return minutes.toLong() * 60_000 + seconds.toLong() * 1_000 + fractionMs
     }
 
+    private val BRACKETS = Regex("""[(\[][^)\]]*[)\]]""")
     private val STAMP = Regex("""\[(\d{1,2}):(\d{2})[.:](\d{2,3})]""")
     private val WORD_STAMP = Regex("""<(\d{1,3}):(\d{2})[.:](\d{2,3})>""")
-    private val NOISE = Regex(
-        """\((?:from|feat\.?|official|lyrical|video|audio|remix)[^)]*\)|\[[^]]*]|""" +
-            """\b(?:official (?:video|audio|music video)|lyrical|full song|4k video)\b""",
-        RegexOption.IGNORE_CASE,
-    )
 }

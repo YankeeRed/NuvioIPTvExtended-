@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -213,6 +214,12 @@ class MusicViewModel constructor(
     init {
         MusicAccountRepository.init(context)
         MusicAddonRegistry.init(context)
+        // A heart tapped in the player shows in Library at once.
+        viewModelScope.launch {
+            MusicAccountRepository.likedSongs.drop(1).collect { songs ->
+                _state.update { it.copy(accountLibrary = it.accountLibrary.copy(liked = songs)) }
+            }
+        }
         // Gemini is asked as soon as its row is switched on, and never while it's off.
         MusicHomeRows.load(context, library.profile)
         viewModelScope.launch {
@@ -1292,7 +1299,7 @@ class MusicViewModel constructor(
                 Song(
                     videoId = id,
                     title = item.title,
-                    artist = item.subtitle,
+                    artist = tidyArtist(item.subtitle),
                     thumbnailUrl = item.thumbnailUrl,
                     isVideo = item.isVideo
                 )

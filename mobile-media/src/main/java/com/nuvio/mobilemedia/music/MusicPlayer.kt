@@ -155,6 +155,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         appContext = app
         MusicLibrary.init(app)
         MusicListeningStore.init(app)
+        MusicPlays.init(app)
         MusicStreamResolver.init(app)
         MusicSettings.init(app)
         MusicDownloads.init(app)
@@ -250,7 +251,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     /** Plays [songs] from [startIndex]. The list becomes the up-next queue. */
     fun playQueue(songs: List<Song>, startIndex: Int = 0) {
         if (player == null) appContext?.let { init(it) }
-        val playable = songs.filter { it.videoId.isNotBlank() }
+        val playable = songs.filter { it.videoId.isNotBlank() }.map { it.tidy() }
         if (playable.isEmpty()) return
         resumeVideoId = null
         resumePositionMs = 0L
@@ -317,6 +318,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     fun next(auto: Boolean = false) {
         val current = _state.value
         if (current.queue.isEmpty()) return
+        if (!auto) noteSkip()
         // Repeat-one only applies when the track ends on its own; pressing Next still moves on.
         if (auto && current.repeatMode == RepeatMode.ONE) {
             resetListenTracking()
@@ -715,6 +717,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         fadeOutStarted = false
         sleepTimerEndsAt = null
         stayAwake(false)
+        MusicPlays.finish()
         player?.volume = 1f
         player?.stop()
         player?.clearMediaItems()
@@ -723,6 +726,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     }
 
     fun release() {
+        MusicPlays.finish()
         recovery.cancel()
         onlineTrack = null
         persistQueue()
@@ -750,7 +754,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         recovery.cancel()
         onlineTrack = null
         recovery = HttpStreamRecovery("Music")
-        val song = _state.value.queue.getOrNull(_state.value.index) ?: return
+        val chosen = _state.value.queue.getOrNull(_state.value.index) ?: return
         val p = player ?: return
         val paused = startPaused
         if (!paused) {
@@ -759,12 +763,12 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         }
         startPaused = false
         connectionTries = 0
-        if (relookedUp != song.videoId) relookedUp = null
+        if (relookedUp != chosen.videoId) relookedUp = null
         resetListenTracking()
         videoJob?.cancel()
         resolvedVideoSong = null
         videoPreparedFor = null
-        if (resumeVideoId != null && resumeVideoId != song.videoId) {
+        if (resumeVideoId != null && resumeVideoId != chosen.videoId) {
             resumeVideoId = null
             resumePositionMs = 0L
         }
@@ -776,16 +780,16 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         resolutionJob = scope.launch {
             _state.update {
                 it.copy(
-                    song = song,
+                    song = chosen,
                     audioCodec = null,
                     audioSampleRateHz = null,
                     audioChannelCount = null,
                     audioBitrate = null,
                     isBuffering = true,
                     isPlaying = false,
-                    playbackSource = sourceLabel(song),
+                    playbackSource = sourceLabel(chosen),
                     positionMs = 0L,
-                    durationMs = song.durationMillis(),
+                    durationMs = chosen.durationMillis(),
                     error = null,
                     videoAvailable = false,
                     videoLoading = false,
@@ -793,6 +797,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                 )
             }
             persistQueue()
+            val song = songVersion(chosen)
             // Local files skip YouTube lookup entirely.
             val localUri = song.localUri
             if (!localUri.isNullOrBlank()) {
@@ -1048,6 +1053,37 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         }
     }
 
+    /** The song of [video] on YouTube Music, or null when there is none. */
+    private suspend fun audioVersion(video: Song): Song? {
+        if (!MusicSettings.songsNotVideos.value || !video.isMusicVideo() || !online() ||
+            MusicDownloads.state.value.entry(video.videoId)?.status == MusicDownloadStatus.COMPLETE
+        ) return null
+        val found = withTimeoutOrNull(AUDIO_VERSION_BUDGET_MS) {
+            withContext(Dispatchers.IO) { runCatching { YtMusicRepository.resolveAudio(video.copy(isVideo = true)) }.getOrNull() }
+        } ?: return null
+        return found.takeIf { it.videoId != video.videoId && !it.isVideo }?.tidy()
+            ?.let { it.copy(artist = it.artist.ifBlank { video.artist }, thumbnailUrl = it.thumbnailUrl ?: video.thumbnailUrl) }
+    }
+
+    /**
+     * A music video in the queue makes way for the song itself: the album recording, without the video's intro and
+     * with the words in time. The video stays a tap away under Video.
+     */
+    private suspend fun songVersion(chosen: Song): Song {
+        val song = audioVersion(chosen) ?: return chosen
+        if (_state.value.queue.getOrNull(_state.value.index)?.videoId != chosen.videoId) return chosen
+        _state.update { state ->
+            state.copy(song = song, durationMs = song.durationMillis(), queue = state.queue.toMutableList().apply { set(state.index, song) })
+        }
+        originalQueue = originalQueue.map { if (it.videoId == chosen.videoId) song else it }
+        if (resumeVideoId == chosen.videoId) {
+            resumeVideoId = song.videoId
+            resumePositionMs = YtMusicRepository.versionTimeMap(chosen.videoId, song.videoId)?.map(resumePositionMs) ?: resumePositionMs
+        }
+        persistQueue()
+        return song
+    }
+
     /** Resolves the next track while this one is still playing, so skipping is immediate. */
     private fun prefetchNext() {
         val current = _state.value
@@ -1059,7 +1095,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         if (MusicStreamResolver.cached(next.videoId) != null) return
         prefetchJob?.cancel()
         prefetchJob = scope.launch(Dispatchers.IO) {
-            runCatching { MusicStreamResolver.resolve(next.videoId) }
+            val song = audioVersion(next) ?: next
+            runCatching { MusicStreamResolver.resolve(song.videoId) }
         }
     }
 
@@ -1270,10 +1307,17 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     }
 
     private fun resetListenTracking() {
+        MusicPlays.finish()
         listenVideoId = null
         listenPlayedMs = 0L
         listenRecorded = false
         lastListenTickMs = 0L
+    }
+
+    /** Next was pressed before the song counted as a play: the recommendations learn from it. */
+    private fun noteSkip() {
+        val song = _state.value.song ?: return
+        if (!listenRecorded && listenVideoId == song.videoId && listenPlayedMs in 2_000L until 30_000L) MusicPlays.skipped(song, listenPlayedMs)
     }
 
     /** Counts only time the track is actually playing, not pauses or buffering. */
@@ -1297,12 +1341,16 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         }
         lastListenTickMs = now
         if (listenPlayedMs >= 3_000L) { failures = 0; connectionTries = 0 }
-        if (listenRecorded) return
+        if (listenRecorded) {
+            MusicPlays.heard(listenPlayedMs)
+            return
+        }
         val duration = p.duration.takeIf { it > 0L } ?: song.durationMillis()
         val threshold = if (duration > 0L) minOf(30_000L, duration / 2) else 30_000L
         if (listenPlayedMs >= threshold) {
             listenRecorded = true
             MusicListeningStore.record(song)
+            MusicPlays.start(song, listenPlayedMs)
         }
     }
 
@@ -1363,6 +1411,9 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         }
     }
 }
+
+/** How long a music video may wait for its song before the video's own sound plays. */
+private const val AUDIO_VERSION_BUDGET_MS = 7_000L
 
 /** Songs in a row that may fail before the music stops with the error. */
 private const val MAX_FAILURES = 5

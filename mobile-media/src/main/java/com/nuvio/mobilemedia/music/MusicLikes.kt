@@ -1,0 +1,80 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+package com.nuvio.mobilemedia.music
+
+import com.music.bitchord.data.innertube.InnertubeParser
+import com.music.bitchord.data.lyrics.forLyricsSearch
+import com.music.bitchord.data.model.Song
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** "Asking Alexandria • 42M views" is the line under a card, not an artist: keep the name only. */
+internal fun tidyArtist(artist: String): String = if (" • " in artist) InnertubeParser.artistFromSubtitle(artist) else artist
+
+internal fun Song.tidy(): Song = tidyArtist(artist).let { if (it == artist) this else copy(artist = it) }
+
+/** A music video rather than the song itself, also when YouTube doesn't mark it as one. */
+internal fun Song.isMusicVideo(): Boolean = localUri == null && youTubeId.matches(videoId) && (isVideo || musicTitle.containsMatchIn(title))
+
+private val youTubeId = Regex("[A-Za-z0-9_-]{11}")
+
+private val spaces = Regex("[^\\p{L}\\p{N}]+")
+private val leadingArtist = Regex("^\\s*(.+?)\\s+[-–—]\\s+(.+)$")
+
+/** The title without the artist in front of it, when that is the artist of the song. */
+internal fun titleWithoutArtist(title: String, artist: String): String {
+    val match = leadingArtist.find(title) ?: return title
+    val wanted = MusicFilters.normalizeArtistName(artist)
+    val left = MusicFilters.normalizeArtistName(match.groupValues[1])
+    return if (wanted.isNotBlank() && (left == wanted || left.startsWith("$wanted ") || wanted.startsWith("$left "))) match.groupValues[2] else title
+}
+
+/**
+ * The same for the song and its music video, which YouTube gives different ids. A live take, a remix or an acoustic
+ * version keeps its own. Empty when the artist isn't known, so such a song is only itself.
+ */
+internal fun sameSongKey(title: String, artist: String): String {
+    val clean = tidyArtist(artist)
+    val lead = MusicFilters.normalizeArtistName(MusicFilters.splitArtistNames(clean).firstOrNull() ?: clean)
+    val name = titleWithoutArtist(title, clean).forLyricsSearch().lowercase().replace(spaces, " ").trim()
+    return if (lead.isBlank() || name.isBlank()) "" else "$lead|$name"
+}
+
+/** Everything liked: on this phone and on the YouTube account. */
+internal class Likes(private val local: List<StoredSong>, private val account: List<Song>) {
+    private val ids = HashSet<String>().apply { local.mapTo(this) { it.videoId }; account.mapTo(this) { it.videoId } }
+    private val keys = HashSet<String>().apply {
+        local.mapTo(this) { sameSongKey(it.title, it.artist) }
+        account.mapTo(this) { sameSongKey(it.title, it.artist) }
+        remove("")
+    }
+
+    operator fun contains(song: Song): Boolean = song.videoId in ids || sameSongKey(song.title, song.artist) in keys
+
+    /** The liked entries that are [song], in whichever version they were liked. */
+    fun onPhone(song: Song): List<StoredSong> = sameSongKey(song.title, song.artist).let { key ->
+        local.filter { it.videoId == song.videoId || (key.isNotEmpty() && sameSongKey(it.title, it.artist) == key) }
+    }
+
+    fun onAccount(song: Song): List<Song> = sameSongKey(song.title, song.artist).let { key ->
+        account.filter { it.videoId == song.videoId || (key.isNotEmpty() && sameSongKey(it.title, it.artist) == key) }
+    }
+}
+
+/** The heart: likes [song] here and on its service, or takes the like away everywhere. Returns true when it is liked now. */
+internal fun toggleLike(song: Song, scope: CoroutineScope): Boolean {
+    if (song.videoId.isBlank()) return false
+    val likes = Likes(MusicLibrary.liked.value, MusicAccountRepository.likedSongs.value)
+    val on = song !in likes
+    val phone = likes.onPhone(song)
+    if (on) MusicLibrary.like(song) else MusicLibrary.unlike(phone.mapTo(HashSet()) { it.videoId })
+    when {
+        song.videoId.startsWith("navidrome:") -> scope.launch(Dispatchers.IO) { MusicNavidrome.setStarred(song, on) }
+        !song.localUri.isNullOrBlank() -> Unit
+        on -> MusicAccountRepository.syncLike(song, true)
+        else -> (likes.onAccount(song) + phone.map { it.toSong() }).distinctBy { it.videoId }
+            .filter { MusicFilters.run { it.isYouTubeTrack() } }
+            .forEach { MusicAccountRepository.syncLike(it, false) }
+    }
+    return on
+}

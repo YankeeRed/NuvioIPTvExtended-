@@ -48,6 +48,8 @@ class MusicSettingsStore internal constructor(profile: Int) {
     private val KEY_DOWNLOAD_QUALITY = "download_quality"
     private val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private val KEY_PREFER_ADDON_SOURCES = "prefer_addon_sources"
+    private val KEY_SONGS_NOT_VIDEOS = "songs_not_videos"
+    private val KEY_LYRICS_SHIFT = "lyrics_shift:"
 
     private var prefs: SharedPreferences? = null
 
@@ -80,6 +82,14 @@ class MusicSettingsStore internal constructor(profile: Int) {
     private val _preferAddonSources = MutableStateFlow(false)
     val preferAddonSources: StateFlow<Boolean> = _preferAddonSources.asStateFlow()
 
+    /** Play the song itself when only its music video was picked or found. */
+    private val _songsNotVideos = MutableStateFlow(true)
+    val songsNotVideos: StateFlow<Boolean> = _songsNotVideos.asStateFlow()
+
+    /** By song id: how much later (or, below zero, earlier) its lyrics should show, set by hand. */
+    private val _lyricsShift = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val lyricsShift: StateFlow<Map<String, Long>> = _lyricsShift.asStateFlow()
+
     fun init(context: Context) {
         if (prefs != null) return
         val store = context.applicationContext
@@ -100,6 +110,9 @@ class MusicSettingsStore internal constructor(profile: Int) {
         }.getOrDefault(MusicAudioQuality.HIGH)
         _wifiOnlyDownloads.value = store.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         _preferAddonSources.value = store.getBoolean(KEY_PREFER_ADDON_SOURCES, false)
+        _songsNotVideos.value = store.getBoolean(KEY_SONGS_NOT_VIDEOS, true)
+        _lyricsShift.value = store.all.filterKeys { it.startsWith(KEY_LYRICS_SHIFT) }
+            .mapNotNull { (key, value) -> (value as? Long)?.let { key.removePrefix(KEY_LYRICS_SHIFT) to it } }.toMap()
     }
 
     fun setAudioQuality(value: MusicAudioQuality) {
@@ -142,6 +155,18 @@ class MusicSettingsStore internal constructor(profile: Int) {
     fun setWifiOnlyDownloads(value: Boolean) {
         _wifiOnlyDownloads.value = value
         edit { putBoolean(KEY_WIFI_ONLY_DOWNLOADS, value) }
+    }
+
+    fun setSongsNotVideos(value: Boolean) {
+        _songsNotVideos.value = value
+        edit { putBoolean(KEY_SONGS_NOT_VIDEOS, value) }
+    }
+
+    fun setLyricsShift(videoId: String, ms: Long) {
+        if (videoId.isBlank()) return
+        val safe = ms.coerceIn(-60_000L, 60_000L)
+        _lyricsShift.value = if (safe == 0L) _lyricsShift.value - videoId else _lyricsShift.value + (videoId to safe)
+        edit { if (safe == 0L) remove(KEY_LYRICS_SHIFT + videoId) else putLong(KEY_LYRICS_SHIFT + videoId, safe) }
     }
 
     fun setPreferAddonSources(value: Boolean) {

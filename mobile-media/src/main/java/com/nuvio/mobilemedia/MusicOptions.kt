@@ -57,6 +57,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true) {
     val fade by settings.fadeSeconds.collectAsState()
     val equalizer by settings.equalizerPreset.collectAsState()
     val prefer by settings.preferAddonSources.collectAsState()
+    val songsOnly by settings.songsNotVideos.collectAsState()
     val addons by registry.configs.collectAsState()
     val account by scrobbler.config.collectAsState()
     var username by remember { mutableStateOf("") }
@@ -79,6 +80,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true) {
         // Song download folder and quality, Wi-Fi and Google Drive now live in Settings › Downloads.
         Text(s(R.string.mopt_streaming_quality))
         Strip { MusicAudioQuality.entries.forEach { Choice(s(it.labelRes), it == audio) { player.setAudioQuality(it) } } }
+        Toggle(s(R.string.mopt_songs_not_videos), songsOnly, settings::setSongsNotVideos)
         Toggle(s(R.string.mopt_autoplay), autoplay, player::setAutoplay)
         Toggle(s(R.string.mopt_skip_silence), silence, player::setSkipSilence)
         Text(s(R.string.mopt_speed))

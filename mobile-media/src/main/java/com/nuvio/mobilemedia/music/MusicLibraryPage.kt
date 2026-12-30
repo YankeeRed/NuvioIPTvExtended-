@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
@@ -212,6 +213,12 @@ internal fun MusicLibraryScreen(
                 onPlay = onPlay,
                 modifier = modifier,
             )
+            return
+        }
+        "stats" -> {
+            BackHandler { page = null }
+            val plays by MusicPlays.plays.collectAsState()
+            MusicStatsPage(plays, { page = null }, onPlay, onOpenArtist, onOpenAlbum, MusicPlays::clear, modifier)
             return
         }
         "history" -> {
@@ -428,6 +435,11 @@ internal fun MusicLibraryScreen(
             Icons.Default.History,
             Brush.linearGradient(listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)),
         ) { page = "history" },
+        Pin(
+            "stats", stringResource(R.string.mstats_title), stringResource(R.string.mstats_pin),
+            Icons.Default.BarChart,
+            Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)),
+        ) { page = "stats" },
     )
 
     // Initial sync and pagination can outlive the visible list. Only a swipe
@@ -522,16 +534,21 @@ internal fun MusicLibraryScreen(
     }
 }
 
-/** This phone's likes first (the newest you made here), then YouTube Music's, each song once. */
+/** This phone's likes first (the newest you made here), then YouTube Music's, each song once: its music video is the same song. */
 internal fun mergeLiked(local: List<Song>, account: List<Song>, downloaded: Set<String>): List<LibrarySong> {
-    val onAccount = account.mapTo(HashSet()) { it.videoId }
+    val onAccount = HashSet<String>()
+    val accountKeys = account.map { s -> sameSongKey(s.title, s.artist).also { onAccount += s.videoId; onAccount += it } }
+    onAccount -= ""
     val seen = HashSet<String>()
     val out = mutableListOf<LibrarySong>()
+    fun new(s: Song, key: String): Boolean = (s.videoId !in seen && (key.isEmpty() || key !in seen)).also { seen += s.videoId; seen += key }
     local.forEach { s ->
-        if (seen.add(s.videoId)) out += LibrarySong(s, youtube = s.videoId in onAccount, phone = s.videoId !in onAccount, downloaded = s.videoId in downloaded)
+        val key = sameSongKey(s.title, s.artist)
+        val both = s.videoId in onAccount || key in onAccount
+        if (new(s, key)) out += LibrarySong(s, youtube = both, phone = !both, downloaded = s.videoId in downloaded)
     }
-    account.forEach { s ->
-        if (seen.add(s.videoId)) out += LibrarySong(s, youtube = true, phone = false, downloaded = s.videoId in downloaded)
+    account.forEachIndexed { i, s ->
+        if (new(s, accountKeys[i])) out += LibrarySong(s, youtube = true, phone = false, downloaded = s.videoId in downloaded)
     }
     return out
 }

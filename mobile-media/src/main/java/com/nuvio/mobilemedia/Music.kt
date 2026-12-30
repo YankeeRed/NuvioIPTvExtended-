@@ -509,7 +509,9 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     selected?.let { song ->
         var newName by remember(song) { mutableStateOf("") }
         var saveTo by remember(song) { mutableStateOf(false) }
-        val liked = likedTracks.any { it.videoId == song.videoId }
+        val accountLikes by MusicAccountRepository.likedSongs.collectAsState()
+        val likes = remember(likedTracks, accountLikes) { Likes(likedTracks, accountLikes) }
+        val liked = song in likes
         val downloads by MusicDownloads.state.collectAsState()
         val entry = downloads.entry(song.videoId)
         if (saveTo) {
@@ -552,11 +554,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                 }
                 SheetRow(Icons.Default.Folder, stringResource(R.string.music_dl_save_songs_to)) { saveTo = true }
                 SheetRow(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(if (liked) R.string.look_unlike else R.string.look_like)) {
-                    val value = MusicLibrary.toggleLike(song)
-                    if (account.signedIn) {
-                        val accountRepo = MusicAccountRepository
-                        scope.launch(Dispatchers.IO) { accountRepo.syncLike(song, value) }
-                    }
+                    toggleLike(song, scope)
                 }
                 if (openPlaylist != null && panel.isEmpty() && !detail.open && openPlaylist.songs.any { it.videoId == song.videoId }) {
                     SheetRow(Icons.Default.Delete, stringResource(R.string.look_remove_from_playlist), danger = true) {

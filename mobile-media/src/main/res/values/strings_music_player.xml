@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mplay_song">Song</string>
+    <string name="mplay_video">Video</string>
+    <string name="mplay_seek">Place in the song</string>
+    <string name="mplay_more">More</string>
+    <string name="mplay_from">Playing from %1$s</string>
+    <string name="mplay_details">Song details</string>
+    <string name="mplay_sound">Sound quality</string>
+    <string name="mplay_save">Save</string>
+    <string name="mplay_download">Download</string>
+    <string name="mplay_downloaded">Downloaded</string>
+    <string name="mplay_retry">Retry</string>
+    <string name="mplay_next_up">Up next</string>
+    <string name="mplay_full_screen">Full screen</string>
+    <string name="mplay_leave_full_screen">Leave full screen</string>
+    <string name="mplay_floating">Floating player</string>
+    <string name="mplay_no_lyrics">No lyrics found</string>
+    <string name="mplay_no_lyrics_sub">None of the lyrics sites have this song, or they took too long to answer.</string>
+    <string name="mplay_lyrics_off">This video isn\'t the same length as the album version, so the words can be early or late. Set it right below.</string>
+    <string name="mplay_lyrics_timing">Lyrics timing</string>
+    <string name="mplay_lyrics_as_is">Too early? Tap +. Too late? Tap −.</string>
+    <string name="mplay_lyrics_later">%1$.1f s later. Tap here to reset.</string>
+    <string name="mplay_lyrics_earlier">%1$.1f s earlier. Tap here to reset.</string>
+    <string name="mplay_lyrics_later_label">Lyrics half a second later</string>
+    <string name="mplay_lyrics_sooner_label">Lyrics half a second earlier</string>
+    <string name="mopt_songs_not_videos">Play the song instead of its music video</string>
+</resources>
