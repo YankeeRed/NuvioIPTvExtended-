@@ -284,11 +284,13 @@ class MediaLooksTest {
         var asked: YtItem? = null
         var place = ""
         show { CompositionLocalProvider(LocalVideoMenu provides { asked = it }) {
+            Column {
             MediaHeader("Free-Tube", {}) { MediaIconButton(MediaIcons.Account, "Account") {}; MediaIconButton(MediaIcons.Settings, "Settings") {} }
             MediaTabRow { listOf("Home", "Live", "Music", "Gaming", "News", "Sports").forEachIndexed { i, tab -> MediaChip(tab, i == 0) {} } }
             Box(Modifier.weight(1f)) { FeedGrid(YtUiState(loading = false, grid = listOf(video(0, "How a lighthouse keeper spends a winter alone", "Coastline • 1.2M views • 3 days ago"),
                 video(1, "I rebuilt a 1970s synth from parts", "Bench Notes • 88K views • 1 week ago"))), false, { null }, {}, {}) }
             SectionRow(tubeTabs(YtTab.entries, TubeSection.HOME)) { place = it }
+            }
         } }
         picture("nutube-feed")
         compose.onAllNodesWithContentDescription("More options").onFirst().performClick()
