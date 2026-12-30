@@ -23,6 +23,9 @@ internal data class ReleaseName(
                 """x26[45]|h ?26[45]|hevc|av1|xvid|10bit|hdr(?:10)?|proper|repack|extended|unrated|remastered|dual audio)\b""",
         )
 
+        /** Whether [text] says how a file was made ("1080p HEVC"). */
+        fun hasDetails(text: String): Boolean = DETAILS.containsMatchIn(text)
+
         /** "[Group] Show - 01" without the group; in "[Group][Show][01]" everything after it is in brackets too. */
         private fun withoutGroup(text: String): String {
             val rest = text.replace(LEADING_GROUP, "")

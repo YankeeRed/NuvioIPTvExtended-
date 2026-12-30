@@ -18,6 +18,36 @@ class TitleLookupTest {
         assertEquals("p", TitleLookup.clearMatch(listOf(title("p", "Pokémon & Friends", null)), "Pokemon and Friends", 2020)?.id)
     }
 
+    @Test
+    fun anAnimeIsKnownByAnyOfItsNames() {
+        val bofuriNames = listOf(
+            "BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense. Season 2",
+            "Itai no wa Iya nano de Bougyoryoku ni Kyokufuri Shitai to Omoimasu. 2", "因为太怕痛就全点防御力了。",
+        )
+        assertEquals(true, AnimeNames.isOneOf("Itai Bougyoryoku ni Kyokufuri Shitai to Omoimasu 2", bofuriNames))
+        assertEquals(true, AnimeNames.isOneOf("因为太怕痛就全点防御力了", bofuriNames))
+        val alya = listOf("Alya Sometimes Hides Her Feelings in Russian", "Tokidoki Bosotto Rossiya-go de Dereru Tonari no Alya-san")
+        assertEquals(true, AnimeNames.isOneOf("Tokidoki Bosotto Russiago de Dereru Tonari no Alya-san", alya))
+        assertEquals(true, AnimeNames.isOneOf("Tensei Shitara Ken Deshita II", listOf("Reincarnated as a Sword", "Tensei Shitara Ken Deshita")))
+        assertEquals(false, AnimeNames.isOneOf("Tensei Shitara Ken Deshita", listOf("Tensei Shitara Slime Datta Ken")))
+        assertEquals("BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense.", AnimeNames.withoutSeason(bofuriNames[0]))
+    }
+
+    @Test
+    fun aniListAnswersAreRead() {
+        val body = """{"data":{"Page":{"media":[{"title":{"english":null,"romaji":"Tenken","native":"転剣"},"synonyms":["Sword"]}]}}}"""
+        assertEquals(listOf(listOf("Tenken", "転剣", "Sword")), AnimeNames.parse(body))
+        assertNull(AnimeNames.parse("busy"))
+    }
+
+    @Test
+    fun theLikeliestTitleIsOnTop() {
+        val found = listOf(title("1", "Selina's Gold", null), title("2", "Gold Rush Gang", null), title("3", "Vermeil in Gold", "2022"))
+        assertEquals("3", TitleLookup.ranked(found, listOf("Vermeil in Gold", "Kinsou no Vermeil"), true, null).first().id)
+        assertEquals("s", TitleLookup.clearMatch(listOf(title("s", "Sword Art Online Abridged", "2013"), title("o", "Sword Art Online", "2012")), "SAO Abridged", null)?.id)
+        assertNull(TitleLookup.clearMatch(listOf(title("s", "Sword Art Online", "2012")), "SAO Abridged", null))
+    }
+
     private val bofuri = title("b", "BOFURI: I Don\u2019t Want to Get Hurt, so I\u2019ll Max Out My Defense.", "2020-")
 
     @Test

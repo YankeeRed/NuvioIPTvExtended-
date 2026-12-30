@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,9 +12,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -50,9 +55,10 @@ internal fun CloudTitleFixDialog(
     onPick: (List<CloudLibraryItem>, CloudTitle?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by remember(group.key) {
-        mutableStateOf(CloudTitles.namesOf(group.items.first())?.second?.firstOrNull() ?: group.items.first().name)
-    }
+    // An unknown file can write its name in several ways: all of them are tried until something else is typed.
+    val release = remember(group.key) { CloudTitles.namesOf(group.items.first()) }
+    val names = remember(group.key) { release?.second.orEmpty().filter { '(' !in it }.ifEmpty { listOf(group.items.first().name) }.take(4) }
+    var query by remember(group.key) { mutableStateOf(names.first()) }
     var found by remember(group.key) { mutableStateOf<List<MetaPreview>?>(null) }
     var chosen by remember(group.key) { mutableStateOf(group.items.map { it.stableKey }.toSet()) }
     val items = group.items.filter { it.stableKey in chosen }
@@ -66,7 +72,11 @@ internal fun CloudTitleFixDialog(
         }
         delay(500)
         found = try {
-            TitleLookup.find(wanted, series = null).titles.take(MAX_SHOWN)
+            TitleLookup.suggest(
+                names = if (wanted == names.first()) names else listOf(wanted),
+                series = release?.first?.isSeries?.takeIf { it },
+                year = release?.first?.year,
+            ).take(MAX_SHOWN)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -76,7 +86,7 @@ internal fun CloudTitleFixDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.cloud_fix_title)) },
+        title = { Text(stringResource(if (group.title == null) Res.string.cloud_fix_unknown else Res.string.cloud_fix_title)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
@@ -105,7 +115,15 @@ internal fun CloudTitleFixDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text(stringResource(Res.string.cloud_fix_search)) },
+                    trailingIcon = if (query.isEmpty()) null else {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.compose_search_clear))
+                            }
+                        }
+                    },
                 )
+                if (names.size > 1) CloudFixNames(names, query.trim()) { query = it }
                 val results = found
                 when {
                     results == null -> CircularProgressIndicator(modifier = Modifier.size(24.dp).align(Alignment.CenterHorizontally))
@@ -125,8 +143,28 @@ internal fun CloudTitleFixDialog(
     )
 }
 
+/** The other ways the file writes its name, to search for one of them with a tap. */
 @Composable
-private fun FixResult(title: MetaPreview, enabled: Boolean, onClick: () -> Unit) {
+internal fun CloudFixNames(names: List<String>, chosen: String, onChoose: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(Res.string.cloud_fix_names), style = MaterialTheme.typography.bodySmall)
+        names.forEach { name ->
+            val isChosen = name == chosen
+            Text(
+                text = name,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isChosen) 0.18f else 0.07f))
+                    .clickable { onChoose(name) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FixResult(title: MetaPreview, enabled: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -139,7 +177,7 @@ private fun FixResult(title: MetaPreview, enabled: Boolean, onClick: () -> Unit)
             contentScale = ContentScale.Crop,
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(title.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title.name, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val kind = stringResource(if (title.type == "movie") Res.string.cloud_fix_movie else Res.string.cloud_fix_show)
             Text(listOfNotNull(kind, title.releaseInfo).joinToString(" • "), style = MaterialTheme.typography.bodySmall)
         }

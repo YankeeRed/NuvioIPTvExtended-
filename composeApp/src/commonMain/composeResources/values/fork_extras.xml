@@ -325,6 +325,8 @@
     <string name="cloud_library_episode_named">%1$d. %2$s</string>
     <string name="cloud_library_copies">%1$d copies</string>
     <string name="cloud_fix_title">Wrong title?</string>
+    <string name="cloud_fix_unknown">Which movie or show is this?</string>
+    <string name="cloud_fix_names">Names in the file. Tap one to search for it.</string>
     <string name="cloud_fix_which">Change these. Untick any that already have the right title.</string>
     <string name="cloud_fix_search">Search for the movie or show</string>
     <string name="cloud_fix_nothing">Nothing found. Try another spelling.</string>

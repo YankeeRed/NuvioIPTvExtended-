@@ -27,7 +27,10 @@ import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.library.CloudFixNames
 import com.nuvio.app.features.library.EpisodePickList
+import com.nuvio.app.features.library.FixResult
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -114,6 +117,20 @@ class DownloadLooksTest {
         assertEquals("s:0:1", picked?.id)
         compose.onNodeWithText("Season 1").performClick()
         compose.onNodeWithText("Episode name 3", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun anotherNameOfAnUnknownFileIsATapAway() {
+        var searched = "Sky Sword"
+        val names = listOf(searched, "Sora no Tsurugi to Totemo Nagai Namae no Bouken wo Hajimemashita")
+        page {
+            CloudFixNames(names, searched) { searched = it }
+            listOf(MetaPreview("1", "series", "Sky Sword", "sky", releaseInfo = "2024"), MetaPreview("2", "movie", "Sky Sword: The Long Way Home", "home", releaseInfo = "2025"))
+                .forEach { FixResult(it, enabled = true) {} }
+        }
+        picture("cloud-names")
+        compose.onNodeWithText("Sora no Tsurugi", substring = true).performClick()
+        assertEquals(names[1], searched)
+        compose.onNodeWithText("Sky Sword: The Long Way Home").assertIsDisplayed()
     }
 
     private fun picture(name: String) {

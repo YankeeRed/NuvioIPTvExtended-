@@ -4,6 +4,7 @@ import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.catalog.fetchCatalogPage
+import com.nuvio.app.features.cloud.isForeign
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.livetv.data.TitleMatchFixes
 import com.nuvio.app.features.livetv.sports.SportsPlatform
@@ -47,9 +48,68 @@ internal object TitleLookup {
         return null to answered
     }
 
+    /**
+     * For what [identify] doesn't know: an anime under its Japanese or Chinese name. AniList knows what it is called in
+     * English. Whatever the search has on top is only believed when AniList says it has one of [names] too.
+     */
+    suspend fun identifyAnime(names: List<String>, series: Boolean, year: Int?): Pair<MetaPreview?, Boolean> {
+        val (all, answered) = AnimeNames.of(names)
+        if (!answered) return null to false
+        if (all != null) {
+            val english = readable(all)
+            if (english.isNotEmpty()) identify(english, series, year).let { (match, _) -> if (match != null) return match to true }
+        }
+        for (name in names.take(2)) {
+            val top = addons(name, series).titles.firstOrNull() ?: continue
+            val called = AnimeNames.search(AnimeNames.withoutSeason(top.name)) ?: return null to false
+            if (called.any { AnimeNames.isOneOf(name, it) && AnimeNames.isOneOf(top.name, it) }) return top to true
+        }
+        return null to true
+    }
+
+    /** The names an add-on could list an anime under, without the season. */
+    private fun readable(names: List<String>): List<String> =
+        names.filter { name -> name.none(::isForeign) }.map(AnimeNames::withoutSeason).distinctBy(::plain).take(3)
+
+    /** Titles to pick from for something called [names], the likeliest first. */
+    suspend fun suggest(names: List<String>, series: Boolean?, year: Int?): List<MetaPreview> {
+        suspend fun all(queries: List<String>): List<MetaPreview> = coroutineScope {
+            val lists = queries.map { query -> async { find(query, series = null).titles } }.awaitAll()
+            // The first of each, then the second of each: one search shouldn't push the others off the list.
+            (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { place -> lists.mapNotNull { it.getOrNull(place) } }
+        }
+        val asked = names.take(4)
+        // "中文名，很长" is found by its beginning.
+        val beginnings = asked.filter { it.any(::isForeign) }.map { it.split('，', '。', '！', ',').first().trim() }.filter { it.length >= 4 && it !in asked }
+        val found = all(asked + beginnings)
+        if (found.any { title -> asked.any { likeness(title.name, it) >= 0.9 } }) return ranked(found, asked, series, year)
+        val known = withTimeoutOrNull(ANIME_MS) { AnimeNames.of(asked).first }?.let(::readable).orEmpty()
+        return ranked(if (known.isEmpty()) found else all(known) + found, known + asked, series, year)
+    }
+
+    internal fun ranked(titles: List<MetaPreview>, names: List<String>, series: Boolean?, year: Int?): List<MetaPreview> =
+        titles.distinctBy { it.type to it.id }.map { title ->
+            var score = names.maxOfOrNull { likeness(title.name, it) } ?: 0.0
+            if (year != null && yearsApart(title, year) == 0) score += 0.3
+            if (series != null && title.type.isEpisodicType() == series) score += 0.1
+            title to score
+        }.sortedByDescending { it.second }.map { it.first }
+
+    /** From 0 to 1: how much of the two names is the same. A name in front of a colon counts as the whole. */
+    private fun likeness(title: String, name: String): Double {
+        fun shared(one: String, other: String): Double {
+            if (plain(one) == plain(other)) return 1.0
+            val (a, b) = wordsOf(one) to wordsOf(other)
+            return if (a.isEmpty() || b.isEmpty()) 0.0 else 2.0 * a.intersect(b).size / (a.size + b.size)
+        }
+        return maxOf(shared(title, name), if (':' in title) 0.95 * shared(title.substringBefore(':'), name) else 0.0)
+    }
+
+    private const val ANIME_MS = 9_000L
+
     /** Many searches find nothing for a long name in full, so its beginning is tried as well. */
     internal fun queries(name: String): List<String> {
-        val words = name.replace('\u2019', '\'').split(' ').filter { word -> word.any(Char::isLetterOrDigit) }
+        val words = name.replace('\u2019', '\'').replace('`', '\'').split(' ').filter { word -> word.any(Char::isLetterOrDigit) }
         val full = words.joinToString(" ")
         if (words.size < 4) return listOf(full)
         val first = words.first().trim { !it.isLetterOrDigit() }
@@ -135,9 +195,21 @@ internal object TitleLookup {
         if (wanted.length >= 5) {
             onlyOne(possible.filter { ':' in it.name && plain(it.name.substringBefore(':')) == wanted })?.let { return it }
         }
+        onlyOne(possible.filter { isShortFor(name, it.name) })?.let { return it }
         val words = wordsOf(name)
         if (words.size < 5) return null
         return onlyOne(possible.filter { alike(words, wordsOf(it.name)) })
+    }
+
+    /** "SAO Abridged" for "Sword Art Online Abridged". Only letters could be anything. */
+    internal fun isShortFor(name: String, title: String): Boolean {
+        val words = name.trim().split(' ')
+        val letters = words.first()
+        if (words.size < 2 || letters.length !in 3..6 || !letters.all { it in 'A'..'Z' }) return false
+        val full = title.trim().split(' ')
+        if (full.size <= letters.length) return false
+        return full.take(letters.length).joinToString("") { it.take(1) }.equals(letters, ignoreCase = true) &&
+            plain(full.drop(letters.length).joinToString(" ")) == plain(words.drop(1).joinToString(" "))
     }
 
     /** The same long name, spelled a little differently. */
@@ -154,7 +226,7 @@ internal object TitleLookup {
     private fun yearsApart(title: MetaPreview, year: Int): Int? =
         YEAR.find(title.releaseInfo.orEmpty())?.value?.toInt()?.let { kotlin.math.abs(it - year) }
 
-    private fun plain(name: String): String =
+    internal fun plain(name: String): String =
         SportsPlatform.foldAccents(withDigits(name.replace(STUDIO, "")).lowercase().replace("&", "and")).filter(Char::isLetterOrDigit)
 
     /** "Four" and "4" are the same in a name, and so are "II" and "2". */
