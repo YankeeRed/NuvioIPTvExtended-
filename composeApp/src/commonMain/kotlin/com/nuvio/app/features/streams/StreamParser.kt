@@ -14,6 +14,9 @@ import kotlinx.serialization.json.longOrNull
 object StreamParser {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** What AIOStreams calls the rows that tell about its search. */
+    private val NOTICE_TYPES = setOf("statistic", "error")
+
     fun parse(
         payload: String,
         addonName: String,
@@ -59,6 +62,9 @@ object StreamParser {
                 nzbUrl = nzbUrl,
                 nzbServers = obj.stringList("servers"),
                 fileMustInclude = obj.string("fileMustInclude"),
+                isNotice = url == null && infoHash == null && nzbUrl == null &&
+                    (obj.objectValue("streamData")?.get("type") as? JsonPrimitive)?.contentOrNull in NOTICE_TYPES,
+                sourceAddon = (obj.objectValue("streamData")?.get("addon") as? JsonPrimitive)?.contentOrNull,
                 behaviorHints = StreamBehaviorHints(
                     bingeGroup = hintsObj?.string("bingeGroup"),
                     notWebReady = (hintsObj?.boolean("notWebReady") ?: false) || proxyHeaders != null,

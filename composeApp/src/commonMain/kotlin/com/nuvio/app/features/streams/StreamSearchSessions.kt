@@ -7,6 +7,7 @@ import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.pluginContentId
 import com.nuvio.app.features.servers.ServerStreamSource
+import com.nuvio.app.features.streams.useful.AddonUsefulness
 import com.nuvio.app.features.usenet.UsenetStreamSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -180,7 +181,7 @@ internal object StreamSearchSessions {
                     StreamSourceLookupReport.record(label, "$action with $addonCount add-ons and ${queriedTargets.totalTasks - addonCount} other sources")
                     try {
                         coroutineScope {
-                            launchStreamSearchTasks(queriedTargets, forceRefresh || recovering, { result ->
+                            launchStreamSearchTasks(key.profileId, queriedTargets, forceRefresh || recovering, { result ->
                                 addonResults.update { it + result }
                             }) { completion ->
                                 session.progress.update { it.copy(completions = it.completions + completion) }
@@ -304,6 +305,7 @@ private fun StreamSearchTargets.onlyFailed(failed: List<StreamLoadCompletion>): 
 
 /** Queries every addon, server and plugin scraper of [targets] in parallel and reports each result. */
 private fun CoroutineScope.launchStreamSearchTasks(
+    profileId: Int,
     targets: StreamSearchTargets,
     forceRefresh: Boolean,
     onAddonLookup: (AddonLookupResult) -> Unit,
@@ -328,6 +330,9 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     addonId = addon.addonId,
                     addonLogo = addon.manifest.logoUrl,
                 )
+            }
+            result.getOrNull()?.let { streams ->
+                AddonUsefulness.searched(profileId, addon.addonId, targets.type, targets.videoId, targets.season, targets.episode, streams)
             }
             onAddonLookup(AddonLookupResult(
                 number = index + 1,

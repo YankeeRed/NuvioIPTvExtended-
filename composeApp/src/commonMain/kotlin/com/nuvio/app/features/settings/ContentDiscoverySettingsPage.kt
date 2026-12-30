@@ -7,6 +7,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.search.SearchHistoryRepository
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.addon_use_desc
+import nuvio.composeapp.generated.resources.addon_use_title
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_addons
 import nuvio.composeapp.generated.resources.compose_settings_page_catalogs
@@ -29,6 +31,7 @@ internal fun LazyListScope.contentDiscoveryContent(
     isTablet: Boolean,
     showPluginsEntry: Boolean,
     onAddonsClick: () -> Unit,
+    onAddonUsefulnessClick: () -> Unit,
     onPluginsClick: () -> Unit,
     onMediaServersClick: () -> Unit,
     onCatalogsClick: () -> Unit,
@@ -73,6 +76,12 @@ internal fun LazyListScope.contentDiscoveryContent(
                     ),
                     isTablet = isTablet,
                     onClick = onAddonsClick,
+                )
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.addon_use_title),
+                    description = stringResource(Res.string.addon_use_desc),
+                    isTablet = isTablet,
+                    onClick = onAddonUsefulnessClick,
                 )
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_media_servers),

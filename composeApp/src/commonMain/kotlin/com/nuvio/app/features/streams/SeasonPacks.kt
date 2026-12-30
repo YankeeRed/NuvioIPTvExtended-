@@ -67,7 +67,21 @@ internal fun streamPackKind(stream: StreamItem): String? {
  * with [packsFirst], season packs. Resolutions keep the order they came in, and so does everything
  * when there is nothing to move.
  */
-internal fun preferCloudAndPacks(streams: List<StreamItem>, packsFirst: Boolean): List<StreamItem> {
+internal fun preferCloudAndPacks(streams: List<StreamItem>, packsFirst: Boolean): List<StreamItem> =
+    reorderSources(streams) { cloudAndPacksFirst(it, packsFirst) }
+
+/**
+ * [streams] with [reorder] applied to what can be played. An add-on's statistics and errors stay above or
+ * below them, where the add-on put them.
+ */
+internal fun reorderSources(streams: List<StreamItem>, reorder: (List<StreamItem>) -> List<StreamItem>): List<StreamItem> {
+    if (streams.none { it.isNotice }) return reorder(streams)
+    val above = streams.takeWhile { it.isNotice }
+    val (below, sources) = streams.drop(above.size).partition { it.isNotice }
+    return above + reorder(sources) + below
+}
+
+private fun cloudAndPacksFirst(streams: List<StreamItem>, packsFirst: Boolean): List<StreamItem> {
     if (streams.size < 2) return streams
     val rank = streams.map { stream ->
         when {

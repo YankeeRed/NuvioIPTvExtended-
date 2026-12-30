@@ -58,7 +58,12 @@ import org.jetbrains.compose.resources.stringResource
 /** Quality, language, video type and the rest, for the sources in [streams]. Changes apply at once. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun StreamFilterSheet(streams: List<StreamItem>, onDismiss: () -> Unit) {
+internal fun StreamFilterSheet(streams: List<StreamItem>, onDismiss: () -> Unit) =
+    SourceFilterSheet(remember(streams) { streams.filterNot { it.isNotice } }, onDismiss)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SourceFilterSheet(streams: List<StreamItem>, onDismiss: () -> Unit) {
     val colors = MaterialTheme.nuvio.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()

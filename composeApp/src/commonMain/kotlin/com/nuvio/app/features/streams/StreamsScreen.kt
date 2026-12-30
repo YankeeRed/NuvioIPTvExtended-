@@ -330,7 +330,10 @@ fun StreamsScreen(
             ) { onDownloadSourcePicked(stream) }
         }
     } else {
-        onStreamSelected
+        { stream, positionMs, fraction ->
+            com.nuvio.app.features.streams.useful.AddonUsefulness.picked(ProfileRepository.activeProfileId, stream)
+            onStreamSelected(stream, positionMs, fraction)
+        }
     }
 
     BoxWithConstraints(
