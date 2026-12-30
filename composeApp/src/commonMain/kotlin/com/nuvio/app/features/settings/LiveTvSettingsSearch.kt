@@ -90,6 +90,7 @@ internal fun liveTvSettingsSearchEntries(): List<SettingsSearchEntry> {
         row(Res.string.mobile_music_enabled, Res.string.mobile_music_enabled_desc)
         row(Res.string.mobile_music_while_browsing, Res.string.mobile_music_while_browsing_desc)
         row(Res.string.mobile_music_background_play, Res.string.mobile_music_background_play_desc)
+        row(Res.string.music_imports_title, Res.string.music_imports_desc)
     }
     targetPage = page
     section = channelDisplay

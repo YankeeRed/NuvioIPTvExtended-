@@ -806,4 +806,6 @@
     <string name="backup_offer_text">Your server has a backup from %1$s, %2$s. It brings back your sagas, watch history, music and more. You can also do this later in Settings, Backup.</string>
     <string name="backup_offer_no">Not now</string>
     <string name="backup_offer_yes">See backup</string>
+    <string name="music_imports_title">Imports</string>
+    <string name="music_imports_desc">Bring playlists and podcasts over from Spotify</string>
 </resources>
