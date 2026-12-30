@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Subtitles no longer start in a random language.** Your subtitle choice for a show is now found again by its language and name. If you pick English "Signs & Songs" in one episode, the next one starts with it too, or follows your preferred language when it isn't there.
+  - The app used to go by the track's number in the file. Another release has its tracks in another order, so the same number could be Vietnamese.
+  - If you picked full subtitles, a track with only signs and songs is now used only when there is nothing else in that language.
 - **Many more files in Library › Cloud find their title by themselves.** Anime saved under a Japanese, Chinese or Russian name now gets its poster and name too, and so do files that carry the English name in brackets. Everything that wasn't found before is looked up again once.
   - The app now tries every name in a file: the one in brackets, the Japanese, Chinese and Latin parts apart, and Russian names in Latin letters. For anime that is still unknown, it asks AniList what the title is called in English. That needs no account, but AniList is sent the name.
   - AniList only allows about thirty questions a minute, so the hardest files come last and can take a few minutes. A title is only used when a name really fits, so some files stay unknown.
