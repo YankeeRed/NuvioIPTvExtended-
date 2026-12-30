@@ -60,6 +60,8 @@ data class StreamItem(
     val usenetEpisode: Int? = null,
     /** A file already in your cloud, by its key there. Its link is asked for when it is picked. */
     val cloudFileKey: String? = null,
+    /** Text from the add-on between its sources, such as AIOStreams' statistics and errors. Nothing to play. */
+    val isNotice: Boolean = false,
 ) {
     val streamLabel: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Stream"

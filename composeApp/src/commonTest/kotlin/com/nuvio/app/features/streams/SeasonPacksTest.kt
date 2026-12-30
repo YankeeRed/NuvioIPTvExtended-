@@ -52,6 +52,17 @@ class SeasonPacksTest {
     }
 
     @Test
+    fun statisticsStayWhereTheAddonPutThem() {
+        val stats = stream("Torrentio: 40").copy(isNotice = true)
+        val error = stream("Meteor didn't answer").copy(isNotice = true)
+        val unnamedPack = stream("Show S01 Complete")
+        assertEquals(
+            listOf(stats, uhd, pack, single, unnamedPack, error),
+            preferCloudAndPacks(listOf(stats, uhd, single, pack, unnamedPack, error), packsFirst = true),
+        )
+    }
+
+    @Test
     fun whatIsInTheCloudComesBeforeAPackThatWouldBeAdded() {
         assertEquals(listOf(uhd, cloud, pack, single), preferCloudAndPacks(listOf(uhd, single, pack, cloud), packsFirst = true))
         assertEquals(listOf(uhd, cloud, single, pack), preferCloudAndPacks(listOf(uhd, single, pack, cloud), packsFirst = false))

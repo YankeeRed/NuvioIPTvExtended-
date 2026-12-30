@@ -7,6 +7,7 @@ import com.nuvio.app.features.debrid.DebridStreamPreferences
 import com.nuvio.app.features.debrid.DebridStreamVisualTag
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.reorderSources
 
 /**
  * What this phone and its screen can really play, for the best-quality order: an AV1 link on a
@@ -91,10 +92,10 @@ internal object StreamQualityRank {
         return listOf(AddonStreamGroup(addonName = label, addonId = BEST_FIRST_ID, streams = rankOrAll(all, settings), isLoading = groups.any { it.isLoading }))
     }
 
-    private fun rankOrAll(streams: List<StreamItem>, settings: QualitySettingsState): List<StreamItem> {
+    private fun rankOrAll(all: List<StreamItem>, settings: QualitySettingsState): List<StreamItem> = reorderSources(all) { streams ->
         val order = order(streams, settings)
         val kept = order.bestFirst.filter { it !in order.hidden }
-        return (kept.ifEmpty { order.bestFirst }).map(streams::get)
+        (kept.ifEmpty { order.bestFirst }).map(streams::get)
     }
 
     const val BEST_FIRST_ID = "quality:best-first"

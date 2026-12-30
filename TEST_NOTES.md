@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **AIOStreams statistics show up where they belong.** They now stay at the top or bottom of the source list, as you set in AIOStreams, also with filters on.
+  - "Season packs first" used to move season packs without a stated quality to the very top, above the statistics. Errors from AIOStreams are kept in view the same way. They are never played or downloaded.
 - **Music and NuTube have a new look.** Bigger text, more room for covers and videos, rounder tabs and search boxes, and helpful messages on empty pages. A video, song or channel now has a ⋮ button next to its name that opens a clear list of what you can do with it.
   - NuTube's menu is a list with icons in place of loose buttons, and the ⋮ no longer covers the picture. While a page loads you see grey shapes where the videos will be. Search has a ✕ to clear it and shows suggestions one per line.
   - Account, Party and playlist pages were redone too. A playlist shows its covers, with rename and delete at the top. Removing a song from a playlist is now in the song's ⋮ menu.

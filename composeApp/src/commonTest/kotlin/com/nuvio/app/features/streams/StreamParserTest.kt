@@ -319,4 +319,19 @@ class StreamParserTest {
         assertEquals(null, stream.youTubeIdToResolve)
         assertEquals("https://example.com/video.mp4", stream.playableDirectUrl)
     }
+
+    @Test
+    fun `statistics and errors of AIOStreams are no sources`() {
+        val streams = StreamParser.parse(
+            payload = """{"streams":[
+                {"name":"Stats","externalUrl":"https://example.com","streamData":{"type":"statistic"}},
+                {"name":"Error","externalUrl":"https://example.com","streamData":{"type":"error"}},
+                {"name":"Site","externalUrl":"https://example.com"},
+                {"name":"Video","url":"https://example.com/video.mp4","streamData":{"type":"debrid"}}]}""",
+            addonName = "Addon",
+            addonId = "addon.id",
+        )
+
+        assertEquals(listOf(true, true, false, false), streams.map { it.isNotice })
+    }
 }

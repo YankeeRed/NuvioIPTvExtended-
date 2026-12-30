@@ -35,6 +35,15 @@ class StreamFiltersTest {
     }
 
     @Test
+    fun `statistics stay unless nothing is left`() {
+        val stats = stream("Torrentio: 40").copy(isNotice = true)
+        StreamFilters.toggle(StreamFilterGroup.RESOLUTION, "2160p")
+        assertEquals(listOf(stats, uhd), StreamFilters.apply(listOf(stats, web, uhd)))
+        assertEquals(emptyList(), StreamFilters.apply(listOf(stats, web)))
+        assertEquals(listOf(stats), StreamFilters.apply(listOf(stats)))
+    }
+
+    @Test
     fun `sources that do not say can be kept`() {
         StreamFilters.toggle(StreamFilterGroup.LANGUAGE, "English")
         assertEquals(listOf(uhd), shown())

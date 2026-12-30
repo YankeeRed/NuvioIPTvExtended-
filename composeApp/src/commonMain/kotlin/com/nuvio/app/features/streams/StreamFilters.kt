@@ -181,7 +181,12 @@ internal object StreamFilters {
     }
 
     fun apply(streams: List<StreamItem>, picked: StreamTags = this.picked): List<StreamItem> =
-        if (picked.isEmpty()) streams else streams.filter { tags(it).passes(picked) }
+        if (picked.isEmpty()) streams
+        else {
+            // Statistics and errors of an add-on have no quality or language to match, so filters leave them alone.
+            val kept = streams.filter { it.isNotice || tags(it).passes(picked) }
+            if (kept.all { it.isNotice } && streams.any { !it.isNotice }) emptyList() else kept
+        }
 
     fun applyToGroups(groups: List<AddonStreamGroup>, picked: StreamTags = this.picked): List<AddonStreamGroup> =
         if (picked.isEmpty()) groups else groups.map { it.copy(streams = apply(it.streams, picked)) }

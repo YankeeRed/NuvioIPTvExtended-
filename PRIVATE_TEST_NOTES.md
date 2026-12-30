@@ -22,3 +22,5 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **AIOStreams statistics show up where they belong.** They now stay at the top or bottom of the source list, as you set in AIOStreams, also with filters on.
+  - "Season packs first" used to move season packs without a stated quality to the very top, above the statistics. Errors from AIOStreams are kept in view the same way. They are never played or downloaded.
