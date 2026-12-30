@@ -23,10 +23,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +73,7 @@ internal class ArtistActions(
     val onAllSongs: () -> Unit = {},
     val onShelf: (HomeShelf) -> Unit = {},
     val onPlayYours: () -> Unit = {},
+    val onOpenYours: () -> Unit = {},
 )
 
 private val yearText = Regex("""\b(19|20)\d{2}\b""")
@@ -137,9 +139,7 @@ internal fun LazyListScope.artistContent(
             LatestRelease(item, Modifier.padding(horizontal = side).padding(bottom = 8.dp)) { onOpen(HomeShelf(item.title, listOf(item)), 0) }
         }
     }
-    if (yours.isNotEmpty()) item(key = "artist-yours") {
-        YourSongs(yours, state.title, Modifier.padding(horizontal = side).padding(bottom = 8.dp), actions.onPlayYours)
-    }
+    yourSongs(state, yours, compact, actions)
     val albums = state.sections.firstOrNull { it.isReleases() }
     if (albums != null) shelf(albums, details, side, compact, actions, onOpen)
     if (state.songs.isNotEmpty()) {
@@ -159,6 +159,13 @@ internal fun LazyListScope.artistContent(
     state.sections.filter { it !== albums }.forEach { shelf(it, details, side, compact, actions, onOpen) }
     if (state.description.isNotBlank()) item(key = "artist-about") {
         AboutArtist(state, details, Modifier.padding(horizontal = side).padding(top = 16.dp))
+    }
+}
+
+/** The way to the songs you keep by this artist. They work without the artist's page too. */
+internal fun LazyListScope.yourSongs(state: MusicDetailState, yours: List<Song>, compact: Boolean, actions: ArtistActions) {
+    if (yours.isNotEmpty()) item(key = "artist-yours") {
+        YourSongs(yours, state.title, Modifier.padding(horizontal = if (compact) 16.dp else 26.dp).padding(bottom = 8.dp), actions)
     }
 }
 
@@ -235,18 +242,20 @@ private fun LatestRelease(item: ShelfItem, modifier: Modifier, onOpen: () -> Uni
 }
 
 @Composable
-private fun YourSongs(songs: List<Song>, artist: String, modifier: Modifier, onPlay: () -> Unit) {
+private fun YourSongs(songs: List<Song>, artist: String, modifier: Modifier, actions: ArtistActions) {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MusicPalette.surfaceRaised).clickable(onClick = onPlay)
-            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MusicPalette.surfaceRaised).clickable(onClick = actions.onOpenYours)
+            .heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Icons.Default.Favorite, null, Modifier.size(20.dp), MusicPalette.accent)
+        Icon(Icons.Default.LibraryMusic, null, Modifier.size(20.dp), MusicPalette.accent)
         Text(
             pluralStringResource(R.plurals.music_artist_yours, songs.size, songs.size, artist), Modifier.weight(1f),
             color = MusicPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        Icon(Icons.Default.PlayArrow, stringResource(R.string.touch_action_play), Modifier.size(24.dp), MusicPalette.text)
+        IconButton(actions.onPlayYours) {
+            Icon(Icons.Default.PlayArrow, stringResource(R.string.music_artist_play_yours), Modifier.size(24.dp), MusicPalette.text)
+        }
     }
 }
 

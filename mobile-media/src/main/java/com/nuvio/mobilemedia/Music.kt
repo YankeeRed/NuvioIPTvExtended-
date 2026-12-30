@@ -88,13 +88,20 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         }
     }
     val detailPlaces = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    val yours = remember(detail.type, detail.title, likedTracks, state.accountLibrary.liked) {
+    val kept by MusicDownloads.state.collectAsState()
+    val downloadedSongs = remember(kept.completed) { kept.completed.map { it.song } }
+    val yourSongs = remember(detail.type, detail.title, detail.browseId, likedTracks, state.accountLibrary.liked, downloadedSongs, playlists, accountTaste.links) {
         if (detail.type != BrowseType.ARTIST) emptyList()
-        else MusicFilters.normalizeArtistName(detail.title).let { name ->
-            (likedTracks.map { it.toSong() } + state.accountLibrary.liked).distinctBy { it.videoId }
-                .filter { MusicFilters.normalizeArtistName(leadArtist(it)) == name }
-        }
+        else songsBy(
+            keptSongs(mergeLiked(likedTracks.map { it.toSong() }, state.accountLibrary.liked, downloadedSongs.mapTo(HashSet()) { it.videoId }), downloadedSongs, playlists, accountTaste.links),
+            detail.title, detail.browseId,
+        )
     }
+    val yours = remember(yourSongs) { yourSongs.map { it.song } }
+    // The list of your own songs by the artist whose page is open. A newly opened page starts at its top.
+    var showYours by remember { mutableStateOf(false) }
+    LaunchedEffect(detail.loading, detail.open) { if (detail.loading || !detail.open) showYours = false }
+    val yoursOpen = showYours && detail.open && yourSongs.isNotEmpty()
     var showNowPlaying by remember { mutableStateOf(false) }
     var musicVideo by remember { mutableStateOf<MusicVideoRequest?>(null) }
     var musicVideoMinimized by remember { mutableStateOf(false) }
@@ -121,6 +128,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         when {
             showNowPlaying -> showNowPlaying = false
             panel.isNotEmpty() -> panel = ""
+            yoursOpen -> showYours = false
             detail.open -> vm.closeDetail()
             playlist != null -> playlist = null
             else -> vm.closeMood()
@@ -273,6 +281,9 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                         "Drive" -> MusicDrivePage()
                         "Queue" -> Queue(playerState.value, { selected = it })
                         else -> when {
+                            yoursOpen -> YourArtistSongs(
+                                detail.title, detail.thumbnailUrl, yourSongs, onBack = { showYours = false }, onPlay = { songs, index -> play(songs, index) },
+                            )
                             state.detail.open -> detailPlaces.SaveableStateProvider(state.detail.browseId) { MusicDetailScreen(
                                 state = state.detail,
                                 onBack = vm::closeDetail,
@@ -305,6 +316,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                     },
                                     onShelf = vm::toggleArtistShelf,
                                     onPlayYours = { play(yours, 0) },
+                                    onOpenYours = { showYours = true },
                                 ),
                             ) }
                             openPlaylist != null -> Playlist(openPlaylist, { playlist = null }) { play(openPlaylist.songs.map { it.toSong() }, it) }

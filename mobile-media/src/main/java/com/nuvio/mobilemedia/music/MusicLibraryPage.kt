@@ -130,7 +130,7 @@ private data class LibraryEntry(
 )
 
 /** A song of the library with where it lives. */
-private data class LibrarySong(val song: Song, val youtube: Boolean, val phone: Boolean, val downloaded: Boolean)
+internal data class LibrarySong(val song: Song, val youtube: Boolean, val phone: Boolean, val downloaded: Boolean)
 
 /** List or grid and the sort, kept on this phone. */
 private class LibraryView(context: Context) {
@@ -196,16 +196,7 @@ internal fun MusicLibraryScreen(
     val downloaded = downloads.completed.map { it.song }
     val downloadedIds = remember(downloaded) { downloaded.mapTo(HashSet()) { it.videoId } }
     val likedSongs = remember(liked, accountLiked, downloadedIds) { mergeLiked(liked, accountLiked, downloadedIds) }
-    val librarySongs = remember(likedSongs, downloaded, playlists, accountTaste.links) {
-        val seen = HashSet<String>()
-        val out = mutableListOf<LibrarySong>()
-        likedSongs.forEach { if (seen.add(it.song.videoId)) out += it }
-        downloaded.forEach { if (seen.add(it.videoId)) out += LibrarySong(it, youtube = false, phone = true, downloaded = true) }
-        playlists.flatMap { it.songs }.forEach { stored ->
-            if (seen.add(stored.videoId)) out += LibrarySong(stored.toSong(), youtube = false, phone = true, downloaded = stored.videoId in downloadedIds)
-        }
-        out.map { it.copy(song = it.song.with(accountTaste.links[it.song.videoId])) }
-    }
+    val librarySongs = remember(likedSongs, downloaded, playlists, accountTaste.links) { keptSongs(likedSongs, downloaded, playlists, accountTaste.links) }
 
     // ---- Sub-pages: Liked songs and History ----
     when (page) {
@@ -236,29 +227,6 @@ internal fun MusicLibraryScreen(
                 onBack = { page = null },
                 onPlay = onPlay,
                 modifier = modifier,
-            )
-            return
-        }
-    }
-
-    page?.takeIf { it.startsWith(ARTIST_PAGE) }?.removePrefix(ARTIST_PAGE)?.let { key ->
-        val songs = librarySongs.filter { MusicFilters.normalizeArtistName(leadArtist(it.song)) == key }
-        if (songs.isNotEmpty()) {
-            val name = leadArtist(songs.first().song)
-            BackHandler { page = null }
-            SongListPage(
-                title = name,
-                icon = Icons.Default.Person,
-                brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary)),
-                songs = songs,
-                sourceChips = false,
-                onBack = { page = null },
-                onPlay = onPlay,
-                modifier = modifier,
-                onArtistPage = {
-                    // The id only counts when the lead artist is the one it belongs to.
-                    onOpenArtist(accountTaste.links[songs.first().song.videoId]?.artistId.orEmpty(), name, songs.first().song.thumbnailUrl)
-                },
             )
             return
         }
@@ -378,7 +346,9 @@ internal fun MusicLibraryScreen(
                         art = cover, youtube = false, phone = false, kept = false,
                         activity = artist.songs.maxOf { stats[it.videoId]?.lastPlayedMs ?: 0L }.takeIf { it > 0 } ?: -index.toLong(), added = 0L,
                         plays = artist.songs.sumOf { stats[it.videoId]?.plays ?: 0 },
-                        open = { if (mine.isNotEmpty()) page = ARTIST_PAGE + key else onOpenArtist("", artist.name, cover) },
+                        open = {
+                            onOpenArtist(pageIdOf(mine), artist.name, cover)
+                        },
                     )
                 )
             }
@@ -553,7 +523,7 @@ internal fun MusicLibraryScreen(
 }
 
 /** This phone's likes first (the newest you made here), then YouTube Music's, each song once. */
-private fun mergeLiked(local: List<Song>, account: List<Song>, downloaded: Set<String>): List<LibrarySong> {
+internal fun mergeLiked(local: List<Song>, account: List<Song>, downloaded: Set<String>): List<LibrarySong> {
     val onAccount = account.mapTo(HashSet()) { it.videoId }
     val seen = HashSet<String>()
     val out = mutableListOf<LibrarySong>()
@@ -566,7 +536,39 @@ private fun mergeLiked(local: List<Song>, account: List<Song>, downloaded: Set<S
     return out
 }
 
-private const val ARTIST_PAGE = "artist:"
+/** Every song you keep: the liked ones, the downloads and those in your own playlists. */
+internal fun keptSongs(liked: List<LibrarySong>, downloaded: List<Song>, playlists: List<StoredPlaylist>, links: Map<String, SongLinks>): List<LibrarySong> {
+    val downloadedIds = downloaded.mapTo(HashSet()) { it.videoId }
+    val seen = HashSet<String>()
+    val out = mutableListOf<LibrarySong>()
+    liked.forEach { if (seen.add(it.song.videoId)) out += it }
+    downloaded.forEach { if (seen.add(it.videoId)) out += LibrarySong(it, youtube = false, phone = true, downloaded = true) }
+    playlists.flatMap { it.songs }.forEach { stored ->
+        if (seen.add(stored.videoId)) out += LibrarySong(stored.toSong(), youtube = false, phone = true, downloaded = stored.videoId in downloadedIds)
+    }
+    return out.map { it.copy(song = it.song.with(links[it.song.videoId])) }
+}
+
+/**
+ * The page of the artist of [songs], which saves a search by name; empty when unknown. Only songs by one artist
+ * count: when the first of several has no page, the id is that of a guest.
+ */
+internal fun pageIdOf(songs: List<Song>): String = songs.filter { MusicFilters.splitArtistNames(it.artist).size <= 1 }
+    .mapNotNull { it.artistId?.ifBlank { null } }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+
+/** Those of [songs] by the artist called [name], or whose page is [id]: YouTube Music may spell the name in another way. */
+internal fun songsBy(songs: List<LibrarySong>, name: String, id: String): List<LibrarySong> {
+    val wanted = MusicFilters.normalizeArtistName(name)
+    return songs.filter { it.song.artistId == id || (wanted.isNotBlank() && MusicFilters.normalizeArtistName(leadArtist(it.song)) == wanted) }
+}
+
+/** The songs you keep by one artist, opened from the artist's page. */
+@Composable
+internal fun YourArtistSongs(name: String, cover: String?, songs: List<LibrarySong>, onBack: () -> Unit, onPlay: (List<Song>, Int) -> Unit) = SongListPage(
+    title = name, icon = Icons.Default.Person,
+    brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary)),
+    songs = songs, sourceChips = false, onBack = onBack, onPlay = onPlay, modifier = Modifier, cover = cover,
+)
 
 private data class Pin(val key: String, val title: String, val sub: String, val icon: ImageVector, val brush: Brush, val open: () -> Unit)
 
@@ -830,8 +832,8 @@ private fun SongListPage(
     onBack: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
     modifier: Modifier,
-    /** Shows a button that opens the artist's own page. */
-    onArtistPage: (() -> Unit)? = null,
+    /** A picture in place of the icon. */
+    cover: String? = null,
 ) {
     val menu = LocalTrackMenu.current
     val downloads by MusicDownloads.state.collectAsState()
@@ -912,7 +914,8 @@ private fun SongListPage(
                 }
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
                     Box(Modifier.size(128.dp).shadow(12.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(brush), contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(54.dp))
+                        if (cover != null) MusicArtwork(cover, Modifier.fillMaxSize(), cornerRadius = 12.dp)
+                        else Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(54.dp))
                     }
                     Spacer(Modifier.width(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -960,9 +963,6 @@ private fun SongListPage(
                         stringResource(sort.labelRes), color = MusicPalette.textMuted, fontSize = 12.5.sp,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { sortSheet = true }.padding(4.dp),
                     )
-                }
-                if (onArtistPage != null) Row(Modifier.padding(horizontal = 16.dp)) {
-                    FilterChip(stringResource(R.string.music_lib_artist_page), false, onArtistPage)
                 }
                 if (sourceChips) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

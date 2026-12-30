@@ -25,6 +25,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Every artist in Music › Library opens the new page.** Tapping an artist you don't follow used to show only a plain list of your songs. Now you get the artist's picture, albums, singles and story, just as for the ones you follow.
+  - Your own songs are one tap away: "24 songs by … in your library" on the artist's page opens the list, and its play button plays them. It counts liked songs, downloads and your own playlists.
+  - The page opens at once with a loading sign. When it can't be loaded, or YouTube Music has none, your songs are still there.
+- **Downloads: the size below a poster is no longer cut off.** A round corner took a bit of the first digit.
 - **Downloads look better: posters in place of a list.** Your films and shows are now posters, three in a row, with a mark for watched and locked. A show has a page with its picture, a normal-sized name and a button that plays the next episode.
   - The button goes on with an episode you began, or else plays the first one you haven't watched. Hold a film's poster, or tap its dots, for its options. Episode names get two lines, and the bar shows how much of a show you have watched.
   - A long name used to fill half the page, because it was written in the size of a page title.
