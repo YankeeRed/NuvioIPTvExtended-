@@ -30,9 +30,3 @@ Keep every item on one line.
 - **New: Picked by Gemini.** A row with songs Gemini thinks you'll like, once a day, with a New picks button. It starts switched off: turn it on in Music › ⚙ › Home rows.
   - It uses the Gemini key you added for your sagas. While it's on, the names of up to 30 artists and 40 songs go to Google. Only songs that are found in YouTube Music under that name and artist are shown.
 - **"Because you listened to" is no longer said twice.**
-- **New: Add-on usefulness.** See which add-ons inside AIOStreams are worth keeping and which are only clutter. It's in Settings › Content & Discovery. Each add-on gets Keep, Extra or Turn off, with the reason. It is only advice and changes nothing by itself.
-  - It counts AIOStreams' own statistics, so Statistic Streams has to be on there (Results › Also in the list). An add-on gets advice after 5 movies or episodes, or as soon as you pick one of its sources.
-  - It also checks if the sources are right: openings and trailers, another episode, an episode in place of a movie, or a movie from another year count as wrong. When the name leaves room for doubt, such as other numbering in anime, it says "Doubtful". Tap an add-on to see the files.
-  - AIOStreams keeps one copy of a file that several add-ons find, so "Extra" can still be a decent add-on. The last 60 searches of each profile are kept on this device only, and nothing is kept during private viewing.
-- **AIOStreams statistics show up where they belong.** They now stay at the top or bottom of the source list, as you set in AIOStreams, also with filters on.
-  - "Season packs first" used to move season packs without a stated quality to the very top, above the statistics. Errors from AIOStreams are kept in view the same way. They are never played or downloaded.
