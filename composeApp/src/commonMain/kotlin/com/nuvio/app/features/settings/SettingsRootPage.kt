@@ -148,6 +148,15 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onPageClick = onPageClick,
                         )
+                        if (com.nuvio.app.features.backup.BackupLock.available) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsPageRow(
+                                page = SettingsPage.Backup,
+                                description = Res.string.backup_desc,
+                                isTablet = isTablet,
+                                onPageClick = onPageClick,
+                            )
+                        }
                         if (DataUsePlatform.available) {
                             SettingsGroupDivider(isTablet = isTablet)
                             SettingsPageRow(

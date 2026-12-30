@@ -85,6 +85,23 @@ internal open class WatchStatsRecorder(
         combined.summary()
     }
 
+    /** What was counted for the profile, for a backup; the names leave out which profile it was. */
+    suspend fun saved(profileId: Int): Map<String, String> = submit {
+        val prefix = profilePrefix(profileId)
+        store.keys().filter { it.startsWith(prefix) }.mapNotNull { key -> store.load(key)?.let { key.removePrefix(prefix) to it } }.toMap()
+    }
+
+    /** Puts [saved] back where nothing was counted yet: the numbers of two phones can't be told apart. */
+    suspend fun restore(profileId: Int, saved: Map<String, String>): Boolean = submit {
+        val prefix = profilePrefix(profileId)
+        val known = saved.filter { (key, text) -> (key == LIFETIME || key.startsWith(DAY_PREFIX)) && runCatching { json.decodeFromString<WatchStatsBucket>(text) }.isSuccess }
+        if (known.isEmpty() || store.keys().any { it.startsWith(prefix) }) return@submit false
+        known.forEach { (key, text) -> store.save(prefix + key, text) }
+        cached.keys.removeAll { it.startsWith(prefix) }
+        _revisions.value += 1
+        true
+    }
+
     suspend fun clear(profileId: Int) = submit {
         val next = _revisions.value + 1
         invalidations.value = invalidations.value + (profileId to next)

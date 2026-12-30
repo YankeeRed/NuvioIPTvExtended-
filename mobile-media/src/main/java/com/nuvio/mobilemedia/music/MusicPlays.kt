@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,8 +81,8 @@ internal class MusicPlaysStore(private val library: MusicRuntime) {
 
     /** The number of plays each song already had, so "All time" doesn't begin at zero. */
     private fun countedBefore(): List<MusicPlay> {
-        val known = (MusicLibrary.recents.value + MusicLibrary.liked.value).associateBy { it.videoId }
-        return MusicListeningStore.trackStats().values.map {
+        val known = (library.musicLibrary.recents.value + library.musicLibrary.liked.value).associateBy { it.videoId }
+        return library.musicListeningStore.trackStats().values.map {
             val song = known[it.videoId]
             MusicPlay(it.lastPlayedMs, it.videoId, it.title, tidyArtist(it.artist), it.artistId, song?.albumName, song?.albumId, song?.thumbnailUrl,
                 song?.durationText, before = it.plays)
@@ -152,6 +153,19 @@ internal class MusicPlaysStore(private val library: MusicRuntime) {
         }
     }
 
+    /** Every play, once what is being written now is done. */
+    suspend fun saved(): List<MusicPlay> = writer.async { _plays.value }.await()
+
+    /** Adds the plays of a backup this phone doesn't have. */
+    suspend fun add(saved: List<MusicPlay>): Boolean = writer.async {
+        val own = _plays.value
+        val all = withPlays(own, saved)
+        if (all.size == own.size) return@async false
+        _plays.value = all.takeLast(MAX)
+        file?.let(::rewrite)
+        true
+    }.await()
+
     private fun append(play: MusicPlay) {
         if (!library.removed) runCatching { file?.appendText(json.encodeToString(MusicPlay.serializer(), play) + "\n") }
     }
@@ -169,6 +183,14 @@ internal class MusicPlaysStore(private val library: MusicRuntime) {
         const val MAX = 30_000
         const val SAVE_EVERY_MS = 30_000L
     }
+}
+
+/** [own] plays and those of a backup in one line of time. The same play is in both when its time and song are. */
+internal fun withPlays(own: List<MusicPlay>, saved: List<MusicPlay>): List<MusicPlay> {
+    // Counts without a time come once for each song.
+    fun key(play: MusicPlay) = (if (play.before > 0) 0L else play.at) to play.id
+    val known = own.mapTo(HashSet(), ::key)
+    return (own + saved.filter { known.add(key(it)) }).sortedBy { it.at }
 }
 
 /** The plays in [lines]: the last line of each, without the ones cut off by a crash. */

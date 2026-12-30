@@ -64,7 +64,8 @@ internal fun installMediaPages(app: Context) {
     installDownloadRows(app)
     installContinueVideos()
     MediaPages.videosAvailable = includesVideos
-    installMediaOptions()
+    installMediaOptions(app)
+    com.nuvio.app.features.backup.BackupLinks.downloadRules = com.nuvio.app.features.downloads.DownloadRules.Backup(app)
     // NuTube videos and songs on the Downloads page, their rows in Settings › Downloads.
     installMediaDownloads(app)
     MediaPages.musicBar = { modifier ->

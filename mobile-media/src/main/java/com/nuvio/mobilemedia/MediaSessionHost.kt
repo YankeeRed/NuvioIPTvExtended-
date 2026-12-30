@@ -71,6 +71,14 @@ object MobileMedia {
         if (!enabled || music?.id != profile) closeMusic(context)
     }
 
+    /** The profile's likes, playlists and listening as text for a backup. Null when there is nothing. */
+    suspend fun backUp(context: Context, profile: Int): String? =
+        withContext(Dispatchers.IO) { com.nuvio.mobilemedia.music.MusicBackups.read(context.applicationContext, profile) }
+
+    /** Adds what [backUp] gave. False when this phone had it all. */
+    suspend fun restore(context: Context, profile: Int, text: String): Boolean =
+        withContext(Dispatchers.IO) { com.nuvio.mobilemedia.music.MusicBackups.restore(context.applicationContext, profile, text) }
+
     suspend fun forget(context: Context, profile: Int) {
         withContext(Dispatchers.Main.immediate) {
             if (music?.id == profile) closeMusic(context)

@@ -108,14 +108,19 @@ internal fun HistoryBackupDialog(onDismiss: () -> Unit) {
     }
 }
 
+/** Adds the torrent site searches of a backup to the active profile. Returns how many were new or got their key. */
+internal fun addSites(saved: List<BackupSite>): Int {
+    TorrentSearchRepository.ensureLoaded()
+    val sites = sitesToRestore(TorrentSearchRepository.sources.value, saved) { Random.nextLong().toULong().toString(16) }
+    sites.forEach(TorrentSearchRepository::save)
+    return sites.size
+}
+
 private suspend fun addBackup(profileId: Int, text: String): String {
     val backup = parseHistoryBackup(text) ?: return getString(Res.string.history_backup_unreadable)
     return runCatching {
         val plays = WatchHistoryRepository.merge(profileId, backup.months)
-        TorrentSearchRepository.ensureLoaded()
-        val sites = sitesToRestore(TorrentSearchRepository.sources.value, backup.torrentSites) { Random.nextLong().toULong().toString(16) }
-        sites.forEach(TorrentSearchRepository::save)
-        getString(Res.string.history_backup_restored, plays, sites.size)
+        getString(Res.string.history_backup_restored, plays, addSites(backup.torrentSites))
     }.getOrElse { getString(Res.string.history_backup_restore_failed) }
 }
 

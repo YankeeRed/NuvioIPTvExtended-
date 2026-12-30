@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.backup.backupContent
 import com.nuvio.app.features.livetv.ui.musicSettingsContent
 import com.nuvio.app.features.livetv.ui.nuTubeSettingsContent
 import com.nuvio.app.phoneMenuSettingsContent
@@ -130,6 +131,7 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.Music -> com.nuvio.app.features.livetv.ui.MediaPages.available
         SettingsPage.PhoneMenu -> com.nuvio.app.PhoneMenu.supported
         SettingsPage.Downloads -> !isIos
+        SettingsPage.Backup -> com.nuvio.app.features.backup.BackupLock.available
         SettingsPage.DataUsage -> com.nuvio.app.features.datause.DataUsePlatform.available
         else -> true
     }
@@ -801,6 +803,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = false)
                 SettingsPage.UsenetStats -> usenetStatsContent(isTablet = false)
                 SettingsPage.AddonUsefulness -> addonUsefulnessContent(isTablet = false)
+                SettingsPage.Backup -> backupContent(isTablet = false)
                 SettingsPage.DataUsage -> dataUsageContent(isTablet = false)
                 SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
@@ -1247,6 +1250,7 @@ private fun TabletSettingsScreen(
                     SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = true)
                     SettingsPage.UsenetStats -> usenetStatsContent(isTablet = true)
                     SettingsPage.AddonUsefulness -> addonUsefulnessContent(isTablet = true)
+                    SettingsPage.Backup -> backupContent(isTablet = true)
                     SettingsPage.DataUsage -> dataUsageContent(isTablet = true)
                     SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                     SettingsPage.MediaServers -> mediaServersSettingsContent(

@@ -50,6 +50,32 @@ internal object DownloadRules {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("keep_going", on).apply()
     }
 
+    @kotlinx.serialization.Serializable
+    private data class Saved(val wifiOnly: Boolean = false, val keepGoing: Boolean = true, val activeLimit: Int = 0)
+
+    /** The rules in a backup; one brings them back where none were changed. */
+    class Backup(private val app: Context) : com.nuvio.app.features.backup.BackupPart {
+        private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        private fun now(): Saved {
+            load(app)
+            return Saved(_wifiOnly.value, _keepGoing.value, DownloadQueue.limit.value)
+        }
+
+        override suspend fun save(profileId: Int): String? =
+            now().takeIf { it != Saved() }?.let { json.encodeToString(Saved.serializer(), it) }
+
+        override suspend fun restore(profileId: Int, text: String): Boolean {
+            val saved = json.decodeFromString(Saved.serializer(), text)
+            if (now() != Saved() || saved == Saved()) return false
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                setWifiOnly(app, saved.wifiOnly)
+                setKeepGoing(app, saved.keepGoing)
+                setActiveLimit(app, saved.activeLimit)
+            }
+            return true
+        }
+    }
+
     /** Music's song downloads (mobile-media) follow "Only on Wi-Fi" and stop while the app is away. */
     var onWifiChanged: (Boolean) -> Unit = {}
     var onHold: (Boolean) -> Unit = {}

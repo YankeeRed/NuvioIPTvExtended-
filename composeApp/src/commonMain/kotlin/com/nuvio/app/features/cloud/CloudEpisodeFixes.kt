@@ -65,6 +65,18 @@ internal object CloudEpisodeFixes {
         }
     }
 
+    /** What was picked by hand; the rest is found out again. */
+    suspend fun saved(): Map<String, EpisodeNumber> = lock.withLock { read(); saved.byHand }
+
+    /** Adds the picks of a backup; what was picked here stays. */
+    suspend fun add(picks: Map<String, EpisodeNumber>): Boolean = lock.withLock {
+        read()
+        val all = picks + saved.byHand
+        if (all == saved.byHand) return@withLock false
+        keep(saved.copy(byHand = all))
+        true
+    }
+
     /** Finds the OVAs among [items], all of the show with these [videos]. */
     suspend fun learn(items: List<CloudLibraryItem>, videos: List<MetaVideo>) = withContext(Dispatchers.Default) {
         if (videos.isEmpty() || items.isEmpty()) return@withContext

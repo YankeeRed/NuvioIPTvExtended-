@@ -2851,6 +2851,12 @@ internal fun MainAppContent(
                 activeProfileId = activeProfileIndex,
             )
 
+            if (ownsAppRuntime) com.nuvio.app.features.backup.PhoneBackupHost(
+                activeProfileId = activeProfileIndex,
+                canAsk = initialHomeReady && !profileSwitchLoading && visiblePlayerEntries == 0 &&
+                    currentRoute !is PlayerRoute && currentRoute !is StreamRoute,
+            )
+
             NuvioFloatingPrompt(
                 visible = resumePromptItem != null,
                 imageUrl = resumePromptItem?.poster ?: resumePromptItem?.imageUrl,

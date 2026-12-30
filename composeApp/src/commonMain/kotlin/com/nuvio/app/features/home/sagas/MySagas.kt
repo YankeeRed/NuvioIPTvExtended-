@@ -346,6 +346,19 @@ internal data class SagaDraft(val from: String = "", val saga: MySaga = MySaga()
 /** The one to go on with on a page that was opened for the title [from], or for any with an empty one. */
 internal fun SagaDraft?.goesOnFor(from: String): MySaga? = this?.takeIf { (from.isEmpty() || it.from == from) && it.saga.id.isNotEmpty() }?.saga
 
+/** The user's sagas and the built-in ones taken off Home or deleted, as a backup keeps them. */
+@Serializable
+internal data class SagaBackup(
+    val sagas: List<MySaga> = emptyList(),
+    val hidden: Set<String> = emptySet(),
+    val deleted: Set<String> = emptySet(),
+) {
+    /** A saga that is in both stays as it is here. */
+    fun plus(saved: SagaBackup) = SagaBackup(
+        sagas + saved.sagas.filter { other -> sagas.none { it.id == other.id } }, hidden + saved.hidden, deleted + saved.deleted,
+    )
+}
+
 /** The sagas made in the active profile, and the ones it took off Home, kept on this device. */
 internal object MySagas {
     private const val PREFIX = "my_sagas_"
@@ -396,6 +409,31 @@ internal object MySagas {
             }
         }
         Unit
+    }
+
+    /** Everything the user made or took away, for a backup. Null when that is nothing. */
+    suspend fun saved(profileId: Int): SagaBackup? = withContext(Dispatchers.Default) {
+        lock.withLock {
+            read(profileId)
+            SagaBackup(_sagas.value.orEmpty(), _hidden.value, _deleted.value).takeIf { it != SagaBackup() }
+        }
+    }
+
+    /** Adds the sagas of a backup that aren't here. True when anything changed. */
+    suspend fun add(profileId: Int, saved: SagaBackup): Boolean = withContext(Dispatchers.Default) {
+        lock.withLock {
+            read(profileId)
+            val own = SagaBackup(_sagas.value.orEmpty(), _hidden.value, _deleted.value)
+            val new = own.plus(saved)
+            if (new == own) return@withLock false
+            LiveTvFiles.writeSmall(LiveTvDirs.STATE, file(profileId), json.encodeToString(new.sagas))
+            LiveTvFiles.writeSmall(LiveTvDirs.STATE, hiddenFile(profileId), json.encodeToString(new.hidden))
+            LiveTvFiles.writeSmall(LiveTvDirs.STATE, deletedFile(profileId), json.encodeToString(new.deleted))
+            _sagas.value = new.sagas
+            _hidden.value = new.hidden
+            _deleted.value = new.deleted
+            true
+        }
     }
 
     /** Deletes sagas that are built in, or brings them back. */

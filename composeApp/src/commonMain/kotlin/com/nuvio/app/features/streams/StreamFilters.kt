@@ -157,6 +157,16 @@ internal object StreamFilters {
         LiveTvFiles.readSmall(LiveTvDirs.STATE, file(profile))?.let { json.decodeFromString<SavedStreamFilters>(it) }
     }.getOrNull() ?: SavedStreamFilters()
 
+    /** The active profile's filters, for a backup. */
+    fun kept(): SavedStreamFilters = saved
+
+    /** Takes a backup's filters when none are picked here. */
+    fun restore(filters: SavedStreamFilters): Boolean {
+        if (saved != SavedStreamFilters() || filters == saved) return false
+        saved = filters
+        return true
+    }
+
     /** Drops what is in memory, as closing the app does. */
     internal fun reload() = byProfile.clear()
 
