@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Downloads look better: posters in place of a list.** Your films and shows are now posters, three in a row, with a mark for watched and locked. A show has a page with its picture, a normal-sized name and a button that plays the next episode.
+  - The button goes on with an episode you began, or else plays the first one you haven't watched. Hold a film's poster, or tap its dots, for its options. Episode names get two lines, and the bar shows how much of a show you have watched.
+  - A long name used to fill half the page, because it was written in the size of a page title.
 - **Artist pages look new, with albums first.** An artist now has a big picture, their newest release, their albums and singles as covers, their most popular songs and a text about them. Tap an album to see its songs.
   - "All songs" opens the full list, and "Show all" opens a whole row. There are also Shuffle, Mix, the songs you like by them, videos and similar artists. Listener numbers and the text come from YouTube Music, for the artists it has them for.
   - Back from an album now returns to the artist, at the place where you were. An artist page needs one request to YouTube Music in place of up to a dozen.

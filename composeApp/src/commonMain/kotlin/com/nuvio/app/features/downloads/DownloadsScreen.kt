@@ -3,6 +3,7 @@ package com.nuvio.app.features.downloads
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,9 +73,7 @@ import nuvio.composeapp.generated.resources.downloads_pause_all
 import nuvio.composeapp.generated.resources.downloads_resume_all
 import nuvio.composeapp.generated.resources.downloads_section_active
 import nuvio.composeapp.generated.resources.downloads_section_downloaded
-import nuvio.composeapp.generated.resources.downloads_show_downloads
 import nuvio.composeapp.generated.resources.downloads_titles
-import nuvio.composeapp.generated.resources.downloads_watched_count
 import nuvio.composeapp.generated.resources.dlp_movies
 import nuvio.composeapp.generated.resources.dlp_music
 import nuvio.composeapp.generated.resources.dlp_open_music
@@ -126,27 +125,21 @@ fun DownloadsScreen(
         { item: DownloadItem -> item.watchStatus(watchProgressState) }
     }
     val openDownloadsDirectoryFailedText = stringResource(Res.string.downloads_open_directory_failed)
-    val selectedShowTitle = remember(selectedShowId, uiState.items) {
-        selectedShowId?.let { showId ->
-            uiState.items.firstOrNull { it.isEpisode && it.parentMetaId == showId }?.title
-        }
-    }
     val onOpenActions: (DownloadItem) -> Unit = { actionsItemId = it.id }
 
     PlatformBackHandler(enabled = selectedShowId != null && onBackFromShow == null) {
         selectedShowId = null
     }
 
+    BoxWithConstraints {
+    val columns = downloadColumns(maxWidth)
     NuvioScreen(titleAddsStatusBar = true) {
         stickyHeader {
             NuvioScreenHeader(
-                title = if (selectedShowId == null) {
-                    stringResource(Res.string.compose_settings_root_downloads_title)
-                } else {
-                    selectedShowTitle ?: stringResource(Res.string.downloads_show_downloads)
-                },
+                // A show's name is on its picture below, however long it is.
+                title = stringResource(Res.string.compose_settings_root_downloads_title),
                 // "Downloads" shrinks to fit beside the buttons instead of breaking in the middle of the word.
-                singleLineTitle = selectedShowId == null,
+                singleLineTitle = true,
                 onBack = {
                     if (selectedShowId != null) {
                         onBackFromShow?.invoke() ?: run { selectedShowId = null }
@@ -199,6 +192,7 @@ fun DownloadsScreen(
                 media = mediaItems,
                 source = media,
                 filter = filter,
+                columns = columns,
                 onFilter = { filter = it },
                 speeds = speeds,
                 smart = smartSettings,
@@ -221,6 +215,7 @@ fun DownloadsScreen(
                 onOpenActions = onOpenActions,
             )
         }
+    }
     }
 
     val actionsItem = actionsItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
@@ -259,6 +254,7 @@ private fun LazyListScope.downloadsRootContent(
     media: List<MediaDownload>,
     source: MediaDownloadSource?,
     filter: DownloadFilter,
+    columns: Int,
     onFilter: (DownloadFilter) -> Unit,
     speeds: Map<String, Long>,
     smart: SmartDownloadSettings,
@@ -367,24 +363,25 @@ private fun LazyListScope.downloadsRootContent(
         item(key = "downloaded_header") {
             SectionHeader(title = stringResource(if (source != null && media.isNotEmpty()) Res.string.dlp_movies else Res.string.downloads_section_downloaded))
         }
-        items(items = entries, key = { it.key }) { entry ->
-            when (entry) {
-                is DownloadedEntry.Movie -> DownloadedMovieRow(
-                    item = entry.item,
-                    watchStatus = watchStatusOf(entry.item),
-                    onPlay = { onPlay(entry.item) },
-                    onOpenActions = { onOpenActions(entry.item) },
-                    locked = smart.isLocked(entry.item),
-                )
-                is DownloadedEntry.Show -> DownloadedShowRow(
-                    cover = entry.episodes.first(),
-                    episodeCount = entry.episodes.size,
-                    sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
-                    downloadingCount = entry.downloadingCount,
-                    onOpen = { onOpenShow(entry.episodes.first()) },
-                    locked = smart.isShowLocked(entry.episodes.first().parentMetaId),
-                )
-            }
+        items(items = entries.chunked(columns), key = { row -> row.first().key }) { row ->
+            DownloadedPosters(
+                entries = row,
+                columns = columns,
+                watchStatusOf = watchStatusOf,
+                isLocked = { entry ->
+                    when (entry) {
+                        is DownloadedEntry.Movie -> smart.isLocked(entry.item)
+                        is DownloadedEntry.Show -> smart.isShowLocked(entry.episodes.first().parentMetaId)
+                    }
+                },
+                onOpen = { entry ->
+                    when (entry) {
+                        is DownloadedEntry.Movie -> onPlay(entry.item)
+                        is DownloadedEntry.Show -> onOpenShow(entry.episodes.first())
+                    }
+                },
+                onOpenActions = onOpenActions,
+            )
         }
     }
 
@@ -441,16 +438,7 @@ private fun LazyListScope.downloadsShowContent(
         return
     }
 
-    item(key = "summary") {
-        val watchedCount = episodes.count { watchStatusOf(it).isWatched }
-        SummaryText(
-            listOfNotNull(
-                pluralStringResource(Res.plurals.downloads_episodes, episodes.size, episodes.size),
-                formatBytes(episodes.sumOf { it.sizeOnDiskBytes }),
-                stringResource(Res.string.downloads_watched_count, watchedCount).takeIf { watchedCount > 0 },
-            ),
-        )
-    }
+    item(key = "summary") { DownloadedShowHero(episodes, watchStatusOf, onPlay) }
 
     episodes
         .groupBy { it.seasonNumber ?: 0 }
@@ -490,15 +478,6 @@ private fun LazyListScope.downloadsShowContent(
                 }
             }
         }
-}
-
-@Composable
-private fun SummaryText(parts: List<String>) {
-    Text(
-        text = parts.joinToString(DownloadTextSeparator),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.nuvio.colors.textSecondary,
-    )
 }
 
 @Composable

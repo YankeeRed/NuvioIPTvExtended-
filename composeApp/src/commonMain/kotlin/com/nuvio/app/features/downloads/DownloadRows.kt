@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,10 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -28,10 +30,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
@@ -45,8 +50,6 @@ import nuvio.composeapp.generated.resources.active_downloads_waiting
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_action_pause
 import nuvio.composeapp.generated.resources.details_actions_menu_label
-import nuvio.composeapp.generated.resources.downloads_downloading_count
-import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.downloads_locked
 import nuvio.composeapp.generated.resources.downloads_speed
 import nuvio.composeapp.generated.resources.downloads_status_downloading
@@ -55,11 +58,8 @@ import nuvio.composeapp.generated.resources.downloads_status_paused
 import nuvio.composeapp.generated.resources.downloads_torrent_waiting
 import nuvio.composeapp.generated.resources.episodes_cd_watched
 import nuvio.composeapp.generated.resources.home_continue_watching_watched
-import nuvio.composeapp.generated.resources.media_movie
-import nuvio.composeapp.generated.resources.media_series
 import nuvio.composeapp.generated.resources.player_torrent_connecting_peers
 import nuvio.composeapp.generated.resources.player_torrent_peer_info
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -112,35 +112,6 @@ internal fun ActiveDownloadRow(
 }
 
 @Composable
-internal fun DownloadedMovieRow(
-    item: DownloadItem,
-    watchStatus: DownloadWatchStatus,
-    onPlay: () -> Unit,
-    onOpenActions: () -> Unit,
-    locked: Boolean = false,
-) {
-    DownloadRow(
-        artwork = {
-            DownloadPoster(item = item)
-        },
-        title = item.title,
-        subtitle = listOf(
-            stringResource(Res.string.media_movie),
-            formatBytes(item.sizeOnDiskBytes),
-        ).joinToString(DownloadTextSeparator),
-        onClick = onPlay,
-        onLongClick = onOpenActions,
-        footer = {
-            watchStatusText(watchStatus)?.let { StatusText(text = it) }
-        },
-        trailing = {
-            if (locked) LockedIcon()
-            MoreActionsButton(onClick = onOpenActions)
-        },
-    )
-}
-
-@Composable
 internal fun DownloadedFileRow(item: DownloadItem, onOpen: () -> Unit, onOpenActions: () -> Unit) {
     DownloadRow(
         artwork = { FileIcon() },
@@ -163,45 +134,6 @@ internal fun FileIcon(icon: androidx.compose.ui.graphics.vector.ImageVector = Ic
 }
 
 @Composable
-internal fun DownloadedShowRow(
-    cover: DownloadItem,
-    episodeCount: Int,
-    sizeBytes: Long,
-    downloadingCount: Int,
-    onOpen: () -> Unit,
-    locked: Boolean = false,
-) {
-    val tokens = MaterialTheme.nuvio
-    DownloadRow(
-        artwork = {
-            DownloadPoster(item = cover)
-        },
-        title = cover.title,
-        subtitle = listOf(
-            stringResource(Res.string.media_series),
-            pluralStringResource(Res.plurals.downloads_episodes, episodeCount, episodeCount),
-            formatBytes(sizeBytes),
-        ).joinToString(DownloadTextSeparator),
-        onClick = onOpen,
-        onLongClick = null,
-        footer = {
-            if (downloadingCount > 0) {
-                StatusText(text = stringResource(Res.string.downloads_downloading_count, downloadingCount))
-            }
-        },
-        trailing = {
-            if (locked) LockedIcon()
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = tokens.colors.textMuted,
-                modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
-            )
-        },
-    )
-}
-
-@Composable
 internal fun DownloadedEpisodeRow(
     item: DownloadItem,
     watchStatus: DownloadWatchStatus,
@@ -214,6 +146,7 @@ internal fun DownloadedEpisodeRow(
             DownloadThumbnail(
                 imageUrl = item.landscapeArtwork(),
                 watchProgress = watchStatus.progress,
+                modifier = if (watchStatus.isWatched) Modifier.alpha(0.55f) else Modifier,
             )
         },
         // Live TV fork: the episode's name first, its number after it with the size.
@@ -225,7 +158,14 @@ internal fun DownloadedEpisodeRow(
         ).joinToString(DownloadTextSeparator),
         onClick = onPlay,
         onLongClick = onOpenActions,
+        card = true,
         trailing = {
+            if (watchStatus.isWatched) Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(NuvioTokens.Icon.sm),
+            )
             if (locked) LockedIcon()
             MoreActionsButton(onClick = onOpenActions)
         },
@@ -239,6 +179,8 @@ internal fun DownloadRow(
     subtitle: String?,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
+    /** On a card of its own, with room for a long name. */
+    card: Boolean = false,
     footer: @Composable ColumnScope.() -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
@@ -246,7 +188,9 @@ internal fun DownloadRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .then(if (card) Modifier.clip(RoundedCornerShape(18.dp)).background(tokens.colors.surfaceCard) else Modifier)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .then(if (card) Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -259,7 +203,7 @@ internal fun DownloadRow(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = 1,
+                maxLines = if (card) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
