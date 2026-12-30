@@ -184,7 +184,7 @@ internal fun MusicVideoPlayerScreen(
         isPlaying = false
         loading = true
         error = null
-        val picked = if (video.isMusicVideo()) video else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val picked = if (video.isMusicVideo() || video.isEpisode) video else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { com.music.bitchord.data.YtMusicRepository.resolveVideo(video) }.getOrNull()
         } ?: video
         shown = picked
@@ -218,6 +218,7 @@ internal fun MusicVideoPlayerScreen(
                     true
                 )
                 setHandleAudioBecomingNoisy(true)
+                if (video.isEpisode) setPlaybackSpeed(MusicSettings.episodeSpeed.value)
                 addListener(object : Player.Listener {
                     override fun onIsPlayingChanged(playing: Boolean) {
                         isPlaying = playing
@@ -253,6 +254,7 @@ internal fun MusicVideoPlayerScreen(
     }
 
     LaunchedEffect(player) {
+        var notedAt = 0L
         while (true) {
             val now = SystemClock.elapsedRealtime()
             player?.let {
@@ -266,8 +268,12 @@ internal fun MusicVideoPlayerScreen(
                     lastListenTickMs = now
                     val duration = it.duration.takeIf { value -> value > 0L } ?: video.durationMillis()
                     val threshold = if (duration > 0L) minOf(30_000L, duration / 2) else 30_000L
+                    if (video.isEpisode && shown.videoId == video.videoId && now - notedAt >= 5_000L) {
+                        notedAt = now
+                        MusicEpisodes.note(video, positionMs, duration)
+                    }
                     if (listenRecorded) MusicPlays.heard(listenedMs)
-                    if (!listenRecorded && listenedMs >= threshold) {
+                    if (!video.isEpisode && !listenRecorded && listenedMs >= threshold) {
                         listenRecorded = true
                         MusicListeningStore.record(video)
                         MusicPlays.start(video, listenedMs)
@@ -290,6 +296,7 @@ internal fun MusicVideoPlayerScreen(
         }
         if (advanceHandled) return@LaunchedEffect
         advanceHandled = true
+        MusicEpisodes.finished(video, durationMs)
         val musicState = MusicPlayer.state.value
         val singleRepeatAll = musicState.repeatMode == RepeatMode.ALL && musicState.queue.size <= 1
         if (musicState.repeatMode == RepeatMode.ONE || singleRepeatAll) {
@@ -382,7 +389,7 @@ internal fun MusicVideoContent(
     val act by androidx.compose.runtime.rememberUpdatedState(actions)
     val turn = remember(context) { ScreenTurn(context) }
     DisposableEffect(turn) { onDispose { turn.release() } }
-    LaunchedEffect(panel, song.videoId) { if (panel == VideoPanel.LYRICS) actions.loadLyrics() }
+    LaunchedEffect(panel, song.videoId) { if (panel == VideoPanel.LYRICS && !song.isEpisode) actions.loadLyrics() }
     LaunchedEffect(hint) { if (hint != 0) { delay(600L); hint = 0 } }
     fun open(which: VideoPanel) { panel = which; overlay = true }
 
@@ -432,7 +439,7 @@ internal fun MusicVideoContent(
                             Text(song.title, color = Color.White, fontFamily = MusicDisplay, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(tidyArtist(song.artist), color = PlayerDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        SongVideoSwitch(true, actions.close, {})
+                        SongVideoSwitch(true, actions.close, {}, episode = song.isEpisode)
                         PlayerRoundButton(Icons.Default.PictureInPictureAlt, stringResource(R.string.mplay_floating), onClick = { turn.release(); actions.minimize() })
                     }
                     if (error != null) Box(Modifier.align(Alignment.Center)) { VideoProblem(error, actions) }
@@ -442,9 +449,9 @@ internal fun MusicVideoContent(
                     Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
                         PlayerSeekBar(positionMs, durationMs, { touched++; actions.seek(it) }, barHeight = 32.dp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ModeButtons(state, liked, actions)
+                            if (!song.isEpisode) ModeButtons(state, liked, actions)
                             Spacer(Modifier.weight(1f))
-                            PlayerRoundButton(Icons.Default.Lyrics, stringResource(R.string.touch_music_ui_lyrics)) { open(VideoPanel.LYRICS) }
+                            if (!song.isEpisode) PlayerRoundButton(Icons.Default.Lyrics, stringResource(R.string.touch_music_ui_lyrics)) { open(VideoPanel.LYRICS) }
                             PlayerRoundButton(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.mplay_next_up)) { open(VideoPanel.QUEUE) }
                             PlayerRoundButton(Icons.Default.FullscreenExit, stringResource(R.string.mplay_leave_full_screen)) { turn.upright() }
                         }
@@ -463,7 +470,7 @@ internal fun MusicVideoContent(
             Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 PlayerRoundButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.touch_music_ui_back_to_song), iconSize = 30.dp, onClick = actions.close)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SongVideoSwitch(true, actions.close, {}) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SongVideoSwitch(true, actions.close, {}, episode = song.isEpisode) }
                 PlayerRoundButton(Icons.Default.PictureInPictureAlt, stringResource(R.string.mplay_floating), onClick = actions.minimize)
             }
             Column(Modifier.fillMaxSize().padding(top = top + pictureHeight).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
@@ -474,20 +481,20 @@ internal fun MusicVideoContent(
                             overflow = TextOverflow.Ellipsis)
                         Text(tidyArtist(song.artist), Modifier.padding(top = 2.dp), color = PlayerDim, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    LikeButton(liked, actions.like)
+                    if (!song.isEpisode) LikeButton(liked, actions.like)
                 }
                 PlayerSeekBar(positionMs, durationMs, actions.seek, Modifier.padding(top = 4.dp), barHeight = 36.dp)
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     VideoTransport(playing, waiting, positionMs, actions, 64.dp) {}
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VideoPanel.entries.forEach { which ->
+                    VideoPanel.entries.filter { it == VideoPanel.QUEUE || !song.isEpisode }.forEach { which ->
                         Text(stringResource(which.labelRes), Modifier.clip(CircleShape).background(Color.White.copy(alpha = if (panel == which) 0.92f else 0.12f))
                             .clickable { panel = which }.padding(horizontal = 16.dp, vertical = 9.dp), color = if (panel == which) PlayerInk else Color.White,
                             fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.weight(1f))
-                    ModeButtons(state, null, actions)
+                    if (!song.isEpisode) ModeButtons(state, null, actions)
                 }
                 VideoPanelBody(panel, state, lyrics, positionMs, playing, lyricsShiftMs, actions, Modifier.weight(1f).fillMaxWidth()) {}
             }

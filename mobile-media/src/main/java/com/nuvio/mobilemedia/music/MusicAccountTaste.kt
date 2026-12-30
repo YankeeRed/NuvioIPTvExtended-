@@ -41,11 +41,19 @@ internal data class AccountTaste(
     val others: Set<String> = emptySet(),
     /** The album and artist pages of the account's songs, by video id: YouTube's lists leave them out. */
     val links: Map<String, SongLinks> = emptyMap(),
+    /** The songs of the account's playlists, by playlist id. */
+    val lists: Map<String, AccountListSongs> = emptyMap(),
     /** No lookups in the background before this time. */
     val pausedUntil: Long = 0L,
     val historyAt: Long = 0L,
     val followedAt: Long = 0L,
 )
+
+@Serializable
+internal data class AccountListSongs(val songs: List<StoredSong> = emptyList(), val at: Long = 0L)
+
+/** Every song in the account's playlists, once. */
+internal fun AccountTaste.listSongs(): List<Song> = lists.values.flatMap { it.songs }.distinctBy { it.videoId }.map { it.toSong() }
 
 /** All empty for a song without an album, so it isn't looked up again. */
 @Serializable
@@ -93,7 +101,7 @@ internal fun leadArtist(song: Song): String =
 
 internal fun Song.toStoredSong() = StoredSong(
     videoId = videoId, title = title, artist = artist, thumbnailUrl = thumbnailUrl, durationText = durationText,
-    artistId = artistId, albumId = albumId, albumName = albumName, isVideo = isVideo, localUri = localUri, localPath = localPath,
+    artistId = artistId, albumId = albumId, albumName = albumName, isVideo = isVideo, localUri = localUri, localPath = localPath, isEpisode = isEpisode,
 )
 
 /** Reads the account's watch history and subscriptions for Music, now and then. */
@@ -102,6 +110,7 @@ internal class MusicAccountTasteStore(private val library: MusicRuntime) {
     private val reading = Mutex()
     private val following = Mutex()
     private val linking = Mutex()
+    private val listing = Mutex()
     private val _taste = MutableStateFlow(AccountTaste())
     val taste: StateFlow<AccountTaste> = _taste.asStateFlow()
     private var loaded = false
@@ -188,6 +197,27 @@ internal class MusicAccountTasteStore(private val library: MusicRuntime) {
         }
     }
 
+    /** Reads the songs in the account's [playlists], each at most once a day. [artists]: normalized names known from the likes. */
+    suspend fun readLists(context: Context, playlists: List<MusicAccountPlaylist>, artists: Set<String>) = withContext(Dispatchers.IO) {
+        load(context)
+        val wanted = playlists.map { it.id }.filter(::isMusicList).take(MAX_LISTS)
+        if (wanted.isEmpty() || !listing.tryLock()) return@withContext
+        try {
+            val from = account
+            if (_taste.value.lists.keys.any { it !in wanted }) keep(context, from) { old -> old.copy(lists = old.lists.filterKeys { it in wanted }) }
+            for (id in wanted) {
+                if (from != account || paused()) return@withContext
+                if (System.currentTimeMillis() - (_taste.value.lists[id]?.at ?: 0L) < LIST_FRESH_MS) continue
+                val songs = library.musicAccountRepository.playlistSongs(id).getOrNull() ?: continue
+                val music = musicOfList(songs, artists).map { it.toStoredSong() }
+                keep(context, from) { it.copy(lists = it.lists + (id to AccountListSongs(music, System.currentTimeMillis()))) }
+                delay(LISTS_EVERY_MS)
+            }
+        } finally {
+            listing.unlock()
+        }
+    }
+
     /** Finds the album and artist pages of [songs] that aren't known yet, many with each request. */
     suspend fun readLinks(context: Context, songs: List<Song>) = withContext(Dispatchers.IO) {
         load(context)
@@ -225,6 +255,9 @@ internal class MusicAccountTasteStore(private val library: MusicRuntime) {
         const val LOOKUP_EVERY_MS = 10_000L
         const val LINKS_AT_ONCE = 50
         const val LINKS_EVERY_MS = 2_000L
+        const val MAX_LISTS = 100
+        const val LISTS_EVERY_MS = 3_000L
+        const val LIST_FRESH_MS = 24 * 3_600_000L
         const val LIMITED_MS = 6 * 3_600_000L
     }
 }

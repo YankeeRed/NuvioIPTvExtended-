@@ -207,6 +207,7 @@ object MobileMedia {
             "Lyrics" -> stringResource(R.string.media_lyrics)
             "Downloads" -> stringResource(R.string.media_downloads)
             "Drive" -> "Google Drive"
+            "Import" -> stringResource(R.string.mimp_title)
             else -> null
         }
         if (ui.watching && online) {

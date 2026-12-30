@@ -641,6 +641,7 @@ internal fun MusicBrowseRow(
                 BrowseType.ALBUM -> stringResource(R.string.touch_music_ui_album)
                 BrowseType.ARTIST -> stringResource(R.string.touch_music_ui_artist)
                 BrowseType.PLAYLIST -> stringResource(R.string.touch_music_ui_playlist)
+                BrowseType.PODCAST -> stringResource(R.string.mpod_podcast)
                 BrowseType.OTHER -> ""
             },
             color = MusicPalette.textMuted,

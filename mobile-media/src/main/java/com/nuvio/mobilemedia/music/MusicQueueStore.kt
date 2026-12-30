@@ -112,6 +112,7 @@ internal class MusicQueueStorage internal constructor(private val library: Music
         put("albumName", song.albumName ?: JSONObject.NULL)
         put("isVideo", song.isVideo)
         put("isVideoOrigin", song.isVideoOrigin)
+        put("isEpisode", song.isEpisode)
         put("localUri", song.localUri ?: JSONObject.NULL)
         put("localPath", song.localPath ?: JSONObject.NULL)
         put("downloadFormat", song.downloadFormat ?: JSONObject.NULL)
@@ -133,6 +134,7 @@ internal class MusicQueueStorage internal constructor(private val library: Music
             albumName = json.stringOrNull("albumName"),
             isVideo = json.optBoolean("isVideo", false),
             isVideoOrigin = json.optBoolean("isVideoOrigin", false),
+            isEpisode = json.optBoolean("isEpisode", false),
             localUri = json.stringOrNull("localUri"),
             localPath = json.stringOrNull("localPath"),
             downloadFormat = json.stringOrNull("downloadFormat"),

@@ -67,7 +67,9 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
 
     data class Library(
         val liked: List<Song>,
-        val playlists: List<MusicAccountPlaylist>
+        val playlists: List<MusicAccountPlaylist>,
+        /** False when YouTube stopped before the end of the likes. */
+        val likesWhole: Boolean = true
     )
 
     private val _likedSongs = MutableStateFlow<List<Song>>(emptyList())
@@ -200,29 +202,33 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
     fun library(onFirstLikes: (List<Song>) -> Unit = {}): Result<Library> = runCatching {
         check(isSignedIn()) { "Not signed in to Music" }
         var likedCard: MediaItem? = null
-        val result = readAccountLibrary(
+        var whole = true
+        val end: (Boolean) -> Unit = { whole = it }
+        var result = readAccountLibrary(
             playlists = {
                 val all = loadPlaylists()
                 likedCard = all.firstOrNull { it.id == LIKED_MUSIC_ID }?.let { playlistItems[it.id] }
                 all
             },
-            playlist = { id -> service().contentService.getPlaylist(id)?.songs(onFirstLikes) },
+            playlist = { id -> service().contentService.getPlaylist(id)?.songs(onFirstLikes, end) },
             card = {
                 likedCard?.takeIf { !it.reloadPageKey.isNullOrBlank() || it.channelId == "VLLM" }
-                    ?.let { service().contentService.getGroup(it)?.songs(onFirstLikes) }
+                    ?.let { service().contentService.getGroup(it)?.songs(onFirstLikes, end) }
             },
-            shelf = { loadGroups().firstOrNull { it.isLikedGroup() }?.songs(onFirstLikes) },
+            shelf = { loadGroups().firstOrNull { it.isLikedGroup() }?.songs(onFirstLikes, end) },
             recover = ::recoverSession
         )
         persistSession()
-        libraryAt = System.currentTimeMillis()
+        // A list that broke off must not replace a longer one read before, and is read again the next time.
+        if (!whole) result = result.copy(liked = keepKnown(result.liked, savedLibrary()?.liked.orEmpty()), likesWhole = false)
+        libraryAt = if (whole) System.currentTimeMillis() else 0L
         saveLibrary(result)
         _likedSongs.value = result.liked
         result
     }
 
     /** Every song in the group. [onFirst] gets the first page early when more pages follow. */
-    private fun MediaGroup.songs(onFirst: ((List<Song>) -> Unit)? = null): List<Song> {
+    private fun MediaGroup.songs(onFirst: ((List<Song>) -> Unit)?, onEnd: (whole: Boolean) -> Unit): List<Song> {
         var told = onFirst == null
         val pages: ((List<MediaItem>) -> Unit)? = onFirst?.let { tell ->
             { items ->
@@ -235,7 +241,7 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
                 }
             }
         }
-        return loadAllGroupItems(this, pages).mapNotNull { it.toSong() }.distinctBy { it.videoId }
+        return readGroup(this, pages).also { onEnd(it.whole) }.items.mapNotNull { it.toSong() }.distinctBy { it.videoId }
     }
 
     fun playlistSongs(playlistId: String): Result<List<Song>> {
@@ -306,19 +312,14 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
         maxPages: Int = MAX_PAGES
     ): List<MediaItem> {
         if (first == null) return emptyList()
-        val items = mutableListOf<MediaItem>()
-        var group: MediaGroup? = first
-        val seen = HashSet<String>()
-        while (group != null) {
-            val current = group
-            items += current.mediaItems.orEmpty()
-            val cursor = current.nextPageKey
-            if (cursor.isNullOrBlank() || seen.size >= maxPages || !seen.add(cursor)) break
-            onMorePages?.invoke(items)
-            group = runCatching { service().contentService.continueGroup(current) }.getOrNull()
-        }
-        return items
+        return readGroup(first, onMorePages, maxPages).items
     }
+
+    private fun readGroup(first: MediaGroup, onMorePages: ((List<MediaItem>) -> Unit)?, maxPages: Int = MAX_PAGES): ReadPages<MediaItem> =
+        readPages(first, { it.mediaItems.orEmpty() }, { it.nextPageKey }, { service().contentService.continueGroup(it) }, maxPages,
+            { onMorePages?.invoke(it) }).also {
+            if (!it.whole) com.nuvio.mobilemedia.MobileMedia.report("Music: YouTube stopped after ${it.items.size} entries of a list")
+        }
 
     /** Best-effort sync of the heart to the account's Liked Music. The local like is immediate. */
     fun syncLike(song: Song, liked: Boolean) {

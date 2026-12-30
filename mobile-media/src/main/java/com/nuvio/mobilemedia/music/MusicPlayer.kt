@@ -160,6 +160,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         MusicLibrary.init(app)
         MusicListeningStore.init(app)
         MusicPlays.init(app)
+        MusicEpisodes.init(app)
         MusicStreamResolver.init(app)
         MusicSettings.init(app)
         MusicDownloads.init(app)
@@ -268,7 +269,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         topUpJob?.cancel()
         originalQueue = playable
         val safeStart = startIndex.coerceIn(0, playable.lastIndex)
-        val shuffled = _state.value.shuffle
+        // Episodes are heard in their order.
+        val shuffled = _state.value.shuffle && playable.none { it.isEpisode }
         val queue = if (shuffled) {
             val picked = playable[safeStart]
             listOf(picked) + playable.filterNot { it.videoId == picked.videoId }.shuffled()
@@ -317,6 +319,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         fadeOutStarted = false
         stayAwake(false)
         player?.volume = 1f
+        noteEpisode()
         player?.pause()
         _state.update { it.copy(isBuffering = false, isPlaying = false) }
         persistQueue()
@@ -329,7 +332,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     fun next(auto: Boolean = false) {
         val current = _state.value
         if (current.queue.isEmpty()) return
-        if (!auto) noteSkip()
+        if (auto) current.song?.let { MusicEpisodes.finished(it, current.durationMs) } else { noteEpisode(); noteSkip() }
         // Repeat-one only applies when the track ends on its own; pressing Next still moves on.
         if (auto && current.repeatMode == RepeatMode.ONE) {
             resetListenTracking()
@@ -435,6 +438,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     /** Maps a moment in [videoId] back to the current audio track for a seamless switch. */
     fun audioPositionForVideo(videoId: String, videoPositionMs: Long): Long {
         val audio = _state.value.song ?: return videoPositionMs.coerceAtLeast(0L)
+        if (videoId == audio.videoId) return videoPositionMs.coerceAtLeast(0L)
         val map = YtMusicRepository.versionTimeMap(videoId, audio.videoId)
             ?: return videoPositionMs.coerceAtLeast(0L)
         return map.map(videoPositionMs.coerceAtLeast(0L))
@@ -583,7 +587,23 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     fun setPlaybackSpeed(speed: Float) {
         val safe = speed.coerceIn(0.5f, 2.0f)
         MusicSettings.setPlaybackSpeed(safe)
-        player?.setPlaybackSpeed(safe)
+        applySpeed()
+    }
+
+    fun setEpisodeSpeed(speed: Float) {
+        MusicSettings.setEpisodeSpeed(speed)
+        applySpeed()
+    }
+
+    private fun applySpeed() {
+        player?.setPlaybackSpeed(if (_state.value.song?.isEpisode == true) MusicSettings.episodeSpeed.value else MusicSettings.playbackSpeed.value)
+    }
+
+    /** Keeps the place in the podcast episode that is on. */
+    private fun noteEpisode() {
+        val song = _state.value.song?.takeIf { it.isEpisode } ?: return
+        val p = player ?: return
+        if (p.mediaItemCount > 0 && p.currentMediaItem?.mediaId == song.videoId) MusicEpisodes.note(song, p.currentPosition, p.duration)
     }
 
     fun setFadeSeconds(seconds: Int) {
@@ -640,7 +660,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     }
 
     private fun Song?.canSeedRadio(): Boolean =
-        this != null && localUri == null && videoId.isNotBlank() && !MusicAddonRegistry.isAddonTrack(videoId)
+        this != null && !isEpisode && localUri == null && videoId.isNotBlank() && !MusicAddonRegistry.isAddonTrack(videoId)
 
     /**
      * Songs to go on with after the queue: like its last song, like another one of it and like something enjoyed
@@ -663,7 +683,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     private fun topUpQueue() {
         val state = _state.value
         if (!MusicSettings.autoplay.value || state.repeatMode != RepeatMode.OFF || state.queue.size - 1 - state.index > TOP_UP_AT ||
-            state.queue.none { it.canSeedRadio() } || topUpJob?.isActive == true || !online()
+            state.queue.none { it.canSeedRadio() } || state.queue.lastOrNull()?.isEpisode == true || topUpJob?.isActive == true || !online()
         ) return
         val generation = queueGeneration
         topUpJob = scope.launch {
@@ -726,7 +746,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         ) {
             return
         }
-        if (song.isVideo) {
+        // An episode is its own video: the same upload with its picture.
+        if (song.isVideo || song.isEpisode) {
             resolvedVideoSong = song
             _state.update { it.copy(videoAvailable = true, videoSong = song) }
             return
@@ -753,6 +774,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         val current = _state.value
         val song = current.song ?: return 0L
         val video = resolvedVideoSong ?: return current.positionMs
+        if (video.videoId == song.videoId) return current.positionMs
         val map = YtMusicRepository.versionTimeMap(song.videoId, video.videoId)
         return map?.map(current.positionMs) ?: current.positionMs
     }
@@ -823,6 +845,10 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             resumeVideoId = null
             resumePositionMs = 0L
         }
+        if (chosen.isEpisode && resumePositionMs <= 0L) {
+            resumeVideoId = chosen.videoId
+            resumePositionMs = MusicEpisodes.resumeAt(chosen.videoId)
+        }
         resolutionJob?.cancel()
         prefetchJob?.cancel()
         // Stop the previous track straight away; otherwise it keeps playing while the new
@@ -847,6 +873,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                     videoSong = null
                 )
             }
+            applySpeed()
             persistQueue()
             val song = songVersion(chosen)
             // Local files skip YouTube lookup entirely.
@@ -1015,7 +1042,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     private suspend fun resolveTrackStream(song: Song): Result<ResolvedMusicStream> =
         withContext(Dispatchers.IO) {
             if (!MusicSettings.preferAddonSources.value ||
-                song.isVideo ||
+                song.isVideo || song.isEpisode ||
                 MusicAddonRegistry.isAddonTrack(song.videoId)
             ) {
                 return@withContext runCatching { MusicStreamResolver.resolve(song.videoId) }
@@ -1367,7 +1394,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
 
     /** Next was pressed before the song counted as a play: the recommendations learn from it. */
     private fun noteSkip() {
-        val song = _state.value.song ?: return
+        val song = _state.value.song?.takeUnless { it.isEpisode } ?: return
         if (!listenRecorded && listenVideoId == song.videoId && listenPlayedMs in 2_000L until 30_000L) MusicPlays.skipped(song, listenPlayedMs)
     }
 
@@ -1393,13 +1420,15 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         lastListenTickMs = now
         if (listenPlayedMs >= 3_000L) { failures = 0; connectionTries = 0 }
         if (listenRecorded) {
-            MusicPlays.heard(listenPlayedMs)
+            if (!song.isEpisode) MusicPlays.heard(listenPlayedMs)
             return
         }
         val duration = p.duration.takeIf { it > 0L } ?: song.durationMillis()
         val threshold = if (duration > 0L) minOf(30_000L, duration / 2) else 30_000L
         if (listenPlayedMs >= threshold) {
             listenRecorded = true
+            // What a podcast says about taste in music is nothing.
+            if (song.isEpisode) return
             MusicListeningStore.record(song)
             MusicPlays.start(song, listenPlayedMs)
         }
@@ -1433,6 +1462,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastPersistMs >= 5_000L) {
                         lastPersistMs = now
+                        noteEpisode()
                         // Only the place in the song changed: the queue itself is saved when it changes.
                         appContext?.let { app -> runCatching { MusicQueueStore.savePosition(app, _state.value) } }
                     }

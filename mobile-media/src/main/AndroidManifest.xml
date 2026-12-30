@@ -51,5 +51,21 @@
             android:name=".youtube.YouTubeSignInKeepAlive"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Music › Import from Spotify: the browser comes back here after the sign-in. -->
+        <activity
+            android:name=".music.SpotifySignInActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nuviomusic" android:host="spotify" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

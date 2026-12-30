@@ -14,7 +14,7 @@ internal fun tidyArtist(artist: String): String = if (" • " in artist) Innertu
 internal fun Song.tidy(): Song = tidyArtist(artist).let { if (it == artist) this else copy(artist = it) }
 
 /** A music video rather than the song itself, also when YouTube doesn't mark it as one. */
-internal fun Song.isMusicVideo(): Boolean = localUri == null && youTubeId.matches(videoId) && (isVideo || musicTitle.containsMatchIn(title))
+internal fun Song.isMusicVideo(): Boolean = !isEpisode && localUri == null && youTubeId.matches(videoId) && (isVideo || musicTitle.containsMatchIn(title))
 
 private val youTubeId = Regex("[A-Za-z0-9_-]{11}")
 

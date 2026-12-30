@@ -347,6 +347,81 @@ class MediaLooksTest {
         assertEquals(1, liked)
     }
 
+    private val episodes = listOf(
+        Song("e1", "The lighthouse keeper who never left", "Salt and Stories", "https://example.com/p1.jpg", "52:10", isEpisode = true),
+        Song("e2", "What the tide brought back", "Salt and Stories", "https://example.com/p2.jpg", "1:04:00", isEpisode = true),
+        Song("e3", "A map without a north", "Salt and Stories", "https://example.com/p3.jpg", "38:00", isEpisode = true),
+    )
+
+    @Test
+    fun podcastPageAndPlayer() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        com.nuvio.mobilemedia.music.MusicEpisodes.note(episodes[0], 1_500_000L, 3_130_000L)
+        com.nuvio.mobilemedia.music.MusicEpisodes.mark(episodes[2], true)
+        val show = MusicDetailState(open = true, browseId = "MPSPPL1", title = "Salt and Stories", subtitle = "Harbour Radio", type = BrowseType.PODCAST,
+            thumbnailUrl = "https://example.com/p1.jpg", songs = episodes)
+        var speed = 1.5f
+        var player by mutableStateOf(false)
+        showFull {
+            if (!player) MusicDetailScreen(show, {}, {}, {}, { _, _ -> }, {}, {})
+            else NowPlayingContent(playing.copy(song = episodes[0], queue = episodes, index = 0, videoSong = episodes[0], positionMs = 1_500_000, durationMs = 3_130_000, shuffle = false),
+                false, SongDownloadState(), MusicLyricsViewModel.State.Idle, speed = speed, actions = NowPlayingActions(speed = { speed = it }))
+        }
+        listOf("Follow", "27 min left", "Played").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        picture("podcast-page")
+        player = true
+        listOf("Sound", "Video", "1.5×").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithContentDescription("Forward 30 seconds").assertIsDisplayed()
+        picture("podcast-player")
+        compose.onNodeWithText("1.5×").performClick()
+        compose.onNodeWithText("2×").performClick()
+        assertEquals(2f, speed)
+    }
+
+    @Test
+    fun podcastsInTheLibrary() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        com.nuvio.mobilemedia.music.MusicEpisodes.note(episodes[1], 900_000L, 3_840_000L)
+        com.nuvio.mobilemedia.music.MusicLibrary.toggleShow(SavedLibraryItem("MPSPPL1", "Salt and Stories", thumbnailUrl = "https://example.com/p1.jpg"))
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
+            MusicLibraryScreen(
+                liked = emptyList(), recents = emptyList(), playlists = emptyList(), accountName = "You", accountLiked = songs, accountPlaylists = emptyList(),
+                accountTaste = AccountTaste(), accountLoading = false, onRefreshAccount = {}, onSignIn = {}, onPlay = { _, _ -> }, onOpenAccountPlaylist = {}, onOpenPlaylist = {},
+                onCreatePlaylist = {}, onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { _, _, _ -> }, onOpenDownloaded = {}, likesWhole = false,
+            )
+        } } }
+        compose.onNodeWithText("Import from Spotify").assertIsDisplayed()
+        picture("library-import")
+        compose.onNodeWithText("Podcasts").performScrollTo().performClick()
+        listOf("Continue listening", "What the tide brought back", "Podcasts you follow", "Salt and Stories").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        picture("library-podcasts")
+    }
+
+    @Test
+    fun spotifyImport() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        fun song(id: String, title: String, artist: String) = StoredSong(id, title, artist, "https://example.com/$id.jpg", "3:20")
+        val job = com.nuvio.mobilemedia.music.ImportJob("j", "Road trip", List(40) { com.nuvio.mobilemedia.music.ImportSong(
+            com.nuvio.mobilemedia.music.ImportTrack("Song $it", "Neon Harbour"), com.nuvio.mobilemedia.music.ImportState.FOUND, song("s$it", "Song $it", "Neon Harbour")) } +
+            com.nuvio.mobilemedia.music.ImportSong(com.nuvio.mobilemedia.music.ImportTrack("Glass", "Mara Vale"), com.nuvio.mobilemedia.music.ImportState.UNSURE,
+                choices = listOf(song("g1", "Glass (Live)", "Mara Vale"), song("g2", "Glass", "Paper Lanterns"))))
+        var picked = ""
+        var account by mutableStateOf(com.nuvio.mobilemedia.music.SpotifyState())
+        show { MusicTheme { com.nuvio.mobilemedia.music.MusicImportContent(account, com.nuvio.mobilemedia.music.ImportStatus(listOf(job)), null,
+            com.nuvio.mobilemedia.music.ImportActions(pick = { _, track, song -> picked = "${track.title} ${song?.videoId}" })) } }
+        compose.onNodeWithText("40 of 41 songs found").assertIsDisplayed()
+        picture("spotify-import")
+        compose.onNodeWithText("Songs to check: 1").performClick()
+        compose.onNodeWithText("Mara Vale · Not sure").performClick()
+        compose.onNodeWithText("Glass (Live)").performClick()
+        assertEquals("Glass g1", picked)
+        account = com.nuvio.mobilemedia.music.SpotifyState("id", true, lists = listOf(com.nuvio.mobilemedia.music.SpotifyList("1", "Gym", 42), com.nuvio.mobilemedia.music.SpotifyList("2", "Late night", 118)))
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText("Late night"))
+        compose.onNodeWithText("Late night").performClick()
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText("Import 1 chosen"))
+        picture("spotify-lists")
+    }
+
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
     fun nowPlayingSideways() {
