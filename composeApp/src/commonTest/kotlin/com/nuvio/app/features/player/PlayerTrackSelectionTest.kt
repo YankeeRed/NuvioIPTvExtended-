@@ -264,6 +264,27 @@ class PlayerTrackSelectionTest {
     }
 
     @Test
+    fun aRememberedSubtitleIsNotAnotherLanguageWithTheSameNumber() {
+        val picked = PersistedPlayerTrackPreference(
+            subtitleType = PersistedSubtitleSelectionType.INTERNAL,
+            subtitleLanguage = "en", subtitleName = "Signs & Songs", subtitleTrackId = "3", subtitleIsForced = true,
+        )
+        val nextEpisode = listOf(
+            SubtitleTrack(index = 0, id = "1", label = "Dialogue", language = "eng"),
+            SubtitleTrack(index = 1, id = "2", label = "Signs & Songs", language = "eng", isForced = true),
+            SubtitleTrack(index = 2, id = "3", label = "Vietnamese (OpenSubtitles v3)", language = "vie"),
+        )
+        assertEquals(1, findPersistedSubtitleTrackIndex(nextEpisode, picked))
+        val dialogue = picked.copy(subtitleName = "Full", subtitleIsForced = false)
+        assertEquals(0, findPersistedSubtitleTrackIndex(nextEpisode, dialogue))
+        assertEquals(0, findPersistedSubtitleTrackIndex(nextEpisode.reversed(), dialogue))
+        // Without English there is nothing to restore, and the usual choice by language follows.
+        assertEquals(-1, findPersistedSubtitleTrackIndex(nextEpisode.drop(2), picked))
+        // The very same track is still found by its number.
+        assertEquals(1, findPersistedSubtitleTrackIndex(nextEpisode + SubtitleTrack(index = 3, id = "9", label = "Signs & Songs", language = "eng", isForced = true), picked.copy(subtitleTrackId = "2")))
+    }
+
+    @Test
     fun forcedRestoreSkipsNonForcedLanguageFallback() {
         val selectedIndex = findPersistedSubtitleTrackIndex(
             tracks = listOf(

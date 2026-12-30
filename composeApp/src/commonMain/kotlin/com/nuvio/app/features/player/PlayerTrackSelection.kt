@@ -547,20 +547,32 @@ internal fun findPersistedSubtitleTrackIndex(
     tracks: List<SubtitleTrack>,
     preference: PersistedPlayerTrackPreference,
 ): Int {
-    preference.subtitleTrackId?.takeIf { it.isNotBlank() }?.let { trackId ->
-        tracks.firstOrNull { it.id == trackId }?.let { return it.index }
-    }
-
-    val languageCandidates = preference.subtitleLanguage?.takeIf { it.isNotBlank() }?.let { language ->
+    val language = preference.subtitleLanguage?.takeIf { it.isNotBlank() }
+    val name = preference.subtitleName?.takeIf { it.isNotBlank() }
+    val languageCandidates = language?.let {
         tracks.indices.filter { index ->
             SubtitleLanguageMatching.matchesLanguageCode(tracks[index].language, language) ||
                 subtitleTrackMatchesLanguage(tracks[index], language)
         }
     }.orEmpty()
-    val forcedFiltered = if (preference.subtitleIsForced == true) {
-        languageCandidates.filter { index -> tracks[index].isForced }
-    } else {
-        languageCandidates
+
+    // An id is only the place of a track in its file: in the next episode the same one can be another language.
+    preference.subtitleTrackId?.takeIf { it.isNotBlank() }?.let { trackId ->
+        tracks.indices.firstOrNull { index ->
+            tracks[index].id == trackId &&
+                (language == null || index in languageCandidates) &&
+                (name == null || tracks[index].label.equals(name, ignoreCase = true))
+        }?.let { return tracks[it].index }
+    }
+
+    val forcedFiltered = when (preference.subtitleIsForced) {
+        true -> languageCandidates.filter { index -> tracks[index].isForced }
+        // Full dialogue was picked: the track with only signs and songs is the last resort.
+        false -> languageCandidates.filter { index -> !tracks[index].isForced }.ifEmpty { languageCandidates }
+        null -> languageCandidates
+    }
+    if (name != null) {
+        forcedFiltered.firstOrNull { index -> tracks[index].label.equals(name, ignoreCase = true) }?.let { return tracks[it].index }
     }
     if (forcedFiltered.size == 1) return tracks[forcedFiltered.first()].index
     if (forcedFiltered.size > 1) {
@@ -579,8 +591,11 @@ internal fun findPersistedSubtitleTrackIndex(
         return tracks[variantMatch ?: forcedFiltered.first()].index
     }
 
-    preference.subtitleName?.takeIf { it.isNotBlank() }?.let { name ->
-        val nameMatches = tracks.filter { it.label.equals(name, ignoreCase = true) }
+    if (name != null) {
+        val nameMatches = tracks.filter { track ->
+            // The same name in a language that is known to be another one ("Signs & Songs") isn't what was picked.
+            track.label.equals(name, ignoreCase = true) && (language == null || track.language.isNullOrBlank() || track.language == "und")
+        }
         val forcedNameMatches = if (preference.subtitleIsForced == true) {
             nameMatches.filter { it.isForced }
         } else {
