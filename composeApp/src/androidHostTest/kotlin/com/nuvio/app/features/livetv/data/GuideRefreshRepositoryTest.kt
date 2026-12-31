@@ -49,8 +49,8 @@ class GuideRefreshRepositoryTest {
         fun guide() = buildString {
             append("<?xml version=\"1.0\"?><tv>")
             repeat(40) { append("<channel id=\"c$it\"><display-name>Channel $it</display-name></channel>") }
-            repeat(40) { append("<programme channel=\"c$it\" start=\"${fmt.format(Date(now - 60_000))}\" stop=\"${fmt.format(Date(now + 3_600_000))}\"><title>$title</title></programme>") }
             append("<channel id=\"I7.1\"><display-name>US - ABC 7 Detroit</display-name></channel><channel id=\"I8.1\"><display-name>US - ABC Seattle</display-name></channel>")
+            repeat(40) { append("<programme channel=\"c$it\" start=\"${fmt.format(Date(now - 60_000))}\" stop=\"${fmt.format(Date(now + 3_600_000))}\"><title>$title</title></programme>") }
             listOf("I8.1", "I7.1").forEach { append("<programme channel=\"$it\" start=\"${fmt.format(Date(now - 60_000))}\" stop=\"${fmt.format(Date(now + 3_600_000))}\"><title>$title</title></programme>") }
             append("</tv>")
         }

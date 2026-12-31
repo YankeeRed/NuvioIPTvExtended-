@@ -60,7 +60,12 @@ class DataUseTest {
         assertEquals(30, use.days.getValue(10).other.wifi)
         assertEquals(true, use.days.getValue(9).closed)
         // Only once, and not when the phone says nothing.
-        assertEquals(use, use.counted(1_060, 8, 30, dayOf, phone))
+        val again = use.counted(1_060, 8, 30, dayOf, phone)
+        assertEquals(use.since, again.since)
+        assertEquals(use.days, again.days.filterKeys { it in use.days })
+        // The quiet day between them is only noted as looked up.
+        assertEquals(0, again.days.getValue(8).total.total)
+        assertEquals(again, again.counted(1_060, 8, 30, dayOf, phone))
         assertEquals(began, began.counted(1_060, 8, 30, dayOf) { _, _ -> null })
         // After a reset the days before it stay away.
         assertEquals(setOf(10L), DataUse(since = 1_040, filled = true).counted(1_060, 8, 30, dayOf, phone).days.keys)
