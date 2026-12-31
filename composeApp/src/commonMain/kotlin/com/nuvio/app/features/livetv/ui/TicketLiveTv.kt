@@ -92,6 +92,7 @@ import com.nuvio.app.features.livetv.model.LiveTvSettings
 import com.nuvio.app.features.livetv.sports.Sport
 import com.nuvio.app.features.livetv.sports.SportsCatalog
 import com.nuvio.app.features.livetv.sports.SportsEvent
+import com.nuvio.app.features.player.languageLabelResForCode
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_done

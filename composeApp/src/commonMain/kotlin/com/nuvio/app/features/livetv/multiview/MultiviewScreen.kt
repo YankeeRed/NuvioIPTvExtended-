@@ -70,6 +70,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.SlantedTabs
 import com.nuvio.app.core.ui.TicketSearchField
