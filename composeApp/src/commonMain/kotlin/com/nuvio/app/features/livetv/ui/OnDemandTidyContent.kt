@@ -46,14 +46,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioPosterCard
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
@@ -110,7 +113,7 @@ internal fun OnDemandTidyOptionsContent() {
 @Composable
 internal fun OnDemandTidyContent(
     kind: VodKind, playlist: String?, onItem: (VodItem) -> Unit,
-    folder: String?, onFolder: (String?) -> Unit, modifier: Modifier = Modifier,
+    folder: String?, onFolder: (String?) -> Unit, modifier: Modifier = Modifier, top: (@Composable () -> Unit)? = null,
 ) {
     val user by LiveTvPreferences.userState.collectAsStateWithLifecycle()
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
@@ -138,7 +141,7 @@ internal fun OnDemandTidyContent(
             item { TidyMessage(Res.string.livetv_vod_tidy_loading) }
         }
     } else key(current) {
-        OnDemandTidySession(current, onItem, modifier, folder = folder, onFolder = onFolder)
+        OnDemandTidySession(current, onItem, modifier, top, folder = folder, onFolder = onFolder)
     }
 }
 
@@ -146,7 +149,7 @@ internal fun OnDemandTidyContent(
 private fun TidyFolderHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.action_back)) }
-        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (LocalTicketLook.current) TicketTitle(title, 29.sp) else Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -177,7 +180,7 @@ private fun tidyFolderTitle(id: String, directorName: String?): String {
 
 @Composable
 private fun OnDemandTidySession(
-    scope: OnDemandTidyScope, onItem: (VodItem) -> Unit, modifier: Modifier,
+    scope: OnDemandTidyScope, onItem: (VodItem) -> Unit, modifier: Modifier, top: (@Composable () -> Unit)?,
     folder: String?, onFolder: (String?) -> Unit,
 ) {
     var page by remember { mutableStateOf(OnDemandTidyPage(loading = true)) }
@@ -225,6 +228,7 @@ private fun OnDemandTidySession(
     }
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = nuvioSafeBottomPadding(16.dp))) {
+        if (top != null) item(key = "tidy:top") { top() }
         if (page.loading) item(key = "tidy:loading") { TidyMessage(Res.string.livetv_vod_tidy_loading) }
         if (page.saved) item(key = "tidy:cached") { TidyMessage(Res.string.livetv_vod_tidy_cached) }
         // Nothing to tidy (no network or no matches): say so and offer the normal group rows.
@@ -284,7 +288,7 @@ private fun TidyFolder(
 ) {
     val tokens = MaterialTheme.nuvio
     Column(Modifier.width(144.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(NuvioTokens.Radius.md))
+        Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else NuvioTokens.Radius.md))
             .background(tokens.colors.surface).combinedClickable(onClick = onClick, onLongClick = onHide), contentAlignment = Alignment.Center) {
             if (image != null) AsyncImage(model = image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else if (!initials.isNullOrBlank() && !locked) Box(Modifier.size(56.dp).clip(CircleShape).background(tokens.colors.accent.copy(alpha = 0.22f)),
@@ -309,6 +313,10 @@ private fun TidyPoster(card: OnDemandTidyCard, onItem: (VodItem) -> Unit, modifi
     val match = pick?.let { VodMatch(it.poster.orEmpty(), it.title, it.tmdbId, 0) }
     val artwork = rememberTidyArtworkCard(card.item, match)
     val isWatched = remember(card.item, match, watched.watchedKeys) { OnDemandPlayback.isWatched(card.item, match) }
+    if (LocalTicketLook.current) return VodPosterTicket(
+        card.item, artwork.match?.title ?: pick?.title ?: card.item.displayTitle, artwork.match?.poster?.takeIf { it.isNotBlank() } ?: card.item.icon, isWatched,
+        (if (modifier == Modifier) Modifier.width(120.dp) else modifier).then(artwork.modifier),
+    ) { onItem(card.item) }
     NuvioPosterCard(title = artwork.match?.title ?: pick?.title ?: card.item.displayTitle,
         imageUrl = artwork.match?.poster?.takeIf { it.isNotBlank() } ?: card.item.icon,
         fallbackImageUrl = card.item.icon, detailLine = card.item.year?.toString(), modifier = modifier.then(artwork.modifier),

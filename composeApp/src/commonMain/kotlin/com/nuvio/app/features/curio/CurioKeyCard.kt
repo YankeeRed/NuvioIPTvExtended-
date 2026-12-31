@@ -61,7 +61,7 @@ internal fun CurioKeyCard(onSaved: () -> Unit) {
     var checking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<StringResource?>(null) }
     NuvioSurfaceCard {
-        Text(stringResource(Res.string.curio_key_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        CurioHeading(stringResource(Res.string.curio_key_title))
         Note(stringResource(Res.string.curio_key_desc))
         TextButton(onClick = { runCatching { links.openUri(KEY_PAGE) } }) { Text(stringResource(Res.string.curio_key_get)) }
         NuvioInputField(value = entered, onValueChange = { entered = it; problem = null }, placeholder = stringResource(Res.string.curio_key_enter))

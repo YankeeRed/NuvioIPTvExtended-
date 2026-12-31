@@ -49,8 +49,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.features.curio.engine.CurioDiceFilter
 import com.nuvio.app.features.curio.engine.CurioHealth
 import com.nuvio.app.features.curio.engine.CurioPicksStore
@@ -107,10 +110,10 @@ internal fun LevelCard(points: Long, traits: List<CurioTrait>, posters: List<Str
                     drawArc(track, 135f, 270f, false, topLeft, area, style = Stroke(width, cap = StrokeCap.Round))
                     drawArc(Brush.linearGradient(listOf(GenreColors[4], GenreColors[6], color)), 135f, 270f * CurioLevels.progress(points).coerceAtLeast(0.01f), false, topLeft, area, style = Stroke(width, cap = StrokeCap.Round))
                 }
-                Text(level.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                if (LocalTicketLook.current) TicketTitle(level.toString(), 42.sp, Modifier.padding(top = 4.dp)) else Text(level.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(stringResource(CurioRankNames[rank]), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                if (LocalTicketLook.current) TicketTitle(stringResource(CurioRankNames[rank]), 32.sp, maxLines = 2) else Text(stringResource(CurioRankNames[rank]), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Note(stringResource(Res.string.curio_level_next, (CurioLevels.pointsFor(level + 1) - points).toInt(), level + 1))
             }
         }
@@ -154,7 +157,7 @@ internal fun GenresCard(stats: CurioStats, diceFor: (String) -> CurioDiceFilter?
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val others = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     NuvioSurfaceCard {
-        Text(stringResource(Res.string.curio_stats_genres), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        CurioHeading(stringResource(Res.string.curio_stats_genres))
         Note(stringResource(Res.string.curio_stats_genres_sub))
         val biggest = stats.genres.firstOrNull() ?: return@NuvioSurfaceCard
         GenreRing(
@@ -197,7 +200,7 @@ private fun GenreRow(name: String, percent: Int, color: Color, open: Boolean?, o
 @Composable
 private fun TitlePoster(name: String, poster: String?, onClick: (() -> Unit)?) {
     Box(
-        Modifier.width(78.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        Modifier.width(78.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(if (LocalTicketLook.current) 3.dp else 10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = onClick != null) { onClick?.invoke() },
         contentAlignment = Alignment.Center,
     ) {
@@ -215,7 +218,7 @@ internal class RatedList(val label: StringResource, val icon: ImageVector, val k
 internal fun RatingsCard(lists: List<RatedList>) {
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
     NuvioSurfaceCard {
-        Text(stringResource(Res.string.curio_settings_rated), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        CurioHeading(stringResource(Res.string.curio_settings_rated))
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             lists.forEachIndexed { index, list ->
                 ColorTile(
@@ -238,7 +241,7 @@ internal fun RatingsCard(lists: List<RatedList>) {
 internal fun LearnedCard(taste: CurioTasteSummary, health: CurioHealth?) {
     var open by rememberSaveable { mutableStateOf(false) }
     NuvioSurfaceCard {
-        Text(stringResource(Res.string.curio_taste), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        CurioHeading(stringResource(Res.string.curio_taste))
         taste.lately?.let { Note(it) }
         if (taste.people.isNotEmpty()) {
             LazyRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

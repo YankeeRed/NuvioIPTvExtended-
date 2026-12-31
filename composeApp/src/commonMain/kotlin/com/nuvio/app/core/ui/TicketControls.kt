@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -53,6 +55,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_search_clear
@@ -260,5 +264,31 @@ internal fun TicketMark(icon: ImageVector, description: String?, modifier: Modif
 internal fun TicketProgress(progress: Float, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = 0.55f))) {
         Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).fillMaxHeight().background(MaterialTheme.nuvio.colors.accent))
+    }
+}
+
+/** A number, year or word with what it is. */
+internal class TicketFact(val number: String, val about: String)
+
+/** Facts beside each other on one ticket. */
+@Composable
+internal fun FactsTicket(facts: List<TicketFact>, modifier: Modifier = Modifier) {
+    if (facts.isEmpty()) return
+    val colors = MaterialTheme.nuvio.colors
+    Row(modifier.fillMaxWidth().height(64.dp).partsTicket(facts.map { 1f / facts.size })) {
+        facts.forEach { fact ->
+            Column(
+                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 9.dp).semantics(mergeDescendants = true) { },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Box(Modifier.height(29.dp), Alignment.Center) {
+                    BasicText(
+                        fact.number, style = TextStyle(color = colors.textPrimary, fontFamily = TicketFont, letterSpacing = 0.02.em), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 26.sp, stepSize = 1.sp),
+                    )
+                }
+                Text(fact.about, style = MaterialTheme.typography.labelSmall, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -59,9 +60,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioPosterCard
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import com.nuvio.app.core.ui.Chip
@@ -134,7 +138,7 @@ internal fun CurioScreen(
         }
     }
 
-    NuvioScreen(modifier = Modifier.fillMaxSize(), listState = list, titleAddsStatusBar = true) {
+    MoodThemed(color) { NuvioScreen(modifier = Modifier.fillMaxSize(), listState = list, titleAddsStatusBar = true) {
         stickyHeader {
             NuvioScreenHeader(title = stringResource(Res.string.curio_title), onBack = onBack) {
                 IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(Res.string.curio_settings), tint = MaterialTheme.colorScheme.onSurface) }
@@ -149,7 +153,8 @@ internal fun CurioScreen(
             return@NuvioScreen
         }
         item(key = "types") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (LocalTicketLook.current) SlantedTabs(CurioType.entries, type, { typeName = it.name }, Modifier.height(48.dp)) { stringResource(it.label) }
+            else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(CurioType.entries, key = { it.name }) { Chip(stringResource(it.label), selected = it == type, onClick = { typeName = it.name }) }
             }
         }
@@ -164,7 +169,7 @@ internal fun CurioScreen(
                     val pick = deck.getOrNull(page) ?: return@HorizontalPager
                     // The next card peeks in at the side, which isn't being seen.
                     if (pager.settledPage == page) Seen(pick)
-                    DeckCard(pick, state.ratingOf(pick.key), color, { open(pick) }, { rate(pick, it) }, { asked = pick })
+                    DeckCard(pick, state.ratingOf(pick.key), color, { open(pick) }, { rate(pick, it) }, { asked = pick }, place = "${page + 1} / ${deck.size}")
                 }
             }
         }
@@ -182,7 +187,7 @@ internal fun CurioScreen(
             }
         }
         item(key = "status") { Status(building, picks.coldStart) }
-    }
+    } }
     asked?.let { pick -> CurioRatingSheet(CurioRatingTarget(profileId, pick.key, pick.title), pick) { asked = null } }
 }
 
@@ -204,7 +209,7 @@ private fun FirstBuild(building: CurioBuildState) {
             Note(stringResource(Res.string.curio_failed))
             TextButton(onClick = CurioPicksStore::requestRebuild) { Text(stringResource(Res.string.action_retry)) }
         } else {
-            Text(stringResource(Res.string.curio_first_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            CurioHeading(stringResource(Res.string.curio_first_title))
             Note(stringResource(Res.string.curio_first))
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
         }
@@ -231,7 +236,8 @@ private fun Status(building: CurioBuildState, coldStart: Boolean) {
 /** One of the first picks, as big as the screen allows. Rating it takes one tap. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun DeckCard(pick: CurioPick, rating: CurioRating?, color: Color, onOpen: () -> Unit, onRate: (CurioRating) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DeckCard(pick: CurioPick, rating: CurioRating?, color: Color, onOpen: () -> Unit, onRate: (CurioRating) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier, place: String? = null) {
+    if (LocalTicketLook.current) return TicketDeckCard(pick, place, onOpen, onMore, modifier) { RateButtons(rating, MaterialTheme.nuvio.colors.accent, onRate, onMore) }
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)
@@ -279,13 +285,18 @@ internal fun DeckCard(pick: CurioPick, rating: CurioRating?, color: Color, onOpe
                     Text(stringResource(Res.string.curio_dice_open), fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.weight(1f))
-                RateButton(Icons.Default.Favorite, Res.string.curio_love, rating == CurioRating.Loved, color) { onRate(if (rating == CurioRating.Loved) CurioRating.Cleared else CurioRating.Loved) }
-                RateButton(Icons.Default.ThumbUp, Res.string.curio_like, rating == CurioRating.Liked, color) { onRate(if (rating == CurioRating.Liked) CurioRating.Cleared else CurioRating.Liked) }
-                RateButton(Icons.Default.Block, Res.string.curio_not_for_me, rating == CurioRating.NotForMe, color) { onRate(CurioRating.NotForMe) }
-                RateButton(Icons.Default.MoreVert, Res.string.curio_more, false, color, onMore)
+                RateButtons(rating, color, onRate, onMore)
             }
         }
     }
+}
+
+@Composable
+private fun RateButtons(rating: CurioRating?, color: Color, onRate: (CurioRating) -> Unit, onMore: () -> Unit) {
+    RateButton(Icons.Default.Favorite, Res.string.curio_love, rating == CurioRating.Loved, color) { onRate(if (rating == CurioRating.Loved) CurioRating.Cleared else CurioRating.Loved) }
+    RateButton(Icons.Default.ThumbUp, Res.string.curio_like, rating == CurioRating.Liked, color) { onRate(if (rating == CurioRating.Liked) CurioRating.Cleared else CurioRating.Liked) }
+    RateButton(Icons.Default.Block, Res.string.curio_not_for_me, rating == CurioRating.NotForMe, color) { onRate(CurioRating.NotForMe) }
+    RateButton(Icons.Default.MoreVert, Res.string.curio_more, false, color, onMore)
 }
 
 @Composable
@@ -323,6 +334,6 @@ internal fun Shortcuts(onDice: () -> Unit, onStats: () -> Unit) {
 internal fun Cover(pick: CurioPick, modifier: Modifier) {
     AsyncImage(
         model = pick.poster, contentDescription = null, contentScale = ContentScale.Crop,
-        modifier = modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.clip(RoundedCornerShape(if (LocalTicketLook.current) 3.dp else 10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
     )
 }

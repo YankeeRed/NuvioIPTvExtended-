@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
@@ -81,7 +82,7 @@ fun DetailPosterRailSection(
                 SkeletonPoster(
                     modifier = Modifier.width(landscapePosterWidth(posterCardStyle.widthDp)),
                     aspectRatio = PosterLandscapeAspectRatio,
-                    cornerRadius = posterCardStyle.cornerRadiusDp.dp,
+                    cornerRadius = if (LocalTicketLook.current) 4.dp else posterCardStyle.cornerRadiusDp.dp,
                     showLabels = !posterCardStyle.hideLabelsEnabled,
                     showDetail = false,
                 )

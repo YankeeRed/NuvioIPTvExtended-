@@ -49,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.TicketFont
 import com.nuvio.app.features.curio.engine.CurioMoodId
 
 /** Every mood has its own colour, and the page takes on the one that is chosen. */
@@ -106,7 +108,8 @@ internal fun ColorTile(
     enabled: Boolean = true,
     detail: String? = null,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val ticket = LocalTicketLook.current
+    val shape = RoundedCornerShape(if (ticket) 4.dp else 18.dp)
     val strong = if (selected) 0.62f else 0.30f
     Column(
         modifier
@@ -122,9 +125,9 @@ internal fun ColorTile(
     ) {
         Icon(icon, contentDescription = null, tint = if (selected) MaterialTheme.colorScheme.onSurface else color, modifier = Modifier.size(22.dp))
         Text(
-            label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+            label, fontFamily = if (ticket) TicketFont else null, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
             // A longer mood gets smaller letters instead of losing its end.
-            maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp),
+            maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = if (ticket) 20.sp else MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp),
         )
         if (detail != null) {
             Text(detail, style = MaterialTheme.typography.bodySmall, color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -150,14 +153,14 @@ internal fun <T> TileGrid(items: List<T>, columns: Int, tile: @Composable (T, Mo
 internal fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.28f)).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier = modifier.widthIn(max = 260.dp).clip(if (LocalTicketLook.current) RoundedCornerShape(3.dp) else RoundedCornerShape(50)).background(color.copy(alpha = 0.28f)).padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }
 
 /** Parts of a whole side by side, with a small gap between them. */
 @Composable
 internal fun SplitBar(parts: List<Pair<Float, Color>>, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(if (LocalTicketLook.current) 2.dp else 6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         parts.filter { it.first > 0f }.forEach { (share, color) -> Box(Modifier.weight(share).height(12.dp).background(color)) }
     }
 }

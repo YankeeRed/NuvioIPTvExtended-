@@ -18,6 +18,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Shape
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketShape
+import com.nuvio.app.core.ui.TicketTitle
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -73,6 +79,7 @@ import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.posterCardClickable
+import com.nuvio.app.core.ui.tearLine
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
@@ -401,7 +408,8 @@ private fun SeriesSeasonSelector(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            if (LocalTicketLook.current) TicketTitle(stringResource(Res.string.details_seasons), 29.sp)
+            else Text(
                 text = stringResource(Res.string.details_seasons),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = sizing.seasonHeaderSize,
@@ -532,7 +540,8 @@ private fun SeasonTextChipScrollRow(
     ) {
         items(seasons, key = { season -> season }) { season ->
             val isSelected = season == currentSeason
-            Box(
+            if (LocalTicketLook.current) TicketChip(season.label(), isSelected, onLongClick = onLongPress?.let { handler -> { handler(season) } }) { onSelect(season) }
+            else Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(sizing.seasonChipRadius))
                     .background(
@@ -654,7 +663,7 @@ private fun SeasonPosterButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(sizing.seasonPosterHeight)
-                .clip(RoundedCornerShape(sizing.seasonPosterRadius))
+                .clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else sizing.seasonPosterRadius))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
@@ -663,7 +672,7 @@ private fun SeasonPosterButton(
                     } else {
                         Color.White.copy(alpha = 0.1f)
                     },
-                    shape = RoundedCornerShape(sizing.seasonPosterRadius),
+                    shape = RoundedCornerShape(if (LocalTicketLook.current) 4.dp else sizing.seasonPosterRadius),
                 ),
         ) {
             if (imageUrl != null) {
@@ -1040,7 +1049,7 @@ private data class EpisodeHorizontalCardMetrics(
 @Composable
 private fun rememberEpisodeHorizontalCardMetrics(maxWidthDp: Float): EpisodeHorizontalCardMetrics {
     val posterCardStyle = rememberPosterCardStyleUiState()
-    val userCornerRadius = posterCardStyle.cornerRadiusDp.dp
+    val userCornerRadius = if (LocalTicketLook.current) 4.dp else posterCardStyle.cornerRadiusDp.dp
     return remember(maxWidthDp, userCornerRadius) {
         when {
             maxWidthDp >= 1300f -> EpisodeHorizontalCardMetrics(
@@ -1233,8 +1242,12 @@ private fun EpisodeListCard(
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ) {
-    val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
-    val cardShape = RoundedCornerShape(cornerRadius)
+    val ticket = LocalTicketLook.current
+    val colors = MaterialTheme.nuvio.colors
+    val cornerRadius = if (ticket) 4.dp else rememberPosterCardStyleUiState().cornerRadiusDp.dp
+    // The picture tears off where the words begin.
+    val tear = TicketShape(corner = 4.dp, notch = 8.dp, cut = sizing.imageWidth, horizontal = false)
+    val cardShape: Shape = if (ticket) tear else RoundedCornerShape(cornerRadius)
     val ratingLabel = remember(imdbRating, episodeRatingsVisibility, isWatched) {
         imdbRating?.takeIf { it > 0.0 && episodeRatingsVisibility.showRating(isWatched) }
             ?.let(::formatEpisodeRating)
@@ -1245,11 +1258,13 @@ private fun EpisodeListCard(
             .fillMaxWidth()
             .height(sizing.cardHeight)
             .clip(cardShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = 0.1f),
-                shape = cardShape,
+            .then(
+                if (ticket) Modifier.background(colors.surfaceCard).tearLine(tear, colors.accent.copy(alpha = 0.75f))
+                else Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)).border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.1f),
+                    shape = cardShape,
+                ),
             )
             .combinedClickable(
                 enabled = onClick != null || onLongPress != null,
@@ -1367,7 +1382,8 @@ private fun EpisodeListCard(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                if (formattedDate != null || ratingLabel != null) {
+                val runtime = remember(video.runtime, ticket) { video.runtime?.takeIf { ticket && it > 0 }?.let(::formatEpisodeRuntime) }
+                if (formattedDate != null || ratingLabel != null || runtime != null) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1382,6 +1398,14 @@ private fun EpisodeListCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        runtime?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = sizing.metaTextSize, fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                maxLines = 1,
                             )
                         }
                         ratingLabel?.let { rating ->

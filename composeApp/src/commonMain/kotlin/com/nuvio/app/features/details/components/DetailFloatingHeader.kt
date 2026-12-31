@@ -42,9 +42,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.ArtworkBackdrop
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioBackButton
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.isIos
@@ -155,6 +158,8 @@ fun DetailFloatingHeader(
                                 .height(42.dp),
                             onError = { logoLoadError = true },
                         )
+                    } else if (LocalTicketLook.current) {
+                        TicketTitle(meta.name, 27.sp)
                     } else {
                         Text(
                             text = meta.name,

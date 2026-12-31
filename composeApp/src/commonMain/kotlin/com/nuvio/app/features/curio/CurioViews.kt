@@ -33,12 +33,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPosterCard
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.features.curio.engine.CurioMoodId
 import com.nuvio.app.features.curio.engine.CurioPick
 import com.nuvio.app.features.curio.engine.CurioPicksStore
@@ -154,8 +157,9 @@ internal fun CurioRatingSheet(target: CurioRatingTarget, pick: CurioPick? = null
     NuvioModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    if (target.season != null) stringResource(Res.string.curio_ask_season, target.title, target.season) else target.title,
+                val name = if (target.season != null) stringResource(Res.string.curio_ask_season, target.title, target.season) else target.title
+                if (LocalTicketLook.current) TicketTitle(name, 31.sp, maxLines = 3) else Text(
+                    name,
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Note(stringResource(if (target.promptKey != null) Res.string.curio_ask else Res.string.curio_rate_hint))

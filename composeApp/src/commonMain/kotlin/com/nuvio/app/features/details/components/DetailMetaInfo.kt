@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.TicketTitle
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaExternalRating
@@ -261,6 +263,35 @@ internal fun RatingsRow(
                     style = ratingTextStyle,
                     color = visuals.valueColor,
                 )
+            }
+        }
+    }
+}
+
+/** Every rating with its logo above it, side by side. */
+@Composable
+internal fun TicketRatings(meta: MetaDetails, showOverall: Boolean, isMdbListActive: Boolean, order: List<String>, horizontalScrollPadding: Dp) {
+    val shown = remember(meta, showOverall, isMdbListActive, order) {
+        val ratings = if (isMdbListActive) meta.externalRatings
+            else listOfNotNull(meta.imdbRating?.toDoubleOrNull()?.takeIf { showOverall && it > 0.0 }?.let { MetaExternalRating(PROVIDER_IMDB, it) })
+        orderRatingsForDisplay(ratings = ratings, order = order, maxItems = Int.MAX_VALUE).mapNotNull { rating -> ratingVisualsBySource[rating.source]?.let { it to rating } }
+    }
+    if (shown.isEmpty()) return
+    val colors = MaterialTheme.nuvio.colors
+    Row(
+        Modifier.nuvioHorizontalScrollBleed(horizontalScrollPadding).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = horizontalScrollPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        shown.forEach { (visuals, rating) ->
+            Column(
+                Modifier.background(colors.surfaceCard, RoundedCornerShape(4.dp)).padding(horizontal = 15.dp, vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(Modifier.height(20.dp), Alignment.Center) {
+                    if (visuals.source == PROVIDER_IMDB) ImdbRatingSourceLabel(MaterialTheme.typography.labelMedium)
+                    else Image(painterResource(visuals.logoFor(rating)), visuals.displayName, Modifier.size(width = maxOf(visuals.logoWidth, 20.dp), height = 20.dp))
+                }
+                TicketTitle(visuals.format(rating.value), 21.sp)
             }
         }
     }

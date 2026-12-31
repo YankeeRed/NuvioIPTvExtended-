@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.nuvio.app.core.media.isEpisodicType
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -94,6 +95,7 @@ import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.SlantedTabs
 import com.nuvio.app.core.ui.verticalBarWidth
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
@@ -105,6 +107,7 @@ import com.nuvio.app.core.ui.TrackingListPickerDialog
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberHeroStretchState
+import com.nuvio.app.features.details.components.TicketDetailOverview
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.details.components.DetailActions
@@ -2502,7 +2505,15 @@ private fun ConfiguredMetaSections(
                 }
             }
             MetaScreenSectionKey.OVERVIEW -> {
-                DetailMetaInfo(
+                if (LocalTicketLook.current) TicketDetailOverview(
+                    meta = meta,
+                    showOverallRatings = settings.showOverallRatings,
+                    isMdbListActive = isMdbListActive,
+                    ratingOrder = ratingOrder,
+                    horizontalScrollPadding = horizontalScrollPadding,
+                    watchedKeys = watchedKeys,
+                    progressByVideoId = progressByVideoId,
+                ) else DetailMetaInfo(
                     meta = meta,
                     showOverallRatings = settings.showOverallRatings,
                     isMdbListActive = isMdbListActive,
@@ -2648,7 +2659,8 @@ private fun TabbedSectionGroup(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // Tab row using the same style as DetailSectionTitle
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (LocalTicketLook.current) SlantedTabs(tabs, tabs[selectedIndex], { selectedTab = it.first.name }, Modifier.height(48.dp)) { it.second }
+        else BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val titleSize = if (maxWidth >= 720.dp) 22.sp else 20.sp
             val headerStyle = MaterialTheme.typography.titleLarge.copy(
                 fontSize = titleSize,
