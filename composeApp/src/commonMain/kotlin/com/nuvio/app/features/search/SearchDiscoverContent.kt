@@ -24,6 +24,7 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
+import com.nuvio.app.core.ui.TicketPart
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.TicketShelfHeader
 import com.nuvio.app.features.home.MetaPreview
@@ -144,18 +145,6 @@ private fun DiscoverSectionHeader(modifier: Modifier = Modifier) {
     )
 }
 
-/** One of the three things Discover is narrowed down by. */
-internal class DiscoverFilter(
-    /** Above the choices. */
-    val title: String,
-    val name: String,
-    val label: String,
-    val selectedKey: String?,
-    val options: List<NuvioDropdownOption>,
-    val enabled: Boolean,
-    val onSelected: (NuvioDropdownOption) -> Unit,
-)
-
 /** Type, catalog and genre, in that order. */
 @Composable
 internal fun discoverFilters(
@@ -163,7 +152,7 @@ internal fun discoverFilters(
     onTypeSelected: (String) -> Unit,
     onCatalogSelected: (String) -> Unit,
     onGenreSelected: (String?) -> Unit,
-): List<DiscoverFilter> {
+): List<TicketPart> {
     val selectedCatalog = state.selectedCatalog
     val allGenres = stringResource(Res.string.discover_all_genres)
     val genreOptions = buildList {
@@ -173,7 +162,7 @@ internal fun discoverFilters(
     val typeName = stringResource(Res.string.discover_type)
     val catalogName = stringResource(Res.string.discover_catalog)
     return listOf(
-        DiscoverFilter(
+        TicketPart(
             title = stringResource(Res.string.discover_select_type),
             name = typeName,
             label = state.selectedType?.displayTypeLabel() ?: typeName,
@@ -182,7 +171,7 @@ internal fun discoverFilters(
             enabled = state.typeOptions.isNotEmpty(),
             onSelected = { onTypeSelected(it.key) },
         ),
-        DiscoverFilter(
+        TicketPart(
             title = stringResource(Res.string.discover_select_catalog),
             name = catalogName,
             label = selectedCatalog?.catalogName ?: catalogName,
@@ -191,7 +180,7 @@ internal fun discoverFilters(
             enabled = state.catalogOptions.isNotEmpty(),
             onSelected = { onCatalogSelected(it.key) },
         ),
-        DiscoverFilter(
+        TicketPart(
             title = stringResource(Res.string.discover_select_genre),
             name = stringResource(Res.string.ticket_genre),
             label = state.selectedGenre ?: if (LocalTicketLook.current) stringResource(Res.string.ticket_page_all) else allGenres,

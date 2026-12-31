@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.focus.onFocusChanged
 import com.nuvio.app.core.ui.DisintegratingContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +67,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.PartsTicket
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.network.NetworkCondition
@@ -78,6 +83,10 @@ import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.core.ui.ScopedDisintegrationTracker
 import com.nuvio.app.core.ui.SkeletonBlock
+import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketPart
+import com.nuvio.app.core.ui.TicketSearchField
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -109,6 +118,7 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.withCustomPosterUrl
+import com.nuvio.app.features.watchprogress.startedShows
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -365,6 +375,17 @@ fun LibraryScreen(
         emptyList()
     }
 
+    val ticket = LocalTicketLook.current
+    val sourceTitle = when (uiState.sourceMode) {
+        LibrarySourceMode.LOCAL -> stringResource(Res.string.library_title)
+        LibrarySourceMode.TRAKT -> stringResource(Res.string.library_trakt_title)
+        LibrarySourceMode.SIMKL -> stringResource(Res.string.library_simkl_title)
+        LibrarySourceMode.MDBLIST -> stringResource(Res.string.library_mdblist_title)
+    }
+    // Shows you've watched something of get their count on the poster.
+    val started = remember(watchedUiState.items) { startedShows(watchedUiState.items) }
+    val scrolled by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val gridColumns = remember(maxWidth) { posterGridColumnCountForWidth(maxWidth) }
 
@@ -386,26 +407,15 @@ fun LibraryScreen(
                             .background(MaterialTheme.colorScheme.background)
                             .nuvioConsumePointerEvents(),
                     )
-                    androidx.compose.foundation.layout.Column(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(LocalVerticalBarPadding.current),
                     ) {
-                        NuvioScreenHeader(
-                            title = if (sourceMode != LibraryViewMode.Saved) {
-                                stringResource(Res.string.library_title)
-                            } else {
-                                when (uiState.sourceMode) {
-                                    LibrarySourceMode.LOCAL -> stringResource(Res.string.library_title)
-                                    LibrarySourceMode.TRAKT -> stringResource(Res.string.library_trakt_title)
-                                    LibrarySourceMode.SIMKL -> stringResource(Res.string.library_simkl_title)
-                                    LibrarySourceMode.MDBLIST -> stringResource(Res.string.library_mdblist_title)
-                                }
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            actions = {
-                                if (sourceMode == LibraryViewMode.Saved) {
-                                    LibraryListManagementButton()
+                        val actions: @Composable RowScope.() -> Unit = {
+                                if (sourceMode == LibraryViewMode.Saved) LibraryListManagementButton()
+                                // In the ticket look this is in the filters.
+                                if (sourceMode == LibraryViewMode.Saved && !ticket) {
                                     val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
                                         LibraryLayoutMode.VERTICAL
                                     } else {
@@ -458,7 +468,15 @@ fun LibraryScreen(
                                 if (onDownloadsClick != null) {
                                     LibraryDownloadsButton(onClick = onDownloadsClick)
                                 }
-                            },
+                        }
+                        if (ticket) {
+                            TicketLibraryBar(sourceMode, hasServers, { sourceModeName = it.name }, scrolled, actions)
+                            return@Column
+                        }
+                        NuvioScreenHeader(
+                            title = if (sourceMode != LibraryViewMode.Saved) stringResource(Res.string.library_title) else sourceTitle,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            actions = actions,
                         )
                         LibrarySourceSwitch(
                             selectedMode = sourceMode,
@@ -608,6 +626,8 @@ fun LibraryScreen(
                                 onYearSelected = { year -> libraryYear = year },
                                 onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
                                 onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
+                                onLayoutSelected = LibraryDisplaySettingsRepository::setLayoutMode,
+                                sourceName = sourceTitle.takeIf { isRemoteSource },
                                 modifier = libraryContentTransitionModifier()
                                     .padding(horizontal = 16.dp),
                             )
@@ -632,6 +652,7 @@ fun LibraryScreen(
                                 posterPattern = effectivePosterPattern,
                                 onPosterClick = onPosterClick,
                                 onPosterLongClick = onPosterLongClick,
+                                badge = if (!ticket) null else ({ preview -> watchedCount(preview.type, preview.id, started, watchedUiState.watchedKeys) }),
                             )
                         }
                     }
@@ -762,6 +783,7 @@ private fun LazyListScope.cloudLibraryContent(
 
                 item(key = "cloud-library-search") {
                     CloudLibrarySearchField(
+                        onRefresh = onRefresh,
                         query = searchQuery,
                         onQueryChange = onSearchQueryChange,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -816,9 +838,13 @@ private fun LazyListScope.cloudLibraryContent(
                         key = { row -> "cloud-row-${row.first().key}" },
                     ) { row ->
                         val byId = row.associateBy { it.key }
+                        val ticket = LocalTicketLook.current
                         PosterGridRow(
+                            stub = if (!ticket) null else ({ preview ->
+                                (byId["title:${preview.type}:${preview.id}"] ?: byId[preview.id])?.let { cloudStub(it) }
+                            }),
                             items = row.map { group ->
-                                group.title?.toPreview() ?: MetaPreview(id = group.key, type = CloudLibraryContentType, name = group.items.first().name)
+                                group.title?.toPreview()?.let { if (ticket) it.copy(releaseInfo = null) else it } ?: MetaPreview(id = group.key, type = CloudLibraryContentType, name = group.items.first().name)
                             },
                             columns = columns,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -831,14 +857,14 @@ private fun LazyListScope.cloudLibraryContent(
                             onPosterLongClick = { preview ->
                                 (byId["title:${preview.type}:${preview.id}"] ?: byId[preview.id])?.let(onFixTitle)
                             },
-                            secondaryDetail = { preview ->
+                            secondaryDetail = if (ticket) null else ({ preview ->
                                 val group = byId["title:${preview.type}:${preview.id}"] ?: byId[preview.id]
                                 group?.let {
                                     val files = it.items.sumOf { item -> item.playableFiles.size }
                                     val provider = it.items.map(CloudLibraryItem::providerName).distinct().joinToString(", ")
                                     if (files == 1) provider else "$provider • " + stringResource(Res.string.cloud_library_playable_file_count, files)
                                 }
-                            },
+                            }),
                         )
                     }
                 } else {
@@ -846,7 +872,17 @@ private fun LazyListScope.cloudLibraryContent(
                         items = filteredItems,
                         key = { item -> item.stableKey },
                     ) { item ->
-                        CloudLibraryRow(
+                        if (LocalTicketLook.current) CloudTicket(
+                            name = item.name,
+                            about = listOfNotNull(item.providerName, cloudLibraryTypeLabel(item.type), item.sizeBytes?.takeIf { it > 0L }?.let(::formatCloudBytes)).joinToString(" · "),
+                            files = item.playableFiles.size,
+                            isShow = titles[item.stableKey]?.isSeries == true,
+                            progress = item.progressFraction,
+                            status = item.status?.toDisplayStatus(),
+                            onClick = { onItemSelected(item) },
+                            onLongClick = { onFixTitle(CloudTitleGroup(titles[item.stableKey], listOf(item))) },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) else CloudLibraryRow(
                             item = item,
                             onClick = { onItemSelected(item) },
                             onLongClick = { onFixTitle(CloudTitleGroup(titles[item.stableKey], listOf(item))) },
@@ -862,8 +898,18 @@ private fun LazyListScope.cloudLibraryContent(
 private fun CloudLibrarySearchField(
     query: String,
     onQueryChange: (String) -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalTicketLook.current) {
+        var focused by remember { mutableStateOf(false) }
+        TicketSearchField(query, onQueryChange, stringResource(Res.string.cloud_library_search_label), focused, modifier.onFocusChanged { focused = it.isFocused }) {
+            IconButton(onClick = onRefresh) {
+                Icon(Icons.Rounded.Refresh, stringResource(Res.string.cloud_library_refresh), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        return
+    }
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -937,6 +983,19 @@ private fun LibrarySourceSwitch(
     }
 }
 
+private val CloudParts = listOf(0.33f, 0.33f, 0.34f)
+
+/** How many files there are, or how far it is, and where. */
+@Composable
+private fun cloudStub(group: CloudTitleGroup): Pair<String, String> {
+    val files = group.items.sumOf { it.playableFiles.size }
+    val left = when {
+        files > 0 -> files.toString()
+        else -> group.items.firstNotNullOfOrNull { it.progressFraction }?.let { "${(it * 100f).toInt()}%" }.orEmpty()
+    }
+    return left to group.items.map(CloudLibraryItem::providerName).distinct().joinToString(", ")
+}
+
 @Composable
 private fun CloudLibraryToolbar(
     uiState: CloudLibraryUiState,
@@ -978,6 +1037,34 @@ private fun CloudLibraryToolbar(
         ?: stringResource(Res.string.cloud_library_provider_all)
     val selectedTypeLabel = selectedType?.let { type -> cloudLibraryTypeLabel(type) }
         ?: stringResource(Res.string.cloud_library_type_all)
+
+    if (LocalTicketLook.current) {
+        val views = listOf(
+            NuvioDropdownOption("posters", stringResource(Res.string.ticket_view_posters)),
+            NuvioDropdownOption("list", stringResource(Res.string.ticket_view_list)),
+        )
+        val view = views[if (asList) 1 else 0]
+        PartsTicket(
+            listOf(
+                TicketPart(
+                    title = stringResource(Res.string.cloud_library_select_provider), name = stringResource(Res.string.ticket_service), label = selectedProviderName,
+                    selectedKey = selectedProviderId.orEmpty(), options = providerOptions, enabled = providerOptions.size > 1, lit = selectedProviderId != null,
+                    onSelected = { onProviderSelected(it.key.ifBlank { null }) },
+                ),
+                TicketPart(
+                    title = stringResource(Res.string.cloud_library_select_type), name = stringResource(Res.string.ticket_kind), label = selectedTypeLabel,
+                    selectedKey = selectedType?.name.orEmpty(), options = typeOptions, enabled = typeOptions.size > 1, lit = selectedType != null,
+                    onSelected = { option -> onTypeSelected(option.key.takeIf { it.isNotBlank() }?.let(CloudLibraryItemType::valueOf)) },
+                ),
+                TicketPart(
+                    title = stringResource(Res.string.ticket_view), name = stringResource(Res.string.ticket_view), label = view.label,
+                    selectedKey = view.key, options = views, onSelected = { onAsListChange(it.key == "list") },
+                ),
+            ),
+            CloudParts, modifier,
+        )
+        return
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1045,6 +1132,7 @@ internal fun LibraryChip(
     error: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (LocalTicketLook.current && !loading && !error) return TicketChip(label, selected, onClick)
     val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier
@@ -1291,8 +1379,8 @@ internal fun CloudLibraryFileRow(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.58f),
+        shape = RoundedCornerShape(if (LocalTicketLook.current) 4.dp else 8.dp),
+        color = if (LocalTicketLook.current) MaterialTheme.nuvio.colors.surfaceCard else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.58f),
     ) {
         Column(
             modifier = Modifier
@@ -1464,7 +1552,7 @@ private fun CloudLibrarySkeletonRow(
     }
 }
 
-private enum class LibraryViewMode {
+internal enum class LibraryViewMode {
     Saved,
     Downloaded,
     Cloud,

@@ -846,4 +846,40 @@
     <string name="ticket_seeds">seeds</string>
     <string name="ticket_to_start">to start</string>
     <string name="ticket_search_none">Nothing of this kind for this search. Go back to All to see the rest.</string>
+    <string name="ticket_type">Type</string>
+    <string name="ticket_sort">Sort</string>
+    <string name="ticket_filters">Filters</string>
+    <string name="ticket_filters_none">None</string>
+    <string name="ticket_filters_on">%1$d on</string>
+    <string name="ticket_filters_clear">Clear all</string>
+    <string name="ticket_filter_remove">Remove this filter</string>
+    <string name="ticket_list">List</string>
+    <string name="ticket_view">View</string>
+    <string name="ticket_view_posters">Posters</string>
+    <string name="ticket_view_rows">Rows by type</string>
+    <string name="ticket_view_list">List</string>
+    <string name="ticket_more">More</string>
+    <string name="ticket_service">Service</string>
+    <string name="ticket_kind">Kind</string>
+    <string name="ticket_saving_now">Saving now</string>
+    <string name="ticket_on_this_phone">On this phone</string>
+    <string name="ticket_files">files</string>
+    <string name="ticket_ep_count">%1$d EP</string>
+    <string name="ticket_free">%1$s free</string>
+    <string name="ticket_used_on_phone">used on this phone</string>
+    <string name="ticket_sort_tracker">Tracker</string>
+    <string name="ticket_sort_newest">Newest</string>
+    <string name="ticket_sort_oldest">Oldest</string>
+    <string name="ticket_sort_new_releases">New releases</string>
+    <string name="ticket_sort_old_releases">Old releases</string>
+    <string name="ticket_sort_az">A–Z</string>
+    <string name="ticket_sort_za">Z–A</string>
+    <plurals name="ticket_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <plurals name="ticket_show_titles">
+        <item quantity="one">Show %1$d title</item>
+        <item quantity="other">Show %1$d titles</item>
+    </plurals>
 </resources>

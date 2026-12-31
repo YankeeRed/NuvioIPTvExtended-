@@ -38,6 +38,9 @@ import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
+import com.nuvio.app.core.ui.PosterTicket
+import com.nuvio.app.core.ui.TicketMark
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.TicketTag
@@ -74,6 +77,8 @@ internal fun PosterGridRow(
     secondaryDetail: (@Composable (MetaPreview) -> String?)? = null,
     /** A few letters on the corner of a poster, such as how far you are (ticket look). */
     badge: (@Composable (MetaPreview) -> String?)? = null,
+    /** Makes a poster a ticket, with these two on its stub (ticket look). */
+    stub: (@Composable (MetaPreview) -> Pair<String, String>?)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val ticket = LocalTicketLook.current
@@ -87,6 +92,7 @@ internal fun PosterGridRow(
             PosterGridTile(
                 item = item,
                 badge = badge?.invoke(item),
+                stub = stub?.invoke(item),
                 cornerRadiusDp = if (ticket) 4 else posterCardStyle.cornerRadiusDp,
                 hideLabels = posterCardStyle.hideLabelsEnabled,
                 modifier = Modifier.weight(1f),
@@ -139,6 +145,7 @@ private fun PosterGridTile(
     isLocked: Boolean = false,
     secondaryDetail: String? = null,
     badge: String? = null,
+    stub: Pair<String, String>? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -146,21 +153,23 @@ private fun PosterGridTile(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
+        val picture = @Composable { Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(item.posterShape.posterGridAspectRatio())
-                .clip(RoundedCornerShape(cornerRadiusDp.dp))
+                .then(if (stub == null) Modifier.clip(RoundedCornerShape(cornerRadiusDp.dp)) else Modifier)
                 .background(MaterialTheme.colorScheme.surface)
-                .nuvioCardDepth(
-                    shape = RoundedCornerShape(cornerRadiusDp.dp),
-                    surface = NuvioCardDepthSurface.Posters,
-                )
-                .posterCardClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    zoomImageUrl = item.poster,
-                    zoomCornerRadius = cornerRadiusDp.dp,
+                .then(
+                    // A ticket is tapped as a whole, its stub included.
+                    if (stub != null) Modifier else Modifier.nuvioCardDepth(
+                        shape = RoundedCornerShape(cornerRadiusDp.dp),
+                        surface = NuvioCardDepthSurface.Posters,
+                    ).posterCardClickable(
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                        zoomImageUrl = item.poster,
+                        zoomCornerRadius = cornerRadiusDp.dp,
+                    ),
                 ),
         ) {
             if (item.poster != null) {
@@ -197,7 +206,8 @@ private fun PosterGridTile(
                 isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),
             )
             if (badge != null) TicketTag(badge, Modifier.align(Alignment.TopStart).padding(6.dp), 15.sp)
-            if (isLocked) Icon(
+            if (isLocked && LocalTicketLook.current) TicketMark(Icons.Rounded.Lock, stringResource(Res.string.downloads_locked), Modifier.align(Alignment.TopStart).padding(6.dp))
+            else if (isLocked) Icon(
                 imageVector = Icons.Rounded.Lock,
                 contentDescription = stringResource(Res.string.downloads_locked),
                 modifier = Modifier
@@ -208,7 +218,8 @@ private fun PosterGridTile(
                     .size(14.dp),
                 tint = Color.White,
             )
-        }
+        } }
+        if (stub != null) PosterTicket(stub.first, stub.second, onClick = onClick, onLongClick = onLongClick, picture = picture) else picture()
         if (!hideLabels) {
             Text(
                 text = item.name,

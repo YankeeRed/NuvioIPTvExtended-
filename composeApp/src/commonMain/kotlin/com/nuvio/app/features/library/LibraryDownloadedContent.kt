@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.LocalTicketLook
 import nuvio.composeapp.generated.resources.downloads_lock
 import nuvio.composeapp.generated.resources.downloads_unlock
 import nuvio.composeapp.generated.resources.downloads_unlock_show
@@ -71,6 +72,8 @@ import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.library_downloaded_empty_message
 import nuvio.composeapp.generated.resources.library_downloaded_empty_title
 import nuvio.composeapp.generated.resources.downloads_watched_count
+import nuvio.composeapp.generated.resources.media_movie
+import nuvio.composeapp.generated.resources.ticket_ep_count
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -251,12 +254,20 @@ internal fun LazyListScope.libraryDownloadedContent(
     ) { row ->
         val byKey = row.associateBy { it.item.type to it.item.id }
         CompositionLocalProvider(LocalLibraryMembershipLookup provides LibraryMembershipLookup.NONE) {
+            val ticket = LocalTicketLook.current
             PosterGridRow(
-                items = row.map { it.item.toMetaPreview() },
+                // On a ticket the year makes room for what is on the stub.
+                items = row.map { title -> title.item.toMetaPreview().let { if (ticket) it.copy(releaseInfo = null) else it } },
                 columns = columns,
                 modifier = Modifier.padding(horizontal = 16.dp),
                 isWatched = { byKey[it.type to it.id]?.isWatched == true },
                 isLocked = { preview -> byKey[preview.type to preview.id]?.let { state.smart.isLocked(it) } == true },
+                stub = if (!ticket) null else ({ preview ->
+                    byKey[preview.type to preview.id]?.let { title ->
+                        val what = if (title.isShow) stringResource(Res.string.ticket_ep_count, title.downloads.size) else stringResource(Res.string.media_movie)
+                        what to formatBytes(title.sizeBytes)
+                    }
+                }),
                 secondaryDetail = { preview -> byKey[preview.type to preview.id]?.let { downloadedDetail(it, state.smart) } },
                 onPosterClick = { preview ->
                     byKey[preview.type to preview.id]?.let { title ->
@@ -343,7 +354,7 @@ internal fun DeleteDownloadedTitleDialog(title: DownloadedTitle, onDismiss: () -
 /** "4 episodes · 2 watched · 3.1 GB". */
 @Composable
 private fun downloadedDetail(title: DownloadedTitle, smart: SmartDownloadSettings): String = listOfNotNull(
-    if (title.isShow) pluralStringResource(Res.plurals.downloads_episodes, title.downloads.size, title.downloads.size) else null,
+    if (title.isShow && !LocalTicketLook.current) pluralStringResource(Res.plurals.downloads_episodes, title.downloads.size, title.downloads.size) else null,
     if (title.isShow && title.watchedCount in 1 until title.downloads.size) {
         stringResource(Res.string.downloads_watched_count, title.watchedCount)
     } else {
@@ -352,7 +363,7 @@ private fun downloadedDetail(title: DownloadedTitle, smart: SmartDownloadSetting
     // Only some of them; with all of them locked the poster has the icon.
     title.downloads.count { smart.isLocked(it) }.takeIf { it in 1 until title.downloads.size }
         ?.let { stringResource(Res.string.library_downloaded_locked_count, it) },
-    title.sizeBytes.takeIf { it > 0L }?.let(::formatBytes),
+    title.sizeBytes.takeIf { it > 0L && !LocalTicketLook.current }?.let(::formatBytes),
 ).joinToString(" · ")
 
 private const val DOWNLOADED_SECTION = "downloaded"

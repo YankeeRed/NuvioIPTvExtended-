@@ -22,8 +22,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.core.poster.withCustomPosterUrl
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
+import com.nuvio.app.core.ui.TicketPart
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.home.components.PosterGridSkeletonRow
@@ -46,6 +48,20 @@ import nuvio.composeapp.generated.resources.library_sort_title_desc
 import nuvio.composeapp.generated.resources.library_sort_provider_order
 import nuvio.composeapp.generated.resources.library_sort_released_asc
 import nuvio.composeapp.generated.resources.library_sort_released_desc
+import nuvio.composeapp.generated.resources.ticket_list
+import nuvio.composeapp.generated.resources.ticket_sort
+import nuvio.composeapp.generated.resources.ticket_sort_az
+import nuvio.composeapp.generated.resources.ticket_sort_new_releases
+import nuvio.composeapp.generated.resources.ticket_sort_newest
+import nuvio.composeapp.generated.resources.ticket_sort_old_releases
+import nuvio.composeapp.generated.resources.ticket_sort_oldest
+import nuvio.composeapp.generated.resources.ticket_sort_tracker
+import nuvio.composeapp.generated.resources.ticket_sort_za
+import nuvio.composeapp.generated.resources.ticket_type
+import nuvio.composeapp.generated.resources.ticket_view
+import nuvio.composeapp.generated.resources.ticket_view_posters
+import nuvio.composeapp.generated.resources.ticket_view_rows
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -63,10 +79,83 @@ internal fun LibrarySavedControls(
     onSortSelected: (LibrarySortOption) -> Unit,
     modifier: Modifier = Modifier,
     showLists: Boolean = true,
+    onLayoutSelected: ((LibraryLayoutMode) -> Unit)? = null,
+    /** Whose list this is, when it isn't the phone's own. */
+    sourceName: String? = null,
 ) {
     val sortOptions = availableLibrarySortOptions(sourceMode)
     val allTypesLabel = stringResource(Res.string.library_filter_all_types)
     val allLabel = stringResource(Res.string.library_type_all)
+    val typeOptions = listOf(NuvioDropdownOption(key = "", label = "$allTypesLabel (${verticalProjection.allTypesCount})")) +
+        verticalProjection.availableTypes.map { type ->
+            NuvioDropdownOption(key = type, label = "${localizedMediaTypeLabel(type)} (${verticalProjection.typeCounts[type] ?: 0})")
+        }
+    val pickSort: (NuvioDropdownOption) -> Unit = { option -> LibrarySortOption.entries.firstOrNull { it.name == option.key }?.let(onSortSelected) }
+
+    if (LocalTicketLook.current) {
+        val grid = layoutMode == LibraryLayoutMode.VERTICAL
+        TicketLibraryControls(
+            type = if (!grid) null else TicketPart(
+                title = stringResource(Res.string.library_filter_type),
+                name = stringResource(Res.string.ticket_type),
+                label = verticalProjection.selectedType?.let(::localizedMediaTypeLabel) ?: allLabel,
+                selectedKey = verticalProjection.selectedType.orEmpty(),
+                options = typeOptions,
+                enabled = typeOptions.size > 1,
+                onSelected = { option -> onTypeSelected(option.key.ifBlank { null }) },
+            ),
+            sort = TicketPart(
+                title = stringResource(Res.string.library_filter_sort),
+                name = stringResource(Res.string.ticket_sort),
+                label = stringResource(sortOption.shortLabel),
+                selectedKey = sortOption.name,
+                options = sortOptions.map { option -> NuvioDropdownOption(key = option.name, label = librarySortOptionLabel(option)) },
+                enabled = sortOptions.size > 1,
+                onSelected = pickSort,
+            ),
+            filters = if (!grid) emptyList() else listOfNotNull(
+                TicketFilter(
+                    name = stringResource(Res.string.ticket_list),
+                    options = verticalProjection.availableSections.map { NuvioDropdownOption(it.type, localizedLibrarySectionTitle(it.type, it.displayTitle)) },
+                    selectedKey = verticalProjection.selectedSectionKey.orEmpty(),
+                    onSelected = onSectionSelected,
+                ).takeIf { showLists && verticalProjection.availableSections.size > 1 },
+                TicketFilter(
+                    name = stringResource(Res.string.library_filter_genre),
+                    options = libraryFacetOptions(allLabel, verticalProjection.availableGenres),
+                    selectedKey = verticalProjection.selectedGenre.orEmpty(),
+                    onSelected = { onGenreSelected(it.ifBlank { null }) },
+                ).takeIf { verticalProjection.availableGenres.isNotEmpty() },
+                TicketFilter(
+                    name = stringResource(Res.string.library_filter_year),
+                    options = libraryFacetOptions(allLabel, verticalProjection.availableYears),
+                    selectedKey = verticalProjection.selectedYear.orEmpty(),
+                    onSelected = { onYearSelected(it.ifBlank { null }) },
+                ).takeIf { verticalProjection.availableYears.isNotEmpty() },
+                TicketFilter(
+                    name = stringResource(Res.string.library_filter_watched),
+                    options = LibraryWatchedFilter.entries.sortedBy { it != LibraryWatchedFilter.ALL }.map { NuvioDropdownOption(it.name, libraryWatchedFilterLabel(it)) },
+                    selectedKey = watchedFilter.name,
+                    onSelected = { key -> LibraryWatchedFilter.entries.firstOrNull { it.name == key }?.let(onWatchedFilterSelected) },
+                ),
+            ),
+            view = onLayoutSelected?.let { pick ->
+                TicketFilter(
+                    name = stringResource(Res.string.ticket_view),
+                    options = listOf(
+                        NuvioDropdownOption(LibraryLayoutMode.VERTICAL.name, stringResource(Res.string.ticket_view_posters)),
+                        NuvioDropdownOption(LibraryLayoutMode.HORIZONTAL.name, stringResource(Res.string.ticket_view_rows)),
+                    ),
+                    selectedKey = layoutMode.name,
+                    onSelected = { pick(LibraryLayoutMode.valueOf(it)) },
+                )
+            },
+            count = verticalProjection.entries.size.takeIf { grid },
+            source = sourceName,
+            modifier = modifier,
+        )
+        return
+    }
 
     Column(
         modifier = modifier,
@@ -92,17 +181,6 @@ internal fun LibrarySavedControls(
             }
 
             if (layoutMode == LibraryLayoutMode.VERTICAL) {
-                val typeOptions = buildList {
-                    add(NuvioDropdownOption(key = "", label = "$allTypesLabel (${verticalProjection.allTypesCount})"))
-                    addAll(
-                        verticalProjection.availableTypes.map { type ->
-                            NuvioDropdownOption(
-                                key = type,
-                                label = "${localizedMediaTypeLabel(type)} (${verticalProjection.typeCounts[type] ?: 0})",
-                            )
-                        },
-                    )
-                }
                 NuvioDropdownChip(
                     title = stringResource(Res.string.library_filter_type),
                     label = verticalProjection.selectedType
@@ -123,11 +201,7 @@ internal fun LibrarySavedControls(
                     NuvioDropdownOption(key = option.name, label = librarySortOptionLabel(option))
                 },
                 enabled = sortOptions.size > 1,
-                onSelected = { option ->
-                    LibrarySortOption.entries
-                        .firstOrNull { it.name == option.key }
-                        ?.let(onSortSelected)
-                },
+                onSelected = pickSort,
             )
         }
 
@@ -189,6 +263,8 @@ internal fun LazyListScope.libraryVerticalContent(
     posterPattern: String,
     onPosterClick: ((LibraryItem) -> Unit)?,
     onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)?,
+    /** A few letters on the corner of a poster, such as how far you are (ticket look). */
+    badge: (@Composable (MetaPreview) -> String?)? = null,
 ) {
     items(
         items = projection.entries.chunked(columns),
@@ -212,6 +288,7 @@ internal fun LazyListScope.libraryVerticalContent(
                     .padding(horizontal = 16.dp),
                 watchedKeys = watchedKeys,
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                badge = badge,
                 onPosterClick = onPosterClick?.let { callback ->
                     { preview -> rowEntries.findEntry(preview)?.item?.let(callback) }
                 },
@@ -244,6 +321,18 @@ internal fun LazyItemScope.libraryContentTransitionModifier(): Modifier =
         placementSpec = tween(durationMillis = 180),
         fadeOutSpec = tween(durationMillis = 90),
     )
+
+/** Fits on a part of a ticket. */
+private val LibrarySortOption.shortLabel: StringResource
+    get() = when (this) {
+        LibrarySortOption.DEFAULT -> Res.string.ticket_sort_tracker
+        LibrarySortOption.ADDED_DESC -> Res.string.ticket_sort_newest
+        LibrarySortOption.ADDED_ASC -> Res.string.ticket_sort_oldest
+        LibrarySortOption.RELEASED_DESC -> Res.string.ticket_sort_new_releases
+        LibrarySortOption.RELEASED_ASC -> Res.string.ticket_sort_old_releases
+        LibrarySortOption.TITLE_ASC -> Res.string.ticket_sort_az
+        LibrarySortOption.TITLE_DESC -> Res.string.ticket_sort_za
+    }
 
 @Composable
 private fun librarySortOptionLabel(option: LibrarySortOption): String =

@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
@@ -50,6 +51,8 @@ import nuvio.composeapp.generated.resources.active_downloads_waiting
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_action_pause
 import nuvio.composeapp.generated.resources.details_actions_menu_label
+import nuvio.composeapp.generated.resources.dlp_paused
+import nuvio.composeapp.generated.resources.dlp_waiting
 import nuvio.composeapp.generated.resources.downloads_locked
 import nuvio.composeapp.generated.resources.downloads_speed
 import nuvio.composeapp.generated.resources.downloads_status_downloading
@@ -76,6 +79,44 @@ internal fun ActiveDownloadRow(
     val queuedTorrents by DownloadTorrentStatsStore.queued.collectAsState()
     val line by DownloadQueue.line.collectAsState()
     val waiting = item.status == DownloadStatus.Downloading && line.isWaiting(item.id)
+    if (LocalTicketLook.current) {
+        val failed = item.status == DownloadStatus.Failed
+        val going = item.status == DownloadStatus.Downloading
+        val total = item.totalBytes?.takeIf { it > 0L }
+        val speed = speedBytesPerSecond?.takeIf { it > 0L && going && !waiting }
+        val torrent = if (item.torrentSource == null || !going || waiting) null
+            else if (item.id in queuedTorrents) stringResource(Res.string.downloads_torrent_waiting) else torrentStatusText(torrentStats[item.id])
+        return TransferTicket(
+            item = item,
+            title = if (inShowPage) item.episodeDisplayTitle() else item.title,
+            about = if (inShowPage) null else item.episodeLabel(),
+            lines = if (failed) listOf(item.errorMessage ?: stringResource(Res.string.downloads_status_failed)) else listOfNotNull(
+                listOfNotNull(
+                    formatBytes(item.downloadedBytes) + total?.let { " / " + formatBytes(it) }.orEmpty(),
+                    speed?.let { stringResource(Res.string.downloads_speed, formatBytes(it)) },
+                ).joinToString(DownloadTextSeparator),
+                torrent,
+            ),
+            failed = failed,
+            progress = progress,
+            inShowPage = inShowPage,
+            stub = TransferStub(
+                percent = "${(item.progressFraction * 100f).toInt()}%".takeIf { !failed && total != null },
+                line = when {
+                    failed -> null
+                    waiting -> stringResource(Res.string.dlp_waiting)
+                    !going -> stringResource(Res.string.dlp_paused)
+                    speed != null && total != null -> formatTimeLeft((total - item.downloadedBytes).coerceAtLeast(0L) * 1_000L / speed)
+                    else -> null
+                },
+                icon = if (failed) Icons.Rounded.Refresh else if (going) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                label = stringResource(if (failed) Res.string.action_retry else if (going) Res.string.compose_action_pause else Res.string.action_resume),
+                bright = going && !waiting,
+            ),
+            onToggle = onToggle,
+            onOpenActions = onOpenActions,
+        )
+    }
     DownloadRow(
         artwork = {
             DownloadThumbnail(imageUrl = item.landscapeArtwork())
@@ -141,6 +182,16 @@ internal fun DownloadedEpisodeRow(
     onOpenActions: () -> Unit,
     locked: Boolean = false,
 ) {
+    if (LocalTicketLook.current) return EpisodeTicket(
+        item = item,
+        title = item.episodeTitle?.trim()?.takeIf { it.isNotBlank() } ?: item.episodeDisplayTitle(),
+        about = listOfNotNull(watchStatusText(watchStatus), formatBytes(item.sizeOnDiskBytes)).joinToString(DownloadTextSeparator),
+        isWatched = watchStatus.isWatched,
+        progress = watchStatus.progress,
+        locked = locked,
+        onPlay = onPlay,
+        onOpenActions = onOpenActions,
+    )
     DownloadRow(
         artwork = {
             DownloadThumbnail(
@@ -185,10 +236,13 @@ internal fun DownloadRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
+    val ticket = LocalTicketLook.current
+    @Suppress("NAME_SHADOWING")
+    val card = card || ticket
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (card) Modifier.clip(RoundedCornerShape(18.dp)).background(tokens.colors.surfaceCard) else Modifier)
+            .then(if (card) Modifier.clip(RoundedCornerShape(if (ticket) 4.dp else 18.dp)).background(tokens.colors.surfaceCard) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .then(if (card) Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),

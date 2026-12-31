@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
@@ -42,6 +44,7 @@ import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.TicketShelfHeader
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.cloud.seasonPlace
@@ -86,6 +89,8 @@ import nuvio.composeapp.generated.resources.dlp_videos
 import nuvio.composeapp.generated.resources.episode_fix_taken
 import nuvio.composeapp.generated.resources.episodes_season
 import nuvio.composeapp.generated.resources.episodes_specials
+import nuvio.composeapp.generated.resources.ticket_on_this_phone
+import nuvio.composeapp.generated.resources.ticket_saving_now
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -180,6 +185,7 @@ fun DownloadsScreen(
                             Icon(
                                 imageVector = if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                                 contentDescription = stringResource(if (locked) Res.string.downloads_unlock_show else Res.string.downloads_lock_show),
+                                tint = if (locked && LocalTicketLook.current) MaterialTheme.nuvio.colors.accent else LocalContentColor.current,
                             )
                         }
                     }
@@ -352,7 +358,8 @@ private fun LazyListScope.downloadsRootContent(
                 activeMedia.count { it.state == MediaDownloadState.Failed }
             val unfinished = activeItems.size + activeMedia.size - failed
             ActiveDownloadsCard(
-                title = if (unfinished > 0) stringResource(Res.string.dlp_downloading, unfinished)
+                title = if (unfinished > 0 && LocalTicketLook.current) stringResource(Res.string.ticket_saving_now)
+                    else if (unfinished > 0) stringResource(Res.string.dlp_downloading, unfinished)
                     else stringResource(Res.string.downloads_status_failed) + " · " + failed,
                 actionText = when {
                     going -> stringResource(Res.string.downloads_pause_all)
@@ -396,7 +403,15 @@ private fun LazyListScope.downloadsRootContent(
 
     if (showMovies && entries.isNotEmpty()) {
         item(key = "downloaded_header") {
-            SectionHeader(title = stringResource(if (source != null && media.isNotEmpty()) Res.string.dlp_movies else Res.string.downloads_section_downloaded))
+            SectionHeader(
+                title = stringResource(
+                    when {
+                        source != null && media.isNotEmpty() -> Res.string.dlp_movies
+                        LocalTicketLook.current -> Res.string.ticket_on_this_phone
+                        else -> Res.string.downloads_section_downloaded
+                    },
+                ),
+            )
         }
         items(items = entries.chunked(columns), key = { row -> row.first().key }) { row ->
             DownloadedPosters(
@@ -473,7 +488,7 @@ private fun LazyListScope.downloadsShowContent(
         return
     }
 
-    item(key = "summary") { DownloadedShowHero(episodes, watchStatusOf, onPlay) }
+    item(key = "summary") { DownloadedShowHero(episodes, watchStatusOf, onPlay, smart.isShowLocked(episodes.first().parentMetaId)) }
 
     episodes
         .groupBy { it.seasonNumber ?: 0 }
@@ -522,6 +537,7 @@ private fun SectionHeader(
     actionText: String? = null,
     onAction: () -> Unit = {},
 ) {
+    if (LocalTicketLook.current) return TicketShelfHeader(title, Modifier.padding(top = 6.dp), onViewAllClick = onAction.takeIf { actionText != null }, action = actionText, detail = detail)
     Row(
         modifier = Modifier
             .fillMaxWidth()

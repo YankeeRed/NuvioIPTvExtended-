@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.watchedItemKeys
 import kotlinx.coroutines.flow.map
 
@@ -26,6 +27,15 @@ internal fun showProgress(episodes: List<CountedEpisode>, nowMs: Long, isWatched
     }
     return ShowProgress(seen.count { it }, seen.size, at)
 }
+
+/** The shows with a watched episode; only those can have a count to show. */
+internal fun startedShows(watched: List<WatchedItem>): Set<String> = watched.mapNotNullTo(HashSet()) { item -> item.id.takeIf { (item.season ?: 0) > 0 } }
+
+/** "60/170" for a show of [started] that isn't finished. */
+@Composable
+internal fun watchedCount(type: String, id: String, started: Set<String>, watchedKeys: Set<String>): String? =
+    if (id !in started) null
+    else rememberShowProgress(type, id, watchedKeys)?.takeIf { it.watched in 1 until it.total }?.let { "${it.watched}/${it.total}" }
 
 /** Null while the episodes of the show aren't known. */
 @Composable

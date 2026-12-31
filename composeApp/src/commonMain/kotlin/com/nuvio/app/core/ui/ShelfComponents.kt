@@ -278,10 +278,11 @@ fun NuvioPosterCard(
 
 /** A row's title in tall letters, with See all beside it. */
 @Composable
-internal fun TicketShelfHeader(title: String, modifier: Modifier = Modifier, onViewAllClick: (() -> Unit)? = null, action: String? = null) {
+internal fun TicketShelfHeader(title: String, modifier: Modifier = Modifier, onViewAllClick: (() -> Unit)? = null, action: String? = null, detail: String? = null) {
     val colors = MaterialTheme.nuvio.colors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TicketTitle(title, 29.sp, Modifier.weight(1f).semantics { heading() }, colors.textPrimary)
+        if (detail != null) Text(detail, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelLarge, color = colors.accent, maxLines = 1)
         if (onViewAllClick != null) {
             Text(
                 text = action ?: stringResource(Res.string.ticket_see_all),

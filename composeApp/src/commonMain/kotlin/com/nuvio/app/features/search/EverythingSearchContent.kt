@@ -45,6 +45,7 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.TicketChip
 import com.nuvio.app.core.ui.TicketShelfHeader
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.catalog.CatalogTarget
@@ -80,6 +81,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.everything_all_kinds
 import nuvio.composeapp.generated.resources.everything_all_sources
 import nuvio.composeapp.generated.resources.everything_cloud_missing
@@ -110,10 +112,9 @@ import nuvio.composeapp.generated.resources.everything_vpn_off
 import nuvio.composeapp.generated.resources.everything_vpn_replaces
 import nuvio.composeapp.generated.resources.magnet_copied
 import nuvio.composeapp.generated.resources.magnet_copy
-import nuvio.composeapp.generated.resources.torrent_search_add
-import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.ticket_on_phone
 import nuvio.composeapp.generated.resources.ticket_saved
+import nuvio.composeapp.generated.resources.torrent_search_add
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource

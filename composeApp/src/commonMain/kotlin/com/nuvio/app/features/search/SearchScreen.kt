@@ -54,6 +54,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
@@ -77,7 +78,8 @@ import com.nuvio.app.features.home.ticket.sectionsFor
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.ui.liveTvSearchSections
 import com.nuvio.app.features.watched.WatchedRepository
-import com.nuvio.app.features.watchprogress.rememberShowProgress
+import com.nuvio.app.features.watchprogress.startedShows
+import com.nuvio.app.features.watchprogress.watchedCount
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -292,11 +294,8 @@ fun SearchScreen(
             }
         }
         // Shows you've watched something of get their count on the poster.
-        val started = remember(watchedUiState.items) { watchedUiState.items.mapNotNullTo(HashSet()) { item -> item.id.takeIf { (item.season ?: 0) > 0 } } }
-        val howFar: @Composable (MetaPreview) -> String? = { item ->
-            if (item.id !in started) null
-            else rememberShowProgress(item.type, item.id, watchedUiState.watchedKeys)?.takeIf { it.watched in 1 until it.total }?.let { "${it.watched}/${it.total}" }
-        }
+        val started = remember(watchedUiState.items) { startedShows(watchedUiState.items) }
+        val howFar: @Composable (MetaPreview) -> String? = { item -> watchedCount(item.type, item.id, started, watchedUiState.watchedKeys) }
 
         NuvioScreen(
             titleAddsStatusBar = true,

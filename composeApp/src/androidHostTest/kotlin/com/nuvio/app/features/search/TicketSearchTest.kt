@@ -153,7 +153,7 @@ class TicketSearchTest {
         listOf("SERIES", "TMDB TRENDING", "ALL").forEach { name -> compose.onNodeWithText(name, ignoreCase = true).assertIsDisplayed() }
         compose.onNodeWithText("60/170").assertIsDisplayed()
         save("search-discover")
-        compose.onNodeWithText("Night Harbor").performClick()
+        compose.onNodeWithText("60/170").performClick()
         assertEquals(listOf("Night Harbor"), opened)
 
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
@@ -231,8 +231,12 @@ class TicketSearchTest {
             }
         }
         settle()
-        listOf("BOOKS", "412", "2.1 GB", "Download").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         save("search-all")
+        listOf("BOOKS", "412").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onRoot().performTouchInput { swipeUp() }
+        settle()
+        save("search-all-down")
+        compose.onNodeWithText("2.1 GB").assertIsDisplayed()
     }
 
     /** Pictures load and give their colors on other threads. */

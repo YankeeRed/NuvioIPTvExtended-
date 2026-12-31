@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.features.cloud.CloudEpisode
 import com.nuvio.app.features.cloud.CloudEpisodeFixes
 import com.nuvio.app.features.cloud.CloudLibraryFile
@@ -185,6 +186,17 @@ private fun CloudEpisodeRow(
     val copies = if (entry.copies.size > 1) stringResource(Res.string.cloud_library_copies, entry.copies.size) else null
     val watched = if (isWatched) stringResource(Res.string.download_picker_watched) else null
     val provider = entry.copies.map { it.first.providerName }.distinct().joinToString(", ")
+    val icon = when {
+        copies == null -> Icons.Rounded.PlayArrow
+        isOpen -> Icons.Rounded.KeyboardArrowUp
+        else -> Icons.Rounded.KeyboardArrowDown
+    }
+    val iconLabel = if (copies == null) stringResource(Res.string.cloud_library_play_file) else null
+    val about = (listOfNotNull(watched, copies) + qualities + provider).joinToString(" • ")
+    if (LocalTicketLook.current) return CloudEpisodeTicket(
+        number = number, name = name ?: stringResource(Res.string.cloud_library_episode, number), about = about, icon = icon, iconLabel = iconLabel,
+        editLabel = stringResource(Res.string.episode_fix_title), isUnknown = isUnknown, onEdit = onEdit, onClick = onClick,
+    )
     Surface(
         modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClickLabel = stringResource(Res.string.episode_fix_title), onLongClick = onEdit),
         shape = RoundedCornerShape(8.dp),
@@ -206,7 +218,7 @@ private fun CloudEpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    (listOfNotNull(watched, copies) + qualities + provider).joinToString(" • "),
+                    about,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -215,12 +227,8 @@ private fun CloudEpisodeRow(
             }
             if (isUnknown) EditEpisodeButton(onEdit)
             Icon(
-                imageVector = when {
-                    copies == null -> Icons.Rounded.PlayArrow
-                    isOpen -> Icons.Rounded.KeyboardArrowUp
-                    else -> Icons.Rounded.KeyboardArrowDown
-                },
-                contentDescription = if (copies == null) stringResource(Res.string.cloud_library_play_file) else null,
+                imageVector = icon,
+                contentDescription = iconLabel,
                 tint = MaterialTheme.colorScheme.primary,
             )
         }

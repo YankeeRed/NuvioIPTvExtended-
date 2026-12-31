@@ -25,6 +25,16 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+
+- **Library in the new look.** Saved, Downloaded and Cloud are big names at the top, on one line with the buttons. Type, order and filters are on one ticket, and shows you've started say how far you are on the poster, like 3/12.
+  - Everything to filter by (list, genre, year, watched) is in one window under Filters, together with how the page is shown. The filters that are on stand under the ticket; tap one to take it off.
+  - Downloaded titles and Cloud titles are tickets with the number of episodes or files and the size or the service on the part to tear off. In Cloud, service, kind and view are on one ticket and refresh is in the search box. The Cloud list shows two lines of a file's name.
+  - Holding a poster does what it did before.
+- **Downloads in the new look.** What is used and free is on a ticket at the top. Under it is what is being saved now, with how far it is and the time left, and then everything on this phone as poster tickets.
+  - Tap the right end of a download that is going to pause it, and again to go on. Tap the rest of it for more.
+  - A show opens with its banner, how many episodes you've watched and a button to go on where you stopped. It says Resume when that episode was already started.
+  - Locked episodes, films and shows have an amber lock on the picture. A watched episode has a check mark and is dimmed; an episode that is both has both marks.
+  - The right end of an episode opens its menu, the rest plays it.
 - **Search has the new look too.** Type, catalog and genre are three parts of one ticket, so all three fit on the screen, and they stay at the top in a thin strip while you scroll. Shows you've started have your place on the poster, like 60/170.
   - The count is there once you've watched an episode and goes away when you're done. It needs the show's episode list, so it can take a moment to appear.
   - Searches you did before show as tickets when you tap the box, and the X on the end removes one.

@@ -209,9 +209,10 @@ fun NuvioScreenHeader(
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
                     label = "screen_header_title",
                 ) { currentTitle ->
+                    val look = if (LocalTicketLook.current) TextStyle(fontFamily = TicketFont, fontSize = 36.sp, lineHeight = 38.sp, letterSpacing = 0.7.sp) else null
+                    val style = look ?: MaterialTheme.typography.displayLarge
                     if (singleLineTitle) {
                         // Shrinks to fit beside the action buttons instead of wrapping onto a second line.
-                        val style = MaterialTheme.typography.displayLarge
                         BasicText(
                             text = currentTitle,
                             modifier = Modifier.fillMaxWidth(),
@@ -224,7 +225,7 @@ fun NuvioScreenHeader(
                     } else Text(
                         text = currentTitle,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.displayLarge,
+                        style = style,
                         color = tokens.colors.textPrimary,
                         textAlign = TextAlign.Start,
                     )
