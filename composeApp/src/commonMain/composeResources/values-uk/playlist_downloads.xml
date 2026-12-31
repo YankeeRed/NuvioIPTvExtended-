@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Тека завантажень плейлистів</string>
     <string name="playlist_download_choose">Вибрати теку</string>
     <string name="playlist_download_picker_failed">Пристрій не зміг відкрити вибір теки.</string>
-    <string name="playlist_download_folder_denied">Виберіть теку, у яку Nuvio може зберігати файли.</string>
+    <string name="playlist_download_folder_denied">Виберіть теку, у яку Starfish може зберігати файли.</string>
     <string name="playlist_download_unavailable">Цей запис із плейлиста не можна завантажити.</string>
     <string name="playlist_download_protected">Цей запис захищено батьківським контролем.</string>
     <string name="playlist_download_reconnect">Не вдається відкрити збережений файл. Підключіть %1$s знову й повторіть.</string>

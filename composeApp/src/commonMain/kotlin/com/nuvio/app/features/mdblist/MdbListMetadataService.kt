@@ -1,6 +1,7 @@
 package com.nuvio.app.features.mdblist
 
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaExternalRating
 
 object MdbListMetadataService {
     const val PROVIDER_IMDB = "imdb"
@@ -25,6 +26,8 @@ object MdbListMetadataService {
 
     private val ratingsRepository = lazy { MdbListRatingsRepository(MdbListTracker.ratings) }
     private val repository by ratingsRepository
+    /** Ids MDBList also looks titles up by. */
+    private val otherIds = setOf("tmdb", "tvdb", "mal")
     private val imdbRegex = Regex("tt\\d+")
 
     fun shouldFetchForMeta(
@@ -62,6 +65,18 @@ object MdbListMetadataService {
         )
 
         return meta.copy(externalRatings = ratings)
+    }
+
+    /** The switched-on ratings of a title known by any of [ids], such as "tt0137523" or "tmdb:1396". */
+    suspend fun ratingsFor(type: String, ids: List<String>, settings: MdbListSettings): List<MetaExternalRating> {
+        val credential = settings.credential?.takeIf { settings.isActive } ?: return emptyList()
+        val providers = settings.enabledProvidersInPriorityOrder()
+        val (idProvider, id) = ids.firstNotNullOfOrNull { value -> extractImdbId(value)?.let { "imdb" to it } }
+            ?: ids.firstNotNullOfOrNull { value ->
+                val (from, number) = value.split(':').takeIf { it.size >= 2 } ?: return@firstNotNullOfOrNull null
+                (from to number).takeIf { from in otherIds && number.toLongOrNull() != null }
+            } ?: return emptyList()
+        return repository.getRatings(toMdbListMediaType(type), id, credential, providers, idProvider)
     }
 
     fun clearCache() {

@@ -30,6 +30,7 @@ object MdbListSettingsRepository {
     private var useAudience = true
     private var useMal = true
     private var showOnHero = false
+    private var showOnPosters = true
     private var ratingOrder: List<String> = MdbListMetadataService.PROVIDER_PRIORITY_ORDER
 
     fun ensureLoaded() {
@@ -71,6 +72,14 @@ object MdbListSettingsRepository {
         showOnHero = value
         publish()
         MdbListSettingsStorage.saveShowOnHero(value)
+    }
+
+    fun setShowOnPosters(value: Boolean) {
+        ensureLoaded()
+        if (showOnPosters == value) return
+        showOnPosters = value
+        publish()
+        MdbListSettingsStorage.saveShowOnPosters(value)
     }
 
     fun setRatingOrder(order: List<String>) {
@@ -151,6 +160,7 @@ object MdbListSettingsRepository {
         useAudience = MdbListSettingsStorage.loadUseAudience() ?: true
         useMal = MdbListSettingsStorage.loadUseMal() ?: true
         showOnHero = MdbListSettingsStorage.loadShowOnHero() ?: false
+        showOnPosters = MdbListSettingsStorage.loadShowOnPosters() ?: true
         ratingOrder = parseMdbListRatingOrder(MdbListSettingsStorage.loadRatingOrder())
         publish()
     }
@@ -168,6 +178,7 @@ object MdbListSettingsRepository {
             useAudience = useAudience,
             useMal = useMal,
             showOnHero = showOnHero,
+            showOnPosters = showOnPosters,
             ratingOrder = ratingOrder,
         )
     }

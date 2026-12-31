@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Folder unduhan playlist</string>
     <string name="playlist_download_choose">Pilih folder</string>
     <string name="playlist_download_picker_failed">Perangkat tidak bisa membuka pemilih folder.</string>
-    <string name="playlist_download_folder_denied">Pilih folder tempat Nuvio boleh menyimpan file.</string>
+    <string name="playlist_download_folder_denied">Pilih folder tempat Starfish boleh menyimpan file.</string>
     <string name="playlist_download_unavailable">Judul playlist ini tidak bisa diunduh.</string>
     <string name="playlist_download_protected">Judul ini dilindungi kontrol orang tua.</string>
     <string name="playlist_download_reconnect">File yang disimpan tidak bisa dibuka. Sambungkan lagi %1$s lalu coba lagi.</string>

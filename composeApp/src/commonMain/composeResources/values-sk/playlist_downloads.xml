@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Priečinok na sťahovanie z playlistov</string>
     <string name="playlist_download_choose">Vybrať priečinok</string>
     <string name="playlist_download_picker_failed">Zariadenie nedokázalo otvoriť výber priečinka.</string>
-    <string name="playlist_download_folder_denied">Vyberte priečinok, do ktorého môže Nuvio ukladať súbory.</string>
+    <string name="playlist_download_folder_denied">Vyberte priečinok, do ktorého môže Starfish ukladať súbory.</string>
     <string name="playlist_download_unavailable">Tento titul z playlistu sa nedá stiahnuť.</string>
     <string name="playlist_download_protected">Tento titul je chránený rodičovskou kontrolou.</string>
     <string name="playlist_download_reconnect">Uložený súbor sa nedá otvoriť. Znova pripojte %1$s a skúste to znova.</string>

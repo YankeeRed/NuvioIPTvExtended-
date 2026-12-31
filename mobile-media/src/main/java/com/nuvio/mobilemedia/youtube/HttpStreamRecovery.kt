@@ -8,6 +8,8 @@
 package com.nuvio.mobilemedia.youtube
 
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -22,6 +24,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
+
+/** What the player gets: the stream, and the name and picture the notification shows. */
+internal fun YtPlayable.mediaItem(): MediaItem = MediaItem.Builder().setUri(url)
+    .apply { if (isLive && url.contains("m3u8")) setMimeType(MimeTypes.APPLICATION_M3U8) }
+    .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtworkUri(poster?.let(android.net.Uri::parse)).build())
+    .build()
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun Throwable.mediaHttpStatus(): Int? =
@@ -125,7 +133,7 @@ internal suspend fun retryVideo(player: ExoPlayer, video: YtPlayable, feed: YouT
     }
     if (fresh != null) {
         player.setMediaSource(
-            DefaultMediaSourceFactory(videoDataSource(fresh.headers)).createMediaSource(MediaItem.fromUri(fresh.url)),
+            DefaultMediaSourceFactory(videoDataSource(fresh.headers)).createMediaSource(fresh.mediaItem()),
             player.currentPosition.coerceAtLeast(0L))
     }
     player.prepare()
@@ -149,7 +157,7 @@ internal fun HttpStreamRecovery.recoverVideo(
     current = current,
     resume = { fresh, position ->
         val source = DefaultMediaSourceFactory(videoDataSource(fresh.headers))
-            .createMediaSource(MediaItem.fromUri(fresh.url))
+            .createMediaSource(fresh.mediaItem())
         player.setMediaSource(source, position)
         player.prepare()
         onPrepared()

@@ -7,6 +7,7 @@
 package com.nuvio.mobilemedia.youtube
 
 import android.content.Context
+import com.nuvio.mobilemedia.WhenLeaving
 
 /** Your YouTube choices, kept on this device. */
 object YouTubeSettings {
@@ -16,6 +17,7 @@ object YouTubeSettings {
     private const val KEY_QUALITY = "preferred_height"
     private const val KEY_HIDDEN_TABS = "hidden_tabs"
     private const val KEY_AUTOPLAY = "autoplay_next"
+    private const val KEY_LEAVING = "when_leaving"
     private const val KEY_HIDE_SHORTS = "hide_shorts"
     private const val KEY_HIDDEN_WORDS = "hidden_keywords"
     private const val KEY_HIDDEN_CHANNELS = "hidden_channels"
@@ -306,6 +308,13 @@ object YouTubeSettings {
     fun setHideShorts(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_HIDE_SHORTS, on).apply()
     fun setHideWatched(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_HIDE_WATCHED, on).apply()
     fun setHideUpcoming(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_HIDE_UPCOMING, on).apply()
+
+    /** What a video does when the app is left. [profile]: read it without that profile's YouTube being open. */
+    fun whenLeaving(context: Context, profile: Int? = null): WhenLeaving = runCatching {
+        val prefs = if (profile == null) prefs(context) else context.getSharedPreferences("${PREFS}_$profile", Context.MODE_PRIVATE)
+        WhenLeaving.valueOf(prefs.getString(KEY_LEAVING, null) ?: WhenLeaving.WINDOW.name)
+    }.getOrDefault(WhenLeaving.WINDOW)
+    fun setWhenLeaving(context: Context, value: WhenLeaving) = prefs(context).edit().putString(KEY_LEAVING, value.name).apply()
 
     /** Play the next video when one ends. */
     fun autoplayNext(context: Context) = prefs(context).getBoolean(KEY_AUTOPLAY, true)

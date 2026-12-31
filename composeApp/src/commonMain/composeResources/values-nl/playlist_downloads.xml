@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Downloadmap voor playlists</string>
     <string name="playlist_download_choose">Kies een map</string>
     <string name="playlist_download_picker_failed">Je apparaat kon de mapkiezer niet openen.</string>
-    <string name="playlist_download_folder_denied">Kies een map waarin Nuvio bestanden mag opslaan.</string>
+    <string name="playlist_download_folder_denied">Kies een map waarin Starfish bestanden mag opslaan.</string>
     <string name="playlist_download_unavailable">Deze playlisttitel kan niet gedownload worden.</string>
     <string name="playlist_download_protected">Deze titel is beveiligd met ouderlijk toezicht.</string>
     <string name="playlist_download_reconnect">Kan het opgeslagen bestand niet openen. Verbind %1$s opnieuw en probeer het nog eens.</string>

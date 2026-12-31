@@ -47,6 +47,8 @@ import com.nuvio.app.core.ui.TicketTag
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.features.details.MetaExternalRating
+import com.nuvio.app.features.details.components.PosterRatings
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.watching.application.WatchingState
@@ -79,6 +81,8 @@ internal fun PosterGridRow(
     badge: (@Composable (MetaPreview) -> String?)? = null,
     /** Makes a poster a ticket, with these two on its stub (ticket look). */
     stub: (@Composable (MetaPreview) -> Pair<String, String>?)? = null,
+    /** Ratings along the bottom of a poster. */
+    ratings: ((MetaPreview) -> List<MetaExternalRating>?)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val ticket = LocalTicketLook.current
@@ -93,6 +97,7 @@ internal fun PosterGridRow(
                 item = item,
                 badge = badge?.invoke(item),
                 stub = stub?.invoke(item),
+                ratings = ratings?.invoke(item),
                 cornerRadiusDp = if (ticket) 4 else posterCardStyle.cornerRadiusDp,
                 hideLabels = posterCardStyle.hideLabelsEnabled,
                 modifier = Modifier.weight(1f),
@@ -146,6 +151,7 @@ private fun PosterGridTile(
     secondaryDetail: String? = null,
     badge: String? = null,
     stub: Pair<String, String>? = null,
+    ratings: List<MetaExternalRating>? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -201,6 +207,7 @@ private fun PosterGridTile(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (!ratings.isNullOrEmpty()) PosterRatings(ratings, Modifier.align(Alignment.BottomCenter))
             NuvioPosterWatchedOverlay(
                 isWatched = isWatched,
                 isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),

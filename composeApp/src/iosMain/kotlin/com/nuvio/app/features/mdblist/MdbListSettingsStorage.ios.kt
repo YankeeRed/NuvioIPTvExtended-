@@ -22,6 +22,7 @@ actual object MdbListSettingsStorage {
     private const val useAudienceKey = "mdblist_use_audience"
     private const val useMalKey = "mdblist_use_mal"
     private const val showOnHeroKey = "mdblist_show_on_hero"
+    private const val showOnPostersKey = "mdblist_show_on_posters"
     private const val ratingOrderKey = "mdblist_rating_order"
     private val syncKeys = listOf(
         enabledKey,
@@ -35,6 +36,7 @@ actual object MdbListSettingsStorage {
         useAudienceKey,
         useMalKey,
         showOnHeroKey,
+        showOnPostersKey,
         ratingOrderKey,
     )
 
@@ -105,6 +107,12 @@ actual object MdbListSettingsStorage {
         saveBoolean(showOnHeroKey, enabled)
     }
 
+    actual fun loadShowOnPosters(): Boolean? = loadBoolean(showOnPostersKey)
+
+    actual fun saveShowOnPosters(enabled: Boolean) {
+        saveBoolean(showOnPostersKey, enabled)
+    }
+
     actual fun loadRatingOrder(): String? =
         NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(ratingOrderKey))
 
@@ -138,6 +146,7 @@ actual object MdbListSettingsStorage {
         loadUseAudience()?.let { put(useAudienceKey, encodeSyncBoolean(it)) }
         loadUseMal()?.let { put(useMalKey, encodeSyncBoolean(it)) }
         loadShowOnHero()?.let { put(showOnHeroKey, encodeSyncBoolean(it)) }
+        loadShowOnPosters()?.let { put(showOnPostersKey, encodeSyncBoolean(it)) }
         loadRatingOrder()?.let { put(ratingOrderKey, encodeSyncString(it)) }
     }
 
@@ -157,6 +166,7 @@ actual object MdbListSettingsStorage {
         payload.decodeSyncBoolean(useAudienceKey)?.let(::saveUseAudience)
         payload.decodeSyncBoolean(useMalKey)?.let(::saveUseMal)
         payload.decodeSyncBoolean(showOnHeroKey)?.let(::saveShowOnHero)
+        payload.decodeSyncBoolean(showOnPostersKey)?.let(::saveShowOnPosters)
         payload.decodeSyncString(ratingOrderKey)?.let(::saveRatingOrder)
     }
 }

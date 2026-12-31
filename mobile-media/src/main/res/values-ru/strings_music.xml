@@ -62,8 +62,8 @@
     <string name="music_party_notification_title">"Вечеринка в прямом эфире"</string>
     <string name="music_party_notification_text">"Гости могут добавлять песни со страницы вечеринки."</string>
     <string name="music_playback_channel_name">"Воспроизведение музыки"</string>
-    <string name="music_playback_channel_description">"Элементы управления воспроизведением музыки в Nuvio"</string>
-    <string name="music_share_page_title">"Nuvio Music"</string>
+    <string name="music_playback_channel_description">"Элементы управления воспроизведением музыки в Starfish"</string>
+    <string name="music_share_page_title">"Starfish Music"</string>
     <string name="music_share_download_all">"«Загрузить все (.zip)»"</string>
     <string name="music_share_footer">"«Эту страницу могут открыть только устройства в этой сети. Чтобы закрыть ее, прекратите передачу с телевизора»."</string>
 </resources>

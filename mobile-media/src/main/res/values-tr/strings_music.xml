@@ -62,8 +62,8 @@
     <string name="music_party_notification_title">"Parti canlı"</string>
     <string name="music_party_notification_text">"Konuklar parti sayfasından şarkı ekleyebilirler."</string>
     <string name="music_playback_channel_name">"Müzik çalma"</string>
-    <string name="music_playback_channel_description">"Nuvio'da müzik çalmaya yönelik kontroller"</string>
-    <string name="music_share_page_title">"Nuvio Music"</string>
+    <string name="music_playback_channel_description">"Starfish'da müzik çalmaya yönelik kontroller"</string>
+    <string name="music_share_page_title">"Starfish Music"</string>
     <string name="music_share_download_all">"Tümünü indir (.zip)"</string>
     <string name="music_share_footer">"Bu sayfayı yalnızca bu ağdaki cihazlar açabilir. Kapatmak için TV'den paylaşımı durdurun."</string>
 </resources>

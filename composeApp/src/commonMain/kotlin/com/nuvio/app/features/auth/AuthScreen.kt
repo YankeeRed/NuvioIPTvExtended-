@@ -451,7 +451,7 @@ private fun AuthMobileLayout(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AuthBrandLockup(logoHeight = 38.dp)
+            AuthBrandLockup(logoHeight = 72.dp)
 
             Spacer(modifier = Modifier.height(64.dp))
 
@@ -538,7 +538,7 @@ private fun AuthLargeLayout(
         ) {
             AppBrandWordmark(
                 contentDescription = null,
-                modifier = Modifier.height(60.dp * scale),
+                modifier = Modifier.height(96.dp * scale),
             )
             Spacer(modifier = Modifier.height(32.dp * scale))
             Text(

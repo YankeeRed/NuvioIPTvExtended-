@@ -80,6 +80,8 @@ internal object WatchScreen {
     var holdUpright by mutableStateOf(false)
     /** The app's orientation before NuTube first turned the screen. */
     internal var original: Int? = null
+    /** The next video was already on with the app away, and was paused there. */
+    internal var startPaused = false
 
     fun reset(context: Context) {
         asked = false
@@ -123,7 +125,7 @@ private fun WatchOrientation() {
     }
 }
 
-private fun Context.findActivity(): android.app.Activity? {
+internal fun Context.findActivity(): android.app.Activity? {
     var base: Context? = this
     while (base is android.content.ContextWrapper) {
         if (base is android.app.Activity) return base
@@ -131,6 +133,9 @@ private fun Context.findActivity(): android.app.Activity? {
     }
     return null
 }
+
+/** The video in the player. With the app away the next one starts in the same player, before the page follows. */
+private class PlayingNow(var video: YtPlayable, var sponsor: SponsorBlockSession?)
 
 /** Lets the video reach the screen's edges inside a page that keeps [by] of room on each side. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -178,20 +183,44 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
     val player = remember {
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(videoDataSource(video.headers)))
-            .setAudioAttributes(AudioAttributes.DEFAULT, true).build()
+            .setAudioAttributes(AudioAttributes.DEFAULT, true).setWakeMode(C.WAKE_MODE_NETWORK).build()
     }
-    val sponsor = remember { if (video.isLive) null else SponsorBlockSession(context, video.videoId) }
+    fun sponsorOf(playable: YtPlayable) = if (playable.isLive) null else SponsorBlockSession(context, playable.videoId)
+    val now = remember { PlayingNow(video, sponsorOf(video)) }
     fun record() {
-        if (!short && !video.isLive && player.duration > 0) YouTubeProgress.record(
-            context, video.videoId, player.currentPosition, player.duration, video.title, state.info?.author, video.poster)
+        val on = now.video
+        if (!short && !on.isLive && player.duration > 0) YouTubeProgress.record(
+            context, on.videoId, player.currentPosition, player.duration, on.title,
+            state.info?.takeIf { it.videoId == on.videoId }?.author, on.poster)
     }
     fun playNext(playable: YtPlayable) {
         waiting = false
-        if (active && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) switch(playable)
+        if (!active) return
+        // The small window counts as on screen.
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            switch(playable)
+            return
+        }
+        if (short || playable.isShorts || YouTubeSettings.whenLeaving(context) == WhenLeaving.PAUSE) return
+        // Nothing is drawn while the app is away, so the page stays and only the player goes on.
+        record()
+        now.video = playable
+        now.sponsor = sponsorOf(playable)
+        player.setMediaSource(DefaultMediaSourceFactory(videoDataSource(playable.headers)).createMediaSource(playable.mediaItem()),
+            YouTubeProgress.resumeMs(context, playable.videoId))
+        player.prepare()
+        player.play()
+        details.load(playable.videoId)
+        save("history", playable.videoId, playable.title, "")
     }
     fun advance(previous: Boolean) {
         if (waiting) return
         waiting = true
+        // With the screen off the phone would fall asleep between two videos.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) runCatching {
+            (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Nuvio:FreeTubeNext").apply { setReferenceCounted(false); acquire(45_000L) }
+        }
         val none = {
             waiting = false
             if (active && short) {
@@ -199,8 +228,8 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                 android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
-        if (previous) feed.playPrevious(video.videoId, ::playNext, none, shortsOnly = short)
-        else feed.playNext(video.videoId, ::playNext, none, shortsOnly = short)
+        if (previous) feed.playPrevious(now.video.videoId, ::playNext, none, shortsOnly = short)
+        else feed.playNext(now.video.videoId, ::playNext, none, shortsOnly = short)
     }
     fun toggleLoop() {
         looping = !looping
@@ -209,7 +238,11 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
     }
     DisposableEffect(player) {
         val observer = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_PAUSE) { player.pause(); record() }
+            // Back in the app: the page follows to the video that is on by now, where it is.
+            if (e == Lifecycle.Event.ON_START && now.video.videoId != video.videoId) {
+                WatchScreen.startPaused = !player.playWhenReady
+                switch(now.video)
+            }
         }
         lifecycle.addObserver(observer)
         val listener = object : Player.Listener {
@@ -229,7 +262,7 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                     error = e.mediaHttpStatus()?.let { "HTTP $it" } ?: e.errorCodeName
                 }
                 refreshing = recovery.recoverVideo(
-                    scope, e, player, video, feed, current = { active },
+                    scope, e, player, now.video, feed, current = { active },
                     onPrepared = { refreshing = false }, failed = failed
                 )
                 if (!refreshing) failed()
@@ -256,13 +289,13 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
         player.volume = 10.0.pow(YouTubeSettings.volumeOffsetDb(context) / 20.0).coerceAtMost(1.0).toFloat()
         if (!video.isLive) player.setPlaybackSpeed(YouTubeSettings.playbackSpeed(context).coerceIn(.25f, 2f))
         player.addListener(listener)
-        val item = MediaItem.Builder().setUri(video.url)
-        if (video.isLive && video.url.contains("m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8)
+        val item = video.mediaItem()
         if (short) player.repeatMode = Player.REPEAT_MODE_ONE
-        if (video.isLive || short) player.setMediaItem(item.build())
-        else player.setMediaItem(item.build(), YouTubeProgress.resumeMs(context, video.videoId))
+        if (video.isLive || short) player.setMediaItem(item)
+        else player.setMediaItem(item, YouTubeProgress.resumeMs(context, video.videoId))
         if (!short) player.prepare()
-        player.play()
+        player.playWhenReady = !WatchScreen.startPaused
+        WatchScreen.startPaused = false
         details.load(video.videoId)
         onDispose {
             active = false
@@ -279,6 +312,8 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
             player.release()
         }
     }
+    // After the block above, so it lets go of the player first.
+    val inWindow = videoOutsideApp(player, loops = short, left = ::record, next = { advance(false) }, previous = { advance(true) })
     LaunchedEffect(player) {
         var tick = 0
         while (true) {
@@ -286,9 +321,9 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
             if (player.isPlaying) {
                 if (autoplay && player.repeatMode == Player.REPEAT_MODE_OFF) {
                     remaining = autoplayRemaining(player.duration, player.currentPosition)
-                    if (remaining > 0L) feed.prepareNext(video.videoId)
+                    if (remaining > 0L) feed.prepareNext(now.video.videoId)
                 } else remaining = 0L
-                sponsor?.onPosition(player.currentPosition) { player.seekTo(it) }
+                now.sponsor?.onPosition(player.currentPosition) { player.seekTo(it) }
                 if (++tick % 25 == 0) record()
             }
         }
@@ -299,13 +334,17 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
             Button({
                 error = null
                 refreshing = true
-                scope.launch { try { retryVideo(player, video, feed) } finally { refreshing = false } }
+                scope.launch { try { retryVideo(player, now.video, feed) } finally { refreshing = false } }
             }, Modifier.align(Alignment.Center)) {
                 Text(stringResource(R.string.watch_retry, message))
             }
         }
     }
     if (short) {
+        if (inWindow) {
+            VideoWindowPicture(player)
+            return
+        }
         BackHandler { close() }
         // Shorts are upright: never keep a sideways full screen from the video before.
         LaunchedEffect(Unit) { WatchScreen.asked = false; WatchScreen.holdUpright = false }
@@ -387,7 +426,8 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                 modifier = Modifier.fillMaxSize(),
                 onRelease = { it.player = null },
             )
-            if (!withControls) {
+            if (inWindow) Unit // The small window has the phone's own buttons.
+            else if (!withControls) {
                 Box(Modifier.fillMaxSize().clickable(onClick = expand))
             } else {
                 Box(
@@ -499,6 +539,14 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
             commentsFirst = panelStart == "comments", playlistsFirst = panelStart == "playlists") { showPanel = false }
     }
 
+    // The full screen's own window, so the picture needn't start over when the full screen shrinks to the small window.
+    if (full || inWindow) Dialog({ if (showPanel) showPanel = false else leaveFull() }, properties = DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
+        FullScreenWindow()
+        surface(Modifier.fillMaxSize(), withControls = true)
+        if (showPanel && !inWindow) panel()
+    }
+
     if (docked) {
         // Shrunk to a bar above the menu bar while you browse: tap to open again, ✕ to close.
         Surface(
@@ -508,7 +556,8 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
         ) {
             Column {
                 Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    surface(Modifier.width(104.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)), withControls = false)
+                    val small = Modifier.width(104.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))
+                    if (inWindow) Box(small) else surface(small, withControls = false)
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp).clickable(onClick = expand)) {
                         Text(info?.title ?: video.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(info?.author ?: stringResource(R.string.watch_tap_to_open), style = MaterialTheme.typography.bodySmall,
@@ -529,13 +578,6 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
         return
     }
 
-    if (full) Dialog({ if (showPanel) showPanel = false else leaveFull() }, properties = DialogProperties(
-        usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
-        FullScreenWindow()
-        surface(Modifier.fillMaxSize(), withControls = true)
-        if (showPanel) panel()
-    }
-
     LaunchedEffect(info?.videoId) {
         if (info == null) return@LaunchedEffect
         if (state.related.isEmpty() && !state.relatedLoading) details.loadRelated()
@@ -547,7 +589,7 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
             contentAlignment = Alignment.Center) {
             val box = Modifier.heightIn(max = configuration.screenHeightDp.dp * 0.45f).aspectRatio(16f / 9f)
             // In full screen the picture is in the full-screen window; only black stays here.
-            if (full) Box(box) else surface(box, withControls = true)
+            if (full || inWindow) Box(box) else surface(box, withControls = true)
         }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
@@ -807,7 +849,7 @@ private fun RelatedRow(item: YtItem, onClick: () -> Unit) {
 // Full screen fills the whole phone: hides the status and navigation bars (and no dimming behind), then puts them
 // back when you leave full screen. Turning the phone sideways is handled by WatchOrientation.
 @Composable
-private fun FullScreenWindow() {
+internal fun FullScreenWindow() {
     val view = androidx.compose.ui.platform.LocalView.current
     val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
     DisposableEffect(window) {

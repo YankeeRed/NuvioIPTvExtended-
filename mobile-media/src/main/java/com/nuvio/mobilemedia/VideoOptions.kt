@@ -53,6 +53,11 @@ internal fun VideoOptions(feed: YouTubeViewModel, scroll: Boolean = true, refres
         generation
         OptionGroup(s(R.string.mopt_playback)) {
         Toggle(s(R.string.mopt_autoplay_next), autoplayNext(ctx)) { change { setAutoplayNext(ctx, it) } }
+        Text(s(R.string.mopt_leaving))
+        Strip { listOf(WhenLeaving.WINDOW to R.string.mopt_leaving_window, WhenLeaving.SOUND to R.string.mopt_leaving_sound,
+            WhenLeaving.PAUSE to R.string.mopt_leaving_pause).forEach { (id, label) ->
+            Choice(s(label), whenLeaving(ctx) == id) { change { setWhenLeaving(ctx, id) } }
+        } }
         Toggle(s(R.string.mopt_start_captions), autoSubtitles(ctx)) { change { setAutoSubtitles(ctx, it) } }
         Text(s(R.string.mopt_quality))
         Strip { qualityChoices.forEach {

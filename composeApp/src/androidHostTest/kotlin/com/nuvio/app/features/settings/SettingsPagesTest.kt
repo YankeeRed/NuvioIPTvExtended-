@@ -251,12 +251,13 @@ class SettingsPagesTest {
                 "playback-custom-buffers" to SettingsPage.PlaybackBuffer,
                 "liquid-glass" to SettingsPage.Layout,
                 "navigation-bar" to SettingsPage.Layout,
-                "app-icon" to SettingsPage.Appearance,
                 "catalogs" to SettingsPage.Catalogs,
                 "catalogs-follow-addons-order" to SettingsPage.Catalogs,
             ).forEach { (key, page) ->
                 assertEquals(page, entries.single { it.key == key }.target.page, key)
             }
+            // Android has one icon, so there's nothing to choose.
+            assertTrue(entries.none { it.key == "app-icon" })
             assertEquals("Services", entries.single { it.key == "tracking" }.category)
             assertEquals(SettingsSearchTarget.Collections, entries.single { it.key == "collections" }.target)
             assertEquals("Content & Discovery", entries.single { it.key == "collections" }.page)

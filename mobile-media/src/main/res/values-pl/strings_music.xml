@@ -62,8 +62,8 @@
     <string name="music_party_notification_title">"Impreza jest na żywo"</string>
     <string name="music_party_notification_text">"Goście mogą dodawać utwory ze strony imprezy."</string>
     <string name="music_playback_channel_name">"Odtwarzanie muzyki"</string>
-    <string name="music_playback_channel_description">"Sterowanie odtwarzaniem muzyki w Nuvio"</string>
-    <string name="music_share_page_title">"Nuvio Music"</string>
+    <string name="music_playback_channel_description">"Sterowanie odtwarzaniem muzyki w Starfish"</string>
+    <string name="music_share_page_title">"Starfish Music"</string>
     <string name="music_share_download_all">"„Pobierz wszystko (.zip)”"</string>
     <string name="music_share_footer">"„Tylko urządzenia w tej sieci mogą otwierać tę stronę. Zatrzymaj udostępnianie z poziomu telewizora, aby ją zamknąć.”"</string>
 </resources>

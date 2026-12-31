@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -49,6 +50,7 @@ import com.nuvio.app.features.downloads.lockShow
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -123,6 +125,8 @@ class TicketLibraryTest {
         listOf(Icons.Rounded.Insights, Icons.Rounded.CalendarMonth, Icons.Rounded.Download).forEach { icon -> IconButton({}) { Icon(icon, null) } }
     }
 
+    private val ratings = listOf("imdb" to 8.3, "tmdb" to 82.0, "trakt" to 83.0, "mal" to 8.5).map { (source, value) -> com.nuvio.app.features.details.MetaExternalRating(source, value) }
+
     @Test fun savedTitlesAndTheirFilters() {
         show {
             item { Top(LibraryViewMode.Saved) }
@@ -132,9 +136,10 @@ class TicketLibraryTest {
                     onLayoutSelected = {},
                 )
             }
-            libraryVerticalContent(projection(), 3, emptySet(), emptySet(), "", {}, null, badge = { if (it.name == "Coldwater") "3/12" else null })
+            libraryVerticalContent(projection(), 3, emptySet(), emptySet(), "", {}, null, badge = { if (it.name == "Coldwater") "3/12" else null }, ratings = saved.associate { it.ratingsKey to ratings })
         }
         save("library-saved")
+        assertTrue(compose.onAllNodesWithText("8.3").fetchSemanticsNodes().isNotEmpty())
         listOf("SAVED", "DOWNLOADED", "CLOUD", "NEWEST", "1 ON", "6 titles", "3/12").forEach { compose.onNodeWithText(it, ignoreCase = true).assertIsDisplayed() }
 
         compose.onNodeWithText("1 on", ignoreCase = true).performClick()

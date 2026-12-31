@@ -34,6 +34,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Free-Tube: a video goes on while the app isn't on screen. -->
+        <service
+            android:name=".VideoPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- Music fork: downloads continue while the viewer browses other sections. -->
         <service
             android:name=".music.MusicDownloadService"

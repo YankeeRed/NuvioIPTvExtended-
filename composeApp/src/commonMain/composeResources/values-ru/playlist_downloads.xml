@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Папка загрузок плейлистов</string>
     <string name="playlist_download_choose">Выбрать папку</string>
     <string name="playlist_download_picker_failed">Устройство не смогло открыть выбор папки.</string>
-    <string name="playlist_download_folder_denied">Выберите папку, в которую Nuvio может сохранять файлы.</string>
+    <string name="playlist_download_folder_denied">Выберите папку, в которую Starfish может сохранять файлы.</string>
     <string name="playlist_download_unavailable">Этот фильм из плейлиста нельзя скачать.</string>
     <string name="playlist_download_protected">Этот фильм защищён родительским контролем.</string>
     <string name="playlist_download_reconnect">Не удаётся открыть сохранённый файл. Подключите %1$s снова и повторите.</string>

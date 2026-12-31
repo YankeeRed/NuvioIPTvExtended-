@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">مجلد تنزيلات قوائم التشغيل</string>
     <string name="playlist_download_choose">اختر مجلدًا</string>
     <string name="playlist_download_picker_failed">تعذّر على جهازك فتح منتقي المجلدات.</string>
-    <string name="playlist_download_folder_denied">اختر مجلدًا يمكن لـ Nuvio حفظ الملفات فيه.</string>
+    <string name="playlist_download_folder_denied">اختر مجلدًا يمكن لـ Starfish حفظ الملفات فيه.</string>
     <string name="playlist_download_unavailable">لا يمكن تنزيل هذا العنوان من القائمة.</string>
     <string name="playlist_download_protected">هذا العنوان محمي بالرقابة الأبوية.</string>
     <string name="playlist_download_reconnect">تعذّر فتح الملف المحفوظ. أعد توصيل %1$s وحاول مرة أخرى.</string>

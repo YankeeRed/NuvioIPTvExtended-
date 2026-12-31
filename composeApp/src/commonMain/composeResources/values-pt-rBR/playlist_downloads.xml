@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Pasta de downloads das playlists</string>
     <string name="playlist_download_choose">Escolher uma pasta</string>
     <string name="playlist_download_picker_failed">Seu aparelho não conseguiu abrir o seletor de pastas.</string>
-    <string name="playlist_download_folder_denied">Escolha uma pasta onde o Nuvio possa salvar arquivos.</string>
+    <string name="playlist_download_folder_denied">Escolha uma pasta onde o Starfish possa salvar arquivos.</string>
     <string name="playlist_download_unavailable">Este título da playlist não pode ser baixado.</string>
     <string name="playlist_download_protected">Este título está protegido pelo controle parental.</string>
     <string name="playlist_download_reconnect">Não foi possível abrir o arquivo salvo. Reconecte %1$s e tente de novo.</string>

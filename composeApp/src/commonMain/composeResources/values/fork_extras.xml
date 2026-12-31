@@ -97,7 +97,7 @@
         <item quantity="other">%1$d episodes of %2$s (%3$s) will be removed from this phone.</item>
     </plurals>
     <string name="library_downloaded_delete_failed">Some files couldn&apos;t be deleted. Reconnect the drive they are on and try again.</string>
-    <string name="iptv_sports_espn_blocked">ESPN turns away this internet address, as it does with many VPN servers. Try another VPN server, or let Nuvio bypass the VPN</string>
+    <string name="iptv_sports_espn_blocked">ESPN turns away this internet address, as it does with many VPN servers. Try another VPN server, or let Starfish bypass the VPN</string>
     <string name="cloud_library_show_posters">Show posters</string>
     <string name="cloud_library_show_list">Show as a list</string>
     <string name="cloud_library_open_title">Open details</string>
@@ -134,7 +134,7 @@
     <string name="insights_empty">Nothing is marked watched on this profile yet.</string>
     <string name="insights_add_past">Add past watches</string>
     <string name="past_watches_hint">Search for a film or show you have seen</string>
-    <string name="past_watches_intro">Mark what you watched before Nuvio. It counts in Insights, and goes to your connected trackers with today&apos;s date.</string>
+    <string name="past_watches_intro">Mark what you watched before Starfish. It counts in Insights, and goes to your connected trackers with today&apos;s date.</string>
     <string name="past_watches_none">Nothing found.</string>
     <string name="past_watches_failed">Couldn&apos;t load the details. Try again.</string>
     <string name="past_watches_add">Watched</string>
@@ -208,10 +208,10 @@
     <string name="p2p_vpn_settings">VPN settings</string>
     <string name="p2p_vpn_blocked">You chose to block torrents without a VPN, and no VPN covers this one yet. It starts by itself once one does.</string>
     <string name="p2p_vpn_replaces_title">Your other VPN will turn off</string>
-    <string name="p2p_vpn_replaces_other">Android allows one device VPN at a time. Nuvio&apos;s VPN takes over for this torrent, so your other VPN app stops protecting the rest of this device. Turn it back on when you&apos;re done.</string>
+    <string name="p2p_vpn_replaces_other">Android allows one device VPN at a time. Starfish&apos;s VPN takes over for this torrent, so your other VPN app stops protecting the rest of this device. Turn it back on when you&apos;re done.</string>
     <string name="p2p_vpn_continue_replacing">Continue</string>
-    <string name="vpn_offline_title">The VPN isn&apos;t working, so Nuvio is offline</string>
-    <string name="vpn_offline_body">The kill switch is keeping Nuvio off your normal connection. It reconnects by itself.</string>
+    <string name="vpn_offline_title">The VPN isn&apos;t working, so Starfish is offline</string>
+    <string name="vpn_offline_body">The kill switch is keeping Starfish off your normal connection. It reconnects by itself.</string>
     <string name="vpn_offline_retry">Retry now</string>
     <string name="vpn_offline_turn_off">Turn VPN off</string>
     <string name="downloads_files">Files</string>
@@ -236,14 +236,14 @@
     <string name="everything_cloud_problem">%1$s couldn&apos;t be searched: %2$s</string>
     <string name="everything_nothing">Nothing found. Most add-ons only have movies and shows, so books, games and music come from your cloud files and the torrent sites you add.</string>
     <string name="everything_download">Download</string>
-    <string name="everything_download_message">%1$s. Nuvio downloads this file. When it&apos;s done, tap it to open it in another app.</string>
+    <string name="everything_download_message">%1$s. Starfish downloads this file. When it&apos;s done, tap it to open it in another app.</string>
     <string name="everything_download_started">Download started. It&apos;s in Downloads.</string>
     <string name="everything_download_failed">The cloud didn&apos;t give a link for this file. Try again later.</string>
     <string name="everything_downloaded">Downloaded</string>
     <string name="everything_downloading">In Downloads</string>
-    <string name="everything_vpn_covers">All of Nuvio uses your VPN while it downloads.</string>
-    <string name="everything_vpn_replaces">All of Nuvio uses its own VPN while it downloads. Android allows one device VPN at a time, so your other VPN app turns off for it. Turn it back on afterwards.</string>
-    <string name="everything_vpn_off">Nuvio&apos;s VPN is off, so nothing covers this download.</string>
+    <string name="everything_vpn_covers">All of Starfish uses your VPN while it downloads.</string>
+    <string name="everything_vpn_replaces">All of Starfish uses its own VPN while it downloads. Android allows one device VPN at a time, so your other VPN app turns off for it. Turn it back on afterwards.</string>
+    <string name="everything_vpn_off">Starfish&apos;s VPN is off, so nothing covers this download.</string>
     <string name="magnet_copy">Copy magnet link</string>
     <string name="magnet_copied">Magnet link copied</string>
     <string name="everything_torrents_in">Torrents: %1$s · %2$d</string>
@@ -262,7 +262,7 @@
     <string name="torrent_search_no_sites">Connected, but it has no torrent sites yet. Add some in the app first.</string>
     <string name="torrent_search_problem_key">The API key is wrong.</string>
     <string name="torrent_search_problem_unreachable">It can&apos;t be reached. Check that it&apos;s running and that the address is right.</string>
-    <string name="torrent_search_problem_answer">It didn&apos;t give an answer Nuvio understands. Check the type and the address.</string>
+    <string name="torrent_search_problem_answer">It didn&apos;t give an answer Starfish understands. Check the type and the address.</string>
     <string name="torrent_result_seeders">Seeders: %1$d</string>
     <string name="torrent_result_torbox">Add to TorBox</string>
     <string name="torrent_result_torbox_added">Added to TorBox. Its files show up in your cloud once TorBox has them.</string>
@@ -296,8 +296,8 @@
     <string name="update_notice_channel">App updates</string>
     <string name="update_notice_text">Version %1$s is ready. Tap to update.</string>
     <string name="update_notice_setting">Notify about updates</string>
-    <string name="update_notice_setting_description">Checks every few hours, also while Nuvio is closed.</string>
-    <string name="update_notice_not_allowed">Allow notifications for Nuvio in your phone&apos;s settings first.</string>
+    <string name="update_notice_setting_description">Checks every few hours, also while Starfish is closed.</string>
+    <string name="update_notice_not_allowed">Allow notifications for Starfish in your phone&apos;s settings first.</string>
     <string name="release_notes_simple">Simple</string>
     <string name="release_notes_advanced">Advanced</string>
     <string name="torbox_ready_title">Ready in TorBox</string>
@@ -959,4 +959,7 @@
         <item quantity="one">%1$d game on your channels</item>
         <item quantity="other">%1$d games on your channels</item>
     </plurals>
+    <string name="compose_about_based_on">Based on Nuvio</string>
+    <string name="mdb_show_on_posters">Ratings on Library posters</string>
+    <string name="mdb_show_on_posters_detail">The first three ratings below, on every saved title</string>
 </resources>

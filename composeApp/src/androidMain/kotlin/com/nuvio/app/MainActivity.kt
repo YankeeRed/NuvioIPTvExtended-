@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.nuvio.app.core.network.ServerConfigurationStorage
 import com.nuvio.app.core.diagnostics.SentryInitializer
@@ -22,7 +21,6 @@ import com.nuvio.app.features.notifications.EpisodeReleaseNotificationPlatform
 import com.nuvio.app.features.player.PlayerPictureInPictureManager
 import com.nuvio.app.features.player.PipRemoteActionReceiver
 import com.nuvio.app.features.settings.SentrySettingsStorage
-import com.nuvio.app.features.settings.AppIconOption
 import com.nuvio.app.features.settings.AppIconPlatform
 import com.nuvio.app.features.settings.ThemeSettingsStorage
 import com.nuvio.app.features.updater.AndroidAppUpdaterPlatform
@@ -68,9 +66,6 @@ open class MainActivity : AppCompatActivity() {
             (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
         if (linkIsNew) handleIncomingAppIntent(intent)
 
-        var loadingAnimation = false
-        val launchIcon = AppIconOption.fromPlatformName(intent?.component?.className?.substringAfterLast('.'))
-        splashScreen.setKeepOnScreenCondition { loadingAnimation }
         splashScreen.setOnExitAnimationListener {
             it.remove()
             applyEdgeToEdge()
@@ -79,12 +74,7 @@ open class MainActivity : AppCompatActivity() {
         setContent {
             com.nuvio.app.features.livetv.media.MusicLifecycle()
             com.nuvio.app.features.livetv.record.RecordingOptimizationAwake()
-            CompositionLocalProvider(
-                LocalLaunchAnimationLoading provides { loadingAnimation = it },
-                LocalLaunchIcon provides launchIcon,
-            ) {
-                App()
-            }
+            App()
         }
     }
 

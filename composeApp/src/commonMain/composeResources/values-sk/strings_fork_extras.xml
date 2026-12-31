@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Skóre mojich tímov</string>
     <string name="livetv_game_alerts_scores_description">Oznámenie, keď tím, ktorý sledujete, skóruje a keď sa zápas skončí, a živé skóre v hornej časti obrazovky, kým hrajú</string>
     <string name="livetv_game_alerts_scores_hidden">Skóre je skryté (Nastavenia športu), takže nie sú žiadne upozornenia na skóre</string>
-    <string name="livetv_game_alerts_blocked">Oznámenia sú pre Nuvio IPTV Extended vypnuté, takže upozornenia na zápasy sa nemôžu zobrazovať.</string>
+    <string name="livetv_game_alerts_blocked">Oznámenia sú pre Starfish vypnuté, takže upozornenia na zápasy sa nemôžu zobrazovať.</string>
     <string name="livetv_game_alerts_turn_on">Zapnúť</string>
     <string name="livetv_game_alerts_exact">Upozornenia načas</string>
     <string name="livetv_game_alerts_exact_description">Povoliť presné budíky, aby upozornenia prišli presne načas, aj keď je aplikácia zatvorená</string>
@@ -532,7 +532,7 @@
     <string name="livetv_parental_channel_groups">Skupiny kanálov</string>
     <string name="livetv_parental_vod_groups">Kategórie On Demand</string>
     <string name="livetv_remind_me">Pripomenúť mi</string>
-    <string name="livetv_find_in_nuvio">Nájsť v Nuvio</string>
+    <string name="livetv_find_in_nuvio">Nájsť v Starfish</string>
     <string name="livetv_find_in_nuvio_finding">Hľadá sa…</string>
     <string name="livetv_find_in_nuvio_pick">Ktorý to je?</string>
     <string name="livetv_reminder_set">Pripomenutie nastavené</string>

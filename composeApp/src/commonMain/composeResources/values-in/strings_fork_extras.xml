@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Skor untuk tim saya</string>
     <string name="livetv_game_alerts_scores_description">Notifikasi saat tim yang Anda ikuti mencetak skor dan saat pertandingan berakhir, serta skor langsung di bagian atas layar Anda selama mereka bermain</string>
     <string name="livetv_game_alerts_scores_hidden">Skor disembunyikan (Pengaturan Sports), jadi tidak ada peringatan skor</string>
-    <string name="livetv_game_alerts_blocked">Notifikasi mati untuk Nuvio IPTV Extended, jadi peringatan pertandingan tidak dapat tampil.</string>
+    <string name="livetv_game_alerts_blocked">Notifikasi mati untuk Starfish, jadi peringatan pertandingan tidak dapat tampil.</string>
     <string name="livetv_game_alerts_turn_on">Aktifkan</string>
     <string name="livetv_game_alerts_exact">Peringatan tepat waktu</string>
     <string name="livetv_game_alerts_exact_description">Izinkan alarm tepat waktu agar peringatan datang tepat waktu, bahkan saat aplikasi tertutup</string>
@@ -532,7 +532,7 @@
     <string name="livetv_parental_channel_groups">Grup saluran</string>
     <string name="livetv_parental_vod_groups">Kategori On Demand</string>
     <string name="livetv_remind_me">Ingatkan saya</string>
-    <string name="livetv_find_in_nuvio">Cari di Nuvio</string>
+    <string name="livetv_find_in_nuvio">Cari di Starfish</string>
     <string name="livetv_find_in_nuvio_finding">Mencari…</string>
     <string name="livetv_find_in_nuvio_pick">Yang mana?</string>
     <string name="livetv_reminder_set">Pengingat diatur</string>

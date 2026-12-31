@@ -62,8 +62,8 @@
     <string name="music_party_notification_title">"la fiesta esta en vivo"</string>
     <string name="music_party_notification_text">"Los invitados pueden agregar canciones desde la página de la fiesta."</string>
     <string name="music_playback_channel_name">"Reproducción de música"</string>
-    <string name="music_playback_channel_description">"Controles para reproducir música en Nuvio"</string>
-    <string name="music_share_page_title">"Nuvio Music"</string>
+    <string name="music_playback_channel_description">"Controles para reproducir música en Starfish"</string>
+    <string name="music_share_page_title">"Starfish Music"</string>
     <string name="music_share_download_all">"Descargar todo (.zip)"</string>
     <string name="music_share_footer">"Solo los dispositivos en esta red pueden abrir esta página. Deje de compartir desde el televisor para cerrarla&quot;."</string>
 </resources>

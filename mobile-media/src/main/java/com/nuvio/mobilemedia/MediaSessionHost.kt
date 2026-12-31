@@ -45,6 +45,8 @@ object MobileMedia {
     /** Fixed playback stage, HTTP code and timing only. Never include URLs or account data. */
     @Volatile var report: (String) -> Unit = {}
     var beforeMusic: () -> Unit = {}
+    /** The phone's small window for a video when the app is left. */
+    var videoWindow: VideoWindow? = null
     /** Every piece read from the network, for the app's data use page. Called often, from any thread. */
     @Volatile var dataUsed: (MediaData, Long) -> Unit = { _, _ -> }
     /** Asks Gemini with the user's own key. Null without a key; throws when no answer came. */

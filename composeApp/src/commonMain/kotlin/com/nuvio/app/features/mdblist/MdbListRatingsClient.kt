@@ -32,12 +32,13 @@ internal class MdbListRatingsClient(
         mediaType: String,
         imdbId: String,
         credential: MdbListRatingsCredential,
+        idProvider: String = "imdb",
     ): String = when (credential) {
         is MdbListRatingsCredential.ApiKey -> getText(
-            "https://api.mdblist.com/imdb/$mediaType/$imdbId/?apikey=${credential.value.encodeURLParameter()}&append_to_response=keyword"
+            "https://api.mdblist.com/$idProvider/$mediaType/$imdbId/?apikey=${credential.value.encodeURLParameter()}&append_to_response=keyword"
         )
         is MdbListRatingsCredential.Account -> accountApi.get(
-            "/imdb/$mediaType/$imdbId/",
+            "/$idProvider/$mediaType/$imdbId/",
             query = mapOf("append_to_response" to "keyword"),
             scope = credential.scope,
         ).body
@@ -47,6 +48,7 @@ internal class MdbListRatingsClient(
         mediaType: String,
         imdbIds: List<String>,
         credential: MdbListRatingsCredential,
+        idProvider: String = "imdb",
     ): String {
         val body = buildJsonObject {
             put("ids", JsonArray(imdbIds.map(::JsonPrimitive)))
@@ -54,11 +56,11 @@ internal class MdbListRatingsClient(
         }.toString()
         return when (credential) {
             is MdbListRatingsCredential.ApiKey -> postJson(
-                "https://api.mdblist.com/imdb/$mediaType/?apikey=${credential.value.encodeURLParameter()}",
+                "https://api.mdblist.com/$idProvider/$mediaType/?apikey=${credential.value.encodeURLParameter()}",
                 body,
             )
             is MdbListRatingsCredential.Account -> accountApi.post(
-                "/imdb/$mediaType/",
+                "/$idProvider/$mediaType/",
                 body = body,
                 scope = credential.scope,
             ).body

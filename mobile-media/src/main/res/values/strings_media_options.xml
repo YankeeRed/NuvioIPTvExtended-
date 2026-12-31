@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="mopt_playback">Playback</string>
+    <string name="mopt_leaving">When you leave the app</string>
+    <string name="mopt_leaving_window">Small window</string>
+    <string name="mopt_leaving_sound">Sound only</string>
+    <string name="mopt_leaving_pause">Pause</string>
+    <string name="video_playback_channel">Free-Tube playback</string>
     <string name="mopt_autoplay_next">Autoplay next</string>
     <string name="mopt_start_captions">Start with captions</string>
     <string name="mopt_quality">Quality</string>

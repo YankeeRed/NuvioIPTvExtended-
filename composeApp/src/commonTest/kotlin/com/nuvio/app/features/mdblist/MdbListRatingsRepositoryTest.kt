@@ -229,6 +229,16 @@ class MdbListRatingsRepositoryTest {
         assertTrue(requests.isEmpty())
     }
 
+    @Test
+    fun titlesKnownByAnotherIdAreAskedForByIt() = runTest {
+        val repository = repository()
+        respond = { body -> requestIds(body!!).joinToString(prefix = "[", postfix = "]") { MEDIA.replace("\"tmdb\":123", "\"tmdb\":$it").replace("tt1234567", "tt9") } }
+        val found = listOf("123", "456").map { id -> async { repository.getRatings("show", id, credential, listOf("imdb"), "tmdb") } }.awaitAll()
+
+        assertEquals(listOf(8.1, 8.1), found.map { it.single().value })
+        assertTrue("/tmdb/show/" in requests.single().first)
+    }
+
     private fun TestScope.repository() = MdbListRatingsRepository(client, backgroundScope)
 
     private fun requestIds(body: String): List<String> = Json.parseToJsonElement(body)

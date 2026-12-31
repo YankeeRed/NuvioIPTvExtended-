@@ -24,7 +24,7 @@ import org.jetbrains.compose.resources.getString
 
 internal const val PIP_ACTION_TOGGLE_PLAY_PAUSE = "com.nuvio.app.action.PIP_TOGGLE_PLAY_PAUSE"
 
-internal object PlayerPictureInPictureManager {
+internal object PlayerPictureInPictureManager : com.nuvio.mobilemedia.VideoWindow {
     private data class SessionState(
         val isActive: Boolean = false,
         val isPlaying: Boolean = false,
@@ -38,6 +38,23 @@ internal object PlayerPictureInPictureManager {
     private var pendingPictureInPictureExitCheck: Runnable? = null
     private var pausePlaybackCallback: (() -> Unit)? = null
     private var togglePlaybackCallback: (() -> Unit)? = null
+
+    /** A Free-Tube video. While one is open the window is its own, whatever a show left behind. */
+    private class Guest(val state: SessionState, val pause: () -> Unit, val toggle: () -> Unit)
+    private var guest: Guest? = null
+    private val shown: SessionState get() = guest?.state ?: sessionState
+
+    override fun show(
+        activity: Activity, allowed: Boolean, playing: Boolean, width: Int, height: Int, pause: () -> Unit, toggle: () -> Unit,
+    ) {
+        guest = Guest(SessionState(allowed, playing, IntSize(width, height)), pause, toggle)
+        applyPictureInPictureParams(activity)
+    }
+
+    override fun clear(activity: Activity) {
+        guest = null
+        applyPictureInPictureParams(activity)
+    }
 
     fun updateSession(
         activity: Activity,
@@ -93,7 +110,7 @@ internal object PlayerPictureInPictureManager {
         val exitCheck = Runnable {
             val returnedToForeground = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             if (!returnedToForeground || activity.isFinishing || activity.isDestroyed) {
-                pausePlaybackCallback?.invoke()
+                (guest?.pause ?: pausePlaybackCallback)?.invoke()
             }
         }
         pendingPictureInPictureExitCheck = exitCheck
@@ -101,6 +118,10 @@ internal object PlayerPictureInPictureManager {
     }
 
     fun toggleViaRemoteAction(context: Context) {
+        guest?.let {
+            it.toggle()
+            return
+        }
         val wasPlaying = sessionState.isPlaying
         togglePlaybackCallback?.invoke()
         sessionState = sessionState.copy(isPlaying = !wasPlaying)
@@ -111,25 +132,25 @@ internal object PlayerPictureInPictureManager {
 
     private fun applyPictureInPictureParams(activity: Activity) {
         if (!activity.canUsePictureInPicture()) return
-        if (sessionState == lastAppliedSessionState) return
+        if (shown == lastAppliedSessionState) return
         if (runCatching { activity.setPictureInPictureParams(buildParams(activity)) }.isSuccess) {
-            lastAppliedSessionState = sessionState
+            lastAppliedSessionState = shown
         }
     }
 
     private fun enterIfEligible(activity: Activity): Boolean {
         if (!activity.canUsePictureInPicture()) return false
-        if (!sessionState.isActive || !sessionState.isPlaying) return false
+        if (!shown.isActive || !shown.isPlaying) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode) return false
         return runCatching { activity.enterPictureInPictureMode(buildParams(activity)) }.getOrDefault(false)
     }
 
     private fun buildParams(activity: Activity): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
-        buildAspectRatio(sessionState.videoSize)?.let(builder::setAspectRatio)
+        buildAspectRatio(shown.videoSize)?.let(builder::setAspectRatio)
         builder.setActions(buildActions(activity))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(sessionState.isActive && sessionState.isPlaying)
+            builder.setAutoEnterEnabled(shown.isActive && shown.isPlaying)
             builder.setSeamlessResizeEnabled(true)
         }
         return builder.build()
@@ -154,7 +175,7 @@ internal object PlayerPictureInPictureManager {
     private fun buildActions(activity: Activity): List<RemoteAction> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return emptyList()
 
-        val isPlaying = sessionState.isPlaying
+        val isPlaying = shown.isPlaying
         val iconRes = if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play
         val title = if (isPlaying) pipPauseLabel else pipPlayLabel
 

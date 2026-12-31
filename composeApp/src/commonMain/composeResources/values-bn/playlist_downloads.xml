@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">প্লেলিস্টের ডাউনলোড ফোল্ডার</string>
     <string name="playlist_download_choose">ফোল্ডার বেছে নিন</string>
     <string name="playlist_download_picker_failed">আপনার ডিভাইস ফোল্ডার বাছাই খুলতে পারেনি।</string>
-    <string name="playlist_download_folder_denied">এমন ফোল্ডার বেছে নিন যেখানে Nuvio ফাইল রাখতে পারে।</string>
+    <string name="playlist_download_folder_denied">এমন ফোল্ডার বেছে নিন যেখানে Starfish ফাইল রাখতে পারে।</string>
     <string name="playlist_download_unavailable">প্লেলিস্টের এই শিরোনাম ডাউনলোড করা যাবে না।</string>
     <string name="playlist_download_protected">এই শিরোনাম অভিভাবক নিয়ন্ত্রণে সুরক্ষিত।</string>
     <string name="playlist_download_reconnect">সংরক্ষিত ফাইল খোলা যাচ্ছে না। %1$s আবার যুক্ত করে আবার চেষ্টা করুন।</string>
