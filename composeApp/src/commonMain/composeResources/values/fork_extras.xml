@@ -897,4 +897,40 @@
         <item quantity="one">Show %1$d channel</item>
         <item quantity="other">Show %1$d channels</item>
     </plurals>
+    <string name="ticket_in_hours">in %1$d h</string>
+    <string name="ticket_hours_short">%1$d h</string>
+    <string name="ticket_time_not_set">Time not set yet</string>
+    <string name="ticket_choose">Choose</string>
+    <string name="ticket_edit_list">Edit list</string>
+    <string name="ticket_pick_teams">Pick teams</string>
+    <string name="ticket_exclude_title">Exclude a title</string>
+    <string name="ticket_follow_leagues">Follow all %1$d leagues</string>
+    <string name="ticket_following_leagues">Following all %1$d leagues</string>
+    <string name="ticket_following_some">Following %1$d of %2$d leagues</string>
+    <string name="ticket_preview">Preview</string>
+    <string name="ticket_score_alerts">Score alerts</string>
+    <string name="ticket_alerts_on">Alerts on</string>
+    <string name="ticket_on_your_channels">On your channels</string>
+    <string name="ticket_find_one">Find one</string>
+    <string name="ticket_find_channel_help">Look for one by name, or let the app search your guide again.</string>
+    <string name="ticket_next">Next</string>
+    <string name="ticket_won_division">Won the division</string>
+    <string name="ticket_in_playoffs">In the playoffs</string>
+    <string name="ticket_out_of_playoffs">Out of the playoffs</string>
+    <plurals name="ticket_on_channels">
+        <item quantity="one">On %1$d of your channels</item>
+        <item quantity="other">On %1$d of your channels</item>
+    </plurals>
+    <plurals name="ticket_games_word">
+        <item quantity="one">game</item>
+        <item quantity="other">games</item>
+    </plurals>
+    <plurals name="ticket_leagues_word">
+        <item quantity="one">league</item>
+        <item quantity="other">leagues</item>
+    </plurals>
+    <plurals name="ticket_games_on_channels">
+        <item quantity="one">%1$d game on your channels</item>
+        <item quantity="other">%1$d games on your channels</item>
+    </plurals>
 </resources>

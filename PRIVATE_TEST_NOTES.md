@@ -23,6 +23,16 @@ Keep every item on one line.
 
 ## Other
 
+- **Sports has the ticket look.** Every game is a wide ticket where the two teams' colors meet. The stub shows the start time, how long until it starts, or that it is on now. Your teams, the leagues, the channels, the game page and Sports settings have the same look.
+  - A game is one ticket on every page of Sports and in the Calendar. Dark or very similar team colors are changed a little so that you can always tell the two sides apart. "Card design" in Sports settings has no effect on these tickets. Turning off the ticket look brings the earlier Sports pages back.
+- **Channel names on a game page are readable.** When many channels have nearly the same long name, the part that differs is now first and large.
+  - The shared part of the name is below it, together with what the guide says and the quality. When no channel is found, a "Find one" button opens the channel search.
+- **League tables show whole team names.** Wins, losses and ties are one number like 13-2, and "Out of the playoffs" is written out instead of a letter.
+  - Division, Conference and League are now one ticket at the top. League games are grouped by day.
+- **Games without a set time say so.** They showed 12:00 AM or 05:00 before. Now they say "Time not set yet".
+  - The sports feed marks these games. The app ignored that mark. Such a game is now listed on its day only, and it can't have a reminder until its time is known.
+- **Sports and Live TV follow your phone's 24-hour clock.** If your phone shows 21:30, these sections do too.
+  - The setting for the 24-hour clock in Live TV still turns it on when your phone uses 12 hours.
 - **Calendar in the new look.** Every day is a ticket now: the date is the stub, and beside it is everything that comes out that day.
   - Each entry has wide pictures, with the premiere or finale tag, the time and the channel on one line above it. The episode's name has its own line.
   - All, Shows, Movies, Sports and On my TV are now one Show menu, on the same ticket as Agenda, Week and Month.

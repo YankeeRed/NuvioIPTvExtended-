@@ -2,6 +2,7 @@ package com.nuvio.app.features.livetv.ui.sports
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,9 +21,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +51,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.DialogButton
@@ -55,10 +59,12 @@ import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.TicketShelfHeader
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.livetv.sports.FollowTeamSearchResult
@@ -75,6 +81,8 @@ import com.nuvio.app.features.livetv.sports.SportsRows
 import com.nuvio.app.features.livetv.sports.TeamInfo
 import com.nuvio.app.features.livetv.sports.knownTeamSearchResults
 import com.nuvio.app.features.livetv.sports.leagueTeamSearchResults
+import com.nuvio.app.features.livetv.ui.LiveAction
+import com.nuvio.app.features.livetv.ui.LiveActionsTicket
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_save
@@ -100,6 +108,8 @@ import kotlinx.coroutines.flow.collect
 import nuvio.composeapp.generated.resources.livetv_sports_nothing_followed
 import nuvio.composeapp.generated.resources.livetv_sports_no_teams_to_show
 import nuvio.composeapp.generated.resources.livetv_sports_pick_teams
+import nuvio.composeapp.generated.resources.ticket_exclude_title
+import nuvio.composeapp.generated.resources.ticket_pick_teams
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -112,6 +122,8 @@ internal fun SportsSearchTab(known: List<SportsEvent>, follows: SportsFollows, a
     val tokens = MaterialTheme.nuvio
     val repo = SportsRepository
     val currentQuery by androidx.compose.runtime.rememberUpdatedState(query)
+    val ticketLook = LocalTicketLook.current
+    var openSport by rememberSaveable { mutableStateOf<String?>(null) }
     var pickingLeague by remember { mutableStateOf<League?>(null) }
     val q = query.trim()
     val leagues = remember(q) {
@@ -170,7 +182,31 @@ internal fun SportsSearchTab(known: List<SportsEvent>, follows: SportsFollows, a
                     band = t,
                 )
             }
-            if (q.length < 2) {
+            if (q.length < 2 && ticketLook) {
+                item(key = "browse") { SectionTitle(stringResource(Res.string.livetv_sports_browse)) }
+                Sport.entries.chunked(2).forEach { pair ->
+                    item(key = "s:" + pair.first().name) {
+                        Row(Modifier.padding(vertical = NuvioTokens.Space.s2), horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
+                            pair.forEach { sport ->
+                                val open = openSport == sport.name
+                                SportTicket(sport, SportsCatalog.all.count { it.sport == sport }, open, Modifier.weight(1f)) { openSport = if (open) null else sport.name }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    val opened = pair.firstOrNull { it.name == openSport }
+                    if (opened != null) items(SportsCatalog.all.filter { it.sport == opened }, key = { "b:" + it.id }) { l ->
+                        FollowRow(
+                            title = l.name,
+                            subtitle = l.regions.map { stringResource(SportsCatalog.regionName(it)) }.joinToString(", "),
+                            leading = { LeagueMark(l, 34.dp) },
+                            followed = l.id in follows.pins || l.id in follows.leagues,
+                            onToggle = { repo.togglePin(l.id) },
+                            onClick = { if (l.kind == LeagueKind.TEAMS && !l.guideOnly) pickingLeague = l else actions.onOpenLeague(l) },
+                        )
+                    }
+                }
+            } else if (q.length < 2) {
                 item(key = "browse") {
                     Text(stringResource(Res.string.livetv_sports_browse), style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = NuvioTokens.Space.s8))
                 }
@@ -207,6 +243,10 @@ internal fun SportsSearchTab(known: List<SportsEvent>, follows: SportsFollows, a
 
 @Composable
 private fun SectionTitle(text: String) {
+    if (LocalTicketLook.current) {
+        TicketHeading(text, Modifier.padding(top = NuvioTokens.Space.s10, bottom = NuvioTokens.Space.s2))
+        return
+    }
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.nuvio.colors.textPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = NuvioTokens.Space.s8))
 }
 
@@ -223,6 +263,10 @@ internal fun FollowRow(
     /** A team's row takes its colours, like the TV app. */
     band: TeamInfo? = null,
 ) {
+    if (LocalTicketLook.current) {
+        TeamTicket(band, title, subtitle, leading = leading.takeIf { band == null }, trailing = trailing, onClick = onClick) { StarStub(followed, onToggle) }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val titleColor = if (band != null) Color.White else tokens.colors.textPrimary
     val subColor = if (band != null) Color.White.copy(alpha = 0.7f) else tokens.colors.textMuted
@@ -275,7 +319,8 @@ internal fun TeamPickerSheet(league: League, follows: SportsFollows, onOpenLeagu
         ) {
             LeagueMark(league, 32.dp)
             Column(modifier = Modifier.weight(1f)) {
-                Text(league.name, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                if (LocalTicketLook.current) TicketHeading(league.name, size = 27.sp)
+                else Text(league.name, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(league.sport.labelRes), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
             }
             Chip(label = stringResource(if (followedLeague) Res.string.livetv_sports_following else Res.string.livetv_sports_follow_league_short), selected = followedLeague, onClick = { repo.togglePin(league.id) })
@@ -331,6 +376,10 @@ internal fun SportsFollowingTab(follows: SportsFollows, actions: SportsActions, 
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
+    val ticketLook = LocalTicketLook.current
+    val tables by repo.standings.collectAsStateWithLifecycle()
+    val hideScores = repo.settings.collectAsStateWithLifecycle().value.hideScores
+    if (ticketLook) LaunchedEffect(follows.teams) { runCatching { repo.loadTeamTables() } }
     var nameAction by rememberSaveable { mutableStateOf<NameAction?>(null) }
     var pickingLeague by remember { mutableStateOf<League?>(null) }
     LazyColumn(
@@ -340,7 +389,21 @@ internal fun SportsFollowingTab(follows: SportsFollows, actions: SportsActions, 
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
     ) {
         item(key = "add") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), modifier = Modifier.padding(vertical = NuvioTokens.Space.s4)) {
+            val pickName = stringResource(Res.string.livetv_sports_pick_teams)
+            val followName = stringResource(Res.string.livetv_sports_add_name)
+            val excludeName = stringResource(Res.string.livetv_sports_exclude_title)
+            if (LocalTicketLook.current) {
+                Column(Modifier.padding(vertical = NuvioTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
+                    LiveActionsTicket(
+                        listOf(
+                            LiveAction(Icons.Filled.Star, pickName, stringResource(Res.string.ticket_pick_teams), false, onPickTeams),
+                            LiveAction(Icons.Filled.PersonAdd, followName, followName, false) { nameAction = NameAction.Follow },
+                            LiveAction(Icons.Filled.Block, excludeName, stringResource(Res.string.ticket_exclude_title), false) { nameAction = NameAction.Exclude },
+                        ),
+                    )
+                    if (keys.isNotEmpty()) TicketShelfHeader(stringResource(Res.string.livetv_sports_following), detail = keys.size.toString())
+                }
+            } else FlowRow(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), modifier = Modifier.padding(vertical = NuvioTokens.Space.s4)) {
                 Chip(label = stringResource(Res.string.livetv_sports_pick_teams), selected = false, onClick = onPickTeams)
                 Chip(label = stringResource(Res.string.livetv_sports_add_name), selected = false, onClick = { nameAction = NameAction.Follow })
                 Chip(label = stringResource(Res.string.livetv_sports_exclude_title), selected = false, onClick = { nameAction = NameAction.Exclude })
@@ -362,7 +425,7 @@ internal fun SportsFollowingTab(follows: SportsFollows, actions: SportsActions, 
                         band = teamInfo,
                         title = team?.name ?: league?.name ?: word?.let { "“$it”" } ?: key,
                         subtitle = when {
-                            team != null -> SportsCatalog.league(team.leagueId)?.name ?: team.leagueId
+                            team != null -> listOfNotNull(SportsCatalog.league(team.leagueId)?.name ?: team.leagueId, placeLine(tables[team.leagueId], team.teamId).takeIf { ticketLook && !hideScores }).joinToString(" · ")
                             league != null -> stringResource(league.sport.labelRes)
                             else -> stringResource(Res.string.livetv_sports_names)
                         },
@@ -404,7 +467,8 @@ internal fun SportsFollowingTab(follows: SportsFollows, actions: SportsActions, 
         }
         if (follows.excludedGuideTitles.isNotEmpty()) {
             item(key = "excluded-titles") {
-                Text(stringResource(Res.string.livetv_sports_excluded_titles), style = MaterialTheme.typography.titleSmall, color = tokens.colors.textMuted)
+                if (LocalTicketLook.current) SectionTitle(stringResource(Res.string.livetv_sports_excluded_titles))
+                else Text(stringResource(Res.string.livetv_sports_excluded_titles), style = MaterialTheme.typography.titleSmall, color = tokens.colors.textMuted)
             }
             items(follows.excludedGuideTitles, key = { "excluded:$it" }) { title ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

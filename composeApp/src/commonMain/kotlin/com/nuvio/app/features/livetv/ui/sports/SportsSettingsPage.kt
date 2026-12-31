@@ -11,20 +11,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.livetv.sports.ChannelRegions
 import com.nuvio.app.features.livetv.sports.SportsAutoplay
@@ -34,6 +38,7 @@ import com.nuvio.app.features.livetv.sports.SportsRepository
 import com.nuvio.app.features.livetv.sports.SportsScoreDelay
 import com.nuvio.app.features.livetv.sports.probe.sportsProbeSupported
 import com.nuvio.app.features.livetv.ui.ChoiceDialog
+import com.nuvio.app.features.settings.LocalTicketSettings
 import com.nuvio.app.features.settings.SettingsGroup
 import com.nuvio.app.features.settings.SettingsGroupDivider
 import com.nuvio.app.features.settings.SettingsNavigationRow
@@ -115,7 +120,9 @@ internal fun LazyListScope.sportsSettingsContent(isTablet: Boolean) {
 internal fun SportsSettingsSheet(onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Text(
+        val ticketLook = LocalTicketLook.current
+        if (ticketLook) TicketHeading(stringResource(Res.string.livetv_sports_settings), Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8), 29.sp)
+        else Text(
             stringResource(Res.string.livetv_sports_settings),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.nuvio.colors.textPrimary,
@@ -123,7 +130,7 @@ internal fun SportsSettingsSheet(onDismiss: () -> Unit) {
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8),
         )
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s12).padding(bottom = NuvioTokens.Space.s16)) {
-            SportsSettingsBody(isTablet = false, inSports = true)
+            CompositionLocalProvider(LocalTicketSettings provides ticketLook) { SportsSettingsBody(isTablet = false, inSports = true) }
         }
     }
 }
@@ -374,6 +381,10 @@ internal fun SportsSettingsBody(isTablet: Boolean, inSports: Boolean = false) {
 
 @Composable
 private fun ValueLabel(text: String) {
+    if (LocalTicketSettings.current) {
+        TicketTitle(text.uppercase(), 19.sp, color = MaterialTheme.nuvio.colors.accent)
+        return
+    }
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.nuvio.colors.accent)
 }
 

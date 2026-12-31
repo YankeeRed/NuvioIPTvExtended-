@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,19 +41,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.TicketSearchField
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
@@ -84,6 +90,9 @@ import nuvio.composeapp.generated.resources.livetv_sports_picker_no_matches
 import nuvio.composeapp.generated.resources.livetv_sports_picker_no_teams
 import nuvio.composeapp.generated.resources.livetv_sports_picker_results
 import nuvio.composeapp.generated.resources.livetv_sports_picker_search
+import nuvio.composeapp.generated.resources.ticket_follow_leagues
+import nuvio.composeapp.generated.resources.ticket_following_leagues
+import nuvio.composeapp.generated.resources.ticket_following_some
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -120,6 +129,7 @@ internal fun PickYourTeamsSheet(
     val tokens = MaterialTheme.nuvio
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val ticketLook = LocalTicketLook.current
     val bySport = remember(leagues) { leagues.groupBy { it.sport } }
     var sportId by rememberSaveable { mutableStateOf<String?>(null) }
     val sport = bySport.keys.firstOrNull { it.name == sportId } ?: bySport.keys.firstOrNull()
@@ -159,14 +169,19 @@ internal fun PickYourTeamsSheet(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.livetv_sports_pick_teams), style = MaterialTheme.typography.titleLarge)
+                    if (ticketLook) TicketHeading(stringResource(Res.string.livetv_sports_pick_teams), size = 29.sp)
+                    else Text(stringResource(Res.string.livetv_sports_pick_teams), style = MaterialTheme.typography.titleLarge)
                     Text(stringResource(Res.string.livetv_sports_picker_help), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
                 }
-                DialogButton(text = stringResource(Res.string.action_done), style = DialogButtonStyle.Primary, onClick = {
+                if (ticketLook) TicketButton(stringResource(Res.string.action_done), Modifier.height(44.dp), icon = null) {
+                    scope.launch { dismissNuvioBottomSheet(sheetState, onDismiss) }
+                } else DialogButton(text = stringResource(Res.string.action_done), style = DialogButtonStyle.Primary, onClick = {
                     scope.launch { dismissNuvioBottomSheet(sheetState, onDismiss) }
                 })
             }
-            NuvioInputField(query, { query = it }, stringResource(Res.string.livetv_sports_picker_search), trailingContent = {
+            var focused by remember { mutableStateOf(false) }
+            if (ticketLook) TicketSearchField(query, { query = it }, stringResource(Res.string.livetv_sports_picker_search), focused, Modifier.onFocusChanged { focused = it.isFocused })
+            else NuvioInputField(query, { query = it }, stringResource(Res.string.livetv_sports_picker_search), trailingContent = {
                 if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.action_clear))
                 }
@@ -178,7 +193,9 @@ internal fun PickYourTeamsSheet(
                             if (loading) NuvioLoadingIndicator(size = 16.dp)
                         }
                     } else {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (ticketLook) {
+                            if (sport != null) SlantedTabs(bySport.keys.toList(), sport, onPick = { sportId = it.name }, Modifier.height(46.dp)) { stringResource(it.labelRes) }
+                        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(bySport.keys.toList(), key = { it.name }) { item ->
                                 SportChip(item, sport) { sportId = item.name }
                             }
@@ -190,7 +207,25 @@ internal fun PickYourTeamsSheet(
                                 }
                             }
                         }
-                        if (league != null && onToggleLeague != null) {
+                        if (ticketLook) {
+                            val actions = buildList<Triple<Boolean, String, () -> Unit>> {
+                                if (league != null && onToggleLeague != null) {
+                                    val on = league.id in follows.pins
+                                    add(Triple(on, stringResource(if (on) Res.string.livetv_sports_following_league else Res.string.livetv_sports_follow_league, league.name)) { onToggleLeague(league) })
+                                }
+                                if (onSetLeagues != null && sportLeagues.size > 1) {
+                                    val k = sportLeagues.count { it.id in follows.pins }
+                                    val name = when (k) {
+                                        sportLeagues.size -> stringResource(Res.string.ticket_following_leagues, k)
+                                        0 -> stringResource(Res.string.ticket_follow_leagues, sportLeagues.size)
+                                        else -> stringResource(Res.string.ticket_following_some, k, sportLeagues.size)
+                                    }
+                                    add(Triple(k == sportLeagues.size, name) { onSetLeagues(sportLeagues, k != sportLeagues.size) })
+                                }
+                            }
+                            if (actions.isNotEmpty()) FollowTicket(actions)
+                        }
+                        if (!ticketLook && league != null && onToggleLeague != null) {
                             val leagueFollowed = league.id in follows.pins
                             Chip(
                                 if (leagueFollowed) "★  " + stringResource(Res.string.livetv_sports_following_league, league.name)
@@ -201,7 +236,7 @@ internal fun PickYourTeamsSheet(
                         }
                         // The whole sport at once: every league in the row above (then pick one and
                         // unfollow it to take it back off).
-                        if (sport != null && onSetLeagues != null && sportLeagues.size > 1) {
+                        if (!ticketLook && sport != null && onSetLeagues != null && sportLeagues.size > 1) {
                             val all = sportLeagues.size
                             val k = sportLeagues.count { it.id in follows.pins }
                             val sportName = stringResource(sport.labelRes)
@@ -262,6 +297,13 @@ private fun TeamPickerCard(team: TeamInfo, league: League?, followed: Boolean, o
     val state = stringResource(if (followed) Res.string.livetv_sports_following else Res.string.livetv_sports_follow)
     val detail = listOfNotNull(league?.short, team.location?.takeUnless { team.fullName.contains(it, ignoreCase = true) }, team.record)
         .filter { it.isNotBlank() }.joinToString(" · ")
+    if (LocalTicketLook.current) {
+        TeamTicket(
+            team, team.fullName, detail,
+            Modifier.semantics { stateDescription = state }.toggleable(value = followed, interactionSource = interaction, indication = ripple(), role = Role.Checkbox) { onToggle() },
+        ) { StarStub(followed, onToggle = null) }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 62.dp).clip(shape)
             .background(tokens.colors.surfaceCard)

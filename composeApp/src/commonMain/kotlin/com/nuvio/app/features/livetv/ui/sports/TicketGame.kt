@@ -1,15 +1,16 @@
 package com.nuvio.app.features.livetv.ui.sports
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,9 +58,8 @@ internal fun TicketGame(
     val sides = ev.ordered(sport)
     val showScore = ev.hasScore && !hideScores
     val live = ev.state == GameState.LIVE
-    val wash = gameWash(sides, strength = 1.4f)
     Row(
-        modifier.fillMaxWidth().heightIn(min = 98.dp).then(if (wash != null) Modifier.background(wash) else Modifier).clickable(onClick = onClick)
+        modifier.fillMaxWidth().heightIn(min = 98.dp).clickable(onClick = onClick)
             .padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -84,16 +85,17 @@ internal fun TicketGame(
             }
             if (sides.size == 2) {
                 val loser = if (showScore && ev.state == GameState.POST && sides.any { it.winner }) sides.firstOrNull { !it.winner } else null
-                sides.forEach { side ->
-                    val color = if (side === loser) colors.textMuted else colors.textPrimary
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val (first, second) = clashColors(sides[0].team, sides[1].team)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).clashTall(first, second, colors.surfaceCard)) { sides.forEach { side ->
+                    val color = if (side === loser) Color.White.copy(alpha = 0.6f) else Color.White
+                    Row(Modifier.fillMaxWidth().height(37.dp).padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TeamLogo(side.team, 26.dp)
                         TicketTitle(side.rankedName.uppercase(), 21.sp, Modifier.weight(1f, fill = false).padding(top = 2.dp), color)
                         if (follows.followsTeam(ev.leagueId, side.team.id)) {
                             Icon(Icons.Filled.Star, stringResource(Res.string.livetv_sports_you_follow_team), Modifier.size(14.dp), tint = colors.accent)
                         }
                         if (!hideScores && !showScore) side.record?.takeIf { it.isNotBlank() }?.let { record ->
-                            Text(record, color = colors.textSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            Text(record, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         }
                         if (live && !hideScores) OffenseMarker(side, sport, true)
                         if (showScore) {
@@ -101,7 +103,7 @@ internal fun TicketGame(
                             TicketTitle(side.score ?: "–", 24.sp, Modifier.padding(top = 2.dp), color)
                         }
                     }
-                }
+                } }
             } else {
                 Text(eventHeadline(ev, league), color = colors.textPrimary, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val about = if (ev.standings.isNotEmpty() && !hideScores) {

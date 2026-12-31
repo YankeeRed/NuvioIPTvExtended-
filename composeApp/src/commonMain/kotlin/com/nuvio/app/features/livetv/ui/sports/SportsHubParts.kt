@@ -40,11 +40,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -54,10 +57,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketSearchField
+import com.nuvio.app.core.ui.TicketShelfHeader
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.livetv.sports.ChannelMatch
 import com.nuvio.app.features.livetv.sports.MatchReason
@@ -93,6 +100,7 @@ import nuvio.composeapp.generated.resources.livetv_sports_full_table
 import nuvio.composeapp.generated.resources.livetv_sports_league_table
 import nuvio.composeapp.generated.resources.livetv_sports_live_count
 import nuvio.composeapp.generated.resources.livetv_sports_live_on_channels
+import nuvio.composeapp.generated.resources.livetv_sports_match_table
 import nuvio.composeapp.generated.resources.livetv_sports_more_channels
 import nuvio.composeapp.generated.resources.livetv_sports_not_on_channels
 import nuvio.composeapp.generated.resources.livetv_sports_on_now
@@ -117,6 +125,11 @@ import nuvio.composeapp.generated.resources.livetv_sports_open_name
 @Composable
 internal fun SportsSearchBar(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val tokens = MaterialTheme.nuvio
+    if (LocalTicketLook.current) {
+        var focused by remember { mutableStateOf(false) }
+        TicketSearchField(query, onQuery, stringResource(Res.string.livetv_sports_hub_search_hint), focused, modifier.onFocusChanged { focused = it.isFocused })
+        return
+    }
     NuvioInputField(
         value = query,
         onValueChange = onQuery,
@@ -164,8 +177,13 @@ internal fun FeaturedGames(
     onOpen: (SportsEvent) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
+    onWatch: ((SportsEvent) -> Unit)? = null,
 ) {
     if (games.isEmpty()) return
+    if (LocalTicketLook.current) {
+        FeaturedTickets(games, matches, follows, now, use24h, hideScores, onOpen, onWatch, modifier, label)
+        return
+    }
     val pager = rememberPagerState { games.size }
     Box(modifier = modifier.fillMaxWidth().height(188.dp)) {
         HorizontalPager(state = pager, pageSpacing = NuvioTokens.Space.s8, key = { games.getOrNull(it)?.id ?: it }) { page ->
@@ -308,6 +326,27 @@ internal fun LiveOnChannelsRow(
 ) {
     if (games.isEmpty()) return
     val tokens = MaterialTheme.nuvio
+    if (LocalTicketLook.current) {
+        val follows by SportsRepository.follows.collectAsStateWithLifecycle()
+        Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4)) {
+            TicketShelfHeader(stringResource(Res.string.livetv_sports_live_on_channels), detail = games.size.toString())
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12)) {
+                items(games, key = { it.event.id }) { game ->
+                    Column(Modifier.width(ClashTicketWidth)) {
+                        ClashTicket(
+                            game.event, follows, now, use24h, hideScores, width = ClashTicketWidth, playable = true,
+                            onLongClick = { actions.onOpenGame(game.event) }, onClick = { actions.onPlay(game.match.channel, game.event.title) },
+                        )
+                        val more = game.channels - 1
+                        ClashCaption(listOfNotNull(game.match.channel.name, if (more > 0) pluralStringResource(Res.plurals.livetv_sports_more_channels, more, more) else null).joinToString(" · ")) {
+                            ChannelLogo(game.match.channel, size = 20.dp)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
             Icon(Icons.Filled.LiveTv, contentDescription = null, tint = tokens.colors.accent, modifier = Modifier.size(18.dp))
@@ -392,6 +431,10 @@ internal fun LeagueGroupHeader(
     onToggle: () -> Unit,
     onOpenLeague: (() -> Unit)?,
 ) {
+    if (LocalTicketLook.current) {
+        LeagueTicket(league, name, live, onChannels, total, open, onToggle, onOpenLeague)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
@@ -430,6 +473,10 @@ internal fun LeaguePickRow(leagues: List<League>, picked: String?, onPick: (Stri
 
 @Composable
 private fun LeaguePill(league: League?, text: String, selected: Boolean, onClick: () -> Unit) {
+    if (LocalTicketLook.current) {
+        TicketChip(text, selected, onClick = onClick)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
@@ -484,6 +531,14 @@ internal fun LeagueTablePreview(league: League, follows: SportsFollows, hideScor
     val rows = remember(table, follows, leagueLabel) { previewRows(table, follows, leagueLabel) }
     if (rows.isEmpty()) return
     val columns = remember(table) { previewColumns(table) }
+    if (LocalTicketLook.current) {
+        val numbers = remember(table) { ticketColumns(table) }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            TicketShelfHeader(stringResource(Res.string.livetv_sports_match_table), onViewAllClick = onFullTable, action = stringResource(Res.string.livetv_sports_full_table))
+            rows.forEach { row -> TableRowTicket(table, row, numbers, follows.followsTeam(league.id, row.id), onFullTable) }
+        }
+        return
+    }
     Column(
         modifier = Modifier.fillMaxWidth().clip(tokens.shapes.card).background(tokens.colors.surface).padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s10),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),

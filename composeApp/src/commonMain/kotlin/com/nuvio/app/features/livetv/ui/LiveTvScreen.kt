@@ -894,7 +894,7 @@ internal fun ChannelLogo(
 @Composable
 internal fun formatClock(epochMs: Long): String {
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
-    return if (settings.use24HourClock) clock24(epochMs) else com.nuvio.app.core.format.formatLocalTime(epochMs)
+    return if (settings.use24HourClock || com.nuvio.app.core.format.phoneUses24HourClock()) clock24(epochMs) else com.nuvio.app.core.format.formatLocalTime(epochMs)
 }
 
 internal fun clock24(epochMs: Long): String {

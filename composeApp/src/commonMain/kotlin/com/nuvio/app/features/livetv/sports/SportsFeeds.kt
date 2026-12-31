@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv.sports
 
 import com.nuvio.app.features.livetv.ForkService
+import com.nuvio.app.features.livetv.data.CivilTime
 import com.nuvio.app.features.livetv.model.LiveTvClock
 import com.nuvio.app.features.profiles.ProfilePinCrypto
 import com.nuvio.app.features.updater.UpdateConfig
@@ -906,11 +907,15 @@ internal class SportsFeeds {
 
             val sep = if (league.sport.homeFirst) " v " else " at "
             val title = if (league.sport.homeFirst) "${h.team.name}$sep${a.team.name}" else "${a.team.name}$sep${h.team.name}"
+            // A game whose kickoff isn't set yet comes with midnight in New York as its time: only the day counts.
+            val timeSet = state != GameState.PRE || (comp?.optBoolean("timeValid", true) ?: true) && ev.optBoolean("timeValid", true)
             return SportsEvent(
                 id = "espn:${league.id}:$espnId",
                 leagueId = league.id,
-                startMs = start,
-                hasTime = true,
+                startMs = if (timeSet) start else CivilTime.atUtc(start - 5 * 3_600_000L).let { SportsDates.localDate(it.year, it.month, it.day) },
+                hasTime = timeSet,
+                note = if (timeSet) null else "Time to be confirmed",
+                noteCode = if (timeSet) null else "tbc",
                 state = state,
                 title = title,
                 subtitle = listOfNotNull(headline, week, venue).joinToString(" · ").ifBlank { null },
