@@ -3,6 +3,7 @@ package com.nuvio.mobilemedia.music
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
@@ -170,8 +171,9 @@ internal fun Turntable(state: MusicPlayerStore.State, actions: NowPlayingActions
             leaving?.let { old -> key(old.id) { Flipped(old, disc, out = true, way, flip::value) { turn.value } } }
             key(shown.id) { Flipped(shown, disc, out = false, way, { if (leaving == null) 1f else flip.value }) { turn.value } }
             val move = if (cut) 0f else 28f
+            val along = animateFloatAsState(if (state.durationMs > 0L) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f, tween(600), label = "arm")
             Canvas(Modifier.fillMaxSize()) {
-                scale(fit * density, Offset.Zero) { toneArm(Offset(363f + move, 50f), if (leaving == null) 0f else armLift(flip.value)) }
+                scale(fit * density, Offset.Zero) { toneArm(Offset(363f + move, 50f), if (leaving == null) 0f else armLift(flip.value), along.value) }
             }
         }
     }

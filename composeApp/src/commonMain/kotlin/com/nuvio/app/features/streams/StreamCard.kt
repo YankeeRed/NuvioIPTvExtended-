@@ -28,10 +28,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -40,10 +42,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.usenet.isLabelBadge
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.source_bad
+import nuvio.composeapp.generated.resources.source_bad_marked
+import nuvio.composeapp.generated.resources.source_bad_undone
+import org.jetbrains.compose.resources.stringResource
 
 internal val LocalStreamHighlight = staticCompositionLocalOf<(StreamItem) -> String?> { { null } }
 
@@ -53,6 +62,14 @@ internal data class SharedStream(
 )
 
 internal val LocalSharedStream = staticCompositionLocalOf<SharedStream?> { null }
+
+/** Marks a source as bad (or takes that back) and says so. */
+@Composable
+internal fun rememberBadSourceMark(): (StreamItem) -> Unit {
+    val marked = stringResource(Res.string.source_bad_marked)
+    val fine = stringResource(Res.string.source_bad_undone)
+    return { stream -> NuvioToastController.show(if (BadSources.toggle(stream)) marked else fine) }
+}
 
 @Composable
 internal fun StreamCard(
@@ -70,6 +87,8 @@ internal fun StreamCard(
     outlined: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
+    val marks by BadSources.marked.collectAsStateWithLifecycle()
+    val bad = remember(stream, marks) { BadSources.isBad(stream) }
     val cardShape = RoundedCornerShape(12.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
@@ -86,6 +105,7 @@ internal fun StreamCard(
                 spotColor = Color.Black.copy(alpha = 0.04f),
             )
             .clip(cardShape)
+            .alpha(if (bad && !isCurrent) 0.5f else 1f)
             .background(
                 if (isCurrent) {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -130,6 +150,16 @@ internal fun StreamCard(
                 if (isCurrent && !currentLabel.isNullOrBlank()) {
                     Spacer(modifier = Modifier.width(8.dp))
                     CurrentStreamBadge(label = currentLabel)
+                }
+                if (bad) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(Res.string.source_bad),
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
                 }
                 if (partyLabel != null) {
                     Spacer(modifier = Modifier.width(8.dp))

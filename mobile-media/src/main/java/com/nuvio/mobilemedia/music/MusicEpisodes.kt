@@ -88,5 +88,11 @@ internal class MusicEpisodesStore(private val library: MusicRuntime) {
     }
 }
 
+/** The places [profile] has, read without starting Music. */
+internal fun savedEpisodes(context: Context, profile: Int): Map<String, EpisodePlace> {
+    val text = context.getSharedPreferences("nuvio_music_episodes_p$profile", Context.MODE_PRIVATE).getString("places", null) ?: return emptyMap()
+    return runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<List<EpisodePlace>>(text) }.getOrDefault(emptyList()).associateBy { it.song.videoId }
+}
+
 /** The episodes that were begun and not finished, the last one first. */
 internal fun Map<String, EpisodePlace>.unfinished(): List<EpisodePlace> = values.filter { !it.done }.sortedByDescending { it.at }

@@ -45,12 +45,16 @@ internal object MediaPages {
     var options: (@Composable (videos: Boolean, profile: Int) -> Unit)? = null
     var videosAvailable = false
     var continueVideos: (@Composable () -> Unit)? = null
+    /** The podcast episodes and Free-Tube videos that were begun and not finished, for Home's Continue watching. */
+    var unfinished: (@Composable () -> List<com.nuvio.app.features.home.ticket.ContinueMedia>)? = null
     /**
      * The music bar shown above the menu bar on every page while a song is loaded (Android). Draws into the given
      * modifier's spot and returns true while it's on screen; its own Now Playing opens the Music page when needed.
      * The flag says it is part of the bar at the bottom (ticket look), so it brings no card of its own.
      */
     var musicBar: (@Composable (Modifier, Boolean) -> Boolean)? = null
+    /** Whether a song is on right now. */
+    var musicPlaying: (@Composable () -> Boolean)? = null
     var forget: ((Int) -> Unit)? = null
 
     /** The new look's bottom bar while Free-Tube (true) or Music is open: their places in their own look, the song bar on top. */

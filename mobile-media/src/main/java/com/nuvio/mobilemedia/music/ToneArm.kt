@@ -33,11 +33,16 @@ private val fingerLift = Path().apply { moveTo(10f, 34f); quadraticTo(20f, 34f, 
 /** Where the head sits at the end of the tube, and how it is turned to follow the groove. */
 private val headAt = Offset(8f, 256f)
 private const val HEAD_TURN = 27f
-private const val ON_RECORD = 19.3f
-private const val CLEAR = 22f
+// The arm on the first groove, on the last one beside the label, and lifted clear of the record.
+private const val FIRST_GROOVE = 13.2f
+private const val LAST_GROOVE = 29f
+private const val CLEAR = -2.7f
+
+/** How the arm is turned: over the record as far as the song is ([along] 0 to 1), or up and out of the way. */
+internal fun armAngle(along: Float, lift: Float): Float = (FIRST_GROOVE + (LAST_GROOVE - FIRST_GROOVE) * along.coerceIn(0f, 1f)).let { it + (CLEAR - it) * lift }
 
 /** A chrome arm on its bearing, with the weight behind it and the needle on the record. [lift] 1 is clear of the record. */
-internal fun DrawScope.toneArm(pivot: Offset, lift: Float) = translate(pivot.x, pivot.y) {
+internal fun DrawScope.toneArm(pivot: Offset, lift: Float, along: Float) = translate(pivot.x, pivot.y) {
     soft(3f) { grow, alpha -> drawCircle(Color.Black.copy(alpha = alpha * .5f), 36f + grow, Offset(0f, 3f)) }
     drawCircle(Brush.radialGradient(listOf(Color(0xFF4B4F56), Color(0xFF17181B)), Offset(-11f, -15f), 50f), 37f, Offset.Zero)
     drawCircle(Color(0xFF55595F), 37f, Offset.Zero, style = Stroke(1f))
@@ -45,7 +50,7 @@ internal fun DrawScope.toneArm(pivot: Offset, lift: Float) = translate(pivot.x, 
     for (x in floatArrayOf(-23.6f, 23.6f)) for (y in floatArrayOf(-23.6f, 23.6f)) drawCircle(Color(0xFF8D939B), 2.2f, Offset(x, y))
     disc(23f)
 
-    val angle = ON_RECORD - CLEAR * lift
+    val angle = armAngle(along, lift)
     // Further from its shadow while it is up.
     translate(9f + 7f * lift, 8f + 7f * lift) { rotate(angle, Offset.Zero) { shadow() } }
     rotate(angle, Offset.Zero) {

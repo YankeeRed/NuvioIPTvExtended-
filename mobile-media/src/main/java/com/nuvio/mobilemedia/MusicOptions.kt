@@ -55,6 +55,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
     val autoplay by settings.autoplay.collectAsState()
     val silence by settings.skipSilence.collectAsState()
     val speed by settings.playbackSpeed.collectAsState()
+    val even by settings.evenVolume.collectAsState()
     val fade by settings.fadeSeconds.collectAsState()
     val equalizer by settings.equalizerPreset.collectAsState()
     val prefer by settings.preferAddonSources.collectAsState()
@@ -104,6 +105,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
         Toggle(s(R.string.mopt_skip_silence), silence, player::setSkipSilence)
         Text(s(R.string.mopt_speed))
         Strip { listOf(.5f, .75f, 1f, 1.25f, 1.5f, 2f).forEach { Choice("$it×", it == speed) { player.setPlaybackSpeed(it) } } }
+        Toggle(s(R.string.mopt_even_volume), even, settings::setEvenVolume)
         Text(s(R.string.mopt_fade))
         Strip { listOf(0, 1, 2, 3, 5, 8, 10).forEach { Choice(stringResource(R.string.mopt_seconds, it), it == fade) { player.setFadeSeconds(it) } } }
         Text(s(R.string.mopt_equalizer))

@@ -26,7 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.features.home.ticket.ContinueMedia
+import com.nuvio.app.features.home.ticket.ContinueMediaTicket
 import com.nuvio.app.features.home.ticket.ContinueTicket
+import com.nuvio.app.features.home.ticket.mixedByTime
 import com.nuvio.app.features.shuffle.ShuffleBadge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -289,8 +292,11 @@ internal fun HomeContinueWatchingSection(
     onItemClick: ((ContinueWatchingItem) -> Unit)? = null,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
+    /** Podcasts and videos between the shows, in the ticket look; [times] says when each show was last on, by its id. */
+    media: List<ContinueMedia> = emptyList(),
+    times: Map<String, Long> = emptyMap(),
 ) {
-    if (items.isEmpty()) return
+    if (items.isEmpty() && media.isEmpty()) return
 
     if (sectionPadding != null && layout != null) {
         HomeContinueWatchingSectionContent(
@@ -307,6 +313,8 @@ internal fun HomeContinueWatchingSection(
             onItemClick = onItemClick,
             onItemLongPress = onItemLongPress,
             disintegrationRequest = disintegrationRequest,
+            media = media,
+            times = times,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -324,6 +332,8 @@ internal fun HomeContinueWatchingSection(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
                 disintegrationRequest = disintegrationRequest,
+                media = media,
+                times = times,
             )
         }
     }
@@ -344,6 +354,8 @@ private fun HomeContinueWatchingSectionContent(
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
+    media: List<ContinueMedia>,
+    times: Map<String, Long>,
 ) {
     key(dataSourceKey) {
         val disintegration = remember {
@@ -353,6 +365,31 @@ private fun HomeContinueWatchingSectionContent(
         }
         val displayEntries = disintegration.sync(dataSourceKey, items, disintegrationRequest)
 
+        if (media.isNotEmpty() && LocalTicketLook.current) {
+            val mixed: List<Pair<String, Any>> = mixedByTime(displayEntries, { times[it.item.parentMetaId] }, media, { it.key to it }, { it.key to it })
+            NuvioShelfSection(
+                title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
+                entries = mixed,
+                modifier = modifier,
+                headerHorizontalPadding = sectionPadding,
+                rowContentPadding = PaddingValues(horizontal = sectionPadding),
+                itemSpacing = layout.itemGap,
+                key = { it.first },
+                animatePlacement = true,
+                state = listState,
+            ) { (key, any) ->
+                val entry = displayEntries.firstOrNull { it === any }
+                if (entry == null) (any as? ContinueMedia)?.let { ContinueMediaTicket(it) }
+                else DisintegratingContainer(disintegrating = entry.exiting, onDisintegrated = { disintegration.onDisintegrated(key) }) {
+                    val item = entry.item
+                    ContinueTicket(
+                        item, useEpisodeThumbnails, blurNextUp,
+                        if (entry.exiting) null else onItemClick?.let { { it(item) } }, if (entry.exiting) null else onItemLongPress?.let { { it(item) } },
+                    )
+                }
+            }
+            return@key
+        }
         NuvioShelfSection(
             title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
             entries = displayEntries,

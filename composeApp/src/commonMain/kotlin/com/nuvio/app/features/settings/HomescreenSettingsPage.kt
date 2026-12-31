@@ -46,6 +46,8 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.continue_media_setting
+import nuvio.composeapp.generated.resources.continue_media_setting_desc
 import nuvio.composeapp.generated.resources.sagas_choose
 import nuvio.composeapp.generated.resources.sagas_choose_desc
 import nuvio.composeapp.generated.resources.sagas_setting
@@ -117,6 +119,16 @@ internal fun LazyListScope.homescreenSettingsContent(
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 val live by com.nuvio.app.features.livetv.data.LiveTvPreferences.settings.collectAsStateWithLifecycle()
+                if (com.nuvio.app.features.livetv.ui.MediaPages.unfinished != null && com.nuvio.app.core.ui.LocalTicketLook.current) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.continue_media_setting),
+                        description = stringResource(Res.string.continue_media_setting_desc),
+                        checked = live.mediaInContinue,
+                        isTablet = isTablet,
+                        onCheckedChange = { on -> com.nuvio.app.features.livetv.data.LiveTvPreferences.updateSettings { it.copy(mediaInContinue = on) } },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                }
                 SettingsSwitchRow(
                     title = stringResource(Res.string.sagas_setting),
                     description = stringResource(Res.string.sagas_setting_desc),

@@ -307,6 +307,13 @@ internal enum class SettingsPage(
         category = SettingsCategory.Look,
         parentPage = Root,
     ),
+
+    // The big tickets of the ticket look, see SettingsTickets.kt. About is the sixth.
+    GroupWatching(Res.string.settings_ticket_watching, SettingsCategory.Watch, Root),
+    GroupSections(Res.string.settings_ticket_sections, SettingsCategory.Watch, Root),
+    GroupLooks(Res.string.settings_ticket_looks, SettingsCategory.Look, Root),
+    GroupAccounts(Res.string.settings_ticket_accounts, SettingsCategory.Services, Root),
+    GroupPhone(Res.string.settings_ticket_phone, SettingsCategory.System, Root),
 }
 
 internal val SettingsPage.opensInlineOnTablet: Boolean
@@ -373,4 +380,9 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Music -> Icons.Default.MusicNote
         SettingsPage.PhoneMenu -> Icons.Default.Edit
         SettingsPage.Downloads -> Icons.Default.Download
+        SettingsPage.GroupWatching -> Icons.Rounded.PlayArrow
+        SettingsPage.GroupSections -> Icons.Default.LiveTv
+        SettingsPage.GroupLooks -> Icons.Default.Palette
+        SettingsPage.GroupAccounts -> Icons.Default.Link
+        SettingsPage.GroupPhone -> Icons.Rounded.Notifications
     }

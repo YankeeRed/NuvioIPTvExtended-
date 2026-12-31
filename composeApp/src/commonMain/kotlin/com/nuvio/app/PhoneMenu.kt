@@ -393,9 +393,17 @@ internal fun MoreScreen(
     val more = PhoneMenu.morePages(layout, visible)
     val pages = more.filter { it != MenuPage.Settings }
     val settingsHere = MenuPage.Settings in more
+    val tickets = com.nuvio.app.core.ui.LocalTicketLook.current
     NuvioScreen(titleAddsStatusBar = true, modifier = modifier.fillMaxSize()) {
         stickyHeader {
             NuvioScreenHeader(title = stringResource(Res.string.phone_menu_more))
+        }
+        if (tickets) {
+            if (pages.isNotEmpty()) item(key = "more_tickets") { MorePageTickets(pages, onOpenPage) }
+            item(key = "more_app") {
+                MoreAppTicket(if (settingsHere) ({ onOpenPage(MenuPage.Settings) }) else null, onSwitchProfile, onEditMenu)
+            }
+            return@NuvioScreen
         }
         if (pages.isNotEmpty()) item(key = "more_pages") {
             SettingsSection(title = stringResource(Res.string.phone_menu_pages), isTablet = false) {

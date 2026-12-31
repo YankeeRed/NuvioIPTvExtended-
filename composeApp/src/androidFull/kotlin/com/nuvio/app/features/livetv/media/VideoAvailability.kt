@@ -21,6 +21,10 @@ import com.nuvio.app.features.datause.DataKind
 import com.nuvio.app.features.datause.DataUseMeter
 import com.nuvio.mobilemedia.MediaData
 import com.nuvio.mobilemedia.MobileMedia
+import com.nuvio.mobilemedia.unfinished
+import com.nuvio.mobilemedia.playEpisode
+import com.nuvio.mobilemedia.forgetUnfinished
+import kotlinx.coroutines.launch
 
 internal const val includesVideos = true
 
@@ -110,7 +114,55 @@ internal fun LinkedMedia(
     }
 }
 
+/** What Home's Continue watching shows besides the shows. A video opens over Home; a podcast plays and opens Music. */
+@Composable
+private fun unfinishedMedia(): List<com.nuvio.app.features.home.ticket.ContinueMedia> {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val profile by LiveTvPreferences.activeProfile.collectAsState()
+    val settings by LiveTvPreferences.settings.collectAsState()
+    val showing by com.nuvio.app.features.livetv.ui.MediaPages.showing.collectAsState()
+    val scope = rememberCoroutineScope()
+    var video by remember(profile) { mutableStateOf<String?>(null) }
+    var changes by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { changes++ }
+    val found by produceState(emptyList<com.nuvio.mobilemedia.UnfinishedMedia>(), profile, settings.musicEnabled, settings.videosEnabled, showing, video, changes) {
+        value = MobileMedia.unfinished(app, profile, settings.musicEnabled, settings.videosEnabled)
+    }
+    video?.let { id ->
+        val close = { video = null }
+        Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
+                    LinkedMedia(true, profile, "Free-Tube", onBack = close, resume = id) { VideoPage(profile) }
+                }
+            }
+        }
+    }
+    fun open(item: com.nuvio.mobilemedia.UnfinishedMedia) {
+        if (!item.podcast) {
+            video = item.id
+            return
+        }
+        scope.launch {
+            if (runCatching { MobileMedia.playEpisode(app, profile, item.id) }.getOrDefault(false)) {
+                com.nuvio.app.features.livetv.ui.MediaPages.open(com.nuvio.app.features.livetv.ui.MediaPages.MUSIC)
+            }
+        }
+    }
+    return remember(found, profile) {
+        found.map { item ->
+            com.nuvio.app.features.home.ticket.ContinueMedia(
+                item.id, item.title, item.maker, item.picture, item.positionMs, item.durationMs, item.at, item.podcast,
+                open = { open(item) },
+                remove = { scope.launch { runCatching { MobileMedia.forgetUnfinished(app, profile, item.id) }; changes++ } },
+            )
+        }
+    }
+}
+
 internal fun installContinueVideos() {
+    com.nuvio.app.features.livetv.ui.MediaPages.unfinished = { unfinishedMedia() }
+    com.nuvio.app.features.livetv.ui.MediaPages.musicPlaying = { com.nuvio.mobilemedia.musicIsOn() }
     com.nuvio.app.features.livetv.ui.MediaPages.continueVideos = {
         val profile by LiveTvPreferences.activeProfile.collectAsState()
         val settings by LiveTvPreferences.settings.collectAsState()

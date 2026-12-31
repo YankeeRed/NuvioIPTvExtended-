@@ -35,6 +35,9 @@
     <string name="look_sleep_timer">Sleep timer</string>
     <string name="look_sleep_left">Music stops in %1$s</string>
     <string name="look_sleep_off">Off</string>
+    <string name="look_sleep_after_song">Music stops after this song</string>
+    <string name="look_sleep_song_end">End of song</string>
+    <string name="look_sleep_finish">Let the last song finish</string>
     <string name="look_minutes">%1$d min</string>
     <string name="look_remove_queue">Remove from the queue</string>
     <string name="look_move">Drag to move</string>

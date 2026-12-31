@@ -388,7 +388,7 @@ internal fun StreamDestination(
             episode = launch.episodeNumber,
         )
         val maxAgeMs = playerSettings.streamReuseLastLinkCacheHours * 60L * 60L * 1000L
-        val cached = StreamLinkCacheRepository.getValid(cacheKey, maxAgeMs)
+        val cached = StreamLinkCacheRepository.getValid(cacheKey, maxAgeMs)?.takeUnless(com.nuvio.app.features.streams.BadSources::isBad)
         if (cached != null && !cached.nzbUrl.isNullOrBlank()) {
             // A built-in Usenet release opens again with today's providers, unless it cannot or has
             // failed for good since; the list then shows as usual.

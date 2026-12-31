@@ -571,6 +571,8 @@ data class LiveTvSettings(
     val calendarUpcomingRow: Boolean = true,
     /** Sagas on Home: franchises as lines with their titles as stops. */
     val sagasRow: Boolean = true,
+    /** Ticket look: podcasts and Free-Tube videos you began are in Home's Continue watching row. */
+    val mediaInContinue: Boolean = true,
     /** Calendar: a "new episode" card in Continue Watching for shows you rang the bell on. */
     val calendarNewEpisodeCards: Boolean = true,
     /** Calendar: hide titles and pictures of episodes you haven't reached yet. */

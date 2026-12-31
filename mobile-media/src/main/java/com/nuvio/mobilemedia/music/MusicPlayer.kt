@@ -25,7 +25,10 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaController
@@ -93,6 +96,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         val error: String? = null,
         val sleepTimerMinutes: Int? = null,
         val sleepTimerRemainingMs: Long? = null,
+        /** The music stops when the song that is on ends. */
+        val sleepAfterSong: Boolean = false,
         val videoAvailable: Boolean = false,
         val videoLoading: Boolean = false,
         val videoSong: Song? = null
@@ -121,6 +126,10 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     private var tickerJob: Job? = null
     private var fadeJob: Job? = null
     private var fadeOutStarted = false
+    private var evenVolume: EvenVolume = EvenVolume(null) { false }
+    /** Makes the player for the end of the song that is on: its volume in dB and where it starts. */
+    private var tail: ((Float, Long) -> ExoPlayer)? = null
+    private var ending: Ending? = null
     @Volatile private var fastProgress = false
     private var listenVideoId: String? = null
     private var listenPlayedMs = 0L
@@ -218,33 +227,18 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             }
         }
 
-        val exoPlayer = ExoPlayer.Builder(app)
-            .setTrackSelector(selector)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(
-                    MusicDownloads.cacheDataSourceFactory(
-                        DefaultDataSource.Factory(app) {
-                            com.nuvio.mobilemedia.youtube.VideoSource(headerAwareFactory.createDataSource(), allowLocalMusic = true)
-                        }
-                    )
-                )
-            )
-            .build()
-            .apply {
-                setAudioSessionId(audioSessionId)
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                        .build(),
-                    true
-                )
-                setHandleAudioBecomingNoisy(true)
-                setWakeMode(C.WAKE_MODE_NETWORK)
-                setSkipSilenceEnabled(MusicSettings.skipSilence.value)
-                setPlaybackSpeed(MusicSettings.playbackSpeed.value)
-                addListener(playerListener)
+        evenVolume = EvenVolume(SongLevels.open(app)) { MusicSettings.evenVolume.value }
+        val exoPlayer = sound(app, selector, headerAwareFactory, evenVolume, focus = true).apply { addListener(playerListener) }
+        tail = { volume, start ->
+            // The end of a song that blends into the next one, at the same volume and with the same sound.
+            val quality = DefaultTrackSelector(app).apply { trackSelector?.let { setParameters(it.parameters) } }
+            sound(app, quality, headerAwareFactory, EvenVolume(null) { true }.apply { startAt(volume) }, focus = false).apply {
+                setPlaybackSpeed(exoPlayer.playbackParameters.speed)
+                this.volume = 0f
+                exoPlayer.currentMediaItem?.let { setMediaItem(it, start) }
+                prepare()
             }
+        }
 
         player = exoPlayer
         // The lock screen, headphones and watch ask this player for Next and Previous, which move through our queue.
@@ -265,6 +259,41 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         MusicEqualizer.attach(audioSessionId)
         MusicEqualizer.apply(MusicSettings.equalizerPreset.value)
         ensureTicker()
+    }
+
+    /** A player for sound only, on Music's audio session. */
+    private fun sound(app: Context, selector: DefaultTrackSelector, source: DataSource.Factory, level: EvenVolume, focus: Boolean): ExoPlayer {
+        val renderers = object : DefaultRenderersFactory(app) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+                DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(level)).build()
+        }
+        return ExoPlayer.Builder(app, renderers)
+            .setTrackSelector(selector)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(
+                    MusicDownloads.cacheDataSourceFactory(
+                        DefaultDataSource.Factory(app) {
+                            com.nuvio.mobilemedia.youtube.VideoSource(source.createDataSource(), allowLocalMusic = true)
+                        }
+                    )
+                )
+            )
+            .build()
+            .apply {
+                setAudioSessionId(this@MusicPlayerStore.audioSessionId)
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(),
+                    focus
+                )
+                setHandleAudioBecomingNoisy(focus)
+                setWakeMode(C.WAKE_MODE_NETWORK)
+                setSkipSilenceEnabled(MusicSettings.skipSilence.value)
+                setPlaybackSpeed(MusicSettings.playbackSpeed.value)
+            }
     }
 
     /** Like and dislike in the phone's media controls, always as the song that is on is rated. */
@@ -316,7 +345,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         if (player == null) appContext?.let { init(it) }
         val p = player ?: return
         when {
-            p.isPlaying -> p.pause()
+            p.isPlaying -> { dropEnding(); p.pause() }
             _state.value.isBuffering && (p.playerError != null || resolutionJob?.isActive == true) -> pause()
             p.playerError != null -> {
                 // The link that failed is no use again: look the song up fresh.
@@ -338,6 +367,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
      */
     fun pause() {
         recovery.cancel()
+        dropEnding()
         resolutionJob?.cancel()
         prefetchJob?.cancel()
         fadeJob?.cancel()
@@ -370,6 +400,14 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         val current = _state.value
         if (current.queue.isEmpty()) return
         if (auto) current.song?.let { MusicEpisodes.finished(it, current.durationMs) } else { noteEpisode(); noteSkip() }
+        if (auto && current.sleepAfterSong) {
+            resetListenTracking()
+            player?.pause()
+            stayAwake(false)
+            _state.update { it.copy(isPlaying = false, positionMs = it.durationMs, sleepAfterSong = false) }
+            persistQueue()
+            return
+        }
         // Repeat-one only applies when the track ends on its own; pressing Next still moves on.
         if (auto && current.repeatMode == RepeatMode.ONE) {
             resetListenTracking()
@@ -645,6 +683,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
 
     fun setFadeSeconds(seconds: Int) {
         MusicSettings.setFadeSeconds(seconds)
+        dropEnding()
         fadeJob?.cancel()
         fadeOutStarted = false
         player?.volume = 1f
@@ -660,17 +699,25 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         if (minutes == null || minutes <= 0) {
             sleepTimerEndsAt = null
             _state.update {
-                it.copy(sleepTimerMinutes = null, sleepTimerRemainingMs = null)
+                it.copy(sleepTimerMinutes = null, sleepTimerRemainingMs = null, sleepAfterSong = false)
             }
         } else {
             sleepTimerEndsAt = SystemClock.elapsedRealtime() + minutes * 60_000L
             _state.update {
                 it.copy(
                     sleepTimerMinutes = minutes,
-                    sleepTimerRemainingMs = minutes * 60_000L
+                    sleepTimerRemainingMs = minutes * 60_000L,
+                    sleepAfterSong = false
                 )
             }
         }
+    }
+
+    /** Stops the music when the song that is on ends. */
+    fun sleepAfterSong() {
+        sleepTimerEndsAt = null
+        dropEnding()
+        _state.update { it.copy(sleepTimerMinutes = null, sleepTimerRemainingMs = null, sleepAfterSong = true) }
     }
 
     fun startRadio(seed: Song) {
@@ -819,6 +866,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
 
     fun stop() {
         recovery.cancel()
+        dropEnding()
         onlineTrack = null
         resolutionJob?.cancel()
         prefetchJob?.cancel()
@@ -837,6 +885,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
 
     fun release() {
         MusicPlays.finish()
+        dropEnding()
+        tail = null
         recovery.cancel()
         onlineTrack = null
         persistQueue()
@@ -865,6 +915,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
 
     private fun playCurrent() {
         recovery.cancel()
+        // The end of the song before plays on only when that song went over into this one by itself.
+        if (ending?.handing != true) dropEnding()
         onlineTrack = null
         recovery = HttpStreamRecovery("Music")
         val chosen = _state.value.queue.getOrNull(_state.value.index) ?: return
@@ -917,6 +969,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             applySpeed()
             persistQueue()
             val song = songVersion(chosen)
+            evenVolume.song(song.videoId)
             // Local files skip YouTube lookup entirely.
             val localUri = song.localUri
             if (!localUri.isNullOrBlank()) {
@@ -1137,12 +1190,69 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         fadeJob = scope.launch {
             val steps = seconds * 20
             for (step in 0..steps) {
-                player?.volume = step / steps.toFloat()
+                player?.volume = fadeIn(step / steps.toFloat())
                 delay(50L)
             }
             player?.volume = 1f
         }
     }
+
+    /** The last seconds of a song on a player of their own, while the next one starts. [over]: the music went on to that one. */
+    private class Ending(val player: ExoPlayer, val songId: String, val startMs: Long) {
+        var over = false
+        /** Right now going on to the next song, which must not stop this one. */
+        var handing = false
+        var job: Job? = null
+    }
+
+    private fun dropEnding() {
+        val old = ending ?: return
+        ending = null
+        old.job?.cancel()
+        runCatching { old.player.release() }
+    }
+
+    /**
+     * Blends the song that is on into the next one: a second player gets its last seconds ready, takes over and fades out while the next song
+     * fades in. False when that can't be done, then the song just fades out.
+     */
+    private fun blend(p: ExoPlayer, remaining: Long, window: Long): Boolean {
+        val now = _state.value
+        val song = now.song ?: return false
+        val hasNext = now.index < now.queue.lastIndex || (now.repeatMode == RepeatMode.ALL && now.queue.size > 1)
+        if (!hasNext || now.repeatMode == RepeatMode.ONE || now.sleepAfterSong || song.isEpisode || p.duration < window * 3) {
+            if (ending?.over == false) dropEnding()
+            return false
+        }
+        val old = ending
+        // The song before is still fading out.
+        if (old != null && old.over) return remaining > window
+        if (old != null && (old.songId != song.videoId || remaining > window + ENDING_AHEAD_MS + 2_000L)) dropEnding()
+        if (remaining > window + ENDING_AHEAD_MS) return true
+        val mine = ending ?: run {
+            if (remaining <= window) return false
+            val start = p.duration - window
+            Ending(runCatching { tail?.invoke(evenVolume.gainDb, start) }.getOrNull() ?: return false, song.videoId, start).also { ending = it }
+        }
+        if (mine.job == null && remaining <= window + 700L) mine.job = scope.launch {
+            delay(((mine.startMs - p.currentPosition) / p.playbackParameters.speed.coerceAtLeast(.1f)).toLong().coerceAtLeast(0L))
+            val still = p.isPlaying && _state.value.song?.videoId == mine.songId && kotlin.math.abs(p.currentPosition - mine.startMs) < 1_500L
+            if (!still || mine.player.playbackState != Player.STATE_READY || !_state.value.canBlend()) { ending = null; mine.player.release(); return@launch }
+            mine.player.play()
+            for (step in 1..4) { delay(20L); mine.player.volume = step / 4f; p.volume = 1f - step / 4f }
+            mine.over = true
+            mine.handing = true
+            next(auto = true)
+            mine.handing = false
+            val steps = (window / 50L).toInt()
+            for (step in 0..steps) { mine.player.volume = fadeIn(1f - step / steps.toFloat()); delay(50L) }
+            if (ending === mine) ending = null
+            mine.player.release()
+        }
+        return true
+    }
+
+    private fun State.canBlend() = !sleepAfterSong && repeatMode != RepeatMode.ONE && (index < queue.lastIndex || (repeatMode == RepeatMode.ALL && queue.size > 1))
 
     /** Starts the fade-out once the current track is inside the chosen transition window. */
     private fun maybeFadeOut() {
@@ -1153,6 +1263,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         if (duration <= 0L) return
         val remaining = duration - p.currentPosition
         val window = seconds * 1000L
+        if (blend(p, remaining, window)) return
         if (fadeOutStarted && remaining > window) {
             fadeOutStarted = false
             fadeJob?.cancel()
@@ -1259,6 +1370,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                 Player.STATE_ENDED -> next(auto = true)
             }
         }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (!playWhenReady) dropEnding() }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _state.update { it.copy(isPlaying = isPlaying) }
@@ -1523,7 +1636,11 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                 val end = sleepTimerEndsAt
                 if (end != null) {
                     val remaining = (end - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-                    if (remaining == 0L) {
+                    val playing = _state.value
+                    val left = playing.durationMs - playing.positionMs
+                    if (remaining == 0L && MusicSettings.finishSong.value && playing.isPlaying && playing.song?.isEpisode == false && left in 1..LONGEST_LAST_SONG_MS) {
+                        sleepAfterSong()
+                    } else if (remaining == 0L) {
                         sleepTimerEndsAt = null
                         // Also stops a song that's still being looked up, or it would start after the timer ended.
                         pause()
@@ -1547,6 +1664,14 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
 
 /** How long a music video may wait for its song before the video's own sound plays. */
 private const val AUDIO_VERSION_BUDGET_MS = 7_000L
+
+/** How long before the end of a song its last seconds are made ready. */
+private const val ENDING_AHEAD_MS = 8_000L
+/** The sleep timer doesn't wait for the end of an hour long mix. */
+private const val LONGEST_LAST_SONG_MS = 10 * 60_000L
+
+/** Two songs that fade like this sound as loud together as one. */
+internal fun fadeIn(at: Float): Float = kotlin.math.sin(at.coerceIn(0f, 1f) * Math.PI / 2).toFloat()
 
 /** Songs in a row that may fail before the music stops with the error. */
 private const val MAX_FAILURES = 5

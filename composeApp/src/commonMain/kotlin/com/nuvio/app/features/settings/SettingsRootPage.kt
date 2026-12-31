@@ -197,7 +197,7 @@ internal fun LazyListScope.settingsRootContent(
 }
 
 @Composable
-private fun SettingsPageRow(
+internal fun SettingsPageRow(
     page: SettingsPage,
     description: StringResource,
     isTablet: Boolean,

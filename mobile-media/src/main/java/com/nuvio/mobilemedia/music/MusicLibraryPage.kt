@@ -7,6 +7,7 @@
  */
 package com.nuvio.mobilemedia.music
 
+import androidx.compose.material.icons.filled.ThumbDown
 import com.nuvio.mobilemedia.lcdLine
 import com.nuvio.mobilemedia.hifi
 import com.nuvio.mobilemedia.ampPanel
@@ -250,7 +251,12 @@ internal fun MusicLibraryScreen(
         keptSongs(likedSongs, downloaded, playlists, accountTaste.links, accountTaste.listSongs())
     }
 
-    // ---- Sub-pages: Liked songs and History ----
+    val dislikes by MusicLibrary.disliked.collectAsState()
+    val dislikedSongs = remember(dislikes, downloadedIds) {
+        dislikes.map { it.toSong() }.map { LibrarySong(it, youtube = it.localUri == null, phone = it.localUri != null, downloaded = it.videoId in downloadedIds) }
+    }
+
+    // ---- Sub-pages: Liked songs, Disliked songs and History ----
     when (page) {
         "liked" -> {
             BackHandler { page = null }
@@ -260,6 +266,20 @@ internal fun MusicLibraryScreen(
                 brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)),
                 songs = likedSongs,
                 sourceChips = true,
+                onBack = { page = null },
+                onPlay = onPlay,
+                modifier = modifier,
+            )
+            return
+        }
+        "disliked" -> {
+            BackHandler { page = null }
+            SongListPage(
+                title = stringResource(R.string.music_disliked_songs),
+                icon = Icons.Default.ThumbDown,
+                brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.secondary)),
+                songs = dislikedSongs,
+                sourceChips = false,
                 onBack = { page = null },
                 onPlay = onPlay,
                 modifier = modifier,
@@ -482,7 +502,7 @@ internal fun MusicLibraryScreen(
     // Downloads only are a filter of songs. What is picked stays, so it can be switched off again.
     val sources = remember(librarySongs, playlists) { sourcesOf(librarySongs, playlists.any { it.isImported }) }
         .filter { it == source || it != LibrarySource.DOWNLOADED || kind == LibraryKind.SONGS }
-    val pins = listOf(
+    val pins = listOfNotNull(
         Pin(
             "liked", stringResource(R.string.music_lib_liked),
             stringResource(R.string.music_lib_pin_sub, songCount(likedSongs.size), likedSources),
@@ -501,6 +521,11 @@ internal fun MusicLibraryScreen(
             Icons.Default.History,
             Brush.linearGradient(listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)),
         ) { page = "history" },
+        Pin(
+            "disliked", stringResource(R.string.music_disliked_songs), stringResource(R.string.music_disliked_pin, songCount(dislikedSongs.size)),
+            Icons.Default.ThumbDown,
+            Brush.linearGradient(listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.secondary)),
+        ) { page = "disliked" }.takeIf { dislikedSongs.isNotEmpty() },
     )
 
     // Initial sync and pagination can outlive the visible list. Only a swipe
@@ -808,7 +833,7 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PinBox(pin: Pin, modifier: Modifier, iconSize: Int) {
     if (hifi) {
-        val light = when (pin.key) { "liked" -> Color(0xFFFF5C80); "downloaded" -> Color(0xFF5FE0A8); else -> HiFiBlue }
+        val light = when (pin.key) { "liked" -> Color(0xFFFF5C80); "downloaded" -> Color(0xFF5FE0A8); "disliked" -> Color(0xFFB0B7C0); else -> HiFiBlue }
         return Box(modifier.clip(RoundedCornerShape(3.dp)).background(DisplayGround).background(Brush.radialGradient(listOf(light.copy(alpha = .3f), Color.Transparent))), contentAlignment = Alignment.Center) {
             Icon(pin.icon, null, Modifier.size(iconSize.dp), tint = light)
         }
