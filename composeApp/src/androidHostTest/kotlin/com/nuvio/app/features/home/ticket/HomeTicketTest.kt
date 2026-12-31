@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -235,8 +236,8 @@ class HomeTicketTest {
         compose.onNodeWithText("ALL").assertIsDisplayed()
         compose.onNodeWithText("Night Harbor").assertIsDisplayed()
         settle(); save("home-all")
-        compose.onAllNodesWithText("Play")[0].performClick()
-        assertEquals(1, played.size)
+        playInFront().performClick()
+        assertEquals(listOf("Night Harbor"), played)
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.12f) }
         settle(); save("home-all-down")
 
@@ -257,8 +258,8 @@ class HomeTicketTest {
     @Test fun homeFitsASmallPhone() {
         compose.setContent { Phone(player = false) }
         settle()
-        compose.onAllNodesWithText("Play")[0].assertIsDisplayed()
         save("home-small")
+        playInFront().assertIsDisplayed()
     }
 
     @Test fun theBarHasNamesAndSaysWhichPageIsOpen() {
@@ -319,6 +320,11 @@ class HomeTicketTest {
         }
         compose.onNodeWithText("The Night Harbor Saga").assertIsDisplayed()
         save("home-live-channel")
+    }
+
+    /** The tickets to the left and right of the one in front have a Play button too, off the screen. */
+    private fun playInFront() = compose.onAllNodesWithText("Play").let { all ->
+        all[all.fetchSemanticsNodes().indices.first { all[it].isDisplayed() }]
     }
 
     /** Pictures load and give their colors on other threads. */

@@ -199,7 +199,7 @@ internal fun GameHero(game: SportsWatchGame, now: Long, use24h: Boolean, hideSco
             }
             if (live) {
                 TicketTag(stringResource(Res.string.ticket_page_live), Modifier.align(Alignment.TopStart).padding(14.dp), 18.sp)
-                NuvioProgressBar(progress = progressOf(event, now), height = 5.dp, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth())
+                NuvioProgressBar(progress = progressOf(event, now), height = 5.dp, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
             }
         },
         behindStub = {},
@@ -227,7 +227,7 @@ internal fun ChannelHero(entry: HomeChannelEntry, now: Long, pictureHeight: Dp, 
             TicketTag(stringResource(Res.string.ticket_page_live), Modifier.align(Alignment.TopStart).padding(14.dp), 18.sp)
             if (program != null) NuvioProgressBar(
                 progress = ((now - program.startMs).toFloat() / (program.stopMs - program.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f),
-                height = 5.dp, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                height = 5.dp, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
             )
         },
         behindStub = {},

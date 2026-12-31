@@ -102,7 +102,7 @@ internal fun TicketFrame(
 
 /** A number with what it counts, as on the stub of a ticket. */
 @Composable
-internal fun StubNumber(number: String, unit: String, size: TextUnit = 42.sp, color: Color = MaterialTheme.nuvio.colors.textPrimary) {
+internal fun StubNumber(number: String, unit: String, size: TextUnit = 38.sp, color: Color = MaterialTheme.nuvio.colors.textPrimary) {
     TicketTitle(number, size, color = color)
     StubLine(unit, color.copy(alpha = color.alpha * 0.85f))
 }
@@ -206,9 +206,9 @@ private fun ColumnScope.ContinueStub(item: ContinueWatchingItem, minutes: Int?) 
         else -> computeAirDateBadgeText(item.released, today, short = true) ?: stringResource(Res.string.home_continue_watching_up_next)
     }
     if (item.episodeNumber != null) {
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
         Box(Modifier.width(44.dp).height(1.dp).background(colors.textPrimary.copy(alpha = 0.28f)))
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
     }
     if (minutes != null) {
         TicketTitle(ticketMinutes(minutes), 20.sp, color = colors.accent)
