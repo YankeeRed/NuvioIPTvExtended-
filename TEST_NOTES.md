@@ -26,6 +26,13 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Calendar in the new look.** Every day is a ticket now: the date is the stub, and beside it is everything that comes out that day.
+  - Each entry has wide pictures, with the premiere or finale tag, the time and the channel on one line above it. The episode's name has its own line.
+  - All, Shows, Movies, Sports and On my TV are now one Show menu, on the same ticket as Agenda, Week and Month.
+  - Episodes of a season that came out on the same day are one entry, such as E1–E7. Coming episodes are only joined when they start at the same time, so you can still record each one by itself.
+  - In Following, the stub shows the date of the next episode when it is known, and otherwise why the show is there. Tap a poster to see its next and last episode below, and tap that ticket to open its page.
+  - Week and Month scroll together with the picked day, so a busy day has more room. Holding an entry still opens its options.
+  - The picked tab at the top now always moves into view, here and on the other pages with the slanted tabs.
 - **Live TV in the new look.** Live TV, the TV guide and Multiview are tickets too, like Home, Search, Library and Downloads.
   - Groups are tickets with a peek at their channels, and the stub counts them. Tap one to open it. The star for picking favorites, holding for options and locked groups work as before.
   - A channel's stub shows how much of the show is left, or the live score of the game it is showing. Without guide information it shows the channel number.

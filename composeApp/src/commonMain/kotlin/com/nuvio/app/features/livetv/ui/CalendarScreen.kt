@@ -25,10 +25,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarViewMonth
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -55,14 +58,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.i18n.localizedMonthName
 import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.i18n.localizedShortMonthName
 import com.nuvio.app.core.i18n.localizedShortWeekdayName
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
+import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.TicketPart
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
@@ -75,12 +83,14 @@ import com.nuvio.app.features.livetv.calendar.CalendarGuideHit
 import com.nuvio.app.features.livetv.calendar.CalendarKind
 import com.nuvio.app.features.livetv.calendar.CalendarTag
 import com.nuvio.app.features.livetv.calendar.CalendarRepository
+import com.nuvio.app.features.livetv.calendar.joinEpisodes
 import com.nuvio.app.features.livetv.calendar.rememberCalendarEntriesByDay
 import com.nuvio.app.features.livetv.calendar.rememberCalendarUpcomingDays
 import com.nuvio.app.features.livetv.data.CivilTime
 import com.nuvio.app.features.livetv.LiveTvDeepLinks
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
+import com.nuvio.app.features.livetv.sports.SportsEvent
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.nuvio.app.features.livetv.data.LiveTvTimeZones
@@ -139,6 +149,7 @@ import nuvio.composeapp.generated.resources.livetv_calendar_upcoming_tab
 import nuvio.composeapp.generated.resources.livetv_calendar_watched
 import nuvio.composeapp.generated.resources.livetv_calendar_week
 import nuvio.composeapp.generated.resources.livetv_reminder_set
+import nuvio.composeapp.generated.resources.ticket_calendar_show
 import org.jetbrains.compose.resources.stringResource
 import nuvio.composeapp.generated.resources.livetv_ui_cal_always_for
 import nuvio.composeapp.generated.resources.livetv_ui_cal_always_use
@@ -228,49 +239,86 @@ internal fun CalendarScreen(
             onBack = onBack,
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8),
         )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-            modifier = Modifier.padding(bottom = NuvioTokens.Space.s4),
-        ) {
-            item { Chip(stringResource(Res.string.livetv_calendar_upcoming_tab), tab == CalTab.UPCOMING, { tabName = CalTab.UPCOMING.name }) }
-            item { Chip(stringResource(Res.string.livetv_calendar_airing_tab), tab == CalTab.AIRING, { tabName = CalTab.AIRING.name }) }
-            item { Chip(stringResource(Res.string.livetv_calendar_recent_tab), tab == CalTab.RECENT, { tabName = CalTab.RECENT.name }) }
-            item { Chip(stringResource(Res.string.livetv_calendar_following_tab), tab == CalTab.FOLLOWING, { tabName = CalTab.FOLLOWING.name }) }
+        val ticket = LocalTicketLook.current
+        // What to show, as a part of a ticket.
+        val showPart = @Composable {
+            val choices = listOfNotNull(
+                CalFilter.ALL to stringResource(Res.string.livetv_calendar_all),
+                CalFilter.SHOWS to stringResource(Res.string.livetv_calendar_shows),
+                CalFilter.MOVIES to stringResource(Res.string.livetv_calendar_movies),
+                if (games.isNotEmpty()) CalFilter.SPORTS to stringResource(Res.string.livetv_calendar_sports) else null,
+                if (hasChannels) CalFilter.ON_TV to stringResource(Res.string.livetv_calendar_on_tv) else null,
+            )
+            val title = stringResource(Res.string.ticket_calendar_show)
+            TicketPart(
+                title = title, name = title, label = (choices.firstOrNull { it.first == filter } ?: choices.first()).second.uppercase(), selectedKey = filter.name,
+                options = choices.map { (choice, label) -> NuvioDropdownOption(choice.name, label) }, lit = filter != CalFilter.ALL, onSelected = { filterName = it.key },
+            )
         }
-        if (tab == CalTab.UPCOMING || tab == CalTab.RECENT) {
+        val views = listOf(
+            CalView.LIST to stringResource(Res.string.calendar_view_agenda),
+            CalView.WEEK to stringResource(Res.string.livetv_calendar_week),
+            CalView.MONTH to stringResource(Res.string.livetv_calendar_month),
+        )
+        val pickView: (CalView) -> Unit = { v -> viewName = v.name; LiveTvPreferences.updateSettings { it.copy(calendarView = v.name) } }
+        if (ticket) {
+            SlantedTabs(CalTab.entries, tab, { tabName = it.name }, Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(48.dp)) {
+                stringResource(
+                    when (it) {
+                        CalTab.UPCOMING -> Res.string.livetv_calendar_upcoming_tab
+                        CalTab.AIRING -> Res.string.livetv_calendar_airing_tab
+                        CalTab.RECENT -> Res.string.livetv_calendar_recent_tab
+                        CalTab.FOLLOWING -> Res.string.livetv_calendar_following_tab
+                    },
+                )
+            }
+            if (tab == CalTab.UPCOMING) CalendarViewsTicket(
+                showPart(),
+                views.map { (v, label) ->
+                    CalendarViewChoice(when (v) { CalView.LIST -> Icons.Filled.ViewAgenda; CalView.WEEK -> Icons.Filled.ViewWeek; CalView.MONTH -> Icons.Filled.CalendarViewMonth }, label, v == view) { pickView(v) }
+                },
+            )
+        } else {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16),
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-                modifier = Modifier.padding(bottom = NuvioTokens.Space.s8),
+                modifier = Modifier.padding(bottom = NuvioTokens.Space.s4),
             ) {
-                item { SmallChip(stringResource(Res.string.livetv_calendar_all), filter == CalFilter.ALL) { filterName = CalFilter.ALL.name } }
-                item { SmallChip(stringResource(Res.string.livetv_calendar_shows), filter == CalFilter.SHOWS) { filterName = CalFilter.SHOWS.name } }
-                item { SmallChip(stringResource(Res.string.livetv_calendar_movies), filter == CalFilter.MOVIES) { filterName = CalFilter.MOVIES.name } }
-                if (games.isNotEmpty()) item { SmallChip(stringResource(Res.string.livetv_calendar_sports), filter == CalFilter.SPORTS) { filterName = CalFilter.SPORTS.name } }
-                if (hasChannels) item { SmallChip(stringResource(Res.string.livetv_calendar_on_tv), filter == CalFilter.ON_TV) { filterName = CalFilter.ON_TV.name } }
+                item { Chip(stringResource(Res.string.livetv_calendar_upcoming_tab), tab == CalTab.UPCOMING, { tabName = CalTab.UPCOMING.name }) }
+                item { Chip(stringResource(Res.string.livetv_calendar_airing_tab), tab == CalTab.AIRING, { tabName = CalTab.AIRING.name }) }
+                item { Chip(stringResource(Res.string.livetv_calendar_recent_tab), tab == CalTab.RECENT, { tabName = CalTab.RECENT.name }) }
+                item { Chip(stringResource(Res.string.livetv_calendar_following_tab), tab == CalTab.FOLLOWING, { tabName = CalTab.FOLLOWING.name }) }
             }
-        }
-        if (tab == CalTab.UPCOMING) {
-            Row(
-                modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16).padding(bottom = NuvioTokens.Space.s8).fillMaxWidth()
-                    .clip(RoundedCornerShape(NuvioTokens.Radius.md)).background(tokens.colors.surfaceCard),
-            ) {
-                listOf(
-                    CalView.LIST to stringResource(Res.string.calendar_view_agenda),
-                    CalView.WEEK to stringResource(Res.string.livetv_calendar_week),
-                    CalView.MONTH to stringResource(Res.string.livetv_calendar_month),
-                ).forEach { (v, label) ->
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Center,
-                        color = if (v == view) tokens.colors.textPrimary else tokens.colors.textMuted,
-                        modifier = Modifier.weight(1f).padding(NuvioTokens.Space.s2).clip(RoundedCornerShape(NuvioTokens.Radius.sm))
-                            .background(if (v == view) tokens.colors.background else Color.Transparent)
-                            .clickable { viewName = v.name; LiveTvPreferences.updateSettings { it.copy(calendarView = v.name) } }
-                            .padding(vertical = NuvioTokens.Space.s8),
-                    )
+            if (tab == CalTab.UPCOMING || tab == CalTab.RECENT) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16),
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+                    modifier = Modifier.padding(bottom = NuvioTokens.Space.s8),
+                ) {
+                    item { SmallChip(stringResource(Res.string.livetv_calendar_all), filter == CalFilter.ALL) { filterName = CalFilter.ALL.name } }
+                    item { SmallChip(stringResource(Res.string.livetv_calendar_shows), filter == CalFilter.SHOWS) { filterName = CalFilter.SHOWS.name } }
+                    item { SmallChip(stringResource(Res.string.livetv_calendar_movies), filter == CalFilter.MOVIES) { filterName = CalFilter.MOVIES.name } }
+                    if (games.isNotEmpty()) item { SmallChip(stringResource(Res.string.livetv_calendar_sports), filter == CalFilter.SPORTS) { filterName = CalFilter.SPORTS.name } }
+                    if (hasChannels) item { SmallChip(stringResource(Res.string.livetv_calendar_on_tv), filter == CalFilter.ON_TV) { filterName = CalFilter.ON_TV.name } }
+                }
+            }
+            if (tab == CalTab.UPCOMING) {
+                Row(
+                    modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16).padding(bottom = NuvioTokens.Space.s8).fillMaxWidth()
+                        .clip(RoundedCornerShape(NuvioTokens.Radius.md)).background(tokens.colors.surfaceCard),
+                ) {
+                    views.forEach { (v, label) ->
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                            color = if (v == view) tokens.colors.textPrimary else tokens.colors.textMuted,
+                            modifier = Modifier.weight(1f).padding(NuvioTokens.Space.s2).clip(RoundedCornerShape(NuvioTokens.Radius.sm))
+                                .background(if (v == view) tokens.colors.background else Color.Transparent)
+                                .clickable { pickView(v) }
+                                .padding(vertical = NuvioTokens.Space.s8),
+                        )
+                    }
                 }
             }
         }
@@ -283,21 +331,32 @@ internal fun CalendarScreen(
                 modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4),
             )
         }
+        val items = if (ticket) remember(pool, now / 60_000L) { joinEpisodes(pool, now) } else emptyList()
+        val itemsByDay = remember(items) { items.groupBy { it.entry.dayMs } }
         when (tab) {
             CalTab.UPCOMING -> when (view) {
-                CalView.LIST -> UpcomingList(pool, today, now, state.loading, open, hold)
+                CalView.LIST -> if (ticket) CalendarDays(
+                    remember(itemsByDay, today) { itemsByDay.filterKeys { it >= today }.toList().sortedBy { it.first } }, today,
+                    stringResource(Res.string.livetv_calendar_empty).takeIf { !state.loading }, open, hold,
+                ) else UpcomingList(pool, today, now, state.loading, open, hold)
                 CalView.WEEK -> {
                     val byDay = rememberCalendarEntriesByDay(pool)
                     // Weeks start on the day they do where you are, like Nuvio's month.
                     val startIndex = (SportsDates.weekdayIndex(today) - (firstWeekday - 1) + 7) % 7
                     val days = List(7) { SportsDates.dayStart(-startIndex + weekOffset * 7 + it) }
-                    GridHeader(
-                        label = SportsDates.shortDayLabel(days.first()) + " " + localizedShortMonthName(CivilTime.at(days.first(), LiveTvTimeZones.SYSTEM).month) + " – " +
-                            SportsDates.shortDayLabel(days.last()) + " " + localizedShortMonthName(CivilTime.at(days.last(), LiveTvTimeZones.SYSTEM).month),
-                        onPrev = { weekOffset -= 1 }, onNext = { weekOffset += 1 },
-                    )
-                    DayStrip(days, byDay, today, selectedDay) { selectedDay = it }
-                    DayAgenda(byDay[selectedDay].orEmpty(), selectedDay, today, now, open, hold)
+                    if (ticket) CalendarGrid(
+                        label = listOf(days.first(), days.last()).joinToString(" – ") { CivilTime.at(it, LiveTvTimeZones.SYSTEM).day.toString() + " " + SportsDates.monthLabel(it) },
+                        days = days, lead = 0, firstWeekday = firstWeekday, byDay = itemsByDay, today = today, selected = selectedDay,
+                        onPrevious = { weekOffset -= 1 }, onNext = { weekOffset += 1 }, onPick = { selectedDay = it }, open = open, hold = hold,
+                    ) else {
+                        GridHeader(
+                            label = SportsDates.shortDayLabel(days.first()) + " " + localizedShortMonthName(CivilTime.at(days.first(), LiveTvTimeZones.SYSTEM).month) + " – " +
+                                SportsDates.shortDayLabel(days.last()) + " " + localizedShortMonthName(CivilTime.at(days.last(), LiveTvTimeZones.SYSTEM).month),
+                            onPrev = { weekOffset -= 1 }, onNext = { weekOffset += 1 },
+                        )
+                        DayStrip(days, byDay, today, selectedDay) { selectedDay = it }
+                        DayAgenda(byDay[selectedDay].orEmpty(), selectedDay, today, now, open, hold)
+                    }
                 }
                 CalView.MONTH -> {
                     val byDay = rememberCalendarEntriesByDay(pool)
@@ -309,29 +368,42 @@ internal fun CalendarScreen(
                     val nextFirst = SportsDates.localDate(if (m == 12) y + 1 else y, if (m == 12) 1 else m + 1, 1)
                     val count = ((nextFirst - first + DAY_MS / 2) / DAY_MS).toInt()
                     val lead = (SportsDates.weekdayIndex(first) - (firstWeekday - 1) + 7) % 7
-                    GridHeader(
-                        label = localizedShortMonthName(CivilTime.at(first, LiveTvTimeZones.SYSTEM).month) + " " + y,
-                        onPrev = { monthOffset -= 1 }, onNext = { monthOffset += 1 },
-                    )
-                    MonthGrid(lead, count, first, byDay, today, selectedDay, firstWeekday) { selectedDay = it }
-                    DayAgenda(byDay[selectedDay].orEmpty(), selectedDay, today, now, open, hold)
+                    if (ticket) CalendarGrid(
+                        label = localizedMonthName(m) + " " + y, days = List(count) { SportsDates.localDate(y, m, it + 1) }, lead = lead, firstWeekday = firstWeekday,
+                        byDay = itemsByDay, today = today, selected = selectedDay,
+                        onPrevious = { monthOffset -= 1 }, onNext = { monthOffset += 1 }, onPick = { selectedDay = it }, open = open, hold = hold,
+                    ) else {
+                        GridHeader(
+                            label = localizedShortMonthName(CivilTime.at(first, LiveTvTimeZones.SYSTEM).month) + " " + y,
+                            onPrev = { monthOffset -= 1 }, onNext = { monthOffset += 1 },
+                        )
+                        MonthGrid(lead, count, first, byDay, today, selectedDay, firstWeekday) { selectedDay = it }
+                        DayAgenda(byDay[selectedDay].orEmpty(), selectedDay, today, now, open, hold)
+                    }
                 }
             }
-            CalTab.AIRING -> AiringTab(airing.entries, airing.loading, airing.problem, settings.calendarSkipNewsTalk, open, hold) { skip ->
-                LiveTvPreferences.updateSettings { it.copy(calendarSkipNewsTalk = skip) }
-                CalendarRepository.loadAiring(force = true)
+            CalTab.AIRING -> {
+                val onSkip: (Boolean) -> Unit = { skip ->
+                    LiveTvPreferences.updateSettings { it.copy(calendarSkipNewsTalk = skip) }
+                    CalendarRepository.loadAiring(force = true)
+                }
+                if (ticket) AiringPosters(airing.entries, airing.loading, airing.problem, today, !settings.calendarSkipNewsTalk, { onSkip(!it) }, open, hold)
+                else AiringTab(airing.entries, airing.loading, airing.problem, settings.calendarSkipNewsTalk, open, hold, onSkip)
             }
-            CalTab.RECENT -> RecentTab(
-                entries = pool.filter { (it.airMs ?: it.dayMs) <= now && it.dayMs >= today - 14 * DAY_MS }
-                    .sortedWith(compareByDescending<CalendarEntry> { it.dayMs }.thenByDescending { it.airMs ?: 0L }),
-                today = today,
-                hideWatched = settings.calendarHideWatched,
-                onHideWatched = { on -> LiveTvPreferences.updateSettings { it.copy(calendarHideWatched = on) } },
-                open = open, hold = hold,
-            )
-            CalTab.FOLLOWING -> FollowingTab(following, state.entries, now, open = { f -> if (f.isAiring || f.id.startsWith("tvmaze:")) menuFor = profile to followAsEntry(f) else onOpenTitle(f.type, f.id, f.name) }, onHold = { f ->
-                menuFor = profile to followAsEntry(f)
-            })
+            CalTab.RECENT -> {
+                val aired = pool.filter { (it.airMs ?: it.dayMs) <= now && it.dayMs >= today - 14 * DAY_MS }
+                    .sortedWith(compareByDescending<CalendarEntry> { it.dayMs }.thenByDescending { it.airMs ?: 0L })
+                val onHideWatched: (Boolean) -> Unit = { on -> LiveTvPreferences.updateSettings { it.copy(calendarHideWatched = on) } }
+                if (ticket) RecentDays(
+                    remember(aired) { joinEpisodes(aired, now).groupBy { it.entry.dayMs }.toList() }, today, showPart(), settings.calendarHideWatched, onHideWatched, open, hold,
+                ) else RecentTab(aired, today, settings.calendarHideWatched, onHideWatched, open, hold)
+            }
+            CalTab.FOLLOWING -> {
+                val openFollow: (CalendarFollow) -> Unit = { f -> if (f.isAiring || f.id.startsWith("tvmaze:")) menuFor = profile to followAsEntry(f) else onOpenTitle(f.type, f.id, f.name) }
+                val holdFollow: (CalendarFollow) -> Unit = { f -> menuFor = profile to followAsEntry(f) }
+                if (ticket) FollowingPosters(following, state.entries, now, today, openFollow, holdFollow)
+                else FollowingTab(following, state.entries, now, open = openFollow, onHold = holdFollow)
+            }
         }
     }
     menuFor?.takeIf { it.first == profile }?.let { (owner, e) ->
@@ -782,13 +854,11 @@ private fun CalendarRow(e: CalendarEntry, onClick: (CalendarEntry) -> Unit, onHo
     }
 }
 
-@Composable
-private fun GameRow(e: CalendarEntry, onClick: (CalendarEntry) -> Unit) {
-    val event = e.eventId?.let { SportsRepository.eventById(it) } ?: return
-    val now = LiveTvClock.nowMs()
-    // One session of a race weekend: the card shows that session (its name, time and state), not the weekend's next one.
+/** The game of an entry. One session of a race weekend: that session (its name, time and state), not the weekend's next one. */
+internal fun calendarGame(e: CalendarEntry, now: Long): SportsEvent? {
+    val event = e.eventId?.let { SportsRepository.eventById(it) } ?: return null
     val session = event.sessions.takeIf { it.size > 1 }?.firstOrNull { it.startMs == e.airMs && it.label == e.note }
-    val ev = if (session == null) event else {
+    return if (session == null) event else {
         val end = session.startMs + session.minutes * 60_000L
         val state = when {
             now >= end || (session.race && event.state == GameState.POST) -> GameState.POST
@@ -801,6 +871,12 @@ private fun GameRow(e: CalendarEntry, onClick: (CalendarEntry) -> Unit) {
             standings = if (session.race) event.standings else emptyList(),
         )
     }
+}
+
+@Composable
+private fun GameRow(e: CalendarEntry, onClick: (CalendarEntry) -> Unit) {
+    val now = LiveTvClock.nowMs()
+    val ev = calendarGame(e, now) ?: return
     val follows by SportsRepository.follows.collectAsStateWithLifecycle()
     val settings by SportsRepository.settings.collectAsStateWithLifecycle()
     val matches by SportsRepository.matches.collectAsStateWithLifecycle()

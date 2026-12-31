@@ -891,6 +891,8 @@
         <item quantity="one">%1$d channel</item>
         <item quantity="other">%1$d channels</item>
     </plurals>
+    <string name="ticket_calendar_show">Show</string>
+    <string name="ticket_day_empty">Nothing that day.</string>
     <plurals name="ticket_show_channels">
         <item quantity="one">Show %1$d channel</item>
         <item quantity="other">Show %1$d channels</item>

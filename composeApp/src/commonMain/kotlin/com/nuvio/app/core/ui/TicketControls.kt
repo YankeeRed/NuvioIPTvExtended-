@@ -212,7 +212,7 @@ internal fun PartsTicket(parts: List<TicketPart>, shares: List<Float>, modifier:
 }
 
 @Composable
-private fun RowScope.PartOfTicket(part: TicketPart, share: Float, thin: Boolean) {
+internal fun RowScope.PartOfTicket(part: TicketPart, share: Float, thin: Boolean) {
     val colors = MaterialTheme.nuvio.colors
     NuvioDropdown(part.title, part.selectedKey, part.options, part.onSelected) { open ->
         Column(

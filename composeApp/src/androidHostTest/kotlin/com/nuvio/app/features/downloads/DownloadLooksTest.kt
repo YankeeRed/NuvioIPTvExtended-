@@ -97,7 +97,7 @@ class DownloadLooksTest {
         val status = { item: DownloadItem -> DownloadWatchStatus(isWatched = item.episodeNumber!! < 3, progress = if (item.episodeNumber == 3) 0.4f else 0f) }
         var played: DownloadItem? = null
         page {
-            DownloadedShowHero(episodes, status) { played = it }
+            DownloadedShowHero(episodes, status, onPlay = { played = it })
             episodes.forEach { DownloadedEpisodeRow(it, status(it), {}, {}, locked = it.episodeNumber == 4) }
         }
         picture("downloads-show")
