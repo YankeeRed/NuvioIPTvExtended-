@@ -35,6 +35,8 @@ import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cd_selected
+import nuvio.composeapp.generated.resources.settings_ticket_look
+import nuvio.composeapp.generated.resources.settings_ticket_look_desc
 import nuvio.composeapp.generated.resources.settings_appearance_amoled_black
 import nuvio.composeapp.generated.resources.settings_appearance_amoled_description
 import nuvio.composeapp.generated.resources.settings_appearance_app_icon
