@@ -46,6 +46,7 @@ import com.nuvio.app.features.curio.color
 import com.nuvio.app.features.curio.curioTestPick
 import com.nuvio.app.features.curio.engine.CurioMoodId
 import com.nuvio.app.features.curio.engine.CurioRating
+import com.nuvio.app.features.curio.label
 import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaExternalRating
