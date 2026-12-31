@@ -5,6 +5,17 @@
 
 package com.nuvio.mobilemedia.music
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.nuvio.mobilemedia.lcdPanel
+import com.nuvio.mobilemedia.lcdLine
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.ampPanel
+import com.nuvio.mobilemedia.LcdText
+import com.nuvio.mobilemedia.LcdSongLine
+import com.nuvio.mobilemedia.HiFiModule
+import com.nuvio.mobilemedia.HiFiKey
+import com.nuvio.mobilemedia.HiFiHeading
+import com.nuvio.mobilemedia.AntonFont
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -144,7 +155,8 @@ private var musicFont by mutableStateOf<FontFamily?>(null)
 internal val MusicSans: FontFamily get() = musicFont ?: FontFamily.Default
 
 /** The display face is the same family, so headings and lyrics share one voice. */
-internal val MusicDisplay: FontFamily get() = MusicSans
+internal val MusicDisplay: FontFamily get() = titleFont ?: MusicSans
+private var titleFont by mutableStateOf<FontFamily?>(null)
 
 /** Picks up the app's theme colours and font for every Music screen below it. */
 @Composable
@@ -154,6 +166,8 @@ internal fun MusicTheme(content: @Composable () -> Unit) {
     // Only when these colors change: two parts of the app can wear different ones, and must not undo each other's.
     remember(colors) { Snapshot.withoutReadObservation { MusicPalette.use(colors) }; colors }
     if (font != null && musicFont != font) musicFont = font
+    val titles = if (hifi) AntonFont else null
+    remember(titles) { Snapshot.withoutReadObservation { titleFont = titles }; titles }
     CompositionLocalProvider(
         LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(fontFamily = font)),
         content = content,
@@ -328,6 +342,18 @@ internal fun MusicCard(
     // Hold an album or playlist: Download (every song on it).
     var collectionMenu by remember { mutableStateOf(false) }
     if (collectionMenu) item.browseId?.let { CollectionMenu(it, item.title, item.subtitle, item.thumbnailUrl) { collectionMenu = false } }
+    if (hifi) {
+        val hold: (() -> Unit)? = item.videoId?.takeUnless { it.contains(':') }?.let { id ->
+            { menu(Song(id, item.title, item.subtitle, item.thumbnailUrl, isVideo = item.isVideo)) }
+        } ?: item.browseId?.takeIf(::isSongCollection)?.let { { collectionMenu = true } }
+        val sub = item.subtitle.withoutMusicServiceBrand()
+        // Albums and songs are records; playlists and videos are pieces of the hi-fi.
+        if (item.browseId?.startsWith("UC") == true) HiFiArtist(item.title, item.thumbnailUrl, modifier.width(MusicCardWidth), onClick)
+        else if (!item.isVideo && (item.videoId != null || item.browseId?.startsWith("MPRE") == true))
+            RecordCard(item.title, sub, item.thumbnailUrl, modifier.width(MusicCardWidth), hold, onClick)
+        else HiFiModule(item.thumbnailUrl, item.title, sub, modifier.width(MusicCardWidth).padding(5.dp), width = null, ratio = if (item.isVideo) 16f / 9f else 1f, onHold = hold, onClick = onClick)
+        return
+    }
     val scale by animateFloatAsState(
         targetValue = if (focused) 1.035f else 1f,
         animationSpec = tween(140),
@@ -421,6 +447,39 @@ internal fun MusicCard(
     }
 }
 
+/** An album or song as a record coming out of its sleeve, with its name under it. */
+@Composable
+internal fun RecordCard(title: String, sub: String, cover: String?, modifier: Modifier = Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(onClick = onClick, onLongClick = onHold).padding(6.dp)) {
+        val size = maxWidth / 1.28f
+        Column {
+            SleeveAndRecord(cover, size)
+            Text(title, Modifier.padding(top = 8.dp), color = MusicPalette.text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotBlank()) Text(sub, color = MusicPalette.textSecondary, fontSize = 12.5.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** An artist: a round picture with the name under it. */
+@Composable
+internal fun HiFiArtist(name: String, picture: String?, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).background(Color(0xFF33353A)).padding(3.dp).clip(CircleShape)) {
+            MusicArtwork(picture, Modifier.fillMaxSize(), cornerRadius = 0.dp, artworkPx = 360)
+        }
+        Text(name, Modifier.padding(top = 8.dp), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 15.sp, lineHeight = 20.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** The three dots at the end of a song on the display. */
+@Composable
+internal fun LineMenu(onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick, Modifier.size(width = 32.dp, height = 40.dp)) {
+        Icon(com.nuvio.mobilemedia.MediaIcons.More, stringResource(R.string.music_lib_song_options), Modifier.size(18.dp), tint = MusicPalette.textSecondary)
+    }
+}
+
 @Composable
 internal fun MusicShelfRow(
     shelf: HomeShelf,
@@ -438,7 +497,7 @@ internal fun MusicShelfRow(
                 end = if (compact) 16.dp else 26.dp
             )
         ) {
-            Text(
+            if (hifi) HiFiHeading(shelf.title) else Text(
                 text = shelf.title,
                 color = MusicPalette.text,
                 fontFamily = MusicDisplay,
@@ -485,9 +544,16 @@ internal fun MusicTrackRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showArtwork: Boolean = true,
-    compact: Boolean = false
+    compact: Boolean = false,
+    /** The last song of its list: rounds off the display. */
+    last: Boolean = false,
+    first: Boolean = index == 0,
 ) {
     val menu = LocalTrackMenu.current
+    if (hifi) return LcdSongLine(
+        index + 1, song.title, listOfNotNull(tidyArtist(song.artist).ifBlank { null }, song.albumName?.takeIf { it.isNotBlank() && it != song.title }).joinToString(" · "),
+        song.thumbnailUrl, song.durationText, modifier.lcdLine(first, last), playing = isCurrent, showCover = showArtwork, onHold = { menu(song) }, onClick = onClick,
+    ) { LineMenu { menu(song) } }
     var focused by remember { mutableStateOf(false) }
     val background by animateColorAsState(
         targetValue = when {
@@ -592,6 +658,26 @@ internal fun MusicBrowseRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val kind = when (type) {
+        BrowseType.ALBUM -> stringResource(R.string.touch_music_ui_album)
+        BrowseType.ARTIST -> stringResource(R.string.touch_music_ui_artist)
+        BrowseType.PLAYLIST -> stringResource(R.string.touch_music_ui_playlist)
+        BrowseType.PODCAST -> stringResource(R.string.mpod_podcast)
+        BrowseType.OTHER -> ""
+    }
+    if (hifi) return Row(
+        modifier.fillMaxWidth().padding(vertical = 3.dp).ampPanel().clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (type == BrowseType.ALBUM) SleeveAndRecord(thumbnailUrl, 54.dp, artworkPx = 240)
+        else MusicArtwork(thumbnailUrl, Modifier.size(if (type == BrowseType.ARTIST) 64.dp else 54.dp), cornerRadius = if (type == BrowseType.ARTIST) 32.dp else 3.dp, artworkPx = 240)
+        Column(Modifier.weight(1f)) {
+            Text(title, color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val words = subtitle.withoutMusicServiceBrand()
+            if (words.isNotBlank()) Text(words, color = MusicPalette.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (kind.isNotEmpty()) LcdText(kind, Modifier.lcdPanel(3.dp).padding(horizontal = 8.dp, vertical = 2.dp), size = 18.sp)
+    }
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier
@@ -639,13 +725,7 @@ internal fun MusicBrowseRow(
             }
         }
         Text(
-            text = when (type) {
-                BrowseType.ALBUM -> stringResource(R.string.touch_music_ui_album)
-                BrowseType.ARTIST -> stringResource(R.string.touch_music_ui_artist)
-                BrowseType.PLAYLIST -> stringResource(R.string.touch_music_ui_playlist)
-                BrowseType.PODCAST -> stringResource(R.string.mpod_podcast)
-                BrowseType.OTHER -> ""
-            },
+            text = kind,
             color = MusicPalette.textMuted,
             fontSize = 12.sp
         )
@@ -660,6 +740,7 @@ internal fun MusicPill(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
+    if (hifi) return HiFiKey(label, modifier, on = selected, onClick = onClick)
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (focused) 1.06f else 1f,
@@ -717,7 +798,7 @@ internal fun MusicSectionHeader(
     subtitle: String? = null
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 16.dp else 26.dp)) {
-        Text(
+        if (hifi) HiFiHeading(title) else Text(
             text = title,
             color = MusicPalette.text,
             fontFamily = MusicDisplay,
@@ -776,7 +857,7 @@ internal fun MusicErrorState(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Spacer(Modifier.height(20.dp))
-        Row(
+        if (hifi) HiFiKey(stringResource(R.string.touch_whats_new_retry), on = true, icon = Icons.Default.Refresh, onClick = onRetry) else Row(
             Modifier
                 .clip(RoundedCornerShape(50))
                 .background(if (focused) MusicPalette.text else MusicPalette.surfaceRaised)
@@ -818,7 +899,7 @@ internal fun MusicEmptyState(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
+        if (hifi) VinylRecord(null, Modifier.size(132.dp)) else Box(
             Modifier
                 .size(84.dp)
                 .clip(CircleShape)

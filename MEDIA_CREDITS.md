@@ -44,3 +44,9 @@ The mood page, the step-by-step dice and the watch stats follow ideas of its Cur
 
 The titles of the ticket look are set in [Bebas Neue](https://github.com/dharmatype/Bebas-Neue), copyright © 2010 by
 Dharma Type, under the [SIL Open Font License 1.1](https://openfontlicense.org). The font file is unchanged.
+
+## Letters of the Music and Free-Tube looks
+
+Under the [SIL Open Font License 1.1](https://openfontlicense.org): [Anton](https://github.com/googlefonts/AntonFont),
+copyright © 2020 The Anton Project Authors; [Barlow Condensed](https://github.com/jpt/barlow), copyright © 2017 The Barlow
+Project Authors; [VT323](https://fonts.google.com/specimen/VT323), copyright © 2011 The VT323 Project Authors.

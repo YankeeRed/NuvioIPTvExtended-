@@ -71,15 +71,17 @@ internal fun Queue(state: MusicPlayerStore.State, select: (Song) -> Unit) {
                 Text(stringResource(R.string.look_now_playing).uppercase(), color = MusicPalette.accent, fontSize = 12.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MusicArtwork(current.thumbnailUrl, Modifier.size(72.dp), cornerRadius = 12.dp, artworkPx = 240)
+                    if (hifi) { val turn = rememberSpin(state.isPlaying); VinylRecord(current.thumbnailUrl, Modifier.size(84.dp)) { turn.value } }
+                    else MusicArtwork(current.thumbnailUrl, Modifier.size(72.dp), cornerRadius = 12.dp, artworkPx = 240)
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                        Text(current.title, color = MusicPalette.text, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold,
+                        Text(current.title, color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(current.artist, color = MusicPalette.textSecondary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton({ select(current) }) { Icon(MediaIcons.More, stringResource(R.string.music_lib_song_options), tint = MusicPalette.textSecondary) }
                 }
-                if (state.durationMs > 0) {
+                if (state.durationMs > 0 && hifi) PlayerSeekBar(state.positionMs, state.durationMs, { player.seekTo(it) }, Modifier.padding(top = 10.dp))
+                else if (state.durationMs > 0) {
                     Slider(state.positionMs.toFloat().coerceIn(0f, state.durationMs.toFloat()), { player.seekTo(it.toLong()) },
                         Modifier.padding(top = 6.dp), valueRange = 0f..state.durationMs.toFloat())
                     Row {
@@ -180,7 +182,7 @@ internal fun Queue(state: MusicPlayerStore.State, select: (Song) -> Unit) {
 @Composable
 private fun QueueTitle(title: String, sub: String?) {
     Column(Modifier.padding(top = 22.dp, bottom = 6.dp)) {
-        Text(title, color = MusicPalette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         if (sub != null) Text(sub, color = MusicPalette.textMuted, fontSize = 13.sp)
     }
 }
@@ -188,7 +190,7 @@ private fun QueueTitle(title: String, sub: String?) {
 @Composable
 private fun RowScope.QueueAction(icon: ImageVector, label: String, on: Boolean = false, onClick: () -> Unit) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) MusicPalette.accentSoft else MusicPalette.surface.copy(alpha = .6f))
+        Modifier.weight(1f).then(if (hifi) Modifier.hifiKey(on) else Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) MusicPalette.accentSoft else MusicPalette.surface.copy(alpha = .6f)))
             .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -201,7 +203,7 @@ private fun RowScope.QueueAction(icon: ImageVector, label: String, on: Boolean =
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QueueRow(song: Song, modifier: Modifier, faded: Boolean, play: () -> Unit, menu: () -> Unit, end: @Composable RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth().combinedClickable(onClick = play, onLongClick = menu).padding(vertical = 6.dp),
+    Row(modifier.fillMaxWidth().then(if (hifi) Modifier.background(DisplayGround) else Modifier).combinedClickable(onClick = play, onLongClick = menu).padding(horizontal = if (hifi) 10.dp else 0.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         MusicArtwork(song.thumbnailUrl, Modifier.size(48.dp).graphicsLayer { alpha = if (faded) .6f else 1f }, cornerRadius = 8.dp, iconSize = 20.dp, artworkPx = 200)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

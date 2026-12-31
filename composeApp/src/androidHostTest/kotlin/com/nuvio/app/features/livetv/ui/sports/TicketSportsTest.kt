@@ -328,7 +328,7 @@ class TicketSportsTest {
         val folder = System.getenv("NUVIO_TEST_SCREENSHOTS")?.takeIf { it.isNotBlank() } ?: return
         // The newest window, or what is under it when nothing but the window is shown.
         val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
-        val bitmap = roots[roots.fetchSemanticsNodes().indexOfLast { it.size.width > 0 && it.size.height > 0 }].captureToImage().asAndroidBitmap()
+        val bitmap = roots[roots.fetchSemanticsNodes().indexOfFirst { it.size.width > 0 && it.size.height > 0 }].captureToImage().asAndroidBitmap()
         File(folder, "$name.jpg").apply { parentFile!!.mkdirs() }.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
 }

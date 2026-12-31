@@ -502,7 +502,7 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
     if (docked) {
         // Shrunk to a bar above the menu bar while you browse: tap to open again, ✕ to close.
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(if (film) 5.dp else 14.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         ) {
@@ -542,7 +542,9 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
         if (state.comments.isEmpty() && (info.commentsKey != null || info.newestCommentsKey != null)) details.loadComments(false)
     }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.bleed(16.dp).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
+        // On film: the holes run along both sides of the picture.
+        Box(Modifier.bleed(16.dp).fillMaxWidth().then(if (film) Modifier.filmSides(20.dp).padding(horizontal = 20.dp) else Modifier.background(Color.Black)),
+            contentAlignment = Alignment.Center) {
             val box = Modifier.heightIn(max = configuration.screenHeightDp.dp * 0.45f).aspectRatio(16f / 9f)
             // In full screen the picture is in the full-screen window; only black stays here.
             if (full) Box(box) else surface(box, withControls = true)
@@ -550,11 +552,12 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (film) 10.dp else 14.dp),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(info?.title ?: video.title, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold,
+                    Text(info?.title ?: video.title, fontSize = if (film) 23.sp else 18.sp, lineHeight = if (film) 30.sp else 23.sp,
+                        fontFamily = if (film) AntonFont else null, fontWeight = FontWeight.Bold,
                         maxLines = 3, overflow = TextOverflow.Ellipsis)
                     val meta = listOfNotNull(info?.viewCount, info?.publishedDate).joinToString(" · ")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -574,7 +577,8 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        AsyncImage(info?.authorImage, null, Modifier.size(38.dp).clip(CircleShape)
+                        if (film) FilmReel(info?.authorImage, 62.dp, lit = true)
+                        else AsyncImage(info?.authorImage, null, Modifier.size(38.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
                         Column(Modifier.weight(1f)) {
                             Text(info?.author.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -583,7 +587,8 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                         }
                     }
                     if (info != null) {
-                        if (info.subscribed) FilledTonalButton(details::toggleSubscribe) { Text(stringResource(R.string.touch_youtube_ui_subscribed)) }
+                        if (info.subscribed) FilledTonalButton(details::toggleSubscribe, shape = if (film) RoundedCornerShape(5.dp) else ButtonDefaults.filledTonalShape) { Text(stringResource(R.string.touch_youtube_ui_subscribed)) }
+                        else if (film) MediaButton(details::toggleSubscribe) { Text(stringResource(R.string.touch_youtube_ui_subscribe)) }
                         else Button(details::toggleSubscribe, colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)) {
                             Text(stringResource(R.string.touch_youtube_ui_subscribe))
@@ -592,8 +597,14 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Row((if (film) Modifier.clip(RoundedCornerShape(5.dp)).background(FilmBrown) else Modifier).fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(if (film) 0.dp else 8.dp)) {
+                    if (film) {
+                        ActionPill(if (info?.liked == true) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                            info?.likeCount?.takeIf { it.isNotBlank() } ?: stringResource(R.string.touch_music_ui_like), selected = info?.liked == true) { details.toggleLike() }
+                        ActionPill(if (info?.disliked == true) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+                            stringResource(R.string.touch_youtube_ui_dislike), selected = info?.disliked == true) { details.toggleDislike() }
+                    } else Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.clickable(onClick = details::toggleLike).heightIn(min = 40.dp).padding(start = 14.dp, end = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -627,8 +638,8 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                 }
             }
             if (info?.commentsKey != null || info?.newestCommentsKey != null) item {
-                Surface(onClick = { openPanel("comments") }, shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { openPanel("comments") }, shape = RoundedCornerShape(if (film) 5.dp else 12.dp),
+                    color = if (film) FilmBrown else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(R.string.touch_detail_comments_title), style = MaterialTheme.typography.titleSmall)
                         val first = state.comments.firstOrNull()
@@ -669,7 +680,10 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                     }
                 }
             }
-            item { Text(stringResource(R.string.touch_music_ui_up_next), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            item {
+                if (film) HiFiHeading(stringResource(R.string.touch_music_ui_up_next))
+                else Text(stringResource(R.string.touch_music_ui_up_next), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
             upNext?.let { next -> item(key = "next") { RelatedRow(next) { advance(false) } } }
             val related = state.related.filter { it.videoId != upNext?.videoId }
             items(related) { row -> RelatedRow(row) { feed.activate(row, state.related, ::playNext) } }
@@ -697,6 +711,15 @@ private fun OverlayButton(icon: ImageVector, label: String, size: Dp = 44.dp, ic
 
 @Composable
 private fun ActionPill(icon: ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
+    if (film) {
+        val ink = if (selected) FilmOrange else MaterialTheme.colorScheme.onSurface
+        Column(Modifier.widthIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(icon, null, Modifier.size(24.dp), tint = ink)
+            Text(label, color = ink, fontFamily = BarlowFont, fontSize = 15.sp, lineHeight = 18.sp, maxLines = 1)
+        }
+        return
+    }
     Surface(onClick = onClick, shape = RoundedCornerShape(50),
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
@@ -757,6 +780,10 @@ private fun SeekBar(position: Long, duration: Long, marks: List<Long>, onScrub: 
 
 @Composable
 private fun RelatedRow(item: YtItem, onClick: () -> Unit) {
+    if (film) {
+        FilmRow(item, onClick = onClick)
+        return
+    }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box {

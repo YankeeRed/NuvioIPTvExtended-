@@ -4,6 +4,8 @@
  */
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.HiFiBlue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -142,8 +144,9 @@ private fun SungLine(line: LyricLine, nextMs: Long?, current: Boolean, sung: Boo
     // One size for every line: a line that grew while it was sung pushed the others around.
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)) {
         Text(line.text, Modifier.fillMaxWidth(), color = Color.White.copy(alpha = if (current) 0.42f else if (sung) 0.32f else 0.5f),
-            fontFamily = MusicDisplay, fontSize = 26.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, onTextLayout = { layout = it })
+            fontFamily = MusicSans, fontSize = 26.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, onTextLayout = { layout = it })
         val text = layout
+        val ink = if (hifi) HiFiBlue else Color.White
         if (current && text != null) Canvas(Modifier.matchParentSize()) {
             val at = position()
             val total = line.text.length.coerceAtLeast(1)
@@ -159,7 +162,7 @@ private fun SungLine(line: LyricLine, nextMs: Long?, current: Boolean, sung: Boo
                 if (part <= 0f) continue
                 val left = text.getLineLeft(row)
                 clipRect(left, text.getLineTop(row), left + (text.getLineRight(row) - left) * part, text.getLineBottom(row)) {
-                    drawText(text, color = Color.White)
+                    drawText(text, color = ink)
                 }
             }
         }

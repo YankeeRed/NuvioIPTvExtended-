@@ -5,6 +5,16 @@
 
 package com.nuvio.mobilemedia.music
 
+import androidx.compose.runtime.collectAsState
+import com.nuvio.mobilemedia.lcdPanel
+import com.nuvio.mobilemedia.lcdLine
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.ampPanel
+import com.nuvio.mobilemedia.LcdText
+import com.nuvio.mobilemedia.LcdSongLine
+import com.nuvio.mobilemedia.HiFiModule
+import com.nuvio.mobilemedia.HiFiKey
+import com.nuvio.mobilemedia.HiFiHeading
 import com.nuvio.mobilemedia.R
 import com.nuvio.mobilemedia.MediaIcons
 
@@ -184,9 +194,9 @@ private fun MusicHomeFeed(
                 MusicHomeRow.QUICK_PICKS -> if (curation.quickPicks.isNotEmpty()) item(key = "quick-picks") {
                     QuickPicks(curation.quickPicks, onEditRows) { index -> onPlayCurated(curation.quickPicks, index) }
                 }
-                MusicHomeRow.MADE_FOR_YOU -> if (made.isNotEmpty()) item(key = "made-for-you") {
+                MusicHomeRow.MADE_FOR_YOU -> { if (made.isNotEmpty()) item(key = "made-for-you") {
                     MadeForYou(made, onEditRows) { card -> onPlayCurated(card.tracks, 0) }
-                }
+                } }
                 MusicHomeRow.GEMINI -> item(key = "gemini") {
                     GeminiPicksRow(state.gemini, onEditRows, onNewGeminiPicks) { index -> onPlayCurated(state.gemini.songs, index) }
                 }
@@ -197,6 +207,7 @@ private fun MusicHomeFeed(
                         onTitleHold = onEditRows,
                         onItemClick = { _, index -> onPlayCurated(recentSongs, index) }
                     )
+                    if (hifi) ListeningPanel(Modifier.padding(start = 12.dp, end = 12.dp, top = 18.dp))
                 }
                 MusicHomeRow.PLAYLISTS -> if (localPlaylists.isNotEmpty()) item(key = "personal-playlists") {
                     MusicShelfRow(
@@ -312,6 +323,7 @@ private fun MusicHomeFeed(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun JumpBackHero(song: Song, onEditRows: () -> Unit, onPlay: () -> Unit, onShuffle: () -> Unit) {
+    if (hifi) return HiFiHero(song, onEditRows, onPlay, onShuffle)
     val shape = RoundedCornerShape(18.dp)
     val album = song.albumName?.takeIf { it.isNotBlank() }
     Box(
@@ -363,6 +375,7 @@ private fun JumpBackHero(song: Song, onEditRows: () -> Unit, onPlay: () -> Unit,
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RowTitle(title: String, onEditRows: () -> Unit, action: String? = null, onAction: () -> Unit = {}) {
+    if (hifi) return HiFiHeading(title, Modifier.combinedClickable(onClick = {}, onLongClick = onEditRows).padding(horizontal = 16.dp), action, onAction)
     Row(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onEditRows).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), color = MusicPalette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
@@ -380,7 +393,13 @@ private fun QuickPicks(songs: List<Song>, onEditRows: () -> Unit, onPlay: (Int) 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RowTitle(stringResource(R.string.touch_music_home_quick_picks), onEditRows,
             stringResource(R.string.touch_music_ui_play_all)) { onPlay(0) }
-        songs.take(8).chunked(2).forEachIndexed { rowIndex, pair ->
+        if (hifi) Column(Modifier.padding(horizontal = 12.dp).lcdPanel()) {
+            val playing by MusicPlayer.state.collectAsState()
+            songs.take(5).forEachIndexed { index, song ->
+                LcdSongLine(index + 1, song.title, tidyArtist(song.artist), song.thumbnailUrl, song.durationText, Modifier.lcdLine(first = index == 0),
+                    playing = playing.song?.videoId == song.videoId, onHold = { menu(song) }, onClick = { onPlay(index) }) { Spacer(Modifier.width(3.dp)) }
+            }
+        } else songs.take(8).chunked(2).forEachIndexed { rowIndex, pair ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEachIndexed { column, song ->
                     val index = rowIndex * 2 + column
@@ -425,6 +444,7 @@ internal fun GeminiPicksRow(picks: GeminiPicksState, onEditRows: () -> Unit, onN
         if (picks.songs.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(picks.songs.size, key = { picks.songs[it].videoId }) { index ->
                 val song = picks.songs[index]
+                if (hifi) RecordCard(song.title, tidyArtist(song.artist), song.thumbnailUrl, Modifier.width(MusicCardWidth), { menu(song) }) { onPlay(index) } else
                 Column(Modifier.width(128.dp).clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = { onPlay(index) }, onLongClick = { menu(song) }),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     MusicArtwork(song.thumbnailUrl, Modifier.size(128.dp), cornerRadius = 12.dp, artworkPx = 360)
@@ -444,6 +464,7 @@ private fun MadeForYou(cards: List<MadeCard>, onEditRows: () -> Unit, onOpen: (M
         RowTitle(stringResource(R.string.mhome_made_for_you), onEditRows)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(cards, key = { it.key }) { card ->
+                if (hifi) HiFiModule(card.tracks.firstOrNull()?.thumbnailUrl, card.title, card.sub) { onOpen(card) } else
                 Column(Modifier.width(128.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpen(card) },
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Box(Modifier.size(128.dp)) {
@@ -457,6 +478,27 @@ private fun MadeForYou(cards: List<MadeCard>, onEditRows: () -> Unit, onOpen: (M
                     if (card.sub.isNotBlank()) Text(card.sub, color = MusicPalette.textSecondary, fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+            }
+        }
+    }
+}
+
+/** The amplifier at the top of Music Home: the last song on its display. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HiFiHero(song: Song, onEditRows: () -> Unit, onPlay: () -> Unit, onShuffle: () -> Unit) {
+    Row(
+        Modifier.padding(horizontal = 12.dp).fillMaxWidth().ampPanel().combinedClickable(onClick = onPlay, onLongClick = onEditRows).padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        MusicArtwork(song.thumbnailUrl, Modifier.size(122.dp), cornerRadius = 4.dp, artworkPx = 360)
+        Column(Modifier.weight(1f)) {
+            LcdText(song.title, Modifier.fillMaxWidth().lcdPanel(4.dp).padding(horizontal = 10.dp, vertical = 5.dp), size = 23.sp)
+            Text(listOf(tidyArtist(song.artist), stringResource(R.string.touch_music_ui_jump_back_in)).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(vertical = 8.dp),
+                color = MusicPalette.textSecondary, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                HiFiKey(stringResource(R.string.media_play), on = true, icon = MediaIcons.Play, onClick = onPlay)
+                HiFiKey(null, icon = MediaIcons.Shuffle, description = stringResource(R.string.touch_music_ui_shuffle), onClick = onShuffle)
             }
         }
     }

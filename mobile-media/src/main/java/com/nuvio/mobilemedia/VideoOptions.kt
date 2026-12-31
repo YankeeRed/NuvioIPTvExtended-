@@ -33,7 +33,7 @@ internal fun Toggle(label: String, value: Boolean, update: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { update(!value) }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = value, onCheckedChange = update)
+        MediaSwitch(value, update)
     }
 }
 
@@ -49,9 +49,9 @@ internal fun VideoOptions(feed: YouTubeViewModel, scroll: Boolean = true, refres
     var word by remember { mutableStateOf("") }
     fun change(action: () -> Unit) { action(); generation++ }
     @Composable fun s(id: Int) = stringResource(id)
-    Column(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
-        Text(s(R.string.mopt_playback), style = MaterialTheme.typography.titleMedium)
+    CompositionLocalProvider(LocalChoiceButtons provides true) { Column(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
         generation
+        OptionGroup(s(R.string.mopt_playback)) {
         Toggle(s(R.string.mopt_autoplay_next), autoplayNext(ctx)) { change { setAutoplayNext(ctx, it) } }
         Toggle(s(R.string.mopt_start_captions), autoSubtitles(ctx)) { change { setAutoSubtitles(ctx, it) } }
         Text(s(R.string.mopt_quality))
@@ -76,7 +76,8 @@ internal fun VideoOptions(feed: YouTubeViewModel, scroll: Boolean = true, refres
         Strip { volumeOffsetChoices.filter { it <= 0 }.forEach {
             Choice(volumeOffsetLabel(it), volumeOffsetDb(ctx) == it) { change { setVolumeOffsetDb(ctx, it) } }
         } }
-        Text(s(R.string.mopt_live_chat), style = MaterialTheme.typography.titleMedium)
+        }
+        OptionGroup(s(R.string.mopt_live_chat)) {
         Strip { listOf("small" to R.string.mopt_small, "medium" to R.string.mopt_medium, "large" to R.string.mopt_large).forEach { (id, label) ->
             Choice(s(label), chatSize(ctx) == id) { change { setChatSize(ctx, id) } }
         } }
@@ -100,7 +101,8 @@ internal fun VideoOptions(feed: YouTubeViewModel, scroll: Boolean = true, refres
                 }
             } }
         }
-        Text(s(R.string.mopt_community), style = MaterialTheme.typography.titleMedium)
+        }
+        OptionGroup(s(R.string.mopt_community)) {
         Text(s(R.string.mopt_community_note))
         Toggle(s(R.string.mopt_dearrow_titles), deArrowTitles(ctx)) { change { setDeArrowTitles(ctx, it) } }
         Toggle(s(R.string.mopt_dearrow_thumbnails), deArrowThumbnails(ctx)) { change { setDeArrowThumbnails(ctx, it) } }
@@ -112,7 +114,8 @@ internal fun VideoOptions(feed: YouTubeViewModel, scroll: Boolean = true, refres
                 Toggle(sponsorCategoryNames[id]?.let { s(it) } ?: label, id in sponsorCategoriesOn(ctx)) { change { setSponsorCategory(ctx, id, it) } }
             }
         }
-        Text(s(R.string.mopt_browse), style = MaterialTheme.typography.titleMedium)
+        }
+        OptionGroup(s(R.string.mopt_browse)) {
         Toggle(s(R.string.mopt_continue_home), continueWatchingOnHome(ctx)) { change { setContinueWatchingOnHome(ctx, it) } }
         Toggle(s(R.string.mopt_video_previews), videoPreviews(ctx)) { change { setVideoPreviews(ctx, it) } }
         Toggle(s(R.string.mopt_show_clock), showClock(ctx)) { change { setShowClock(ctx, it) } }
@@ -129,7 +132,8 @@ internal fun VideoOptions(feed: YouTubeViewModel, scroll: Boolean = true, refres
         hiddenKeywords(ctx).forEach { term -> Choice(stringResource(R.string.mopt_remove_item, term)) { change { removeHiddenKeyword(ctx, term) } } }
         hiddenChannels(ctx).forEach { (id, name) -> Choice(stringResource(R.string.mopt_unhide_item, name)) { change { unhideChannel(ctx, id) } } }
         Choice(s(R.string.mopt_clear_search)) { feed.clearSearchHistory() }
-        Text(s(R.string.mopt_visible_tabs), style = MaterialTheme.typography.titleMedium)
+        }
+        OptionGroup(s(R.string.mopt_visible_tabs)) {
         val order = tabOrder(ctx)
         order.forEachIndexed { i, tab ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -141,8 +145,32 @@ internal fun VideoOptions(feed: YouTubeViewModel, scroll: Boolean = true, refres
                 } }) { Text(s(R.string.mopt_move_up)) }
             }
         }
-    }
+        }
+    } }
     if (refreshOnClose) DisposableEffect(feed) { onDispose { feed.selectTab(lastTab(ctx)) } }
+}
+
+/** A named group of settings: a heading over plain rows, or over a panel in the new look. */
+@Composable
+internal fun OptionGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalMediaSkin.current == MediaSkin.PLAIN) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Column(content = content)
+        return
+    }
+    HiFiHeading(title, Modifier.padding(top = 16.dp, bottom = 8.dp))
+    SkinCard(Modifier.padding(bottom = 4.dp), PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+    }
+}
+
+/** Settings without a heading of their own, on a panel in the new look. */
+@Composable
+internal fun OptionPanel(content: @Composable ColumnScope.() -> Unit) {
+    if (LocalMediaSkin.current == MediaSkin.PLAIN) Column(content = content)
+    else SkinCard(Modifier.padding(vertical = 6.dp), PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+    }
 }
 
 /** SponsorBlock's parts by id, in the app's language. */

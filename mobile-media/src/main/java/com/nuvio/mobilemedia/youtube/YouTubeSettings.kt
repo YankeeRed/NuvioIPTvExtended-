@@ -130,6 +130,22 @@ object YouTubeSettings {
     /** The sizes you can set as a default; 0 is automatic. */
     val qualityChoices = listOf(0, 2160, 1440, 1080, 720, 480, 360)
 
+    /** What was searched for in Free-Tube on this phone, newest first. */
+    internal fun recentSearches(context: Context): List<String> =
+        prefs(context).getString(RECENT_SEARCHES, null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+
+    internal fun setRecentSearches(context: Context, words: List<String>) =
+        prefs(context).edit().putString(RECENT_SEARCHES, words.joinToString("\n")).apply()
+
+    /** [words] put first among [before], each only once. */
+    internal fun withSearch(before: List<String>, words: String): List<String> {
+        val clean = words.replace('\n', ' ').trim()
+        if (clean.isEmpty()) return before
+        return (listOf(clean) + before.filterNot { it.equals(clean, ignoreCase = true) }).take(8)
+    }
+
+    private const val RECENT_SEARCHES = "recent_searches"
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(YouTubeAccountScopes.file(PREFS), Context.MODE_PRIVATE)
 

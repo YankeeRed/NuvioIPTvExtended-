@@ -84,6 +84,11 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
         playing = video
         docked = false
     }
+    // What you didn't finish, for the film look's Home. Read again when a video is closed.
+    val filmLook = film
+    val keepWatching by produceState(emptyList<YouTubeHistoryItem>(), playing == null, state.tab, filmLook) {
+        if (filmLook) value = withContext(Dispatchers.IO) { YouTubeProgress.unfinishedHere(app) }
+    }
     fun choose(it: YtItem, items: List<YtItem>) {
         feed.activate(it, items, ::play)
     }
@@ -146,11 +151,23 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
                 if (ui.searchOpen || query.isNotEmpty()) {
                     SearchBox(query, stringResource(R.string.look_search_videos), { query = it; searching = true; feed.suggest(it) }) { search(query) }
                 }
-                if (searching) SuggestionList(suggestions, ::search)
+                // The film look's Search opens on what you looked for before and your channels' new videos.
+                val searchStart = filmLook && ui.searchOpen && query.isEmpty() && (state.search != null || state.subTitle == null)
+                if (searchStart) {
+                    val recent by feed.recentSearches.collectAsState()
+                    val fresh by feed.fresh.collectAsState()
+                    LaunchedEffect(account.checked, account.signedIn) { if (account.checked) feed.openSearchStart(account.signedIn) }
+                    CompositionLocalProvider(LocalVideoMenu provides feed::openMenu) {
+                        FilmSearchStart(recent, fresh, ::search, feed::forgetSearch, feed::forgetSearches, feed::openMenu) { choose(it, fresh) }
+                    }
+                }
+                if (searching && !searchStart) SuggestionList(suggestions, ::search)
+                if (!searchStart) {
                 if (resolving != null || state.loadingMore || (state.loading && !state.isEmpty)) LinearProgressIndicator(Modifier.fillMaxWidth())
                 val compact = LocalConfiguration.current.screenWidthDp < 600
                 val previews = YouTubeSettings.videoPreviews(app) && menu == null && !searching && resolving == null
-                if (feed.canGoBack) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (filmLook && state.search != null) Unit // The search box says it.
+                else if (feed.canGoBack) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ feed.back() }) { Icon(MediaIcons.Back, stringResource(R.string.media_back)) }
                     Text(state.subTitle.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else state.subTitle?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
@@ -198,10 +215,14 @@ internal fun Videos(owner: PanelOwner, accounts: YouTubeAccountViewModel, downlo
                                 state, previews, feed::feedPreview, { choose(it, state.grid) }, feed::loadMore)
                             state.grid.isNotEmpty() -> FeedGridClassic(
                                 state, { choose(it, state.grid) }, feed::loadMore)
-                            compact -> FeedRows(state, previews, feed::feedPreview, ::choose, feed::loadMoreRow)
+                            compact -> FeedRows(state, previews, feed::feedPreview, ::choose, feed::loadMoreRow,
+                                keepWatching = if (state.tab == YtTab.HOME && state.subTitle == null && state.search == null) keepWatching else emptyList(),
+                                onKeep = { val card = videoCard(it.videoId, it.title, it.channel, it.posterOrStill); choose(card, listOf(card)) },
+                                openFeed = { ui.videoTab = it; ui.tabTaps++ })
                             else -> FeedRowsClassic(state, ::choose, feed::loadMoreRow)
                         }
                     } }
+                }
                 }
             }
         }

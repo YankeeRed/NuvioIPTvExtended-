@@ -8,6 +8,9 @@
 
 package com.nuvio.mobilemedia
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -77,8 +80,17 @@ internal fun ShortsScreen(
         withFrameNanos { }
         if (player.playbackState == Player.STATE_IDLE && player.playerError == null) player.prepare()
     }
+    val film = film
+    // How far the Short is, for the line at the bottom of the film look.
+    var at by remember(video.videoId) { mutableFloatStateOf(0f) }
+    if (film) LaunchedEffect(player, video.videoId) {
+        while (true) {
+            at = if (player.duration > 0) player.currentPosition.toFloat() / player.duration else 0f
+            kotlinx.coroutines.delay(250)
+        }
+    }
     fun toggle() { if (player.playWhenReady) player.pause() else player.play() }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).then(if (film) Modifier.filmSides(24.dp).padding(horizontal = 24.dp).background(Color.Black) else Modifier)) {
         AndroidView(
             factory = { PlayerView(it).apply { useController = false } },
             update = { it.player = player },
@@ -109,11 +121,11 @@ internal fun ShortsScreen(
             ShortAction(Icons.Default.KeyboardArrowUp, "Previous Short") { move(true) }
             ShortAction(Icons.Default.KeyboardArrowDown, "Next Short") { move(false) }
             if (state.signedIn && info != null) {
-                ShortAction(Icons.Default.ThumbUp, if (info.liked) "Remove like" else "Like", selected = info.liked) { details.toggleLike() }
+                ShortAction(Icons.Default.ThumbUp, if (info.liked) "Remove like" else "Like", selected = info.liked, under = info.likeCount) { details.toggleLike() }
                 ShortAction(Icons.Default.ThumbDown, if (info.disliked) "Remove dislike" else "Dislike", selected = info.disliked) { details.toggleDislike() }
             }
-            ShortAction(Icons.Default.ChatBubbleOutline, "Comments") { comments = true; panel = true }
-            ShortAction(Icons.Default.Share, "Share") {
+            ShortAction(Icons.Default.ChatBubbleOutline, "Comments", under = "Comments") { comments = true; panel = true }
+            ShortAction(Icons.Default.Share, "Share", under = "Share") {
                 sharePlainText(context, "Share Short", "https://www.youtube.com/shorts/${video.videoId}")
             }
             Box {
@@ -135,13 +147,15 @@ internal fun ShortsScreen(
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                             .clickable { close(); feed.openChannel(id, info.author) }.padding(vertical = 12.dp))
                 }
-                if (state.signedIn && info != null) TextButton({ details.toggleSubscribe() }) {
+                if (film && state.signedIn && info != null && !info.subscribed) MediaButton({ details.toggleSubscribe() }, Modifier.padding(start = 10.dp)) { Text("Subscribe") }
+                else if (state.signedIn && info != null) TextButton({ details.toggleSubscribe() }) {
                     Text(if (info.subscribed) "Unsubscribe" else "Subscribe", color = Color.White)
                 }
             }
             Text(video.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium)
         }
+        if (film) FilmProgress(at, Modifier.align(Alignment.BottomStart).navigationBarsPadding())
         status()
         if (panel) YouTubePlayerPanel(video.videoId, details, player, commentsFirst = comments) { panel = false }
     }
@@ -149,7 +163,16 @@ internal fun ShortsScreen(
 
 @Composable
 private fun ShortAction(icon: ImageVector, label: String, modifier: Modifier = Modifier,
-                        selected: Boolean = false, action: () -> Unit) {
+                        selected: Boolean = false, under: String? = null, action: () -> Unit) {
+    if (film) {
+        val ink = if (selected) FilmOrange else Color.White
+        Column(modifier.widthIn(min = 48.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = action).padding(vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, label, Modifier.size(28.dp), tint = ink)
+            if (under != null) Text(under, color = ink, fontFamily = BarlowFont, fontSize = 14.sp, maxLines = 1)
+        }
+        return
+    }
     IconButton(action, modifier.background(if (selected) MaterialTheme.colorScheme.primary
         else Color.Black.copy(alpha = .45f), CircleShape)) {
         Icon(icon, label, tint = Color.White)

@@ -26,6 +26,16 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Music looks like a hi-fi.** All of Music now has a hi-fi look: metal panels, glowing blue displays, keys to press and a radio dial.
+  - Part of the new look, so it can be switched off in the same place as before. The bottom row and the song bar on top of it match. The progress line of the player is a radio dial with a red needle: drag it to move in the song. Albums show as a record coming out of its sleeve.
+- **Now Playing is a turntable.** The record turns while a song plays and slows to a stop when you pause. On to the next song the arm lifts, the record flips off to the left and the next one flips in from the right with its own cover.
+  - The flip takes 1.3 seconds and the next song starts right away. Going back flips the other way, and songs that change by themselves flip too. Swipe the record left or right to change songs, down to close. The small record in the song bar turns as well.
+- **Your listening on Music's Home.** A small panel shows how long you listened this week, day by day, and who you played most.
+  - Counted on this phone, like the listening stats in the Library. It shows once there is at least a minute of music this week.
+- **Free-Tube looks like film.** Videos are pictures on a strip of film and channels are film reels.
+  - The orange line above each video shows its views and how old it is. Videos you started show the minutes left and an orange line. Home also has a Keep watching strip. The videos, Shorts, settings and the page around a playing video all match.
+- **A real Search page in Free-Tube.** Search now opens on what you looked for before and the newest videos of your channels. It used to show the videos of the page you came from.
+  - The last 8 searches are kept on this phone for each profile. Remove one with its cross, or all with Clear. The channels' videos need a signed-in YouTube account and are asked for at most every 10 minutes.
 - **Percentages show one percent sign.** Win chances, HEVC and commercial progress and some download messages showed two, like 66%%.
   - The text files had the sign written twice, and the app shows them exactly as written. This is fixed in every language.
 - **Sports has the ticket look.** Every game is a wide ticket where the two teams' colors meet. The stub shows the start time, how long until it starts, or that it is on now. Your teams, the leagues, the channels, the game page and Sports settings have the same look.

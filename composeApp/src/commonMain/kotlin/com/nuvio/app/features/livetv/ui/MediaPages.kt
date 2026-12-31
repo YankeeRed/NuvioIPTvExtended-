@@ -53,6 +53,9 @@ internal object MediaPages {
     var musicBar: (@Composable (Modifier, Boolean) -> Boolean)? = null
     var forget: ((Int) -> Unit)? = null
 
+    /** The new look's bottom bar while Free-Tube (true) or Music is open: their places in their own look, the song bar on top. */
+    var sectionBar: (@Composable (Boolean, List<MediaSectionTab>, (String) -> Unit, androidx.compose.foundation.layout.PaddingValues, @Composable () -> Unit) -> Unit)? = null
+
     /** The places of the open section, shown by the menu bar in place of the app's own pages; [pickSection] opens one. */
     var section by mutableStateOf<List<MediaSectionTab>>(emptyList())
     var pickSection: (String) -> Unit = {}

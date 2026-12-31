@@ -8,6 +8,7 @@
 
 package com.nuvio.mobilemedia
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -89,21 +90,24 @@ fun MusicBar(modifier: Modifier = Modifier, docked: Boolean = false, openMusic: 
             docked = docked,
             onOpen = { if (MusicBarLink.pageOpen) MusicBarLink.openNowPlaying++ else nowPlaying = true },
         )
-        if (nowPlaying) NowPlayingOverApp(
+        // The docked bar belongs to the new look, where Now Playing is the turntable wherever it's opened from.
+        if (nowPlaying) MediaSkinned(if (docked) MediaSkin.HIFI else MediaSkin.PLAIN) { NowPlayingOverApp(
             onClose = { nowPlaying = false },
             onAction = { action ->
                 nowPlaying = false
                 MusicBarLink.pending = action
                 openMusic()
             },
-        )
+        ) }
     }
     return !MusicBarLink.covered && !nowPlaying
 }
 
 @Composable
-private fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifier: Modifier, docked: Boolean, onOpen: () -> Unit) {
+internal fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifier: Modifier, docked: Boolean, onOpen: () -> Unit) {
     val player = MusicPlayer
+    val skinned = LocalMediaSkin.current != MediaSkin.PLAIN
+    val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(14.dp)
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
@@ -157,8 +161,28 @@ private fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifi
             }
             .clickable(onClick = onOpen),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = if (docked) 16.dp else 7.dp, top = if (docked) 9.dp else 7.dp, bottom = if (docked) 11.dp else 7.dp, end = if (docked) 8.dp else 4.dp),
+        if (docked) Row(
+            Modifier.fillMaxWidth().padding(start = 10.dp, top = 8.dp, bottom = 11.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The record turns while the song plays.
+            val turn = rememberSpin(playing)
+            VinylRecord(song.thumbnailUrl, Modifier.size(48.dp), label = .5f, artworkPx = 140) { turn.value }
+            Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
+                Text(song.title, color = scheme.onBackground, fontSize = if (skinned) 18.sp else 15.sp, lineHeight = if (skinned) 23.sp else 19.sp,
+                    fontFamily = if (skinned) AntonFont else null, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (song.artist.isNotBlank()) Text(song.artist, color = scheme.onSurfaceVariant, fontSize = 12.5.sp, lineHeight = 16.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = { player.toggle() }) {
+                Icon(if (playing) MediaIcons.Pause else MediaIcons.Play,
+                    stringResource(if (playing) R.string.media_pause else R.string.media_play), tint = scheme.primary, modifier = Modifier.size(30.dp))
+            }
+            IconButton(onClick = { player.next() }) {
+                Icon(MediaIcons.Next, stringResource(R.string.media_next), tint = scheme.onBackground, modifier = Modifier.size(27.dp))
+            }
+        } else Row(
+            Modifier.fillMaxWidth().padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -181,9 +205,9 @@ private fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifi
             }
         }
         // Progress along the bottom edge.
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = if (docked) 0.dp else 12.dp).fillMaxWidth().height(if (docked) 3.dp else 2.dp)
-            .background(MusicPalette.border.copy(alpha = .35f))) {
-            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MusicPalette.accent))
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = if (docked) 16.dp else 12.dp).fillMaxWidth().height(if (docked) 3.dp else 2.dp)
+            .background(scheme.outline.copy(alpha = .35f))) {
+            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(scheme.primary))
         }
     }
 }

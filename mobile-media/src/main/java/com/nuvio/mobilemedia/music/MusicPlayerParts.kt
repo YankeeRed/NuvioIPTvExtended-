@@ -46,7 +46,15 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.nuvio.mobilemedia.AntonFont
+import com.nuvio.mobilemedia.BarlowFont
+import com.nuvio.mobilemedia.HiFiBlue
+import com.nuvio.mobilemedia.LcdText
 import com.nuvio.mobilemedia.R
+import com.nuvio.mobilemedia.dialNeedle
+import com.nuvio.mobilemedia.dialScale
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.lcdPanel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -119,9 +127,10 @@ internal fun PlayerSeekBar(
     val seek by rememberUpdatedState(onSeek)
     val progress = dragged ?: (positionMs.toFloat() / length).coerceIn(0f, 1f)
     val label = stringResource(R.string.mplay_seek)
-    Column(modifier.fillMaxWidth()) {
+    val dial = hifi
+    Column(modifier.fillMaxWidth().then(if (dial) Modifier.lcdPanel().padding(horizontal = 13.dp, vertical = 5.dp) else Modifier)) {
         Canvas(
-            Modifier.fillMaxWidth().height(barHeight)
+            Modifier.fillMaxWidth().height(if (dial) barHeight * .85f else barHeight)
                 .semantics {
                     contentDescription = label
                     progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
@@ -149,6 +158,11 @@ internal fun PlayerSeekBar(
                     }
                 },
         ) {
+            if (dial) {
+                dialScale(size.height * .2f, size.height * .55f, HiFiBlue)
+                dialNeedle(size.width * progress, size.height * .08f, size.height, wide = dragged != null)
+                return@Canvas
+            }
             val y = size.height / 2f
             val stroke = (if (dragged != null) 7.dp else 4.dp).toPx()
             val knob = (if (dragged != null) 9.dp else 6.dp).toPx()
@@ -157,7 +171,11 @@ internal fun PlayerSeekBar(
             drawLine(Color.White, Offset(0f, y), Offset(x, y), stroke, StrokeCap.Round)
             drawCircle(Color.White, knob, Offset(x, y))
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (dial) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            LcdText(formatMusicTime(dragged?.let { (it * durationMs).toLong() } ?: positionMs), Modifier.weight(1f), size = 23.sp)
+            middle()
+            LcdText(formatMusicTime(durationMs), Modifier.weight(1f), size = 23.sp, align = androidx.compose.ui.text.style.TextAlign.End)
+        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(formatMusicTime(dragged?.let { (it * durationMs).toLong() } ?: positionMs), Modifier.weight(1f), color = PlayerDim, fontSize = 13.sp)
             middle()
             Text(formatMusicTime(durationMs), Modifier.weight(1f), color = PlayerDim, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End)
@@ -167,7 +185,7 @@ internal fun PlayerSeekBar(
 
 @Composable
 internal fun PlayPauseButton(playing: Boolean, waiting: Boolean, size: Dp, onClick: () -> Unit) {
-    Box(Modifier.size(size).clip(CircleShape).background(Color.White).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(if (hifi) HiFiBlue else Color.White).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         if (waiting) CircularProgressIndicator(Modifier.fillMaxSize().padding(3.dp), color = PlayerInk.copy(alpha = 0.55f), strokeWidth = 3.dp)
         Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
             stringResource(if (playing) R.string.touch_compose_action_pause else R.string.touch_action_play),
@@ -184,7 +202,7 @@ internal fun PlayerRoundButton(
     Box(modifier.size(size).clip(CircleShape).background(if (filled) Color.White.copy(alpha = 0.14f) else Color.Transparent)
         .clickable(onClick = onClick).semantics { selected = on }, contentAlignment = Alignment.Center) {
         Icon(icon, label, Modifier.size(iconSize), tint = tint)
-        if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(5.dp).clip(CircleShape).background(Color.White))
+        if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(5.dp).clip(CircleShape).background(if (hifi) HiFiBlue else Color.White))
     }
 }
 
@@ -202,7 +220,8 @@ internal fun PlayerAction(
                 strokeWidth = 2.dp, trackColor = Color.White.copy(alpha = 0.25f))
             Icon(icon, null, Modifier.size(if (progress != null) 14.dp else 24.dp), tint = tint)
         }
-        Text(label, color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
+        if (hifi) Text(label, color = if (on) HiFiBlue else Color.White.copy(alpha = 0.88f), fontFamily = BarlowFont, fontSize = 15.5.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else Text(label, color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -210,6 +229,12 @@ internal fun PlayerAction(
 /** Song | Video, for a song that has both. */
 @Composable
 internal fun SongVideoSwitch(video: Boolean, onSong: () -> Unit, onVideo: () -> Unit, modifier: Modifier = Modifier, episode: Boolean = false) {
+    if (hifi) return Row(modifier) {
+        listOf(Triple(if (episode) R.string.mpod_sound else R.string.mplay_song, !video, onSong), Triple(R.string.mplay_video, video, onVideo)).forEach { (label, picked, action) ->
+            Text(stringResource(label), Modifier.clip(RoundedCornerShape(5.dp)).clickable(enabled = !picked, onClick = action).semantics { selected = picked }.padding(horizontal = 12.dp, vertical = 5.dp),
+                color = if (picked) HiFiBlue else Color.White.copy(alpha = .5f), fontFamily = AntonFont, fontSize = 21.sp, lineHeight = 28.sp)
+        }
+    }
     Row(modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.32f)).padding(3.dp)) {
         listOf(Triple(if (episode) R.string.mpod_sound else R.string.mplay_song, !video, onSong), Triple(R.string.mplay_video, video, onVideo)).forEach { (label, picked, action) ->
             Text(stringResource(label), Modifier.clip(CircleShape).background(if (picked) Color.White else Color.Transparent)

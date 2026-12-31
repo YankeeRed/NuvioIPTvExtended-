@@ -6,6 +6,11 @@
 package com.nuvio.mobilemedia.music
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -66,7 +71,15 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.data.model.Song
+import com.nuvio.mobilemedia.AntonFont
+import com.nuvio.mobilemedia.HiFiBlue
+import com.nuvio.mobilemedia.LcdSongLine
+import com.nuvio.mobilemedia.LcdText
 import com.nuvio.mobilemedia.R
+import com.nuvio.mobilemedia.ampPanel
+import com.nuvio.mobilemedia.bleed
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.lcdLine
 import kotlin.math.abs
 
 internal enum class NowPlayingPanel(val labelRes: Int) {
@@ -209,7 +222,8 @@ internal fun NowPlayingContent(
         val page = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
         if (sideways) Row(page.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             PlayerRoundButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.touch_action_close), iconSize = 30.dp, onClick = actions.close)
-            Cover(state, actions, Modifier.weight(0.42f).fillMaxHeight().padding(vertical = 8.dp))
+            if (hifi) Turntable(state, actions, Modifier.weight(0.42f).fillMaxHeight(), cut = false)
+            else Cover(state, actions, Modifier.weight(0.42f).fillMaxHeight().padding(vertical = 8.dp))
             BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight()) {
                 val roomy = maxHeight >= 330.dp
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
@@ -233,7 +247,9 @@ internal fun NowPlayingContent(
                 }
                 Box(Modifier.offset(x = 8.dp)) { MoreMenu(state, actions) { panel = NowPlayingPanel.INFO } }
             }
-            Cover(state, actions, Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp))
+            // The record runs off the left edge of a phone; a wide page shows all of it.
+            if (hifi) Turntable(state, actions, Modifier.weight(1f).bleed(24.dp).fillMaxWidth().padding(vertical = 4.dp), cut = maxWidth < 600.dp)
+            else Cover(state, actions, Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp))
             TitleRow(state, liked, actions, big = true)
             Problem(state.error)
             Spacer(Modifier.height(10.dp))
@@ -243,7 +259,8 @@ internal fun NowPlayingContent(
             Spacer(Modifier.height(if (tall) 16.dp else 6.dp))
             ActionRow(state, download, actions, speed) { panel = it }
             val next = state.upNext.firstOrNull()
-            if (tall && next != null) Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.09f))
+            if (tall && next != null) Row(Modifier.padding(top = 10.dp).fillMaxWidth()
+                .then(if (hifi) Modifier.ampPanel() else Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.09f)))
                 .clickable { panel = NowPlayingPanel.QUEUE }.padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MusicArtwork(next.thumbnailUrl, Modifier.size(38.dp), cornerRadius = 7.dp, iconSize = 16.dp, artworkPx = 200)
@@ -321,16 +338,27 @@ private fun TitleRow(state: MusicPlayerStore.State, liked: Boolean, actions: Now
     val song = state.song
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
+            // With the record flipping away, the names change over instead of jumping.
+            if (hifi) AnimatedContent(song, contentKey = { it?.videoId }, label = "song name", transitionSpec = { fadeIn(tween(420, 380)) togetherWith fadeOut(tween(320)) }) { shown ->
+                Column(Modifier.fillMaxWidth()) {
+                    Text(shown?.title ?: stringResource(R.string.touch_music_ui_nothing_playing), color = Color.White, fontFamily = AntonFont, letterSpacing = 0.3.sp,
+                        fontSize = if (big) 30.sp else 22.sp, lineHeight = if (big) 38.sp else 28.sp, maxLines = if (big && (shown?.title?.length ?: 0) > 28) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    val by = tidyArtist(shown?.artist.orEmpty())
+                    if (by.isNotBlank()) Text(by, Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = shown?.isEpisode != true, onClick = actions.artist).padding(vertical = 3.dp),
+                        color = PlayerDim, fontSize = if (big) 16.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } else {
             Text(song?.title ?: stringResource(R.string.touch_music_ui_nothing_playing), color = Color.White, fontFamily = MusicDisplay,
                 fontSize = if (big) 24.sp else 20.sp, lineHeight = if (big) 29.sp else 24.sp, fontWeight = FontWeight.Bold,
                 maxLines = if (big) 2 else 1, overflow = TextOverflow.Ellipsis)
             val artist = tidyArtist(song?.artist.orEmpty())
             if (artist.isNotBlank()) Text(artist, Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = song?.isEpisode != true, onClick = actions.artist).padding(vertical = 4.dp), color = PlayerDim,
                 fontSize = if (big) 17.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (song != null && !song.isEpisode) PlayerRoundButton(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             stringResource(if (liked) R.string.touch_youtube_ui_liked else R.string.touch_music_ui_like), iconSize = 28.dp,
-            tint = if (liked) LikedRed else Color.White, onClick = actions.like)
+            tint = if (liked) (if (hifi) HiFiBlue else LikedRed) else Color.White, onClick = actions.like)
         menu()
     }
 }
@@ -361,7 +389,8 @@ private fun MoreMenu(state: MusicPlayerStore.State, actions: NowPlayingActions, 
 private fun Seek(state: MusicPlayerStore.State, actions: NowPlayingActions, barHeight: Dp) {
     val quality = listOfNotNull(state.audioCodec?.uppercase(), state.audioSampleRateHz?.let(::formatSignalSampleRate)).joinToString(" · ")
     PlayerSeekBar(state.positionMs, state.durationMs, actions.seek, barHeight = barHeight) {
-        if (quality.isNotEmpty()) Text(quality, Modifier.clip(CircleShape).clickable(onClick = actions.sound).background(Color.White.copy(alpha = 0.1f))
+        if (quality.isNotEmpty() && hifi) LcdText(quality, Modifier.clickable(onClick = actions.sound).padding(horizontal = 8.dp, vertical = 2.dp), size = 20.sp, color = HiFiBlue.copy(alpha = .62f))
+        else if (quality.isNotEmpty()) Text(quality, Modifier.clip(CircleShape).clickable(onClick = actions.sound).background(Color.White.copy(alpha = 0.1f))
             .padding(horizontal = 12.dp, vertical = 4.dp), color = PlayerDim, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
@@ -384,7 +413,7 @@ private fun Transport(state: MusicPlayerStore.State, actions: NowPlayingActions,
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         PlayerRoundButton(Icons.Default.Shuffle, stringResource(if (state.shuffle) R.string.touch_music_ui_shuffle_on else R.string.touch_music_ui_shuffle), on = state.shuffle,
-            tint = if (state.shuffle) Color.White else PlayerDim, onClick = actions.shuffle)
+            tint = if (state.shuffle) (if (hifi) HiFiBlue else Color.White) else PlayerDim, onClick = actions.shuffle)
         PlayerRoundButton(Icons.Default.SkipPrevious, stringResource(R.string.touch_action_previous), size = 56.dp, iconSize = 38.dp, onClick = actions.previous)
         PlayPauseButton(state.isPlaying, state.isBuffering, playSize, actions.toggle)
         PlayerRoundButton(Icons.Default.SkipNext, stringResource(R.string.touch_action_next), size = 56.dp, iconSize = 38.dp, onClick = actions.next)
@@ -393,7 +422,7 @@ private fun Transport(state: MusicPlayerStore.State, actions: NowPlayingActions,
             RepeatMode.OFF -> R.string.touch_music_ui_repeat
             RepeatMode.ALL -> R.string.touch_music_ui_repeat_all
             RepeatMode.ONE -> R.string.touch_music_ui_repeat_one
-        }), on = repeats, tint = if (repeats) Color.White else PlayerDim, onClick = actions.repeat)
+        }), on = repeats, tint = if (repeats) (if (hifi) HiFiBlue else Color.White) else PlayerDim, onClick = actions.repeat)
     }
 }
 
@@ -448,7 +477,7 @@ private fun Problem(error: String?) {
 
 @Composable
 private fun QueuePanel(state: MusicPlayerStore.State, actions: NowPlayingActions, modifier: Modifier) {
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(if (hifi) 0.dp else 2.dp)) {
         item { com.nuvio.mobilemedia.Choice(stringResource(R.string.look_queue_timer)) { actions.manageQueue() } }
         if (state.repeatMode == RepeatMode.ALL && state.upNext.isNotEmpty()) item {
             com.nuvio.mobilemedia.Choice(stringResource(R.string.mplay_repeat_off)) { MusicPlayer.setRepeatMode(RepeatMode.OFF) }
@@ -458,7 +487,9 @@ private fun QueuePanel(state: MusicPlayerStore.State, actions: NowPlayingActions
                 else R.string.touch_music_ui_this_is_the_last_track_in_the_queue), Modifier.padding(top = 12.dp), color = PlayerDim, fontSize = 14.sp)
         }
         itemsIndexed(state.upNext, key = { index, item -> "${item.videoId}#$index" }) { index, item ->
-            PlayerQueueRow(item) { actions.jump(state.index + 1 + index) }
+            if (hifi) LcdSongLine(index + 1, item.title, tidyArtist(item.artist), item.thumbnailUrl, item.durationText, Modifier.lcdLine(index == 0, index == state.upNext.lastIndex),
+                onClick = { actions.jump(state.index + 1 + index) }) { Spacer(Modifier.width(3.dp)) }
+            else PlayerQueueRow(item) { actions.jump(state.index + 1 + index) }
         }
     }
 }

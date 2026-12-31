@@ -77,4 +77,14 @@
     <string name="look_sign_in_title">Sign in to see this page</string>
     <string name="look_sign_in_sub">Your subscriptions, history and playlists show up here once you sign in.</string>
     <string name="look_video_problem">That didn\'t work</string>
+    <string name="media_moods">Moods</string>
+    <string name="media_tune_in">Tune in</string>
+    <string name="film_keep_watching">Keep watching</string>
+    <string name="film_see_all">See all</string>
+    <string name="film_recent_searches">Recent searches</string>
+    <string name="film_forget_search">Forget %1$s</string>
+    <string name="film_new_from_channels">New from your channels</string>
+    <string name="film_search_title">Search YouTube</string>
+    <string name="film_search_sub">Type a video, a channel or anything else. What you search for shows up here.</string>
+    <string name="film_channel">Channel</string>
 </resources>

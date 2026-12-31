@@ -276,7 +276,12 @@ internal fun MainTabsDestination(
                 if (docked) {
                     val onHome = selectedTab == AppScreenTab.Home && mediaShowing == null && section.isEmpty()
                     val player = MediaPages.musicBar
-                    TicketThemed(if (onHome) HomeTicketColors.palette else TicketPalette.Amber) {
+                    val sectionBar = MediaPages.sectionBar
+                    if (sectionBar != null && MediaPages.hostedInline && section.isNotEmpty()) {
+                        sectionBar(mediaShowing == MediaPages.VIDEOS, MediaPages.section, ::pickSection, nuvioBottomNavigationBarInsets().asPaddingValues()) {
+                            if (player != null && rootRouteActive) player(Modifier, true)
+                        }
+                    } else TicketThemed(if (onHome) HomeTicketColors.palette else TicketPalette.Amber) {
                         NuvioDockedBar(floatingNavigationItems) { if (player != null && rootRouteActive) player(Modifier, true) }
                     }
                 } else if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC && section.isNotEmpty()) {

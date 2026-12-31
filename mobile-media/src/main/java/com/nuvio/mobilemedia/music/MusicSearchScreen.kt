@@ -5,6 +5,11 @@
 
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.lcdPanel
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.HiFiKey
+import com.nuvio.mobilemedia.DisplayFont
+import androidx.compose.ui.graphics.Color
 import com.nuvio.mobilemedia.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -105,6 +110,7 @@ internal fun MusicSearchScreen(
         if (nearEnd && state.submitted) onLoadMore()
     }
 
+    val hiFi = hifi
     Column(modifier.fillMaxSize()) {
         // ---- search box + filters ----
         Box(
@@ -112,12 +118,11 @@ internal fun MusicSearchScreen(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp)
                 .height(52.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(MusicPalette.surface)
+                .then(if (hiFi) Modifier.lcdPanel(5.dp) else Modifier.clip(RoundedCornerShape(26.dp)).background(MusicPalette.surface))
                 .border(
-                    2.dp,
-                    if (boxFocused || editing) MusicPalette.accent else MusicPalette.border,
-                    RoundedCornerShape(26.dp)
+                    if (hiFi) 1.dp else 2.dp,
+                    if (boxFocused || editing) MusicPalette.accent else if (hiFi) Color.Transparent else MusicPalette.border,
+                    RoundedCornerShape(if (hiFi) 5.dp else 26.dp)
                 )
                 .focusProperties { down = firstFilterFocus }
                 .focusRequester(boxFocus)
@@ -138,7 +143,7 @@ internal fun MusicSearchScreen(
                 Icon(
                     Icons.Default.Search,
                     contentDescription = null,
-                    tint = MusicPalette.textSecondary,
+                    tint = if (hiFi) MusicPalette.accent else MusicPalette.textSecondary,
                     modifier = Modifier.size(20.dp)
                 )
                 BasicTextField(
@@ -146,9 +151,9 @@ internal fun MusicSearchScreen(
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = TextStyle(
-                        color = MusicPalette.text,
-                        fontSize = 16.sp,
-                        fontFamily = MusicSans
+                        color = if (hiFi) MusicPalette.accent else MusicPalette.text,
+                        fontSize = if (hiFi) 23.sp else 16.sp,
+                        fontFamily = if (hiFi) DisplayFont else MusicSans
                     ),
                     cursorBrush = SolidColor(MusicPalette.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -169,8 +174,10 @@ internal fun MusicSearchScreen(
                         if (state.query.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.touch_music_ui_search_songs_albums_artists_and_playlists),
-                                color = MusicPalette.textMuted,
-                                fontSize = 16.sp
+                                color = if (hiFi) MusicPalette.accent.copy(alpha = .5f) else MusicPalette.textMuted,
+                                fontSize = if (hiFi) 21.sp else 16.sp,
+                                fontFamily = if (hiFi) DisplayFont else MusicSans,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
                         inner()
@@ -284,7 +291,7 @@ internal fun MusicSearchScreen(
                         state = listState,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (hiFi) 0.dp else 4.dp)
                     ) {
                         itemsIndexed(
                             items = state.rows,
@@ -350,14 +357,24 @@ private fun TrackResult(
     onTrackClick: (Song) -> Unit
 ) {
     val index = state.songs.indexOfFirst { it.videoId == song.videoId }.coerceAtLeast(0)
+    // Songs under each other are one display, also when an artist or album stands between two groups.
+    val at = if (hifi) state.rows.indexOfFirst { it.isSong(song.videoId) } else 0
     MusicTrackRow(
         song = song,
         index = index,
         isCurrent = playingSongId == song.videoId,
         isPlaying = playing && playingSongId == song.videoId,
         onClick = { onTrackClick(song) },
-        compact = true
+        compact = true,
+        first = state.rows.getOrNull(at - 1)?.isSong() != true,
+        last = state.rows.getOrNull(at + 1)?.isSong() != true,
     )
+}
+
+private fun SearchResult.isSong(id: String? = null): Boolean = when (this) {
+    is SearchResult.TopTrack -> id == null || song.videoId == id
+    is SearchResult.Track -> id == null || song.videoId == id
+    is SearchResult.Browse -> false
 }
 
 @Composable
@@ -365,6 +382,7 @@ private fun SuggestionPill(
     text: String,
     onClick: () -> Unit
 ) {
+    if (hifi) return HiFiKey(text, icon = Icons.Default.Search, onClick = onClick)
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier

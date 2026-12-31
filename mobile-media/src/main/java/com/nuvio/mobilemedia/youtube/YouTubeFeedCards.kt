@@ -5,6 +5,18 @@
 
 package com.nuvio.mobilemedia.youtube
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import com.nuvio.mobilemedia.filmWords
+import com.nuvio.mobilemedia.filmSides
+import com.nuvio.mobilemedia.film
+import com.nuvio.mobilemedia.bleed
+import com.nuvio.mobilemedia.FilmSide
+import com.nuvio.mobilemedia.FilmProgress
+import com.nuvio.mobilemedia.FilmLength
+import com.nuvio.mobilemedia.FilmKey
+import com.nuvio.mobilemedia.FilmEdgeLine
+import com.nuvio.mobilemedia.FilmChannelCard
 import com.nuvio.mobilemedia.R
 
 import android.view.TextureView
@@ -150,10 +162,13 @@ internal fun BigVideoCard(
     soundOn: Boolean,
     onSoundChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** Which picture of the film this is, for the film look. */
+    frame: Int = 1,
     onClick: () -> Unit,
 ) {
     if (item.kind == YtKind.CHANNEL) {
-        ChannelRow(item, modifier, onClick)
+        if (film) FilmChannelCard(item, item.channelId != null && item.channelId in LocalFeedSubscriptions.current, modifier, onClick)
+        else ChannelRow(item, modifier, onClick)
         return
     }
     val channels = LocalFeedChannels.current
@@ -171,6 +186,16 @@ internal fun BigVideoCard(
     val details = channel?.name?.takeIf { it.isNotBlank() } ?: item.author.orEmpty()
     val channelName = details.substringBefore(" • ").trim()
     val menu = LocalVideoMenu.current
+    if (film) {
+        FilmFrame(item, frame, channelName, channel?.image, modifier, onClick) {
+            if (active && previewPlayer != null && item.kind == YtKind.VIDEO && !item.isLive) {
+                var playable by remember(item.videoId) { mutableStateOf<YtPlayable?>(null) }
+                LaunchedEffect(item.videoId) { playable = resolvePreview(item) }
+                playable?.let { PreviewVideo(it, previewPlayer, soundOn, onSoundChange, Modifier.fillMaxSize()) }
+            }
+        }
+        return
+    }
     Column(modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu(item) })) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(if (item.isShorts) 9f / 16f else 16f / 9f)
@@ -235,6 +260,40 @@ internal fun BigVideoCard(
                     )
                 }
             }
+            VideoMenuButton(item)
+        }
+    }
+}
+
+/** A video as a picture on the film: what YouTube says about it on the film's edge, its title and length under it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun FilmFrame(
+    item: YtItem, frame: Int, channelName: String, avatar: String?, modifier: Modifier, onClick: () -> Unit, preview: @Composable () -> Unit,
+) {
+    val menu = LocalVideoMenu.current
+    val app = LocalContext.current.applicationContext
+    val watched = remember(item.videoId) { maxOf(item.percentWatched, YouTubeProgress.localPercent(app, item.videoId)) }
+    val colors = MaterialTheme.colorScheme
+    // One column on a phone: the film runs from edge to edge.
+    val out = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 16.dp else 0.dp
+    Column(modifier.bleed(out).fillMaxWidth().filmSides().combinedClickable(onClick = onClick, onLongClick = { menu(item) }).padding(horizontal = FilmSide)) {
+        FilmEdgeLine(frame, filmWords(item.author, item.meta, item.isLive))
+        Box(Modifier.fillMaxWidth().aspectRatio(if (item.isShorts) 9f / 16f else 16f / 9f).clip(RoundedCornerShape(5.dp)).background(FilmKey)) {
+            AsyncImage(item.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            preview()
+            if (watched > 0) FilmProgress(watched / 100f, Modifier.align(Alignment.BottomStart))
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(FilmKey), contentAlignment = Alignment.Center) {
+                Text(channelName.take(1).uppercase(), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+                if (!avatar.isNullOrBlank()) AsyncImage(avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(item.title, color = colors.onSurface, fontSize = 15.sp, lineHeight = 18.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (channelName.isNotBlank()) Text(channelName, color = colors.onSurfaceVariant, fontSize = 12.5.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            FilmLength(item.badge, watched, item.isLive)
             VideoMenuButton(item)
         }
     }

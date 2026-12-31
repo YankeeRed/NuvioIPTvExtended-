@@ -7,6 +7,17 @@
  */
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.lcdLine
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.ampPanel
+import com.nuvio.mobilemedia.LcdText
+import com.nuvio.mobilemedia.LcdSongLine
+import com.nuvio.mobilemedia.HiFiModule
+import com.nuvio.mobilemedia.HiFiLed
+import com.nuvio.mobilemedia.HiFiKey
+import com.nuvio.mobilemedia.HiFiBlue
+import com.nuvio.mobilemedia.DisplayGround
+import com.nuvio.mobilemedia.BarlowFont
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -467,6 +478,7 @@ internal fun MusicLibraryScreen(
     }
     val showPins = (kind == null || kind == LibraryKind.PLAYLISTS) && source == null
     val columns = if (LocalConfiguration.current.screenWidthDp < 600) 3 else 5
+    val hiFi = hifi
 
     val likedFrom = sourcesOf(likedSongs) - LibrarySource.DOWNLOADED
     val likedSources = when {
@@ -540,6 +552,13 @@ internal fun MusicLibraryScreen(
                             Text(stringResource(view.sort.labelRes), color = MusicPalette.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.weight(1f))
+                        if (hiFi && (kind == null || kind == LibraryKind.PLAYLISTS)) Row(
+                            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(5.dp)).clickable(onClick = onCreatePlaylist).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(Icons.Default.Add, null, Modifier.size(19.dp), tint = MusicPalette.accent)
+                            Text(stringResource(R.string.touch_music_ui_new_playlist), color = MusicPalette.accent, fontFamily = BarlowFont, fontSize = 17.sp)
+                        }
                         if (kind != LibraryKind.SONGS) {
                             IconButton(onClick = view::toggleGrid) {
                                 Icon(
@@ -587,6 +606,13 @@ internal fun MusicLibraryScreen(
                     }
                 }
                 if (kind == LibraryKind.SONGS) {
+                    if (hiFi && shownSongs.isNotEmpty()) item(key = "play") {
+                        val songs = shownSongs.map { it.song }
+                        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            HiFiKey(stringResource(R.string.music_dl_play_all), Modifier.weight(1f), on = true, icon = Icons.Default.PlayArrow) { onPlay(songs, 0) }
+                            HiFiKey(stringResource(R.string.music_dl_shuffle), Modifier.weight(1f), icon = Icons.Default.Shuffle) { onPlay(songs.shuffled(), 0) }
+                        }
+                    }
                     songRows(shownSongs, onPlay = { index -> onPlay(shownSongs.map { it.song }, index) }, onMenu = { menu(it) })
                     if (shownSongs.isEmpty()) item(key = "empty") { EmptyLine() }
                 } else if (view.grid) {
@@ -595,7 +621,7 @@ internal fun MusicLibraryScreen(
                             shown.map { e -> @Composable { m: Modifier -> EntryTile(e, m) } }
                     tiles.chunked(columns).forEachIndexed { row, cells ->
                         item(key = "grid:$row") {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = if (hiFi) 12.dp else 16.dp, vertical = if (hiFi) 5.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(if (hiFi) 10.dp else 12.dp)) {
                                 cells.forEach { cell -> cell(Modifier.weight(1f)) }
                                 repeat(columns - cells.size) { Spacer(Modifier.weight(1f)) }
                             }
@@ -611,7 +637,7 @@ internal fun MusicLibraryScreen(
                 }
             }
         }
-        if (kind == null || kind == LibraryKind.PLAYLISTS) NewPlaylistButton(onCreatePlaylist, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        if (!hiFi && (kind == null || kind == LibraryKind.PLAYLISTS)) NewPlaylistButton(onCreatePlaylist, Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 
     if (sortSheet) {
@@ -721,7 +747,16 @@ private fun KindChips(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (kind == null) {
+        if (hifi) {
+            // Every key stays in its place; a second touch goes back to everything.
+            LibraryKind.entries.forEach { k -> HiFiKey(stringResource(kindLabel(k)), on = kind == k) { if (kind == k) onClear() else onKind(k) } }
+            val parts = when (kind) {
+                LibraryKind.ALBUMS -> listOf(LibrarySub.SAVED to R.string.music_lib_saved, LibrarySub.FROM_SONGS to R.string.music_lib_from_songs)
+                LibraryKind.ARTISTS -> listOf(LibrarySub.SAVED to R.string.music_lib_followed, LibrarySub.FROM_SONGS to R.string.music_lib_from_songs)
+                else -> emptyList()
+            }
+            parts.forEach { (value, label) -> FilterChip(stringResource(label), sub == value) { onSub(value) } }
+        } else if (kind == null) {
             LibraryKind.entries.forEach { k -> FilterChip(stringResource(kindLabel(k)), false) { onKind(k) } }
         } else {
             Box(
@@ -763,6 +798,11 @@ private fun kindLabel(kind: LibraryKind): Int = when (kind) {
 
 @Composable
 private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    if (hifi) return LcdText(
+        label, Modifier.clip(RoundedCornerShape(3.dp)).background(DisplayGround).border(1.dp, if (selected) HiFiBlue.copy(alpha = .8f) else Color.White.copy(alpha = .16f), RoundedCornerShape(3.dp))
+            .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 5.dp),
+        size = 20.sp, color = if (selected) HiFiBlue else HiFiBlue.copy(alpha = .5f),
+    )
     Box(
         Modifier
             .height(30.dp)
@@ -779,6 +819,12 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun PinBox(pin: Pin, modifier: Modifier, iconSize: Int) {
+    if (hifi) {
+        val light = when (pin.key) { "liked" -> Color(0xFFFF5C80); "downloaded" -> Color(0xFF5FE0A8); "stats" -> Color(0xFFFFD23F); else -> HiFiBlue }
+        return Box(modifier.clip(RoundedCornerShape(3.dp)).background(DisplayGround).background(Brush.radialGradient(listOf(light.copy(alpha = .3f), Color.Transparent))), contentAlignment = Alignment.Center) {
+            Icon(pin.icon, null, Modifier.size(iconSize.dp), tint = light)
+        }
+    }
     Box(modifier.clip(RoundedCornerShape(8.dp)).background(pin.brush), contentAlignment = Alignment.Center) {
         Icon(pin.icon, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(iconSize.dp))
     }
@@ -802,6 +848,7 @@ private fun PinRow(pin: Pin) {
 
 @Composable
 private fun PinTile(pin: Pin, modifier: Modifier) {
+    if (hifi) return HiFiModule(null, pin.title, pin.sub, modifier, width = null, ratio = 1.26f, picture = { PinBox(pin, Modifier.fillMaxSize(), 34) }, onClick = pin.open)
     Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = pin.open)) {
         PinBox(pin, Modifier.fillMaxWidth().aspectRatio(1f), 34)
         Spacer(Modifier.height(6.dp))
@@ -813,7 +860,8 @@ private fun PinTile(pin: Pin, modifier: Modifier) {
 @Composable
 private fun EntryRow(e: LibraryEntry) {
     LineShell(onClick = e.open) {
-        MusicArtwork(
+        if (hifi && e.type == EntryType.ALBUM) SleeveAndRecord(e.art, 54.dp, artworkPx = 240)
+        else MusicArtwork(
             url = e.art,
             modifier = Modifier.size(56.dp),
             cornerRadius = if (e.type == EntryType.ARTIST) 28.dp else 8.dp,
@@ -834,6 +882,7 @@ private fun EntryRow(e: LibraryEntry) {
 @Composable
 private fun EntryTile(e: LibraryEntry, modifier: Modifier) {
     val artist = e.type == EntryType.ARTIST
+    if (hifi) return HiFiModule(e.art, e.title, if (artist) e.detail else e.detail.substringAfter(" · ", e.detail), modifier, width = null, onClick = e.open)
     Column(
         modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = e.open),
         horizontalAlignment = if (artist) Alignment.CenterHorizontally else Alignment.Start,
@@ -876,6 +925,10 @@ private fun SourceBadge(youtube: Boolean, phone: Boolean, spotify: Boolean) {
 
 @Composable
 private fun LineShell(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    if (hifi) return Row(
+        Modifier.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth().ampPanel(6.dp).clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, content = content,
+    )
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -923,7 +976,13 @@ private fun LazyListScope.songRows(songs: List<LibrarySong>, onPlay: (Int) -> Un
         val item = songs[index]
         val playing by MusicPlayer.state.collectAsState()
         val current = playing.song?.videoId == item.song.videoId
-        Row(
+        if (hifi) LcdSongLine(
+            index + 1, item.song.title, tidyArtist(item.song.artist), item.song.thumbnailUrl, item.song.durationText,
+            Modifier.padding(horizontal = 12.dp).lcdLine(index == 0, index == songs.lastIndex), playing = current, onHold = { onMenu(item.song) }, onClick = { onPlay(index) },
+        ) {
+            if (item.downloaded) Icon(Icons.Default.DownloadDone, null, Modifier.size(15.dp), tint = HiFiLed)
+            LineMenu { onMenu(item.song) }
+        } else Row(
             Modifier.fillMaxWidth().combinedClickable(onClick = { onPlay(index) }, onLongClick = { onMenu(item.song) })
                 .padding(start = 16.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1049,13 +1108,16 @@ private fun SongListPage(
                     }
                 }
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
-                    Box(Modifier.size(128.dp).shadow(12.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(brush), contentAlignment = Alignment.Center) {
+                    if (hifi) {
+                        val first = cover ?: songs.firstOrNull()?.song?.thumbnailUrl
+                        SleeveAndRecord(first, 124.dp)
+                    } else Box(Modifier.size(128.dp).shadow(12.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(brush), contentAlignment = Alignment.Center) {
                         if (cover != null) MusicArtwork(cover, Modifier.fillMaxSize(), cornerRadius = 12.dp)
                         else Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(54.dp))
                     }
                     Spacer(Modifier.width(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(title, color = MusicPalette.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(title, color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(
                                 count,
@@ -1074,7 +1136,7 @@ private fun SongListPage(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
+                    if (hifi) HiFiKey(stringResource(R.string.music_dl_play), on = true, icon = Icons.Default.PlayArrow, height = 44.dp) { if (plain.isNotEmpty()) onPlay(plain, 0) } else Row(
                         Modifier.height(44.dp).clip(CircleShape).background(MusicPalette.accent).clickable(enabled = plain.isNotEmpty()) { onPlay(plain, 0) }
                             .padding(start = 16.dp, end = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1123,6 +1185,7 @@ private fun SongListPage(
 
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    if (hifi) return HiFiKey(null, icon = icon, description = label, height = 44.dp, tint = if (enabled) null else MusicPalette.textMuted) { if (enabled) onClick() }
     IconButton(
         onClick = onClick,
         enabled = enabled,

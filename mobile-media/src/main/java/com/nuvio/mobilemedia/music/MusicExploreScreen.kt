@@ -5,6 +5,19 @@
 
 package com.nuvio.mobilemedia.music
 
+import androidx.compose.ui.draw.shadow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import com.nuvio.mobilemedia.lcdPanel
+import com.nuvio.mobilemedia.hifiKey
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.dialScale
+import com.nuvio.mobilemedia.dialNeedle
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import com.nuvio.mobilemedia.LcdText
+import com.nuvio.mobilemedia.HiFiHeading
+import com.nuvio.mobilemedia.HiFiBlue
+import androidx.compose.foundation.Canvas
 import com.nuvio.mobilemedia.R
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -201,7 +214,8 @@ private fun MoodList(
                     MusicSectionHeader(title = section.title)
                     Spacer(Modifier.height(10.dp))
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (hifi && sectionIndex == 0) TunerDial(Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp), section.items) { onMoodClick(it) }
+                Column(verticalArrangement = Arrangement.spacedBy(if (hifi) 9.dp else 12.dp)) {
                     section.items.chunked(columns).forEachIndexed { rowIndex, row ->
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = gridPadding),
@@ -249,6 +263,30 @@ private fun curatedSongShelf(title: String, songs: List<Song>, subtitle: String 
     }
 )
 
+/** The radio's dial over the moods: slide the needle and let go to open the mood it stopped at. */
+@Composable
+private fun TunerDial(modifier: Modifier, moods: List<MoodGenre>, onPick: (MoodGenre) -> Unit) {
+    if (moods.isEmpty()) return
+    var at by remember { mutableStateOf(.56f) }
+    var held by remember { mutableStateOf(false) }
+    val mood = moods[(at * moods.size).toInt().coerceIn(0, moods.lastIndex)]
+    val pick by rememberUpdatedState(onPick)
+    val under by rememberUpdatedState(mood)
+    Column(modifier) {
+        HiFiHeading(stringResource(R.string.media_moods), Modifier.padding(horizontal = 4.dp).padding(bottom = 6.dp), if (held) mood.title else stringResource(R.string.media_tune_in)) { onPick(mood) }
+        Column(Modifier.fillMaxWidth().lcdPanel().pointerInput(Unit) {
+            detectHorizontalDragGestures(onDragStart = { held = true; at = (it.x / size.width).coerceIn(0f, 1f) }, onDragCancel = { held = false },
+                onDragEnd = { held = false; pick(under) }) { change, _ -> change.consume(); at = (change.position.x / size.width).coerceIn(0f, 1f) }
+        }.padding(horizontal = 13.dp, vertical = 9.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { listOf(88, 92, 96, 100, 104, 108).forEach { LcdText("$it", size = 18.sp) } }
+            Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+                dialScale(3.dp.toPx(), 15.dp.toPx(), HiFiBlue, steps = 50)
+                dialNeedle(size.width * at, -14.dp.toPx(), size.height, wide = held)
+            }
+        }
+    }
+}
+
 @Composable
 private fun MoodTile(
     mood: MoodGenre,
@@ -256,6 +294,14 @@ private fun MoodTile(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    if (hifi) return Row(
+        modifier.height(52.dp).hifiKey().clickable(onClick = onClick).padding(horizontal = 13.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val lamp = mood.stripeColor?.let { lerp(Color(it), Color.White, .15f) } ?: HiFiBlue
+        Box(Modifier.size(9.dp, 27.dp).shadow(6.dp, RoundedCornerShape(3.dp), ambientColor = lamp, spotColor = lamp).clip(RoundedCornerShape(3.dp)).background(lamp))
+        Text(mood.title, color = Color.White, fontFamily = MusicDisplay, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
     val scale by animateFloatAsState(
         targetValue = if (focused) 1.04f else 1f,
         animationSpec = tween(140),
@@ -343,7 +389,7 @@ private fun MoodDetail(
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 var focused by remember { mutableStateOf(false) }
-                Box(
+                if (hifi) RoundBack(onBack) else Box(
                     Modifier
                         .size(38.dp)
                         .clip(RoundedCornerShape(50))
