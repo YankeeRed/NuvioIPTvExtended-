@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -73,7 +72,6 @@ private fun time(ms: Long): String {
 @Composable
 internal fun MusicStatsPage(
     log: List<MusicPlay>,
-    onBack: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
     onOpenArtist: (id: String, name: String, cover: String?) -> Unit,
     onOpenAlbum: (id: String, title: String, artist: String, cover: String?) -> Unit,
@@ -105,19 +103,13 @@ internal fun MusicStatsPage(
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "head") {
             Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(MusicPalette.accent.copy(alpha = 0.22f), Color.Transparent)))) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.touch_action_back), tint = MusicPalette.text)
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(StatsRange.entries) { MediaChip(stringResource(it.labelRes), it == range) { range = it; allSongs = false } }
                     }
-                    Text(stringResource(R.string.mstats_title), Modifier.weight(1f), color = MusicPalette.text, fontFamily = MusicDisplay,
-                        fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     if (plays.isNotEmpty()) IconButton(onClick = { asking = true }) {
                         Icon(Icons.Default.DeleteOutline, stringResource(R.string.mstats_clear), tint = MusicPalette.textSecondary)
                     }
-                }
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)) {
-                    items(StatsRange.entries) { MediaChip(stringResource(it.labelRes), it == range) { range = it; allSongs = false } }
                 }
             }
         }

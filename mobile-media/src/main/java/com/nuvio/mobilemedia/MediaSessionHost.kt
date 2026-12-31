@@ -263,6 +263,7 @@ object MobileMedia {
             "Account" -> stringResource(R.string.media_account)
             "Settings" -> stringResource(R.string.media_settings)
             "Party" -> stringResource(R.string.media_party)
+            "Listening" -> stringResource(R.string.mstats_title)
             "Queue" -> stringResource(R.string.media_queue)
             "Lyrics" -> stringResource(R.string.media_lyrics)
             "Downloads" -> stringResource(R.string.media_downloads)
@@ -293,6 +294,7 @@ object MobileMedia {
             MediaHeader(place, onBack) {
                 if (online && ui.personal == null) {
                     if (!video) MediaIconButton(MediaIcons.Party, stringResource(R.string.media_party)) { ui.panel = "Party" }
+                    if (!video) MediaIconButton(MediaIcons.Listening, stringResource(R.string.mstats_title)) { ui.panel = "Listening" }
                     MediaIconButton(MediaIcons.Account, stringResource(R.string.media_account)) { ui.panel = "Account" }
                     MediaIconButton(MediaIcons.Settings, stringResource(R.string.media_settings)) { ui.panel = "Settings" }
                 }

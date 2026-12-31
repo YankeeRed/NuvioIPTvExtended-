@@ -50,7 +50,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
@@ -265,12 +264,6 @@ internal fun MusicLibraryScreen(
                 onPlay = onPlay,
                 modifier = modifier,
             )
-            return
-        }
-        "stats" -> {
-            BackHandler { page = null }
-            val plays by MusicPlays.plays.collectAsState()
-            MusicStatsPage(plays, { page = null }, onPlay, onOpenArtist, onOpenAlbum, MusicPlays::clear, modifier)
             return
         }
         "history" -> {
@@ -508,11 +501,6 @@ internal fun MusicLibraryScreen(
             Icons.Default.History,
             Brush.linearGradient(listOf(MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)),
         ) { page = "history" },
-        Pin(
-            "stats", stringResource(R.string.mstats_title), stringResource(R.string.mstats_pin),
-            Icons.Default.BarChart,
-            Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)),
-        ) { page = "stats" },
     )
 
     // Initial sync and pagination can outlive the visible list. Only a swipe
@@ -820,7 +808,7 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PinBox(pin: Pin, modifier: Modifier, iconSize: Int) {
     if (hifi) {
-        val light = when (pin.key) { "liked" -> Color(0xFFFF5C80); "downloaded" -> Color(0xFF5FE0A8); "stats" -> Color(0xFFFFD23F); else -> HiFiBlue }
+        val light = when (pin.key) { "liked" -> Color(0xFFFF5C80); "downloaded" -> Color(0xFF5FE0A8); else -> HiFiBlue }
         return Box(modifier.clip(RoundedCornerShape(3.dp)).background(DisplayGround).background(Brush.radialGradient(listOf(light.copy(alpha = .3f), Color.Transparent))), contentAlignment = Alignment.Center) {
             Icon(pin.icon, null, Modifier.size(iconSize.dp), tint = light)
         }

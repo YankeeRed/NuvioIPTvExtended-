@@ -83,6 +83,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     // The playlist to open once the page has changed to Library (from Imports).
     var openNext by remember { mutableStateOf<String?>(null) }
     var last by remember { mutableStateOf<List<YtAccount>?>(null) }
+    // The artist or album opened from Your listening: Back goes there again.
+    var overListening by remember { mutableStateOf<String?>(null) }
     val detail = state.detail
     val explore = state.explore
     val scope = rememberCoroutineScope()
@@ -136,7 +138,10 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
             showNowPlaying -> showNowPlaying = false
             panel.isNotEmpty() -> panel = if (panel == "Import") "Settings" else ""
             yoursOpen -> showYours = false
-            detail.open -> vm.closeDetail()
+            detail.open -> {
+                if (overListening == detail.title) { overListening = null; panel = "Listening" }
+                vm.closeDetail()
+            }
             playlist != null -> playlist = null
             else -> vm.closeMood()
         }
@@ -149,6 +154,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         if (open == null && state.tab == ui.musicTab && !detail.open && playlist == null && explore.selected == null) return@LaunchedEffect
         vm.closeAllDetails()
         vm.closeMood()
+        overListening = null
         panel = ""
         playlist = open
         vm.selectTab(ui.musicTab)
@@ -286,12 +292,22 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                 }
             }) {
                 // The browsing pages set their own side margins, so their rows and lists reach the screen's edge.
-                val browsing = panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
+                val browsing = panel == "Listening" || panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
                 Box(Modifier.weight(1f).then(if (browsing) Modifier.bleed(16.dp) else Modifier)) {
                     when (panel) {
                         "Account" -> Accounts(accounts, "Music")
                         "Settings" -> MusicOptions(onImports = { panel = "Import" })
                         "Party" -> Party()
+                        "Listening" -> {
+                            val plays by MusicPlays.plays.collectAsState()
+                            MusicStatsPage(plays, onPlay = { songs, index -> play(songs, index) }, onOpenArtist = { id, name, cover ->
+                                panel = ""; overListening = name
+                                if (id.isBlank()) vm.openArtistNamed(name, artistLabel, cover) else vm.openDetail(id, name, artistLabel, cover, BrowseType.ARTIST)
+                            }, onOpenAlbum = { id, title, artist, cover ->
+                                panel = ""; overListening = title
+                                vm.openDetail(id, title, artist, cover, BrowseType.ALBUM)
+                            }, onClear = MusicPlays::clear)
+                        }
                         "Drive" -> MusicDrivePage()
                         "Import" -> MusicImportPage(onOpen = { openNext = it; ui.musicTab = MusicTab.LIBRARY; ui.tabTaps++ })
                         "Queue" -> Queue(playerState.value, { selected = it })
@@ -301,7 +317,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                             )
                             state.detail.open -> detailPlaces.SaveableStateProvider(state.detail.browseId) { MusicDetailScreen(
                                 state = state.detail,
-                                onBack = vm::closeDetail,
+                                onBack = ::back,
                                 onPlay = { index ->
                                     musicVideo = null
                                     vm.playDetail(index)

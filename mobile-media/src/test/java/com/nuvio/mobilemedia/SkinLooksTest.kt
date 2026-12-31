@@ -207,7 +207,7 @@ class SkinLooksTest {
     @Test
     fun theLibraryOnTheDisplay() {
         page(MediaSkin.HIFI) {
-            MediaHeader("Library", {})
+            MediaHeader("Library", {}) { listOf(MediaIcons.Party, MediaIcons.Listening, MediaIcons.Account, MediaIcons.Settings).forEach { MediaIconButton(it, "") {} } }
             MusicLibraryScreen(
                 liked = emptyList(), recents = songs, playlists = emptyList(), accountName = "You", accountLiked = songs, accountPlaylists = emptyList(),
                 accountTaste = AccountTaste(), accountLoading = false, onRefreshAccount = {}, onSignIn = {}, onPlay = { _, _ -> }, onOpenAccountPlaylist = {}, onOpenPlaylist = {},

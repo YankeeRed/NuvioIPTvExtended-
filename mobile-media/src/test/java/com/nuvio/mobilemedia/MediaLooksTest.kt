@@ -533,7 +533,7 @@ class MediaLooksTest {
             MusicPlay(now - (i % 13) * 86_400_000L - i * 60_000L, song.videoId, song.title, song.artist, album = "Album ${i % 3}", art = song.thumbnailUrl,
                 length = "3:20", ms = 60_000L + (i % 5) * 35_000L)
         }.sortedBy { it.at }
-        showFull { MusicStatsPage(log, {}, { _, _ -> }, { _, _, _ -> }, { _, _, _, _ -> }, {}, now = now) }
+        showFull { MusicStatsPage(log, { _, _ -> }, { _, _, _ -> }, { _, _, _, _ -> }, {}, now = now) }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("listened").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Top artists").assertIsDisplayed()
         picture("music-stats")
