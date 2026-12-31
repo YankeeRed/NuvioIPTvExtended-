@@ -76,6 +76,7 @@ internal fun ColumnScope.VideoPage(profile: Int) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     DisposableEffect(player) { onDispose { player.release() } }
+    val inWindow = com.nuvio.mobilemedia.videoOutsideApp(player, profile)
     // The video downloading now, else one that failed (the Downloads page lists the rest of the queue).
     val active = transfer?.takeIf { it.profile == profile }
         ?: queue.firstOrNull { it.profile == profile && it.failed }
@@ -127,7 +128,7 @@ internal fun ColumnScope.VideoPage(profile: Int) {
                 pauseOnlineMusic()
                 MusicPlayback.pause()
                 player.setMediaItem(MediaItem.Builder().setUri(uri)
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(clip.title).build()).build())
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(clip.title).setArtist(clip.channel).setArtworkUri(Uri.parse(clip.thumbnail)).build()).build())
                 player.prepare()
                 player.play()
                 playing = clip
@@ -156,7 +157,7 @@ internal fun ColumnScope.VideoPage(profile: Int) {
         else -> results
     }
     if (playing != null) {
-        PlaybackControls(player, true, fullscreen, { fullscreen = !fullscreen }, ::stopPlayback)
+        PlaybackControls(player, true, fullscreen, { fullscreen = !fullscreen }, inWindow, ::stopPlayback)
         if (fullscreen) return
         val current = playing
         if (current != null && downloads.none { it.id == current.id } && !NuTubeDownloads.queued(profile, current.id)) {

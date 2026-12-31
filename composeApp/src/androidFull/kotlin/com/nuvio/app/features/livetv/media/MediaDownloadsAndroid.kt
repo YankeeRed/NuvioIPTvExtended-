@@ -204,6 +204,7 @@ internal class AndroidMediaDownloads(private val app: Context) : MediaDownloadSo
         val p = profile
         val player = remember(item.key) { newPlayer(context, video = true) }
         DisposableEffect(player) { onDispose { player.release() } }
+        val inWindow = com.nuvio.mobilemedia.videoOutsideApp(player, p)
         LaunchedEffect(item.key) {
             val uri = withContext(Dispatchers.IO) { NuTubeDownloads.saved(app, p).firstOrNull { it.clip.id == id }?.uri }
             if (uri == null) { close(); return@LaunchedEffect }
@@ -217,7 +218,7 @@ internal class AndroidMediaDownloads(private val app: Context) : MediaDownloadSo
         Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
                 Column(Modifier.safeDrawingPadding().padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center) {
-                    PlaybackControls(player, video = true, fullscreen = true, resize = null, stop = close)
+                    PlaybackControls(player, video = true, fullscreen = true, resize = null, inWindow = inWindow, stop = close)
                 }
             }
         }

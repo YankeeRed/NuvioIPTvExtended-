@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -60,6 +58,7 @@ internal fun installMediaPages(app: Context) {
             }
         }
     }
+    com.nuvio.mobilemedia.MobileMedia.videoWindow = com.nuvio.app.features.player.PlayerPictureInPictureManager
     com.nuvio.app.features.downloads.DownloadRules.watchApp(app)
     installDownloadRows(app)
     installContinueVideos()
@@ -133,6 +132,7 @@ internal fun PlaybackControls(
     video: Boolean,
     fullscreen: Boolean = false,
     resize: (() -> Unit)? = null,
+    inWindow: Boolean = false,
     stop: () -> Unit,
 ) {
     var position by remember(player) { mutableLongStateOf(0L) }
@@ -158,10 +158,11 @@ internal fun PlaybackControls(
         }
     }
     if (video) {
-        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
         val context = LocalContext.current
         val view = remember(context) { TextureView(context) }
-        DisposableEffect(player, view) {
+        // The small window shows the picture itself.
+        if (inWindow) com.nuvio.mobilemedia.VideoWindowPicture(player)
+        else DisposableEffect(player, view) {
             player.setVideoTextureView(view)
             onDispose { player.clearVideoTextureView(view) }
         }
