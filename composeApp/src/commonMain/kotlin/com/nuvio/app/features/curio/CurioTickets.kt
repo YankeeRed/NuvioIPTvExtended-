@@ -44,6 +44,7 @@ import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.tearLine
 import com.nuvio.app.core.ui.ticketPalette
+import com.nuvio.app.features.curio.engine.CurioPick
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.curio_dice_open
 import nuvio.composeapp.generated.resources.curio_different
