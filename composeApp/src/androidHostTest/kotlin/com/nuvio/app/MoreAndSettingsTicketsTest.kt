@@ -119,8 +119,8 @@ class MoreAndSettingsTicketsTest {
         val groups = listOf(SettingsPage.GroupWatching, SettingsPage.GroupSections, SettingsPage.GroupLooks, SettingsPage.GroupAccounts, SettingsPage.GroupPhone)
         val inside = groups.flatMap { it.ticketPages() }.map { it.first }
         assertEquals(inside.size, inside.toSet().size)
-        // Music and Free-Tube are only there once their module has been set up.
-        val expected = SettingsPage.entries.filter { it.previousPage() == SettingsPage.Root } - groups.toSet() - SettingsPage.About - SettingsPage.Music - SettingsPage.NuTube
+        // Music, Free-Tube and sharing are only there once they have been set up, which the app does at its start.
+        val expected = SettingsPage.entries.filter { it.previousPage() == SettingsPage.Root } - groups.toSet() - SettingsPage.About - SettingsPage.Music - SettingsPage.NuTube - SettingsPage.Sharing
         assertTrue(inside.containsAll(expected), "Missing: ${expected - inside.toSet()}")
     }
 

@@ -388,9 +388,7 @@ private fun HomeContinueWatchingSectionContent(
                     )
                 }
             }
-            return@key
-        }
-        NuvioShelfSection(
+        } else NuvioShelfSection(
             title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
             entries = displayEntries,
             modifier = modifier,
