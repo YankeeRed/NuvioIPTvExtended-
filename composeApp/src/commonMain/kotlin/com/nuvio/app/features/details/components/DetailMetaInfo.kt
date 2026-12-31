@@ -272,11 +272,11 @@ internal fun PosterRatings(ratings: List<MetaExternalRating>, modifier: Modifier
     val shown = remember(ratings) { ratings.mapNotNull { rating -> ratingVisualsBySource[rating.source]?.let { it to rating } }.take(3) }
     if (shown.isEmpty()) return
     // As wide as the poster, so the letters don't follow the phone's text size.
-    val letters = with(LocalDensity.current) { 11.dp.toSp() }
+    val letters = with(LocalDensity.current) { 10.dp.toSp() }
     Row(
         modifier.fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f), Color.Black.copy(alpha = 0.92f))))
-            .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 6.dp),
+            .padding(start = 2.dp, end = 2.dp, top = 16.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -288,9 +288,9 @@ internal fun PosterRatings(ratings: List<MetaExternalRating>, modifier: Modifier
                     Text(visuals.displayName, style = style, maxLines = 1)
                 } else Image(
                     painterResource(visuals.logoFor(rating)), visuals.displayName,
-                    Modifier.size(width = if (visuals.source == PROVIDER_IMDB) 21.dp else 12.dp, height = 12.dp),
+                    Modifier.size(width = if (visuals.source == PROVIDER_IMDB) 19.dp else 10.dp, height = 10.dp),
                 )
-                Text(value, Modifier.padding(start = 3.dp), style = style, maxLines = 1, softWrap = false)
+                Text(value, Modifier.padding(start = 2.dp), style = style, maxLines = 1, softWrap = false)
             }
         }
     }

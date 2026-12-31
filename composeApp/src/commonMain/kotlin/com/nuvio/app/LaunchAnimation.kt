@@ -176,8 +176,8 @@ private fun DrawScope.glassesGlint(star: Size, moved: Float) {
         }
         close()
     }
-    val lenses = lens(0.27f, 0.455f, 0.435f, 0.45f, 0.42f, 0.565f, 0.3f, 0.565f, 0.275f, 0.5f)
-    lenses.addPath(lens(0.53f, 0.45f, 0.7f, 0.455f, 0.685f, 0.53f, 0.66f, 0.565f, 0.56f, 0.565f))
+    val lenses = lens(0.313f, 0.506f, 0.321f, 0.486f, 0.412f, 0.482f, 0.452f, 0.485f, 0.466f, 0.497f, 0.462f, 0.541f, 0.449f, 0.571f, 0.423f, 0.589f, 0.364f, 0.589f, 0.335f, 0.575f, 0.319f, 0.548f)
+    lenses.addPath(lens(0.540f, 0.499f, 0.552f, 0.485f, 0.595f, 0.482f, 0.682f, 0.486f, 0.693f, 0.499f, 0.688f, 0.541f, 0.671f, 0.571f, 0.642f, 0.589f, 0.587f, 0.589f, 0.558f, 0.573f, 0.544f, 0.541f))
     val x = star.width * (moved * 1.1f - 0.12f)
     val half = star.width * 0.1f
     clipPath(lenses) {
