@@ -181,7 +181,7 @@ class MusicPlaybackService : Service() {
         MusicPlayer.mediaSession?.let { session ->
             builder.setStyle(
                 MediaStyleNotificationHelper.MediaStyle(session)
-                    .apply { if (rated) setShowActionsInCompactView(1, 2, 3) else setShowActionsInCompactView(0, 1, 2) }
+                    .setShowActionsInCompactView(*if (rated) intArrayOf(1, 2, 3) else intArrayOf(0, 1, 2))
             )
         }
         return builder.build()
