@@ -21,11 +21,11 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
-import com.nuvio.app.core.poster.withCustomPosterUrl
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.TicketPart
+import com.nuvio.app.features.details.MetaExternalRating
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.home.components.PosterGridSkeletonRow
@@ -265,6 +265,7 @@ internal fun LazyListScope.libraryVerticalContent(
     onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)?,
     /** A few letters on the corner of a poster, such as how far you are (ticket look). */
     badge: (@Composable (MetaPreview) -> String?)? = null,
+    ratings: Map<String, List<MetaExternalRating>> = emptyMap(),
 ) {
     items(
         items = projection.entries.chunked(columns),
@@ -273,12 +274,9 @@ internal fun LazyListScope.libraryVerticalContent(
             "library-vertical:${firstEntry.item.type}:${firstEntry.item.id}"
         },
     ) { rowEntries ->
-        val resolvedItems = remember(rowEntries, posterPattern) {
-            rowEntries.map { entry ->
-                entry.item.toMetaPreview().let {
-                    if (posterPattern.isNotBlank()) it.withCustomPosterUrl(posterPattern) else it
-                }
-            }
+        val rowRatings = rowEntries.map { entry -> ratings[entry.item.ratingsKey]?.takeIf { entry.item.canShowRatings() } }
+        val resolvedItems = remember(rowEntries, posterPattern, rowRatings) {
+            rowEntries.mapIndexed { index, entry -> entry.item.toLibraryPreview(posterPattern, rowRatings[index]) }
         }
         CompositionLocalProvider(LocalLibraryMembershipLookup provides LibraryMembershipLookup.NONE) {
             PosterGridRow(
@@ -289,6 +287,7 @@ internal fun LazyListScope.libraryVerticalContent(
                 watchedKeys = watchedKeys,
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                 badge = badge,
+                ratings = { preview -> rowRatings.getOrNull(rowEntries.indexOfFirst { it.item.id == preview.id && it.item.type == preview.type }) },
                 onPosterClick = onPosterClick?.let { callback ->
                     { preview -> rowEntries.findEntry(preview)?.item?.let(callback) }
                 },

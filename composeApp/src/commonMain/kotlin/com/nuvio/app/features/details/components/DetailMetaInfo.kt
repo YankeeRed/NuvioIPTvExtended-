@@ -32,7 +32,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -259,6 +261,36 @@ internal fun RatingsRow(
                     style = ratingTextStyle,
                     color = visuals.valueColor,
                 )
+            }
+        }
+    }
+}
+
+/** The first three ratings along the bottom of a poster. */
+@Composable
+internal fun PosterRatings(ratings: List<MetaExternalRating>, modifier: Modifier = Modifier) {
+    val shown = remember(ratings) { ratings.mapNotNull { rating -> ratingVisualsBySource[rating.source]?.let { it to rating } }.take(3) }
+    if (shown.isEmpty()) return
+    // As wide as the poster, so the letters don't follow the phone's text size.
+    val letters = with(LocalDensity.current) { 11.dp.toSp() }
+    Row(
+        modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f), Color.Black.copy(alpha = 0.92f))))
+            .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        shown.forEach { (visuals, rating) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val value = visuals.format(rating.value).removeSuffix("%")
+                val style = TextStyle(color = Color.White, fontSize = letters, lineHeight = letters, fontWeight = FontWeight.Bold)
+                if (visuals.source == PROVIDER_IMDB && !AppFeaturePolicy.imdbRatingLogoEnabled) {
+                    Text(visuals.displayName, style = style, maxLines = 1)
+                } else Image(
+                    painterResource(visuals.logoFor(rating)), visuals.displayName,
+                    Modifier.size(width = if (visuals.source == PROVIDER_IMDB) 21.dp else 12.dp, height = 12.dp),
+                )
+                Text(value, Modifier.padding(start = 3.dp), style = style, maxLines = 1, softWrap = false)
             }
         }
     }

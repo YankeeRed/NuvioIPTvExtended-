@@ -960,4 +960,6 @@
         <item quantity="other">%1$d games on your channels</item>
     </plurals>
     <string name="compose_about_based_on">Based on Nuvio</string>
+    <string name="mdb_show_on_posters">Ratings on Library posters</string>
+    <string name="mdb_show_on_posters_detail">The first three ratings below, on every saved title</string>
 </resources>

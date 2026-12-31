@@ -22,10 +22,11 @@ private val ratingJson = Json { ignoreUnknownKeys = true }
 internal fun parseMdbListRatings(payload: String): List<MetaExternalRating> =
     ratingJson.decodeFromString<MediaRatings>(payload).toRatings()
 
-internal fun parseMdbListRatingsBatch(payload: String): Map<String, List<MetaExternalRating>> =
+internal fun parseMdbListRatingsBatch(payload: String, idProvider: String = "imdb"): Map<String, List<MetaExternalRating>> =
     ratingJson.decodeFromString<List<MediaRatings>>(payload).mapNotNull { media ->
-        val imdbId = media.imdbId ?: media.imdbid ?: media.ids?.get("imdb")?.contentOrNull
-        imdbId?.let { it to media.toRatings() }
+        val id = if (idProvider == "imdb") media.imdbId ?: media.imdbid ?: media.ids?.get("imdb")?.contentOrNull
+            else media.ids?.get(idProvider)?.contentOrNull
+        id?.let { it to media.toRatings() }
     }.toMap()
 
 @Serializable

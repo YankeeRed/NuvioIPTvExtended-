@@ -103,6 +103,7 @@ import com.nuvio.app.features.cloud.CloudTitleGroup
 import com.nuvio.app.features.cloud.CloudTitles
 import com.nuvio.app.features.cloud.groupCloudItems
 import com.nuvio.app.features.debrid.DebridSettingsRepository
+import com.nuvio.app.features.details.MetaExternalRating
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -117,7 +118,6 @@ import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
-import com.nuvio.app.core.poster.withCustomPosterUrl
 import com.nuvio.app.features.watchprogress.startedShows
 import com.nuvio.app.features.watchprogress.watchedCount
 import kotlinx.coroutines.flow.Flow
@@ -385,6 +385,7 @@ fun LibraryScreen(
     }
     // Shows you've watched something of get their count on the poster.
     val started = remember(watchedUiState.items) { startedShows(watchedUiState.items) }
+    val savedRatings = rememberLibraryRatings(uiState.items.takeIf { sourceMode == LibraryViewMode.Saved }.orEmpty())
     val scrolled by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -644,6 +645,7 @@ fun LibraryScreen(
                                 onSectionViewAllClick = onSectionViewAllClick,
                                 onPosterLongClick = onPosterLongClick,
                                 onDisintegrated = disintegration::onExited,
+                                ratings = savedRatings,
                             )
                             LibraryLayoutMode.VERTICAL -> libraryVerticalContent(
                                 projection = verticalProjection,
@@ -654,6 +656,7 @@ fun LibraryScreen(
                                 onPosterClick = onPosterClick,
                                 onPosterLongClick = onPosterLongClick,
                                 badge = if (!ticket) null else ({ preview -> watchedCount(preview.type, preview.id, started, watchedUiState.watchedKeys) }),
+                                ratings = savedRatings,
                             )
                         }
                     }
@@ -1570,6 +1573,7 @@ private fun LazyListScope.librarySections(
     onSectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)?,
     onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)?,
     onDisintegrated: (String) -> Unit,
+    ratings: Map<String, List<MetaExternalRating>>,
 ) {
     items(
         items = displaySections,
@@ -1589,11 +1593,8 @@ private fun LazyListScope.librarySections(
             animatePlacement = true,
         ) { entry ->
             val item = entry.item
-            val posterItem = remember(item, posterPattern) {
-                item.toMetaPreview().let {
-                    if (posterPattern.isNotBlank()) it.withCustomPosterUrl(posterPattern) else it
-                }
-            }
+            val itemRatings = ratings[item.ratingsKey]?.takeIf { item.canShowRatings() }
+            val posterItem = remember(item, posterPattern, itemRatings) { item.toLibraryPreview(posterPattern, itemRatings) }
             val entrySource = entry.section
             DisintegratingContainer(
                 disintegrating = entry.exiting,
@@ -1601,6 +1602,7 @@ private fun LazyListScope.librarySections(
             ) {
                 HomePosterCard(
                     item = posterItem,
+                    ratings = itemRatings,
                     isWatched = WatchingState.isPosterWatched(
                         watchedKeys = watchedKeys,
                         item = posterItem,

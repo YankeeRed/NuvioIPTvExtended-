@@ -42,6 +42,8 @@ import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.mdblist.normalizeMdbListRatingOrder
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_save
+import nuvio.composeapp.generated.resources.mdb_show_on_posters
+import nuvio.composeapp.generated.resources.mdb_show_on_posters_detail
 import nuvio.composeapp.generated.resources.settings_mdb_rating_order_description
 import nuvio.composeapp.generated.resources.settings_mdb_rating_reorder
 import nuvio.composeapp.generated.resources.settings_mdb_ratings_credentials_required
@@ -95,6 +97,15 @@ internal fun LazyListScope.mdbListSettingsContent(
                     enabled = providerControlsEnabled,
                     isTablet = isTablet,
                     onCheckedChange = MdbListSettingsRepository::setShowOnHero,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.mdb_show_on_posters),
+                    description = stringResource(Res.string.mdb_show_on_posters_detail),
+                    checked = settings.showOnPosters,
+                    enabled = providerControlsEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = MdbListSettingsRepository::setShowOnPosters,
                 )
                 if (!settings.hasCredentials) {
                     SettingsGroupDivider(isTablet = isTablet)

@@ -20,6 +20,7 @@ internal class MdbListRatingsRepository(
         val mediaType: String,
         val imdbId: String,
         val credential: MdbListRatingsCredential,
+        val idProvider: String,
     )
 
     private val log = Logger.withTag("MdbListRatings")
@@ -34,10 +35,12 @@ internal class MdbListRatingsRepository(
         imdbId: String,
         credential: MdbListRatingsCredential,
         providers: List<String>,
+        /** Whose id [imdbId] is, as MDBList calls it. */
+        idProvider: String = "imdb",
     ): List<MetaExternalRating> {
         if (providers.isEmpty()) return emptyList()
         client.checkCredential(credential)
-        val key = RequestKey(mediaType, imdbId, credential)
+        val key = RequestKey(mediaType, imdbId, credential, idProvider)
         val deferred = synchronized(lock) {
             cache[key]?.let { return selectRatings(it, providers) }
             inFlight[key] ?: CompletableDeferred<List<MetaExternalRating>>().also { created ->
@@ -71,7 +74,7 @@ internal class MdbListRatingsRepository(
             batchScheduled = false
             pending.toList().also { pending.clear() }
         }
-        requests.groupBy { (key, _) -> key.mediaType to key.credential }.values.forEach { group ->
+        requests.groupBy { (key, _) -> Triple(key.mediaType, key.credential, key.idProvider) }.values.forEach { group ->
             group.chunked(MAX_BATCH_SIZE).forEach { fetchBatch(it) }
         }
     }
@@ -82,9 +85,11 @@ internal class MdbListRatingsRepository(
         try {
             client.checkCredential(first.credential)
             val ratings = if (batch.size == 1) {
-                mapOf(first.imdbId to parseMdbListRatings(client.getMedia(first.mediaType, first.imdbId, first.credential)))
+                mapOf(first.imdbId to parseMdbListRatings(client.getMedia(first.mediaType, first.imdbId, first.credential, first.idProvider)))
             } else {
-                parseMdbListRatingsBatch(client.getMediaBatch(first.mediaType, batch.map { it.first.imdbId }, first.credential))
+                parseMdbListRatingsBatch(
+                    client.getMediaBatch(first.mediaType, batch.map { it.first.imdbId }, first.credential, first.idProvider), first.idProvider,
+                )
             }
             client.checkCredential(first.credential)
             synchronized(lock) {

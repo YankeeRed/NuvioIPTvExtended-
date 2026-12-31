@@ -14,6 +14,8 @@ data class MdbListSettings(
     val useAudience: Boolean = true,
     val useMal: Boolean = true,
     val showOnHero: Boolean = false,
+    /** On the posters in the Library. */
+    val showOnPosters: Boolean = true,
     val ratingOrder: List<String> = MdbListMetadataService.PROVIDER_PRIORITY_ORDER,
     val accountScope: MdbListAuthScope? = null,
 ) {
