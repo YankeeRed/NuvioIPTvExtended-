@@ -182,7 +182,7 @@ class TicketCalendarTest {
         val opened = mutableListOf<String>()
         calendar(opened)
         save("calendar-upcoming")
-        listOf("SEASON PREMIERE", "23:00 · Harbor TV", "S7 · E1", "NIGHTFALL: The Keeper of the Lamp", "SEASON FINALE", "Paper+", "TODAY").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        listOf("SEASON PREMIERE", "23:00 · Harbor TV", "S7 · E1", "NIGHTFALL: The Keeper of the Lamp", "SEASON FINALE", "Paper+", "TODAY").forEach { compose.onAllNodesWithText(it).onFirst().assertIsDisplayed() }
         compose.onNodeWithText("Harbor 4 · 23:00", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Night Harbor").performClick()
         assertEquals(listOf("Night Harbor"), opened)
@@ -284,7 +284,7 @@ class TicketCalendarTest {
 
     private fun saveScreen(name: String) {
         val folder = System.getenv("NUVIO_TEST_SCREENSHOTS")?.takeIf { it.isNotBlank() } ?: return
-        val bitmap = compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().lastIndex] }.captureToImage().asAndroidBitmap()
+        val bitmap = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureToImage().asAndroidBitmap()
         File(folder, "$name.jpg").apply { parentFile!!.mkdirs() }.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
 }

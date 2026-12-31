@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -153,7 +154,7 @@ class TicketLibraryTest {
         fun title(name: String, count: Int, watched: Int) = DownloadedTitle(
             saved.first { it.name == name }, (1..count).map { item(name, if (count == 1) null else it) }, isShow = count > 1, watchedCount = watched,
         )
-        val titles = listOf(title("Night Harbor", 12, 7), title("The Glass Orchard", 1, 0), title("Paper Lanterns", 8, 8), title("Coldwater", 3, 0)).associateBy { it.item.name }
+        val titles = listOf(title("Night Harbor", 12, 7), title("The Glass Orchard", 1, 0), title("Paper Lanterns", 8, 8), title("Coldwater", 3, 0)).associateBy { libraryDisplayItemKey(it.item) }
         val state = LibraryDownloadedState(
             titles, SmartDownloadSettings().lockShow("Night Harbor", true).lockShow("Paper Lanterns", true), projection(titles.values.map { it.item }), LibrarySortOption.ADDED_DESC, LibraryWatchedFilter.ALL,
             {}, {}, {}, {}, {},
@@ -200,7 +201,7 @@ class TicketLibraryTest {
     /** With the window that is open. */
     private fun saveScreen(name: String) {
         val folder = System.getenv("NUVIO_TEST_SCREENSHOTS")?.takeIf { it.isNotBlank() } ?: return
-        val bitmap = compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().lastIndex] }.captureToImage().asAndroidBitmap()
+        val bitmap = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureToImage().asAndroidBitmap()
         File(folder, "$name.jpg").apply { parentFile!!.mkdirs() }.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
 

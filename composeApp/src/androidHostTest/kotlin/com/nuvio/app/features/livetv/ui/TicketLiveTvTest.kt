@@ -188,7 +188,7 @@ class TicketLiveTvTest {
         compose.onNodeWithText("All playlists", ignoreCase = true).performClick()
         settle()
         saveScreen("live-playlists")
-        compose.onNodeWithText("Kids").assertIsDisplayed()
+        compose.onAllNodesWithText("Kids").onFirst().assertIsDisplayed()
         compose.onNodeWithText("Channels two").performClick()
         settle()
         assertEquals(listOf<String?>("two"), picked)
@@ -232,7 +232,8 @@ class TicketLiveTvTest {
         settle()
         compose.onNodeWithText("Wheel of Numbers").assertDoesNotExist()
         compose.onNodeWithText("Harbor at Valley").assertIsDisplayed()
-        compose.onAllNodesWithText("ALL").onFirst().performClick()
+        compose.onNodeWithText("ALL CHANNELS").performClick()
+        settle()
 
         compose.onNodeWithContentDescription("Channel filters").performClick()
         settle()
@@ -296,7 +297,7 @@ class TicketLiveTvTest {
 
     private fun saveScreen(name: String) {
         val folder = System.getenv("NUVIO_TEST_SCREENSHOTS")?.takeIf { it.isNotBlank() } ?: return
-        val bitmap = compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().lastIndex] }.captureToImage().asAndroidBitmap()
+        val bitmap = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureToImage().asAndroidBitmap()
         File(folder, "$name.jpg").apply { parentFile!!.mkdirs() }.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
 

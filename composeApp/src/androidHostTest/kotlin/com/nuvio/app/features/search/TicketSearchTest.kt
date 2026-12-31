@@ -214,7 +214,7 @@ class TicketSearchTest {
         val source = TorrentSearchSource("s", TorrentSearchType.Prowlarr, "https://example.com", "")
         val state = EverythingSearchState(
             query = "harbor", sections = emptyList(), cloud = CloudLibraryUiState(isLoaded = true),
-            local = LocalHits("harbor", listOf(file("Night Harbor S01E01.mkv", 2_254_857_830, true, EverythingKind.Video), file("The Harbor, book one.epub", 2_097_152, false, EverythingKind.Books))),
+            local = LocalHits("harbor", listOf(file("Night Harbor S01E01.mkv", 2_254_900_000, true, EverythingKind.Video), file("The Harbor, book one.epub", 2_097_152, false, EverythingKind.Books))),
             torrents = TorrentResults(listOf(source), mapOf("s" to listOf(
                 TorrentHit("Harbor trilogy, the complete collection with all of the short stories (EPUB, MOBI)", "Book site", 14_680_064, 412, "a", emptyList(), EverythingKind.Books),
                 TorrentHit("Harbor maps", "Book site", 3_145_728, null, "b", emptyList(), EverythingKind.Books),
