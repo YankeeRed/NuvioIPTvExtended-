@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Thư mục tải của danh sách phát</string>
     <string name="playlist_download_choose">Chọn thư mục</string>
     <string name="playlist_download_picker_failed">Thiết bị không mở được trình chọn thư mục.</string>
-    <string name="playlist_download_folder_denied">Chọn thư mục mà Nuvio được lưu tệp.</string>
+    <string name="playlist_download_folder_denied">Chọn thư mục mà Starfish được lưu tệp.</string>
     <string name="playlist_download_unavailable">Không thể tải tựa này trong danh sách phát.</string>
     <string name="playlist_download_protected">Tựa này được bảo vệ bằng kiểm soát của phụ huynh.</string>
     <string name="playlist_download_reconnect">Không mở được tệp đã lưu. Kết nối lại %1$s rồi thử lại.</string>

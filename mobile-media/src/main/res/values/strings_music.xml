@@ -20,7 +20,7 @@
     <string name="music_share_read_failed">"Couldn't read that file."</string>
     <string name="music_share_no_local">"No local music found. Scan again on the TV after plugging in a drive."</string>
     <string name="music_share_this_device">"this device"</string>
-    <string name="music_share_page_title">"Nuvio Music"</string>
+    <string name="music_share_page_title">"Starfish Music"</string>
     <string name="music_share_download_all">"Download all (.zip)"</string>
     <string name="music_share_footer">"Only devices on this network can open this page. Stop sharing from the TV to close it."</string>
     <string name="music_share_track_count_on_device">"%1$s on %2$s"</string>
@@ -67,7 +67,7 @@
     <string name="music_party_notification_title">"Party is live"</string>
     <string name="music_party_notification_text">"Guests can add songs from the party page."</string>
     <string name="music_playback_channel_name">"Music playback"</string>
-    <string name="music_playback_channel_description">"Controls for music playing in Nuvio"</string>
+    <string name="music_playback_channel_description">"Controls for music playing in Starfish"</string>
     <string name="music_downloads_channel_name">Music downloads</string>
     <string name="music_party_channel_name">Music party</string>
 </resources>

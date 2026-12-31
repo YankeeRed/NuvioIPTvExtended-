@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Рахунки моїх команд</string>
     <string name="livetv_game_alerts_scores_description">Сповіщення, коли команда, за якою ви стежите, забиває та коли гра закінчується, а також поточний рахунок у верхній частині екрана під час гри</string>
     <string name="livetv_game_alerts_scores_hidden">Рахунки приховано (налаштування спорту), тому сповіщень про рахунок немає</string>
-    <string name="livetv_game_alerts_blocked">Сповіщення вимкнено для Nuvio IPTV Extended, тому сповіщення про ігри не можуть показуватися.</string>
+    <string name="livetv_game_alerts_blocked">Сповіщення вимкнено для Starfish, тому сповіщення про ігри не можуть показуватися.</string>
     <string name="livetv_game_alerts_turn_on">Увімкнути</string>
     <string name="livetv_game_alerts_exact">Сповіщення вчасно</string>
     <string name="livetv_game_alerts_exact_description">Дозвольте точні будильники, щоб сповіщення надходили точно вчасно, навіть коли застосунок закрито</string>
@@ -532,7 +532,7 @@
     <string name="livetv_parental_channel_groups">Групи каналів</string>
     <string name="livetv_parental_vod_groups">Категорії On Demand</string>
     <string name="livetv_remind_me">Нагадати мені</string>
-    <string name="livetv_find_in_nuvio">Знайти в Nuvio</string>
+    <string name="livetv_find_in_nuvio">Знайти в Starfish</string>
     <string name="livetv_find_in_nuvio_finding">Пошук…</string>
     <string name="livetv_find_in_nuvio_pick">Який із них?</string>
     <string name="livetv_reminder_set">Нагадування встановлено</string>

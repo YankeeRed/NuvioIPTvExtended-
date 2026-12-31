@@ -62,8 +62,8 @@
     <string name="music_party_notification_title">"Het feest is live"</string>
     <string name="music_party_notification_text">"Gasten kunnen nummers toevoegen vanaf de feestpagina."</string>
     <string name="music_playback_channel_name">"Muziek afspelen"</string>
-    <string name="music_playback_channel_description">"Bediening voor het afspelen van muziek in Nuvio"</string>
-    <string name="music_share_page_title">"Nuvio Music"</string>
+    <string name="music_playback_channel_description">"Bediening voor het afspelen van muziek in Starfish"</string>
+    <string name="music_share_page_title">"Starfish Music"</string>
     <string name="music_share_download_all">"Alles downloaden (.zip)"</string>
     <string name="music_share_footer">"Alleen apparaten op dit netwerk kunnen deze pagina openen. Stop met delen vanaf de tv om deze te sluiten."</string>
 </resources>

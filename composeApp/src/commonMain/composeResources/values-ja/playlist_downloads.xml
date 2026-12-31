@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">プレイリストのダウンロード先フォルダ</string>
     <string name="playlist_download_choose">フォルダを選択</string>
     <string name="playlist_download_picker_failed">フォルダ選択画面を開けませんでした。</string>
-    <string name="playlist_download_folder_denied">Nuvio がファイルを保存できるフォルダを選んでください。</string>
+    <string name="playlist_download_folder_denied">Starfish がファイルを保存できるフォルダを選んでください。</string>
     <string name="playlist_download_unavailable">このプレイリストの作品はダウンロードできません。</string>
     <string name="playlist_download_protected">この作品はペアレンタルコントロールで保護されています。</string>
     <string name="playlist_download_reconnect">保存したファイルを開けません。%1$s を接続し直してもう一度お試しください。</string>

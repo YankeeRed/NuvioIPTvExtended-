@@ -1,6 +1,8 @@
 <div align="center">
 
-# Nuvio IPTV Extended
+<img src="assets/starfish.png" alt="Starfish Entertainment" width="340">
+
+# Starfish Entertainment
 
 ### Movies, series, Live TV, sports, music and videos in one Android app
 
@@ -11,7 +13,7 @@
 
 </div>
 
-A personal, unofficial version of [Nuvio + IPTV Mobile](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile) by homelessbrian, which builds on [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile) by NuvioMedia. Changed and maintained by **YankeeRed**.
+A personal, unofficial version of [Nuvio + IPTV Mobile](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile) by homelessbrian, which builds on [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile) by NuvioMedia. Changed and maintained by **YankeeRed**. It was called Nuvio IPTV Extended before.
 
 > [!IMPORTANT]
 > **The app comes with no channels, playlists, movies, series or links to them.** It plays what you add yourself. Only use sources you own or are allowed to use. See the [disclaimer](#disclaimer).
@@ -113,7 +115,7 @@ You need Android 7.0 or newer. The app finds later updates by itself. It can be 
 
 ## Disclaimer
 
-**Content.** Nuvio IPTV Extended is a player. It does not host, store, sell or share media, and it includes no channels, playlists, add-ons, logins or content sources. The developer doesn't control what third-party sources offer and can't remove anything from them.
+**Content.** Starfish Entertainment is a player. It does not host, store, sell or share media, and it includes no channels, playlists, add-ons, logins or content sources. The developer doesn't control what third-party sources offer and can't remove anything from them.
 
 **Your responsibility.** You decide what you add, stream, download, record or share. Make sure you have the right to do so where you live, and follow the terms of the services you use. Don't use this app to infringe copyright.
 
@@ -174,10 +176,10 @@ Exact sources, revisions and changes are in [MEDIA_CREDITS.md](MEDIA_CREDITS.md)
 
 ## License
 
-Nuvio IPTV Extended is free software under the [GNU General Public License v3.0](LICENSE), like the projects it builds on. You may use, study, share and change it under that license. If you share a changed version, share its source code under the same license and keep the notices.
+Starfish Entertainment is free software under the [GNU General Public License v3.0](LICENSE), like the projects it builds on. You may use, study, share and change it under that license. If you share a changed version, share its source code under the same license and keep the notices.
 
 - This is a **modified version**. The changes by YankeeRed began in December 2026, and the [commit history](https://github.com/YankeeRed/NuvioIPTvExtended-/commits/dev) shows each change with its date.
 - The complete source code is in this repository, on the [dev branch](https://github.com/YankeeRed/NuvioIPTvExtended-/tree/dev). The source of the OpenVPN 2 part comes with each release.
 - Parts by others keep their own copyright and license.
 
-Copyright © the Nuvio, Nuvio + IPTV, Nuvio One and Nuvio IPTV Extended contributors.
+Copyright © the Nuvio, Nuvio + IPTV, Nuvio One and Starfish Entertainment contributors.

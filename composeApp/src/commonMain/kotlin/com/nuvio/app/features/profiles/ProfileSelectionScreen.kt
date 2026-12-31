@@ -141,7 +141,7 @@ fun ProfileSelectionScreen(
             Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 60.dp))
 
             MemberBrandWordmark(
-                height = if (isTabletLayout) 42.dp else 34.dp,
+                height = if (isTabletLayout) 84.dp else 62.dp,
                 modifier = Modifier.graphicsLayer {
                     alpha = titleAlpha.value
                     translationY = titleOffset.value

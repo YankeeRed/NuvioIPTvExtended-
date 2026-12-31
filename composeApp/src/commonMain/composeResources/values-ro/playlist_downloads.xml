@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Dosar de descărcări pentru playlisturi</string>
     <string name="playlist_download_choose">Alege un dosar</string>
     <string name="playlist_download_picker_failed">Dispozitivul nu a putut deschide selectorul de dosare.</string>
-    <string name="playlist_download_folder_denied">Alege un dosar în care Nuvio poate salva fișiere.</string>
+    <string name="playlist_download_folder_denied">Alege un dosar în care Starfish poate salva fișiere.</string>
     <string name="playlist_download_unavailable">Acest titlu din playlist nu se poate descărca.</string>
     <string name="playlist_download_protected">Acest titlu este protejat de controlul parental.</string>
     <string name="playlist_download_reconnect">Fișierul salvat nu se poate deschide. Reconectează %1$s și încearcă din nou.</string>

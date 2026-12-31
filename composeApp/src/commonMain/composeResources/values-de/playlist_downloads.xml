@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Download-Ordner für Playlists</string>
     <string name="playlist_download_choose">Ordner wählen</string>
     <string name="playlist_download_picker_failed">Dein Gerät konnte die Ordnerauswahl nicht öffnen.</string>
-    <string name="playlist_download_folder_denied">Wähle einen Ordner, in dem Nuvio Dateien speichern darf.</string>
+    <string name="playlist_download_folder_denied">Wähle einen Ordner, in dem Starfish Dateien speichern darf.</string>
     <string name="playlist_download_unavailable">Dieser Playlist-Titel kann nicht heruntergeladen werden.</string>
     <string name="playlist_download_protected">Dieser Titel ist durch die Kindersicherung geschützt.</string>
     <string name="playlist_download_reconnect">Die gespeicherte Datei lässt sich nicht öffnen. Verbinde %1$s erneut und versuch es noch mal.</string>

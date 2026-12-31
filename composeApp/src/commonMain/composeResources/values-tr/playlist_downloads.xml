@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Oynatma listesi indirme klasörü</string>
     <string name="playlist_download_choose">Klasör seç</string>
     <string name="playlist_download_picker_failed">Cihazınız klasör seçiciyi açamadı.</string>
-    <string name="playlist_download_folder_denied">Nuvio'nun dosya kaydedebileceği bir klasör seçin.</string>
+    <string name="playlist_download_folder_denied">Starfish'nun dosya kaydedebileceği bir klasör seçin.</string>
     <string name="playlist_download_unavailable">Bu liste başlığı indirilemez.</string>
     <string name="playlist_download_protected">Bu başlık ebeveyn denetimiyle korunuyor.</string>
     <string name="playlist_download_reconnect">Kaydedilen dosya açılamıyor. %1$s bağlantısını yeniden kurup tekrar deneyin.</string>

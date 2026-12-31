@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Φάκελος λήψεων λιστών</string>
     <string name="playlist_download_choose">Επιλογή φακέλου</string>
     <string name="playlist_download_picker_failed">Η συσκευή δεν μπόρεσε να ανοίξει την επιλογή φακέλου.</string>
-    <string name="playlist_download_folder_denied">Επιλέξτε φάκελο όπου το Nuvio μπορεί να αποθηκεύει αρχεία.</string>
+    <string name="playlist_download_folder_denied">Επιλέξτε φάκελο όπου το Starfish μπορεί να αποθηκεύει αρχεία.</string>
     <string name="playlist_download_unavailable">Αυτός ο τίτλος της λίστας δεν μπορεί να ληφθεί.</string>
     <string name="playlist_download_protected">Αυτός ο τίτλος προστατεύεται από γονικό έλεγχο.</string>
     <string name="playlist_download_reconnect">Δεν ανοίγει το αποθηκευμένο αρχείο. Συνδέστε ξανά το %1$s και δοκιμάστε πάλι.</string>

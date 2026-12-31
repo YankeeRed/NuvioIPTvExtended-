@@ -463,7 +463,7 @@
     <string name="livetv_game_alerts_scores">Spielstände für meine Teams</string>
     <string name="livetv_game_alerts_scores_description">Eine Benachrichtigung, wenn ein Team, dem du folgst, punktet und wenn das Spiel endet, und der Live-Spielstand oben auf deinem Bildschirm, während sie spielen</string>
     <string name="livetv_game_alerts_scores_hidden">Spielstände sind ausgeblendet (Sport-Einstellungen), daher gibt es keine Spielstand-Benachrichtigungen</string>
-    <string name="livetv_game_alerts_blocked">Benachrichtigungen sind für Nuvio IPTV Extended ausgeschaltet, daher können Spiel-Benachrichtigungen nicht angezeigt werden.</string>
+    <string name="livetv_game_alerts_blocked">Benachrichtigungen sind für Starfish ausgeschaltet, daher können Spiel-Benachrichtigungen nicht angezeigt werden.</string>
     <string name="livetv_game_alerts_turn_on">Einschalten</string>
     <string name="livetv_game_alerts_exact">Benachrichtigungen pünktlich</string>
     <string name="livetv_game_alerts_exact_description">Genaue Alarme erlauben, damit Benachrichtigungen genau pünktlich kommen, auch bei geschlossener App</string>
@@ -532,7 +532,7 @@
     <string name="livetv_parental_channel_groups">Sendergruppen</string>
     <string name="livetv_parental_vod_groups">On-Demand-Kategorien</string>
     <string name="livetv_remind_me">Erinnere mich</string>
-    <string name="livetv_find_in_nuvio">In Nuvio finden</string>
+    <string name="livetv_find_in_nuvio">In Starfish finden</string>
     <string name="livetv_find_in_nuvio_finding">Wird gesucht…</string>
     <string name="livetv_find_in_nuvio_pick">Welcher ist es?</string>
     <string name="livetv_reminder_set">Erinnerung gesetzt</string>

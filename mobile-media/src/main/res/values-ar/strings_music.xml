@@ -62,8 +62,8 @@
     <string name="music_party_notification_title">"الحفلة حية"</string>
     <string name="music_party_notification_text">"يمكن للضيوف إضافة الأغاني من صفحة الحفلة."</string>
     <string name="music_playback_channel_name">"تشغيل الموسيقى"</string>
-    <string name="music_playback_channel_description">"ضوابط تشغيل الموسيقى في Nuvio"</string>
-    <string name="music_share_page_title">"Nuvio Music"</string>
+    <string name="music_playback_channel_description">"ضوابط تشغيل الموسيقى في Starfish"</string>
+    <string name="music_share_page_title">"Starfish Music"</string>
     <string name="music_share_download_all">"تنزيل الكل (.zip)"</string>
     <string name="music_share_footer">"فقط الأجهزة الموجودة على هذه الشبكة يمكنها فتح هذه الصفحة. أوقف المشاركة من التلفزيون لإغلاقها."</string>
 </resources>

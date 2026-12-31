@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Nedlastingsmappe for spillelister</string>
     <string name="playlist_download_choose">Velg en mappe</string>
     <string name="playlist_download_picker_failed">Enheten kunne ikke åpne mappevelgeren.</string>
-    <string name="playlist_download_folder_denied">Velg en mappe der Nuvio kan lagre filer.</string>
+    <string name="playlist_download_folder_denied">Velg en mappe der Starfish kan lagre filer.</string>
     <string name="playlist_download_unavailable">Denne tittelen fra spillelisten kan ikke lastes ned.</string>
     <string name="playlist_download_protected">Denne tittelen er beskyttet av foreldrekontroll.</string>
     <string name="playlist_download_reconnect">Kan ikke åpne den lagrede filen. Koble til %1$s igjen og prøv på nytt.</string>

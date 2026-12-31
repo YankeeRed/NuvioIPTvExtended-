@@ -272,7 +272,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
         val backdropBitmap = loadBackdropBitmap(request.backdropUrl)
         val appIconBitmap = ContextCompat.getDrawable(
             context,
-            AppIconPlatform.currentLauncherIconResource(context),
+            com.nuvio.app.R.mipmap.ic_launcher,
         )?.toBitmap()
 
         return NotificationCompat.Builder(context, channelId)

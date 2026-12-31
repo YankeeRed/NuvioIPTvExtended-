@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Папка за изтегляния от плейлисти</string>
     <string name="playlist_download_choose">Избор на папка</string>
     <string name="playlist_download_picker_failed">Устройството не можа да отвори избора на папка.</string>
-    <string name="playlist_download_folder_denied">Изберете папка, в която Nuvio може да записва файлове.</string>
+    <string name="playlist_download_folder_denied">Изберете папка, в която Starfish може да записва файлове.</string>
     <string name="playlist_download_unavailable">Това заглавие от плейлиста не може да се изтегли.</string>
     <string name="playlist_download_protected">Това заглавие е защитено с родителски контрол.</string>
     <string name="playlist_download_reconnect">Записаният файл не може да се отвори. Свържете отново %1$s и опитайте пак.</string>

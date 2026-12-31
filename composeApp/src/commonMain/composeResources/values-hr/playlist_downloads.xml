@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">Mapa za preuzimanja s playlista</string>
     <string name="playlist_download_choose">Odaberi mapu</string>
     <string name="playlist_download_picker_failed">Uređaj nije mogao otvoriti odabir mape.</string>
-    <string name="playlist_download_folder_denied">Odaberite mapu u koju Nuvio smije spremati datoteke.</string>
+    <string name="playlist_download_folder_denied">Odaberite mapu u koju Starfish smije spremati datoteke.</string>
     <string name="playlist_download_unavailable">Ovaj naslov s playliste nije moguće preuzeti.</string>
     <string name="playlist_download_protected">Ovaj naslov zaštićen je roditeljskim nadzorom.</string>
     <string name="playlist_download_reconnect">Spremljenu datoteku nije moguće otvoriti. Ponovno spojite %1$s i pokušajte opet.</string>

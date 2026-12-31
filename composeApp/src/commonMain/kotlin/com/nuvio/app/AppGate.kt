@@ -49,7 +49,6 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.features.settings.ThemeSettingsRepository
-import com.nuvio.app.features.settings.rememberPreloadedWordmark
 import com.nuvio.app.navigation.AppRoute
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -83,7 +82,6 @@ internal fun AppGate(
     nativeProfileSwitcherController: NativeProfileSwitcherController?,
     appGateController: AppGateController?,
 ) {
-    rememberPreloadedWordmark(launchWordmarkIcon)
     if (bypassAppGate) {
         MainAppContent(
             initialTab = initialTab,

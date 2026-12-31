@@ -32,6 +32,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.membership.MemberAccessRepository
@@ -78,6 +79,7 @@ internal fun MemberBrandWordmark(
     height: Dp,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    stacked: Boolean = false,
 ) {
     val access by remember {
         MemberAccessRepository.ensureStarted()
@@ -91,6 +93,7 @@ internal fun MemberBrandWordmark(
         AppBrandWordmark(
             modifier = Modifier.height(height),
             contentDescription = contentDescription,
+            stacked = stacked,
         )
         val tier = access.tier
         AnimatedVisibility(
@@ -102,7 +105,7 @@ internal fun MemberBrandWordmark(
             if (tier != null) {
                 MemberBadge(
                     tier = tier,
-                    height = height,
+                    height = minOf(height, 34.dp),
                 )
             }
         }

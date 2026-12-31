@@ -11,7 +11,7 @@
     <string name="playlist_download_folder">תיקיית הורדות של רשימות השמעה</string>
     <string name="playlist_download_choose">בחירת תיקייה</string>
     <string name="playlist_download_picker_failed">המכשיר לא הצליח לפתוח את בחירת התיקייה.</string>
-    <string name="playlist_download_folder_denied">בחרו תיקייה שבה Nuvio יכול לשמור קבצים.</string>
+    <string name="playlist_download_folder_denied">בחרו תיקייה שבה Starfish יכול לשמור קבצים.</string>
     <string name="playlist_download_unavailable">אי אפשר להוריד את הכותר הזה מהרשימה.</string>
     <string name="playlist_download_protected">הכותר הזה מוגן בבקרת הורים.</string>
     <string name="playlist_download_reconnect">לא ניתן לפתוח את הקובץ השמור. חברו שוב את %1$s ונסו שוב.</string>
