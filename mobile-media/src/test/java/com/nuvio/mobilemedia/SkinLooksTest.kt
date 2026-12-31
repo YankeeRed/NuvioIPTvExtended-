@@ -57,6 +57,7 @@ import com.nuvio.mobilemedia.music.MusicLyricsRepository
 import com.nuvio.mobilemedia.music.MusicLyricsViewModel
 import com.nuvio.mobilemedia.music.MusicPlayerStore
 import com.nuvio.mobilemedia.music.MusicRuntime
+import com.nuvio.mobilemedia.music.MusicTab
 import com.nuvio.mobilemedia.music.MusicTheme
 import com.nuvio.mobilemedia.music.NowPlayingActions
 import com.nuvio.mobilemedia.music.NowPlayingContent
