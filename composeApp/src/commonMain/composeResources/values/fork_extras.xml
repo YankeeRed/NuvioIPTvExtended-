@@ -834,7 +834,7 @@
     <string name="ticket_empty_page">None of your Home rows has titles of this kind. Add a row in Settings › Homescreen, or go back to All.</string>
     <string name="ticket_empty_live">No games, channels or recordings to show right now. Favorite a channel in Live TV and it shows up here.</string>
     <string name="settings_ticket_look">Ticket look</string>
-    <string name="settings_ticket_look_desc">Home as tickets in the colors of the featured show, and a bar at the bottom with names and the music player joined to it. Off brings back your theme color, AMOLED Black and menu bar style.</string>
+    <string name="settings_ticket_look_desc">Home, Search, Library, Downloads, Live TV, Calendar and Sports as tickets, Music as a hi-fi with a turntable, Free-Tube as film, and a bar at the bottom with the music player joined to it. Off brings back your theme color, AMOLED Black and menu bar style.</string>
     <string name="ticket_searched_before">Searched before</string>
     <string name="ticket_best_match">Best match</string>
     <string name="ticket_episodes">episodes</string>
