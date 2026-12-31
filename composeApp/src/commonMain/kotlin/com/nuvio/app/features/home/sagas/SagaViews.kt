@@ -1,5 +1,15 @@
 package com.nuvio.app.features.home.sagas
 
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.NuvioProgressBar
+import com.nuvio.app.core.ui.TicketTag
+import com.nuvio.app.core.ui.TicketTitle
+import com.nuvio.app.features.home.ticket.AnimeTitles
+import com.nuvio.app.features.home.ticket.HomePage
+import com.nuvio.app.features.home.ticket.HomeSorter
+import com.nuvio.app.features.home.ticket.TicketFrame
+import com.nuvio.app.features.watchprogress.EpisodesLeftRepository
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -151,7 +161,9 @@ internal fun rememberMySagas(): List<Saga>? {
 }
 
 @Composable
-internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, modifier: Modifier = Modifier, page: HomePage = HomePage.All) {
+    val ticket = LocalTicketLook.current
+    val cardHeight = if (ticket) TicketHeight else CardHeight
     val knowledge = rememberSagaKnowledge()
     val picked by SagaTitles.orders.collectAsStateWithLifecycle()
     val mine = rememberMySagas()
@@ -167,12 +179,14 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
             listOf(mine, SagaCatalog.all).flatMap { sagas -> sortedForHome(sagas.map { it to knowledge.progress(it.order(picked)) }) }
         }.also { lastRow = profileId to it }
     }
-    val sagas = remember(all, hidden, deleted) { all?.let { shownSagas(it, hidden + deleted) } }
+    val pages = if (page == HomePage.All) null else rememberSagaPages(all?.map { it.first }.orEmpty())
+    val everywhere = remember(all, hidden, deleted) { all?.let { shownSagas(it, hidden + deleted) } }
+    val sagas = remember(everywhere, page, pages) { everywhere?.filter { page == HomePage.All || pages?.get(it.first.id) == page } }
     if (sagas == null) {
-        Spacer(modifier.height(CardHeight + 40.dp))
+        Spacer(modifier.height(cardHeight + 40.dp))
         return
     }
-    val onHome by rememberUpdatedState(sagas)
+    val onHome by rememberUpdatedState(everywhere.orEmpty())
     LaunchedEffect(profileId) {
         SagaNewsCheck.open(profileId)
         while (true) {
@@ -196,10 +210,12 @@ internal fun HomeSagasRow(sectionPadding: Dp, onOpen: (sagaId: String) -> Unit, 
         key = { it?.first?.id ?: "create" },
     ) { entry ->
         if (entry == null) {
-            Column(Modifier.height(CardHeight), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.height(cardHeight), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ToolCard(Icons.Rounded.Add, stringResource(Res.string.sagas_create), Modifier.weight(1f)) { onOpen("") }
                 ToolCard(Icons.Rounded.Checklist, stringResource(Res.string.sagas_choose), Modifier.weight(1f)) { choosing = true }
             }
+        } else if (ticket) {
+            SagaTicket(entry.first, entry.first.order(picked), entry.second, isNew = entry.first.id in withNews, onHold = { held = entry.first }) { onOpen(entry.first.id) }
         } else {
             SagaCard(entry.first, entry.first.order(picked), entry.second, isNew = entry.first.id in withNews, onHold = { held = entry.first }) { onOpen(entry.first.id) }
         }
@@ -219,6 +235,89 @@ private fun ToolCard(icon: ImageVector, label: String, modifier: Modifier, onCli
     ) {
         Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(30.dp))
         Text(label, color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
+}
+
+private val TicketHeight = 142.dp
+private const val DOTS = 12
+
+/** Which page of Home each saga is on: anime when its shows are, else what it has more of. */
+@Composable
+private fun rememberSagaPages(sagas: List<Saga>): Map<String, HomePage> {
+    val answers by SagaTitles.answers.collectAsStateWithLifecycle()
+    val learned by AnimeTitles.ids.collectAsStateWithLifecycle()
+    return remember(sagas, answers, learned) {
+        val sorter = HomeSorter(learned)
+        sagas.associate { saga ->
+            val stops = saga.orders.flatMap { it.stops }.distinctBy { it.titleKey }
+            val known = stops.mapNotNull { answers[it.titleKey]?.title }
+            val shows = stops.count { it.isShow }
+            saga.id to when {
+                known.any { sorter.pageOf(it.type, it.id) == HomePage.Anime } -> HomePage.Anime
+                stops.size - shows > shows -> HomePage.Movies
+                else -> HomePage.Series
+            }
+        }
+    }
+}
+
+/** A saga as a ticket: two of its posters, and on the stub how many stops are done. */
+@Composable
+internal fun SagaTicket(saga: Saga, order: SagaOrder, progress: SagaProgress, isNew: Boolean, onHold: () -> Unit, onClick: () -> Unit) {
+    val colors = MaterialTheme.nuvio.colors
+    val answers by SagaTitles.answers.collectAsStateWithLifecycle()
+    val covers = remember(order, progress) { coverStops(order, progress, 2) }
+    LaunchedEffect(covers) {
+        // Not for a card that is only scrolled past.
+        delay(700)
+        SagaTitles.find(covers, episodes = false)
+    }
+    // Tells whether it is anime.
+    val show = covers.firstNotNullOfOrNull { stop -> answers[stop.titleKey]?.title?.takeIf { stop.isShow } }
+    LaunchedEffect(show?.id) { if (show != null) EpisodesLeftRepository.request(show.type, show.id) }
+    TicketFrame(
+        width = 324.dp, height = TicketHeight, stubWidth = 136.dp, onClick = onClick, onLongClick = onHold,
+        stub = {
+            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                TicketTitle(saga.name, 21.sp, maxLines = 3)
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        if (progress.begun) stringResource(Res.string.sagas_count, progress.done, progress.total) else stringResource(Res.string.sagas_stops, progress.total),
+                        color = colors.accent, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                    )
+                    SagaDots(order.stops.map { progress.of(it).state }.filter { it != StopState.Unknown }, progress.fraction)
+                }
+            }
+        },
+    ) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            covers.forEach { stop ->
+                AsyncImage(
+                    model = answers[stop.titleKey]?.title?.poster, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.weight(1f).fillMaxHeight().background(saga.line.copy(alpha = 0.18f)),
+                )
+            }
+        }
+        if (isNew) TicketTag(stringResource(Res.string.sagas_news_badge), Modifier.align(Alignment.TopStart).padding(8.dp), 14.sp)
+    }
+}
+
+/** A dot for each stop, filled when it is done. Too many of them become a bar. */
+@Composable
+private fun SagaDots(states: List<StopState>, fraction: Float) {
+    val colors = MaterialTheme.nuvio.colors
+    if (states.size > DOTS) {
+        NuvioProgressBar(progress = fraction, modifier = Modifier.fillMaxWidth(), height = 4.dp)
+        return
+    }
+    Canvas(Modifier.fillMaxWidth().height(7.dp)) {
+        val radius = 3.2.dp.toPx()
+        val step = minOf(12.dp.toPx(), (size.width - 2 * radius) / (states.size - 1).coerceAtLeast(1))
+        states.forEachIndexed { i, state ->
+            val at = Offset(radius + i * step, size.height / 2)
+            if (state == StopState.Done) drawCircle(colors.accent, radius, at)
+            else drawCircle(if (state == StopState.Started) colors.accent else colors.textMuted.copy(alpha = 0.6f), radius - 0.7.dp.toPx(), at, style = Stroke(1.4.dp.toPx()))
+        }
     }
 }
 

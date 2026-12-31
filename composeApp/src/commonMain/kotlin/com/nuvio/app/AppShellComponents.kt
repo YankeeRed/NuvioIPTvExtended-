@@ -92,6 +92,9 @@ internal data class AppTabActions(
     val onDownloadedShowClick: ((showId: String, title: String) -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    /** Play and My list on Home's big ticket. */
+    val onHeroPlay: ((MetaPreview, ContinueWatchingItem?) -> Unit)? = null,
+    val onHeroToggleList: ((MetaPreview) -> Unit)? = null,
     val onSwitchProfile: (() -> Unit)? = null,
     val onSettingsPageClick: ((pageName: String, title: String, settingTitle: String?) -> Unit)? = null,
     val onHomescreenSettingsClick: () -> Unit = {},
@@ -161,6 +164,8 @@ internal fun AppTabHost(
                         onSagaClick = actions.onSagaClick,
                         onCurioClick = actions.onCurioClick,
                         onInitialContentRendered = actions.onInitialHomeContentRendered,
+                        onHeroPlay = actions.onHeroPlay,
+                        onHeroToggleList = actions.onHeroToggleList,
                     )
                 }
             }

@@ -402,6 +402,14 @@ internal fun settingsSearchEntries(
     )
     addRow(
         page = SettingsPage.Appearance,
+        key = "ticket-look",
+        title = stringResource(Res.string.settings_ticket_look),
+        description = stringResource(Res.string.settings_ticket_look_desc),
+        pageLabel = appearancePage,
+        section = stringResource(Res.string.settings_appearance_section_display),
+    )
+    addRow(
+        page = SettingsPage.Appearance,
         key = "amoled",
         title = stringResource(Res.string.settings_appearance_amoled_black),
         description = stringResource(Res.string.settings_appearance_amoled_description),

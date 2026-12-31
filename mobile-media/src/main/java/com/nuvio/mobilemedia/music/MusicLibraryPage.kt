@@ -96,7 +96,15 @@ import com.nuvio.mobilemedia.R
 internal enum class LibraryKind { PLAYLISTS, SONGS, ALBUMS, ARTISTS, PODCASTS }
 
 /** The second chip row once a kind is picked. */
-private enum class LibrarySub { YOUTUBE, PHONE, DOWNLOADED, SAVED, FROM_SONGS }
+private enum class LibrarySub { SAVED, FROM_SONGS }
+
+/** Where a song or a playlist comes from. Something can be in more than one. */
+internal enum class LibrarySource(val labelRes: Int) {
+    YOUTUBE(R.string.music_lib_youtube),
+    SPOTIFY(R.string.music_lib_spotify),
+    PHONE(R.string.music_lib_phone),
+    DOWNLOADED(R.string.music_dl_downloaded)
+}
 
 internal enum class LibrarySort(val labelRes: Int) {
     RECENT(R.string.music_lib_sort_recent),
@@ -122,6 +130,7 @@ private data class LibraryEntry(
     val art: String?,
     val youtube: Boolean,
     val phone: Boolean,
+    val spotify: Boolean,
     /** Saved album or followed artist (as opposed to one gathered from your songs). */
     val kept: Boolean,
     val activity: Long,
@@ -131,7 +140,27 @@ private data class LibraryEntry(
 )
 
 /** A song of the library with where it lives. */
-internal data class LibrarySong(val song: Song, val youtube: Boolean, val phone: Boolean, val downloaded: Boolean)
+internal data class LibrarySong(val song: Song, val youtube: Boolean, val phone: Boolean, val downloaded: Boolean, val spotify: Boolean = false) {
+    fun isFrom(source: LibrarySource?): Boolean = when (source) {
+        LibrarySource.YOUTUBE -> youtube
+        LibrarySource.SPOTIFY -> spotify
+        LibrarySource.PHONE -> phone
+        LibrarySource.DOWNLOADED -> downloaded
+        null -> true
+    }
+}
+
+/** A playlist that was brought in from Spotify. */
+internal val StoredPlaylist.isImported: Boolean get() = id.startsWith(MusicImportStore.LIST_ID)
+
+/** The songs liked on Spotify, in the order they have there. */
+internal fun spotifyLikes(playlists: List<StoredPlaylist>): List<StoredSong> = playlists.filter { it.isSpotifyLikes }.flatMap { it.songs }
+
+private val StoredPlaylist.isSpotifyLikes: Boolean get() = isImported && name.equals(MusicImportFiles.LIKED, ignoreCase = true)
+
+/** The sources there is something from. */
+internal fun sourcesOf(songs: List<LibrarySong>, spotify: Boolean = false): List<LibrarySource> =
+    LibrarySource.entries.filter { source -> songs.any { it.isFrom(source) } || (spotify && source == LibrarySource.SPOTIFY) }
 
 /** List or grid and the sort, kept on this phone. */
 private class LibraryView(context: Context) {
@@ -196,6 +225,7 @@ internal fun MusicLibraryScreen(
     LaunchedEffect(Unit) { MusicEpisodes.init(context) }
     var kind by rememberSaveable { mutableStateOf<LibraryKind?>(null) }
     var sub by rememberSaveable { mutableStateOf<LibrarySub?>(null) }
+    var source by rememberSaveable { mutableStateOf<LibrarySource?>(null) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var sortSheet by remember { mutableStateOf(false) }
     val menu = LocalTrackMenu.current
@@ -203,7 +233,9 @@ internal fun MusicLibraryScreen(
     val stats = remember(recents, liked, accountLiked) { runCatching { MusicListeningStore.trackStats() }.getOrDefault(emptyMap()) }
     val downloaded = downloads.completed.map { it.song }
     val downloadedIds = remember(downloaded) { downloaded.mapTo(HashSet()) { it.videoId } }
-    val likedSongs = remember(liked, accountLiked, downloadedIds) { mergeLiked(liked, accountLiked, downloadedIds) }
+    val likedSongs = remember(liked, accountLiked, downloadedIds, playlists) {
+        mergeLiked(liked, accountLiked, downloadedIds, spotifyLikes(playlists).map { it.toSong() })
+    }
     val librarySongs = remember(likedSongs, downloaded, playlists, accountTaste.links, accountTaste.lists) {
         keptSongs(likedSongs, downloaded, playlists, accountTaste.links, accountTaste.listSongs())
     }
@@ -268,7 +300,7 @@ internal fun MusicLibraryScreen(
                     LibraryEntry(
                         key = "pl:" + p.id, type = EntryType.PLAYLIST, title = p.name,
                         detail = listOf(kindPlaylist, you, songCount(p.songs.size)).joinToString(" · "),
-                        art = p.songs.firstOrNull()?.thumbnailUrl, youtube = false, phone = true, kept = true,
+                        art = p.songs.firstOrNull()?.thumbnailUrl, youtube = false, phone = !p.isImported, spotify = p.isImported, kept = true,
                         activity = maxOf(last, p.createdAt), added = p.createdAt, plays = plays,
                         open = { onOpenPlaylist(p) },
                     )
@@ -279,7 +311,7 @@ internal fun MusicLibraryScreen(
                     LibraryEntry(
                         key = "yt:" + p.id, type = EntryType.PLAYLIST, title = p.title,
                         detail = listOfNotNull(kindPlaylist, p.count?.let(songCount)).joinToString(" · "),
-                        art = p.thumbnailUrl, youtube = true, phone = false, kept = true,
+                        art = p.thumbnailUrl, youtube = true, phone = false, spotify = false, kept = true,
                         // YouTube lists them most recent first; keep that order among themselves.
                         activity = -index.toLong(), added = -index.toLong(), plays = 0,
                         open = { onOpenAccountPlaylist(p) },
@@ -290,7 +322,7 @@ internal fun MusicLibraryScreen(
                 add(
                     LibraryEntry(
                         key = "po:" + s.browseId, type = EntryType.PODCAST, title = s.title, detail = kindPodcast,
-                        art = s.thumbnailUrl, youtube = false, phone = false, kept = true,
+                        art = s.thumbnailUrl, youtube = false, phone = false, spotify = false, kept = true,
                         activity = maxOf(s.addedAt, episodes.values.filter { it.song.artist == s.title }.maxOfOrNull { it.at } ?: 0L), added = s.addedAt, plays = 0,
                         open = { onOpenShow(s) },
                     )
@@ -304,7 +336,7 @@ internal fun MusicLibraryScreen(
                     LibraryEntry(
                         key = "al:" + a.browseId, type = EntryType.ALBUM, title = a.title,
                         detail = listOf(kindAlbum, a.subtitle).filter { it.isNotBlank() }.joinToString(" · "),
-                        art = a.thumbnailUrl, youtube = true, phone = false, kept = true,
+                        art = a.thumbnailUrl, youtube = true, phone = false, spotify = songs.any { it.spotify }, kept = true,
                         activity = maxOf(a.addedAt, songs.maxOfOrNull { stats[it.song.videoId]?.lastPlayedMs ?: 0L } ?: 0L),
                         added = a.addedAt, plays = songs.sumOf { stats[it.song.videoId]?.plays ?: 0 },
                         open = { onOpenAlbum(a.browseId, a.title, a.subtitle, a.thumbnailUrl) },
@@ -321,7 +353,8 @@ internal fun MusicLibraryScreen(
                         LibraryEntry(
                             key = "al:" + id, type = EntryType.ALBUM, title = first.albumName.orEmpty(),
                             detail = listOf(kindAlbum, first.artist).filter { it.isNotBlank() }.joinToString(" · "),
-                            art = first.thumbnailUrl, youtube = songs.any { s -> s.youtube }, phone = songs.all { s -> s.phone && !s.youtube },
+                            art = first.thumbnailUrl, youtube = songs.any { s -> s.youtube }, phone = songs.any { s -> s.phone },
+                            spotify = songs.any { s -> s.spotify },
                             kept = false,
                             activity = songs.maxOf { stats[it.song.videoId]?.lastPlayedMs ?: 0L }, added = 0L,
                             plays = songs.sumOf { stats[it.song.videoId]?.plays ?: 0 },
@@ -340,7 +373,7 @@ internal fun MusicLibraryScreen(
                     LibraryEntry(
                         key = "ar:" + a.browseId, type = EntryType.ARTIST, title = a.title,
                         detail = followedLabel,
-                        art = a.thumbnailUrl ?: songs.firstOrNull()?.song?.thumbnailUrl, youtube = false, phone = false, kept = true,
+                        art = a.thumbnailUrl ?: songs.firstOrNull()?.song?.thumbnailUrl, youtube = songs.any { it.youtube }, phone = songs.any { it.phone }, spotify = songs.any { it.spotify }, kept = true,
                         activity = maxOf(a.addedAt, songs.maxOfOrNull { stats[it.song.videoId]?.lastPlayedMs ?: 0L } ?: 0L),
                         added = a.addedAt, plays = songs.sumOf { stats[it.song.videoId]?.plays ?: 0 },
                         open = { onOpenArtist(a.browseId, a.title, a.thumbnailUrl) },
@@ -353,7 +386,7 @@ internal fun MusicLibraryScreen(
                     LibraryEntry(
                         key = "ar:" + a.browseId.ifBlank { "name:" + MusicFilters.normalizeArtistName(a.title) },
                         type = EntryType.ARTIST, title = a.title, detail = followedOnYouTube,
-                        art = a.thumbnailUrl, youtube = true, phone = false, kept = true,
+                        art = a.thumbnailUrl, youtube = true, phone = false, spotify = false, kept = true,
                         activity = -index.toLong(), added = -index.toLong(), plays = 0,
                         open = { onOpenArtist(a.browseId, a.title, a.thumbnailUrl) },
                     )
@@ -366,11 +399,12 @@ internal fun MusicLibraryScreen(
                 val mine = artist.songs.filter { it.videoId in ownIds }
                 val cover = artist.songs.first().thumbnailUrl
                 val key = MusicFilters.normalizeArtistName(artist.name)
+                val owned = byArtist[key].orEmpty()
                 add(
                     LibraryEntry(
                         key = "ar:name:" + key, type = EntryType.ARTIST, title = artist.name,
                         detail = if (mine.isNotEmpty()) songCount(mine.size) else fromHistory,
-                        art = cover, youtube = false, phone = false, kept = false,
+                        art = cover, youtube = mine.isEmpty() || owned.any { it.youtube }, phone = owned.any { it.phone }, spotify = owned.any { it.spotify }, kept = false,
                         activity = artist.songs.maxOf { stats[it.videoId]?.lastPlayedMs ?: 0L }.takeIf { it > 0 } ?: -index.toLong(), added = 0L,
                         plays = artist.songs.sumOf { stats[it.videoId]?.plays ?: 0 },
                         open = {
@@ -389,13 +423,22 @@ internal fun MusicLibraryScreen(
         LibraryKind.PODCASTS -> EntryType.PODCAST
         else -> null
     }
-    val shown = remember(entries, kind, sub, view.sort) {
+    val spotifyLikesKeys = remember(playlists) { playlists.filter { it.isSpotifyLikes }.mapTo(HashSet()) { "pl:" + it.id } }
+    val shown = remember(entries, kind, sub, source, view.sort) {
         entries
             .filter { e -> wanted == null || e.type == wanted }
+            // Among everything they are in Liked songs already.
+            .filter { e -> kind != null || e.key !in spotifyLikesKeys }
+            .filter { e ->
+                when (source) {
+                    LibrarySource.YOUTUBE -> e.youtube
+                    LibrarySource.SPOTIFY -> e.spotify
+                    LibrarySource.PHONE -> e.phone
+                    else -> true
+                }
+            }
             .filter { e ->
                 when (sub) {
-                    LibrarySub.YOUTUBE -> e.youtube
-                    LibrarySub.PHONE -> e.phone
                     LibrarySub.SAVED -> e.kept
                     LibrarySub.FROM_SONGS -> !e.kept
                     else -> true
@@ -410,16 +453,9 @@ internal fun MusicLibraryScreen(
                 }
             }
     }
-    val shownSongs = remember(librarySongs, sub, view.sort, stats) {
+    val shownSongs = remember(librarySongs, source, view.sort, stats) {
         librarySongs
-            .filter { s ->
-                when (sub) {
-                    LibrarySub.YOUTUBE -> s.youtube
-                    LibrarySub.PHONE -> s.phone
-                    LibrarySub.DOWNLOADED -> s.downloaded
-                    else -> true
-                }
-            }
+            .filter { it.isFrom(source) }
             .let { list ->
                 when (view.sort) {
                     LibrarySort.RECENT -> list.sortedByDescending { stats[it.song.videoId]?.lastPlayedMs ?: 0L }
@@ -429,14 +465,18 @@ internal fun MusicLibraryScreen(
                 }
             }
     }
-    val showPins = (kind == null || kind == LibraryKind.PLAYLISTS) && sub == null
+    val showPins = (kind == null || kind == LibraryKind.PLAYLISTS) && source == null
     val columns = if (LocalConfiguration.current.screenWidthDp < 600) 3 else 5
 
+    val likedFrom = sourcesOf(likedSongs) - LibrarySource.DOWNLOADED
     val likedSources = when {
-        likedSongs.any { it.youtube } && likedSongs.any { it.phone } -> stringResource(R.string.music_lib_src_both)
-        likedSongs.any { it.youtube } -> stringResource(R.string.music_lib_youtube)
-        else -> stringResource(R.string.music_lib_phone)
+        LibrarySource.SPOTIFY in likedFrom && likedFrom.size > 1 -> likedFrom.map { stringResource(it.labelRes) }.joinToString(" + ")
+        likedFrom.size > 1 -> stringResource(R.string.music_lib_src_both)
+        else -> stringResource((likedFrom.firstOrNull() ?: LibrarySource.PHONE).labelRes)
     }
+    // Downloads only are a filter of songs. What is picked stays, so it can be switched off again.
+    val sources = remember(librarySongs, playlists) { sourcesOf(librarySongs, playlists.any { it.isImported }) }
+        .filter { it == source || it != LibrarySource.DOWNLOADED || kind == LibraryKind.SONGS }
     val pins = listOf(
         Pin(
             "liked", stringResource(R.string.music_lib_liked),
@@ -483,7 +523,11 @@ internal fun MusicLibraryScreen(
         ) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item(key = "chips") {
-                    KindChips(kind, sub, onKind = { kind = it; sub = null }, onSub = { sub = if (sub == it) null else it }, onClear = { kind = null; sub = null })
+                    KindChips(kind, sub, onKind = { kind = it; sub = null }, onSub = { sub = if (sub == it) null else it },
+                        onClear = { kind = null; sub = null; if (source == LibrarySource.DOWNLOADED) source = null })
+                }
+                if (kind != LibraryKind.PODCASTS && (sources.size > 1 || source != null)) item(key = "sources") {
+                    SourceChips(sources, source) { source = it }
                 }
                 item(key = "sort") {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -584,8 +628,11 @@ internal fun MusicLibraryScreen(
     }
 }
 
-/** This phone's likes first (the newest you made here), then YouTube Music's, each song once: its music video is the same song. */
-internal fun mergeLiked(local: List<Song>, account: List<Song>, downloaded: Set<String>): List<LibrarySong> {
+/** This phone's likes first (the newest you made here), then YouTube Music's, then Spotify's, each song once: its music video is the same song. */
+internal fun mergeLiked(local: List<Song>, account: List<Song>, downloaded: Set<String>, spotify: List<Song> = emptyList()): List<LibrarySong> {
+    val onSpotify = HashSet<String>()
+    val spotifyKeys = spotify.map { s -> sameSongKey(s.title, s.artist).also { onSpotify += s.videoId; onSpotify += it } }
+    onSpotify -= ""
     val onAccount = HashSet<String>()
     val accountKeys = account.map { s -> sameSongKey(s.title, s.artist).also { onAccount += s.videoId; onAccount += it } }
     onAccount -= ""
@@ -595,10 +642,14 @@ internal fun mergeLiked(local: List<Song>, account: List<Song>, downloaded: Set<
     local.forEach { s ->
         val key = sameSongKey(s.title, s.artist)
         val both = s.videoId in onAccount || key in onAccount
-        if (new(s, key)) out += LibrarySong(s, youtube = both, phone = !both, downloaded = s.videoId in downloaded)
+        if (new(s, key)) out += LibrarySong(s, youtube = both, phone = !both, downloaded = s.videoId in downloaded, spotify = s.videoId in onSpotify || key in onSpotify)
     }
     account.forEachIndexed { i, s ->
-        if (new(s, accountKeys[i])) out += LibrarySong(s, youtube = true, phone = false, downloaded = s.videoId in downloaded)
+        if (new(s, accountKeys[i])) out += LibrarySong(s, youtube = true, phone = false, downloaded = s.videoId in downloaded,
+            spotify = s.videoId in onSpotify || accountKeys[i] in onSpotify)
+    }
+    spotify.forEachIndexed { i, s ->
+        if (new(s, spotifyKeys[i])) out += LibrarySong(s, youtube = false, phone = false, downloaded = s.videoId in downloaded, spotify = true)
     }
     return out
 }
@@ -612,8 +663,9 @@ internal fun keptSongs(liked: List<LibrarySong>, downloaded: List<Song>, playlis
     val out = mutableListOf<LibrarySong>()
     liked.forEach { if (seen.add(it.song.videoId)) out += it }
     downloaded.forEach { if (!it.isEpisode && seen.add(it.videoId)) out += LibrarySong(it, youtube = false, phone = true, downloaded = true) }
-    playlists.flatMap { it.songs }.forEach { stored ->
-        if (!stored.isEpisode && seen.add(stored.videoId)) out += LibrarySong(stored.toSong(), youtube = false, phone = true, downloaded = stored.videoId in downloadedIds)
+    val imported = playlists.filter { it.isImported }.flatMap { it.songs }.mapTo(HashSet()) { it.videoId }
+    playlists.filterNot { it.isSpotifyLikes }.flatMap { list -> list.songs.map { it to list.isImported } }.forEach { (stored, brought) ->
+        if (!stored.isEpisode && seen.add(stored.videoId)) out += LibrarySong(stored.toSong(), youtube = false, phone = !brought, downloaded = stored.videoId in downloadedIds)
     }
     if (lists.isNotEmpty()) {
         // The music video in a playlist is the same song as the liked one.
@@ -626,7 +678,7 @@ internal fun keptSongs(liked: List<LibrarySong>, downloaded: List<Song>, playlis
             }
         }
     }
-    return out.map { it.copy(song = it.song.with(links[it.song.videoId])) }
+    return out.map { it.copy(song = it.song.with(links[it.song.videoId]), spotify = it.spotify || it.song.videoId in imported) }
 }
 
 /**
@@ -680,18 +732,24 @@ private fun KindChips(
             }
             FilterChip(stringResource(kindLabel(kind)), true, onClear)
             val subs = when (kind) {
-                LibraryKind.PLAYLISTS -> listOf(LibrarySub.YOUTUBE to R.string.music_lib_youtube, LibrarySub.PHONE to R.string.music_lib_phone)
-                LibraryKind.SONGS -> listOf(
-                    LibrarySub.YOUTUBE to R.string.music_lib_youtube,
-                    LibrarySub.PHONE to R.string.music_lib_phone,
-                    LibrarySub.DOWNLOADED to R.string.music_dl_downloaded,
-                )
                 LibraryKind.ALBUMS -> listOf(LibrarySub.SAVED to R.string.music_lib_saved, LibrarySub.FROM_SONGS to R.string.music_lib_from_songs)
                 LibraryKind.ARTISTS -> listOf(LibrarySub.SAVED to R.string.music_lib_followed, LibrarySub.FROM_SONGS to R.string.music_lib_from_songs)
-                LibraryKind.PODCASTS -> emptyList()
+                LibraryKind.PLAYLISTS, LibraryKind.SONGS, LibraryKind.PODCASTS -> emptyList()
             }
             subs.forEach { (value, label) -> FilterChip(stringResource(label), sub == value) { onSub(value) } }
         }
+    }
+}
+
+/** Everything, or only what comes from one place. */
+@Composable
+private fun SourceChips(sources: List<LibrarySource>, picked: LibrarySource?, modifier: Modifier = Modifier, onPick: (LibrarySource?) -> Unit) {
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        FilterChip(stringResource(R.string.music_lib_all), picked == null) { onPick(null) }
+        sources.forEach { source -> FilterChip(stringResource(source.labelRes), picked == source) { onPick(source) } }
     }
 }
 
@@ -766,7 +824,7 @@ private fun EntryRow(e: LibraryEntry) {
         Column(Modifier.weight(1f)) {
             Text(e.title, color = MusicPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SourceBadge(e.youtube, e.phone)
+                if (e.type != EntryType.ARTIST || e.detail == stringResource(R.string.music_lib_followed_youtube)) SourceBadge(e.youtube, e.phone, e.spotify)
                 Text(e.detail, color = MusicPalette.textMuted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -789,7 +847,7 @@ private fun EntryTile(e: LibraryEntry, modifier: Modifier) {
             textAlign = if (artist) TextAlign.Center else TextAlign.Start,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SourceBadge(e.youtube, e.phone)
+            if (e.type != EntryType.ARTIST || e.detail == stringResource(R.string.music_lib_followed_youtube)) SourceBadge(e.youtube, e.phone, e.spotify)
             Text(
                 if (artist) e.detail else e.detail.substringAfter(" · ", e.detail),
                 color = MusicPalette.textMuted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -798,12 +856,12 @@ private fun EntryTile(e: LibraryEntry, modifier: Modifier) {
     }
 }
 
-/** The small "YT" tag or phone icon saying where an item lives. */
+/** The small "YT" or "SP" tag or phone icon saying where an item lives. */
 @Composable
-private fun SourceBadge(youtube: Boolean, phone: Boolean) {
-    if (youtube) {
+private fun SourceBadge(youtube: Boolean, phone: Boolean, spotify: Boolean) {
+    if (youtube || spotify) {
         Text(
-            "YT",
+            if (youtube) "YT" else "SP",
             color = MusicPalette.background,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
@@ -923,22 +981,15 @@ private fun SongListPage(
 ) {
     val menu = LocalTrackMenu.current
     val downloads by MusicDownloads.state.collectAsState()
-    var sub by rememberSaveable { mutableStateOf<LibrarySub?>(null) }
+    var source by rememberSaveable { mutableStateOf<LibrarySource?>(null) }
     var sort by rememberSaveable { mutableStateOf(SongSort.NEWEST) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var sortSheet by remember { mutableStateOf(false) }
 
-    val shown = remember(songs, sub, sort, query) {
+    val shown = remember(songs, source, sort, query) {
         songs
-            .filter { s ->
-                when (sub) {
-                    LibrarySub.YOUTUBE -> s.youtube
-                    LibrarySub.PHONE -> s.phone
-                    LibrarySub.DOWNLOADED -> s.downloaded
-                    else -> true
-                }
-            }
+            .filter { it.isFrom(source) }
             .filter { s ->
                 query.isBlank() || s.song.title.contains(query, ignoreCase = true) || s.song.artist.contains(query, ignoreCase = true) ||
                     s.song.albumName?.contains(query, ignoreCase = true) == true
@@ -956,8 +1007,7 @@ private fun SongListPage(
     val missing = downloadable.filter { downloads.entry(it.videoId)?.status != MusicDownloadStatus.COMPLETE }
     val length = totalLength(songs.map { it.song })
     val count = pluralStringResource(R.plurals.music_dl_songs, songs.size, songs.size)
-    val ytCount = songs.count { it.youtube }
-    val phoneCount = songs.count { it.phone && !it.youtube }
+    val counts = LibrarySource.entries.filter { it != LibrarySource.DOWNLOADED }.map { from -> from to songs.count { it.isFrom(from) } }.filter { it.second > 0 }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "head") {
@@ -1015,9 +1065,9 @@ private fun SongListPage(
                             ).joinToString(" · "),
                             color = MusicPalette.textSecondary, fontSize = 13.sp,
                         )
-                        if (sourceChips && ytCount > 0 && phoneCount > 0) {
+                        if (sourceChips && counts.size > 1) {
                             Text(
-                                stringResource(R.string.music_lib_split, ytCount, phoneCount),
+                                counts.map { (from, n) -> "$n " + stringResource(from.labelRes) }.joinToString(" · "),
                                 color = MusicPalette.textMuted, fontSize = 12.sp,
                             )
                         }
@@ -1039,7 +1089,7 @@ private fun SongListPage(
                         stringResource(R.string.music_lib_download_all),
                         enabled = missing.isNotEmpty(),
                     ) {
-                        val collection = if (sourceChips && query.isBlank() && sub == null) {
+                        val collection = if (sourceChips && query.isBlank() && source == null) {
                             musicFolder("library:liked", title)
                         } else null
                         MusicDownloads.downloadAll(downloadable, collection = collection)
@@ -1050,14 +1100,7 @@ private fun SongListPage(
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { sortSheet = true }.padding(4.dp),
                     )
                 }
-                if (sourceChips) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(stringResource(R.string.music_lib_all), sub == null) { sub = null }
-                        FilterChip(stringResource(R.string.music_lib_youtube), sub == LibrarySub.YOUTUBE) { sub = LibrarySub.YOUTUBE }
-                        FilterChip(stringResource(R.string.music_lib_phone), sub == LibrarySub.PHONE) { sub = LibrarySub.PHONE }
-                        FilterChip(stringResource(R.string.music_dl_downloaded), sub == LibrarySub.DOWNLOADED) { sub = LibrarySub.DOWNLOADED }
-                    }
-                }
+                if (sourceChips) SourceChips(sourcesOf(songs).let { from -> if (source == null || source in from) from else from + source!! }, source) { source = it }
             }
         }
         songRows(shown, onPlay = { index -> onPlay(plain, index) }, onMenu = { menu(it) })

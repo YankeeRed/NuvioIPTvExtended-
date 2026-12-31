@@ -68,9 +68,9 @@ internal fun installMediaPages(app: Context) {
     com.nuvio.app.features.backup.BackupLinks.downloadRules = com.nuvio.app.features.downloads.DownloadRules.Backup(app)
     // NuTube videos and songs on the Downloads page, their rows in Settings › Downloads.
     installMediaDownloads(app)
-    MediaPages.musicBar = { modifier ->
+    MediaPages.musicBar = { modifier, docked ->
         val settings by com.nuvio.app.features.livetv.data.LiveTvPreferences.settings.collectAsState()
-        settings.musicEnabled && com.nuvio.mobilemedia.MusicBar(modifier) { MediaPages.open(MediaPages.MUSIC) }
+        settings.musicEnabled && com.nuvio.mobilemedia.MusicBar(modifier, docked) { MediaPages.open(MediaPages.MUSIC) }
     }
     MediaPages.content = { videos, profile, close, inline ->
         key(profile, videos) {

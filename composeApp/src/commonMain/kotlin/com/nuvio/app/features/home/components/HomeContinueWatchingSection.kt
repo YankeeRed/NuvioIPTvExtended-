@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.features.home.ticket.ContinueTicket
 import com.nuvio.app.features.shuffle.ShuffleBadge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -138,7 +140,7 @@ private fun localizedContinueWatchingMetaLine(item: ContinueWatchingItem): Strin
             stringResource(Res.string.media_movie)
     }
 
-private fun ContinueWatchingItem.isCloudLibraryItem(): Boolean =
+internal fun ContinueWatchingItem.isCloudLibraryItem(): Boolean =
     parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)
 
 private fun ContinueWatchingItem.continueWatchingArtworkUrl(
@@ -191,7 +193,7 @@ private fun ContinueWatchingItem.continueWatchingPosterArtworkUrl(
     )
 }
 
-private fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
+internal fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
     useEpisodeThumbnails: Boolean,
     preferBackdropForNextUp: Boolean,
 ): String? = when {
@@ -230,7 +232,7 @@ private fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
 private fun firstNonBlank(vararg values: String?): String? =
     values.firstOrNull { value -> !value.isNullOrBlank() }?.trim()
 
-private fun ContinueWatchingItem.fallbackUrlForArtwork(artworkUrl: String?): String? {
+internal fun ContinueWatchingItem.fallbackUrlForArtwork(artworkUrl: String?): String? {
     if (artworkUrl.isNullOrBlank()) return null
     val trimmed = artworkUrl.trim()
     if (trimmed == poster?.trim() && !rawPosterUrl.isNullOrBlank() && rawPosterUrl != poster) return rawPosterUrl
@@ -239,7 +241,7 @@ private fun ContinueWatchingItem.fallbackUrlForArtwork(artworkUrl: String?): Str
 }
 
 @Composable
-private fun continuewatchingImageModel(
+internal fun continuewatchingImageModel(
     imageUrl: String?,
     fallbackUrl: String?,
 ): Any? {
@@ -369,7 +371,8 @@ private fun HomeContinueWatchingSectionContent(
                 disintegrating = entry.exiting,
                 onDisintegrated = { disintegration.onDisintegrated(entry.key) },
             ) {
-                when (style) {
+                if (LocalTicketLook.current) ContinueTicket(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick)
+                else when (style) {
                     ContinueWatchingSectionStyle.Card -> ContinueWatchingCard(
                         item = item,
                         useEpisodeThumbnails = useEpisodeThumbnails,

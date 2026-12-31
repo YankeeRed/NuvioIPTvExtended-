@@ -39,3 +39,8 @@ Curio's recommendation engine (`features/curio/engine`), its mood rules and its 
 [GNU GPL v3](LICENSE), from revision `84d5509` (1.1.0-beta11.1). On 2026-12-27 they were adapted for this app: its
 own pages, Home rows, dice, settings and rating question, one set of data per profile, and no work without a TMDB key.
 The mood page, the step-by-step dice and the watch stats follow ideas of its Curio pages, with this app's own design and code.
+
+## Bebas Neue
+
+The titles of the ticket look are set in [Bebas Neue](https://github.com/dharmatype/Bebas-Neue), copyright © 2010 by
+Dharma Type, under the [SIL Open Font License 1.1](https://openfontlicense.org). The font file is unchanged.

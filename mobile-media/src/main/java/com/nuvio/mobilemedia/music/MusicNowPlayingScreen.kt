@@ -139,7 +139,7 @@ internal fun MusicNowPlayingScreen(
     }
     BackHandler(onBack = onClose)
 
-    val isLiked = remember(liked, accountLikes, song?.videoId, song?.title) { song != null && song in Likes(liked, accountLikes) }
+    val isLiked = remember(liked, accountLikes, playlists, song?.videoId, song?.title) { song != null && song in Likes(liked, accountLikes, spotifyLikes(playlists)) }
     NowPlayingContent(
         state = state, liked = isLiked, download = download, lyrics = lyrics, lyricsShiftMs = song?.let { shifts[it.videoId] } ?: 0L, speed = speed,
         modifier = modifier,

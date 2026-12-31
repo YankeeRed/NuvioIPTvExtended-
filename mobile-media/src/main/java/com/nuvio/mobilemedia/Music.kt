@@ -97,7 +97,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     val yourSongs = remember(accountListSongs, detail.type, detail.title, detail.browseId, likedTracks, state.accountLibrary.liked, downloadedSongs, playlists, accountTaste.links) {
         if (detail.type != BrowseType.ARTIST) emptyList()
         else songsBy(
-            keptSongs(mergeLiked(likedTracks.map { it.toSong() }, state.accountLibrary.liked, downloadedSongs.mapTo(HashSet()) { it.videoId }), downloadedSongs, playlists, accountTaste.links, accountListSongs),
+            keptSongs(mergeLiked(likedTracks.map { it.toSong() }, state.accountLibrary.liked, downloadedSongs.mapTo(HashSet()) { it.videoId },
+                spotifyLikes(playlists).map { it.toSong() }), downloadedSongs, playlists, accountTaste.links, accountListSongs),
             detail.title, detail.browseId,
         )
     }
@@ -525,7 +526,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         var newName by remember(song) { mutableStateOf("") }
         var saveTo by remember(song) { mutableStateOf(false) }
         val accountLikes by MusicAccountRepository.likedSongs.collectAsState()
-        val likes = remember(likedTracks, accountLikes) { Likes(likedTracks, accountLikes) }
+        val likes = remember(likedTracks, accountLikes, playlists) { Likes(likedTracks, accountLikes, spotifyLikes(playlists)) }
         val liked = song in likes
         val downloads by MusicDownloads.state.collectAsState()
         val entry = downloads.entry(song.videoId)

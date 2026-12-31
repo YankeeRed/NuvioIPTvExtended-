@@ -36,13 +36,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.home_view_all
+import nuvio.composeapp.generated.resources.ticket_see_all
 import nuvio.composeapp.generated.resources.poster_logo_content_description
 import org.jetbrains.compose.resources.stringResource
 
@@ -138,7 +142,8 @@ fun NuvioPosterCard(
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
     val cardWidth = shape.cardWidth(basePosterWidthDp = posterCardStyle.widthDp)
-    val cardShape = RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp)
+    val cornerRadius = if (LocalTicketLook.current) 4.dp else posterCardStyle.cornerRadiusDp.dp
+    val cardShape = RoundedCornerShape(cornerRadius)
     val catalogLogoOverlaySize = catalogLogoOverlaySize(
         basePosterWidthDp = posterCardStyle.widthDp,
         shape = shape,
@@ -163,7 +168,7 @@ fun NuvioPosterCard(
                     onClick = onClick,
                     onLongClick = onLongClick,
                     zoomImageUrl = imageUrl,
-                    zoomCornerRadius = posterCardStyle.cornerRadiusDp.dp,
+                    zoomCornerRadius = cornerRadius,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -271,6 +276,27 @@ fun NuvioPosterCard(
     }
 }
 
+/** A row's title in tall letters, with See all beside it. */
+@Composable
+internal fun TicketShelfHeader(title: String, modifier: Modifier = Modifier, onViewAllClick: (() -> Unit)? = null, action: String? = null) {
+    val colors = MaterialTheme.nuvio.colors
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TicketTitle(title, 29.sp, Modifier.weight(1f).semantics { heading() }, colors.textPrimary)
+        if (onViewAllClick != null) {
+            Text(
+                text = action ?: stringResource(Res.string.ticket_see_all),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable(onClick = onViewAllClick)
+                    .padding(horizontal = 8.dp, vertical = 9.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.accent,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 private fun NuvioShelfSectionHeader(
     title: String,
@@ -279,6 +305,10 @@ private fun NuvioShelfSectionHeader(
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
 ) {
     val tokens = MaterialTheme.nuvio
+    if (LocalTicketLook.current) {
+        TicketShelfHeader(title, modifier, onViewAllClick)
+        return
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {

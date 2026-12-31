@@ -29,6 +29,8 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.features.home.ticket.UpcomingTicket
 import com.nuvio.app.features.calendar.CalendarUiState
 import com.nuvio.app.features.calendar.EntryArtwork
 import com.nuvio.app.features.calendar.artworkUrl
@@ -177,7 +179,8 @@ internal fun HomeUpcomingSection(
         key = { it.key },
         state = listState,
     ) { episode ->
-        UpcomingCard(episode, today, layout, onClick = { onClick(episode) })
+        if (LocalTicketLook.current) UpcomingTicket(episode, today) { onClick(episode) }
+        else UpcomingCard(episode, today, layout, onClick = { onClick(episode) })
     }
 }
 

@@ -11,6 +11,7 @@
     <string name="music_lib_artists">Artists</string>
     <string name="music_lib_clear">Clear filter</string>
     <string name="music_lib_youtube">YouTube Music</string>
+    <string name="music_lib_spotify">Spotify</string>
     <string name="music_lib_phone">This phone</string>
     <string name="music_lib_src_both">YouTube + this phone</string>
     <string name="music_lib_saved">Saved</string>

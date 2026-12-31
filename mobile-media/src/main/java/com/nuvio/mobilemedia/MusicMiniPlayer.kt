@@ -68,10 +68,11 @@ internal object MusicBarLink {
 /**
  * The music bar above the app's menu bar, on every page while a song is loaded: cover, song, Previous / Play / Next
  * and a thin progress line. Swipe left or right to skip, swipe down to stop and hide it, tap for Now Playing.
+ * [docked]: it is the top of the bar at the bottom, edge to edge, instead of a card above it.
  * Returns true while it's drawn, so the page can leave room for it.
  */
 @Composable
-fun MusicBar(modifier: Modifier = Modifier, openMusic: () -> Unit): Boolean {
+fun MusicBar(modifier: Modifier = Modifier, docked: Boolean = false, openMusic: () -> Unit): Boolean {
     var nowPlaying by remember { mutableStateOf(false) }
     val runtime by MusicRuntime.live.collectAsState()
     val live = runtime ?: return false
@@ -85,6 +86,7 @@ fun MusicBar(modifier: Modifier = Modifier, openMusic: () -> Unit): Boolean {
             playing = state.isPlaying,
             progress = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f,
             modifier = modifier,
+            docked = docked,
             onOpen = { if (MusicBarLink.pageOpen) MusicBarLink.openNowPlaying++ else nowPlaying = true },
         )
         if (nowPlaying) NowPlayingOverApp(
@@ -100,7 +102,7 @@ fun MusicBar(modifier: Modifier = Modifier, openMusic: () -> Unit): Boolean {
 }
 
 @Composable
-private fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifier: Modifier, onOpen: () -> Unit) {
+private fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifier: Modifier, docked: Boolean, onOpen: () -> Unit) {
     val player = MusicPlayer
     val shape = RoundedCornerShape(14.dp)
     val offsetX = remember { Animatable(0f) }
@@ -110,16 +112,14 @@ private fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifi
     var heightPx by remember { mutableIntStateOf(1) }
     Box(
         modifier
-            .padding(horizontal = 8.dp)
+            .then(if (docked) Modifier else Modifier.padding(horizontal = 8.dp))
             .fillMaxWidth()
             .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.coerceAtLeast(0f).roundToInt()) }
             .onSizeChanged { widthPx = it.width.coerceAtLeast(1); heightPx = it.height.coerceAtLeast(1) }
             .graphicsLayer {
                 alpha = 1f - (abs(offsetX.value) / widthPx).coerceIn(0f, .5f) - (offsetY.value / heightPx).coerceIn(0f, .6f)
             }
-            .shadow(10.dp, shape)
-            .clip(shape)
-            .background(MusicPalette.surfaceRaised)
+            .then(if (docked) Modifier else Modifier.shadow(10.dp, shape).clip(shape).background(MusicPalette.surfaceRaised))
             .pointerInput(song.videoId) {
                 detectDragGestures(
                     onDragEnd = {
@@ -158,7 +158,7 @@ private fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifi
             .clickable(onClick = onOpen),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 4.dp),
+            Modifier.fillMaxWidth().padding(start = if (docked) 16.dp else 7.dp, top = if (docked) 9.dp else 7.dp, bottom = if (docked) 11.dp else 7.dp, end = if (docked) 8.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -181,7 +181,7 @@ private fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modifi
             }
         }
         // Progress along the bottom edge.
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp).fillMaxWidth().height(2.dp)
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = if (docked) 0.dp else 12.dp).fillMaxWidth().height(if (docked) 3.dp else 2.dp)
             .background(MusicPalette.border.copy(alpha = .35f))) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MusicPalette.accent))
         }

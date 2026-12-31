@@ -66,7 +66,7 @@ internal fun placed(now: List<StoredSong>, job: ImportJob, index: Int): List<Sto
 /** A list brought in again keeps what was found for its songs the last time. */
 internal fun jobFor(list: ImportList, before: ImportJob?): ImportJob {
     val known = before?.songs.orEmpty().associateBy { it.track.key }
-    return ImportJob(before?.id ?: "import-${java.util.UUID.randomUUID()}", list.name, list.tracks.distinctBy { it.key }.map { known[it.key] ?: ImportSong(it) })
+    return ImportJob(before?.id ?: "${MusicImportStore.LIST_ID}${java.util.UUID.randomUUID()}", list.name, list.tracks.distinctBy { it.key }.map { known[it.key] ?: ImportSong(it) })
 }
 
 /** Finds the songs of playlists from elsewhere in YouTube Music, one after the other, and fills playlists with them. */
@@ -182,8 +182,10 @@ internal class MusicImportStore(private val library: MusicRuntime) {
         runCatching { target.writeText(json.encodeToString(_state.value.jobs)) }
     }
 
-    private companion object {
-        const val EVERY_MS = 700L
-        val WAITS = listOf(10_000L, 30_000L, 90_000L)
+    companion object {
+        /** What the ids of brought in playlists start with. */
+        const val LIST_ID = "import-"
+        private const val EVERY_MS = 700L
+        private val WAITS = listOf(10_000L, 30_000L, 90_000L)
     }
 }

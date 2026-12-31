@@ -371,15 +371,16 @@ internal fun defaultNuvioThemeTokens(
     colorScheme: ColorScheme?,
 ): NuvioThemeTokens {
     val background = if (amoled) Color.Black else palette.background
-    val textPrimary = Color(0xFFF5F7F8)
-    val textSecondary = Color(0xFFB8BEC5)
-    val textMuted = Color(0xFF969CA3)
+    val textPrimary = palette.text ?: Color(0xFFF5F7F8)
+    val textSecondary = palette.text?.copy(alpha = 0.78f) ?: Color(0xFFB8BEC5)
+    val textMuted = palette.textMuted ?: Color(0xFF969CA3)
+    val border = palette.textMuted?.copy(alpha = 0.22f) ?: Color(0xFF252A2A)
     val surface = palette.backgroundElevated
     val surfaceCard = palette.backgroundCard
     val accent = palette.secondary
     val accentStrong = palette.secondaryVariant
-    val borderSubtle = Color(0xFF252A2A).copy(alpha = 0.55f)
-    val borderDefault = Color(0xFF252A2A)
+    val borderSubtle = border.copy(alpha = border.alpha * 0.55f)
+    val borderDefault = border
     val overlayScrim = Color.Black.copy(alpha = NuvioTokens.Opacity.overlayMedium)
 
     return NuvioThemeTokens(
@@ -405,7 +406,7 @@ internal fun defaultNuvioThemeTokens(
             focusBackground = palette.focusBackground,
             borderSubtle = borderSubtle,
             borderDefault = borderDefault,
-            borderStrong = Color(0xFF3A4040),
+            borderStrong = palette.textMuted?.copy(alpha = 0.36f) ?: Color(0xFF3A4040),
             borderFocus = palette.focusRing,
             borderSelected = accent.copy(alpha = NuvioTokens.Opacity.strong),
             success = Color(0xFF66BB6A),

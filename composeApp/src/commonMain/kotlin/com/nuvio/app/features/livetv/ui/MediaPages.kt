@@ -48,8 +48,9 @@ internal object MediaPages {
     /**
      * The music bar shown above the menu bar on every page while a song is loaded (Android). Draws into the given
      * modifier's spot and returns true while it's on screen; its own Now Playing opens the Music page when needed.
+     * The flag says it is part of the bar at the bottom (ticket look), so it brings no card of its own.
      */
-    var musicBar: (@Composable (Modifier) -> Boolean)? = null
+    var musicBar: (@Composable (Modifier, Boolean) -> Boolean)? = null
     var forget: ((Int) -> Unit)? = null
 
     /** The places of the open section, shown by the menu bar in place of the app's own pages; [pickSection] opens one. */

@@ -1,6 +1,7 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
@@ -49,15 +50,27 @@ private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false
     secondary = palette.secondaryVariant,
     onSecondary = palette.onSecondaryVariant,
     background = if (amoled) Color.Black else palette.background,
-    onBackground = Color(0xFFF5F7F8),
+    onBackground = palette.text ?: Color(0xFFF5F7F8),
     surface = palette.backgroundElevated,
-    onSurface = Color(0xFFF5F7F8),
+    onSurface = palette.text ?: Color(0xFFF5F7F8),
     surfaceVariant = palette.backgroundCard,
-    onSurfaceVariant = Color(0xFF969CA3),
-    outline = Color(0xFF252A2A),
+    onSurfaceVariant = palette.textMuted ?: Color(0xFF969CA3),
+    outline = palette.textMuted?.copy(alpha = 0.22f) ?: Color(0xFF252A2A),
     error = Color(0xFFE36A8A),
     onError = Color(0xFFFCE5EC),
 )
+
+/** Colors made for one palette. The same objects come back for the same palette: a new one would redraw everything. */
+internal class TicketTheme(val palette: ThemeColorPalette, val scheme: ColorScheme, val tokens: NuvioThemeTokens)
+
+private val ticketThemes = HashMap<TicketPalette, TicketTheme>()
+
+internal fun themeFor(colors: TicketPalette): TicketTheme = ticketThemes.getOrPut(colors) {
+    if (ticketThemes.size > 60) ticketThemes.clear()
+    val palette = colors.toThemePalette()
+    val scheme = buildColorScheme(palette)
+    TicketTheme(palette, scheme, defaultNuvioThemeTokens(palette, amoled = false, colorScheme = scheme))
+}
 
 private val JetBrainsSans: FontFamily
     @Composable
@@ -198,13 +211,16 @@ fun NuvioTheme(
     appTheme: AppTheme = AppTheme.WHITE,
     amoled: Boolean = false,
     customThemeColors: CustomThemeColors = CustomThemeColors.Default,
+    /** The ticket look has its own colors in place of the theme and AMOLED. */
+    ticketLook: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val palette = remember(appTheme, customThemeColors) {
+    val ticket = if (ticketLook) themeFor(TicketPalette.Amber) else null
+    val palette = ticket?.palette ?: remember(appTheme, customThemeColors) {
         ThemeColors.getColorPalette(appTheme, customThemeColors)
     }
-    val colorScheme = buildColorScheme(palette, amoled = amoled)
-    val tokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
+    val colorScheme = ticket?.scheme ?: buildColorScheme(palette, amoled = amoled)
+    val tokens = ticket?.tokens ?: defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
 
     val density = LocalDensity.current
     CompositionLocalProvider(
@@ -215,7 +231,8 @@ fun NuvioTheme(
         LocalNuvioThemeTokens provides tokens,
         LocalNuvioTypeScale provides NuvioTypeTokens,
         LocalRippleConfiguration provides NuvioRippleConfiguration,
-        LocalAppTheme provides appTheme,
+        LocalAppTheme provides if (ticketLook) AppTheme.GOLD else appTheme,
+        LocalTicketLook provides ticketLook,
         LocalThemePalette provides palette,
     ) {
         MaterialTheme(

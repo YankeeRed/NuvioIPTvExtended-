@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -150,7 +151,8 @@ internal val MusicDisplay: FontFamily get() = MusicSans
 internal fun MusicTheme(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val font = MaterialTheme.typography.bodyLarge.fontFamily
-    MusicPalette.use(colors)
+    // Only when these colors change: two parts of the app can wear different ones, and must not undo each other's.
+    remember(colors) { Snapshot.withoutReadObservation { MusicPalette.use(colors) }; colors }
     if (font != null && musicFont != font) musicFont = font
     CompositionLocalProvider(
         LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(fontFamily = font)),

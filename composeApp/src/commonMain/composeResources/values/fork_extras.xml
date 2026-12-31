@@ -819,4 +819,20 @@
     <string name="sports_region_desc">Shows the leagues of your part of the world first</string>
     <string name="sports_channels_from_desc">Only offer channels from this country for a game</string>
     <string name="sports_fixes_cleared">Your channel picks are forgotten</string>
+    <string name="ticket_page_all">All</string>
+    <string name="ticket_page_live">Live</string>
+    <string name="ticket_see_all">See all</string>
+    <string name="ticket_my_list">My list</string>
+    <string name="ticket_imdb">IMDb %1$s</string>
+    <string name="ticket_ep_left">EP left</string>
+    <string name="ticket_episode">Episode</string>
+    <string name="ticket_left">left</string>
+    <string name="ticket_minutes">%1$dM</string>
+    <string name="ticket_hours_minutes">%1$dH %2$dM</string>
+    <string name="ticket_game_page">Game page</string>
+    <string name="ticket_empty_title">Nothing here yet</string>
+    <string name="ticket_empty_page">None of your Home rows has titles of this kind. Add a row in Settings › Homescreen, or go back to All.</string>
+    <string name="ticket_empty_live">No games, channels or recordings to show right now. Favorite a channel in Live TV and it shows up here.</string>
+    <string name="settings_ticket_look">Ticket look</string>
+    <string name="settings_ticket_look_desc">Home as tickets in the colors of the featured show, and a bar at the bottom with names and the music player joined to it. Off brings back your theme color, AMOLED Black and menu bar style.</string>
 </resources>

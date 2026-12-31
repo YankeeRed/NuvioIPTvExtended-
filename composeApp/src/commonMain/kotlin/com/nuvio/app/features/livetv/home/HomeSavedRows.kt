@@ -102,8 +102,8 @@ internal fun rememberHomeSavedRowOwner(): HomeSavedRowOwner {
 internal object HomeSavedRowsData {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val wantsDownloads = HomeLiveRows.shownRows.map { l -> l.any { it.kind == HomeLiveRow.KIND_DOWNLOADS } }.distinctUntilChanged()
-    private val wantsRecordings = HomeLiveRows.shownRows.map { l -> l.any { it.kind == HomeLiveRow.KIND_RECORDINGS } }.distinctUntilChanged()
+    private val wantsDownloads = HomeLiveRows.dataRows.map { l -> l.any { it.kind == HomeLiveRow.KIND_DOWNLOADS } }.distinctUntilChanged()
+    private val wantsRecordings = HomeLiveRows.dataRows.map { l -> l.any { it.kind == HomeLiveRow.KIND_RECORDINGS } }.distinctUntilChanged()
 
     /** Downloaded: each finished movie, and a card per show with a finished episode (as on Downloads). */
     val downloads: StateFlow<List<DownloadedEntry>> = wantsDownloads.flatMapLatest { wanted ->

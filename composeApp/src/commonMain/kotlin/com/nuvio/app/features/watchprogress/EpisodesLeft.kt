@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.home.ticket.AnimeTitles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +79,7 @@ internal object EpisodesLeftRepository {
             }
             val videos = permits.withPermit {
                 try {
-                    MetaDetailsRepository.fetch(type, id, fresh = id in _shows.value)?.videos
+                    MetaDetailsRepository.fetch(type, id, fresh = id in _shows.value)?.also { AnimeTitles.learn(id, it.genres, it.country) }?.videos
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {

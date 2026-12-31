@@ -84,6 +84,7 @@ fun NuvioScreen(
     listState: LazyListState = rememberLazyListState(),
     onReorder: ((fromKey: Any, toKey: Any) -> Boolean)? = null,
     titleAddsStatusBar: Boolean = false,
+    background: Color? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -98,7 +99,7 @@ fun NuvioScreen(
         itemSpacing = tokens.spacing.listGap,
         modifier = modifier
             .fillMaxSize()
-            .background(tokens.colors.background),
+            .background(background ?: tokens.colors.background),
         contentPadding = PaddingValues(
             start = horizontalPadding,
             top = topPadding ?: tokens.spacing.screenTop + listStatusBarTop + nuvioPlatformExtraTopPadding,

@@ -37,6 +37,31 @@ class MusicPlayerLogicTest {
     }
 
     @Test
+    fun spotifyLikesJoinTheOthers() {
+        fun stored(id: String, title: String) = StoredSong(videoId = id, title = title, artist = "Doobie")
+        val lists = listOf(
+            StoredPlaylist("import-1", MusicImportFiles.LIKED, listOf(stored("s1", "Nikki Sixx"), stored("s2", "On YouTube too"))),
+            StoredPlaylist("import-2", "Fall in the Fall", listOf(stored("p1", "Camo Bikini"))),
+            StoredPlaylist("own", MusicImportFiles.LIKED, listOf(stored("o1", "Named the same"))),
+        )
+        val spotify = spotifyLikes(lists)
+        assertEquals(listOf("s1", "s2"), spotify.map { it.videoId })
+        assertTrue(song("s1", "Nikki Sixx", "Doobie") in Likes(emptyList(), emptyList(), spotify))
+        assertTrue(song("other", "Nikki Sixx", "Doobie") in Likes(emptyList(), emptyList(), spotify))
+
+        val liked = mergeLiked(listOf(song("h", "Here", "Doobie")), listOf(song("y", "On YouTube too", "Doobie")), setOf("s1"), spotify.map { it.toSong() })
+        assertEquals(listOf("h", "y", "s1"), liked.map { it.song.videoId })
+        assertEquals(listOf("y", "s1"), liked.filter { it.isFrom(LibrarySource.SPOTIFY) }.map { it.song.videoId })
+        assertEquals(listOf("y"), liked.filter { it.isFrom(LibrarySource.YOUTUBE) }.map { it.song.videoId })
+        assertEquals(listOf("h"), liked.filter { it.isFrom(LibrarySource.PHONE) }.map { it.song.videoId })
+        assertEquals(LibrarySource.entries.toList(), sourcesOf(liked))
+
+        val all = keptSongs(liked, emptyList(), lists, emptyMap())
+        assertEquals(listOf("h", "y", "s1", "p1", "o1"), all.map { it.song.videoId })
+        assertEquals(listOf("y", "s1", "p1"), all.filter { it.spotify }.map { it.song.videoId })
+    }
+
+    @Test
     fun videosAreRecognised() {
         assertTrue(song("aaaaaaaaaaa", "Song", "Band", video = true).isMusicVideo())
         assertTrue(song("aaaaaaaaaaa", "Band - Song (Official Video)", "Band").isMusicVideo())
