@@ -28,6 +28,7 @@ internal expect object DataUsePlatform {
 /** How much data the app used, for everybody on this phone together. Amounts only: never what was played. */
 internal object DataUsage {
     private const val FILE = "data_use.json"
+    private const val NEW = "data_use.json.new"
     /** Android keeps its own numbers for about three months. */
     private const val PHONE_DAYS = 80
     /** A day's last numbers reach Android's count a while after midnight. */
@@ -56,36 +57,33 @@ internal object DataUsage {
         scope.launch {
             lock.withLock {
                 read()
-                val now = LiveTvClock.nowMs()
-                var use = _state.value
-                var day = watchStatsLocalDay(now)
-                repeat(PHONE_DAYS) {
-                    val key = localEpochDay(day.startMs)
-                    if (day.nextStartMs > use.since && use.days[key]?.closed != true) {
-                        DataUsePlatform.phoneTotals(maxOf(day.startMs, use.since), minOf(day.nextStartMs, now))
-                            ?.let { use = use.withPhone(key, it, closed = now > day.nextStartMs + SETTLED_MS) }
-                    }
-                    day = watchStatsLocalDay(day.startMs - 1)
-                }
-                save(use)
+                save(_state.value.counted(LiveTvClock.nowMs(), PHONE_DAYS, SETTLED_MS, { ms ->
+                    watchStatsLocalDay(ms).let { CountedDay(localEpochDay(it.startMs), it.startMs, it.nextStartMs) }
+                }, DataUsePlatform::phoneTotals))
             }
         }
     }
 
     fun reset() {
-        scope.launch { lock.withLock { read(); save(DataUse(since = LiveTvClock.nowMs())) } }
+        scope.launch { lock.withLock { read(); save(DataUse(since = LiveTvClock.nowMs(), filled = true)) } }
     }
 
     private fun save(use: DataUse) {
         if (use == _state.value) return
         _state.value = use
-        runCatching { LiveTvFiles.writeSmall(LiveTvDirs.STATE, FILE, json.encodeToString(use)) }
+        // Written beside the old file first: an update can stop the app in the middle of it.
+        runCatching {
+            LiveTvFiles.writeSmall(LiveTvDirs.STATE, NEW, json.encodeToString(use))
+            LiveTvFiles.replace(LiveTvDirs.STATE, NEW, FILE)
+        }
     }
 
     private fun read() {
         if (loaded) return
         loaded = true
-        val saved = runCatching { LiveTvFiles.readSmall(LiveTvDirs.STATE, FILE)?.let { json.decodeFromString<DataUse>(it) } }.getOrNull()
-        if (saved != null && saved.since > 0) _state.value = saved else save(DataUse(since = LiveTvClock.nowMs()))
+        val saved = listOf(FILE, NEW).firstNotNullOfOrNull { file ->
+            runCatching { LiveTvFiles.readSmall(LiveTvDirs.STATE, file)?.let { json.decodeFromString<DataUse>(it) } }.getOrNull()?.takeIf { it.since > 0 }
+        }
+        if (saved != null) _state.value = saved else save(DataUse(since = LiveTvClock.nowMs()))
     }
 }

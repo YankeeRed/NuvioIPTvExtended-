@@ -412,6 +412,16 @@ class MusicViewModel constructor(
         }
     }
 
+    private suspend fun artistPageFromSongs(name: String): String? {
+        val key = MusicFilters.normalizeArtistName(name)
+        val songs = (_state.value.accountLibrary.liked + MusicLibrary.liked.value.map { it.toSong() } + MusicLibrary.recents.value.map { it.toSong() } +
+            MusicLibrary.playlists.value.flatMap { list -> list.songs.map { it.toSong() } })
+            .filter { it.localUri == null && !it.isEpisode && MusicFilters.splitArtistNames(it.artist).size <= 1 && MusicFilters.normalizeArtistName(leadArtist(it)) == key }
+            .distinctBy { it.videoId }
+        return songs.firstNotNullOfOrNull { it.artistId?.takeIf(String::isNotBlank) }
+            ?: songs.take(2).firstNotNullOfOrNull { YtMusicRepository.trackLinks(it.videoId).getOrNull()?.artistId?.takeIf(String::isNotBlank) }
+    }
+
     /** Opens the page of an artist only known by name. */
     fun openArtistNamed(name: String, subtitle: String, thumbnailUrl: String?) {
         val place = NAMED_ARTIST + name
@@ -427,7 +437,9 @@ class MusicViewModel constructor(
         detailJob = viewModelScope.launch {
             val found = withContext(Dispatchers.IO) { YtMusicRepository.findArtistPageId(name) }
             if (_state.value.detail.browseId != place) return@launch
-            val id = found.getOrNull()
+            // Some names aren't found that way, but a song by the artist leads to the page as well.
+            val id = found.getOrNull() ?: withContext(Dispatchers.IO) { artistPageFromSongs(name) }
+            if (_state.value.detail.browseId != place) return@launch
             if (id != null) return@launch openDetail(id, name, subtitle, thumbnailUrl, BrowseType.ARTIST)
             val problem = found.exceptionOrNull()?.let { friendlyMusicError(it, text(R.string.music_error_page)) } ?: text(R.string.music_lib_no_artist_page, name)
             _state.update { if (it.detail.browseId != place) it else it.copy(detail = it.detail.copy(loading = false, error = problem)) }

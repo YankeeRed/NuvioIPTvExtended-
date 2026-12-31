@@ -192,6 +192,10 @@ class MediaLooksTest {
                 onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { id, name, _ -> opened = "$name $id" }, onOpenDownloaded = {},
             )
         } } }
+        // Among everything there are artists, not their albums as well: each of those opens the same kind of page.
+        compose.onNodeWithText("Neon Harbour").performScrollTo().performClick()
+        assertEquals("Neon Harbour UCnh", opened)
+        compose.onAllNodesWithText("Album ·", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Artists").performClick()
         listOf("Neon Harbour", "Iron Meadow", "Coastline Radio", "2 songs").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         picture("music-artists")

@@ -453,6 +453,8 @@ internal fun MusicLibraryScreen(
             .filter { e -> wanted == null || e.type == wanted }
             // Among everything they are in Liked songs already.
             .filter { e -> kind != null || e.key !in spotifyLikesKeys }
+            // An album looks like its artist here but opens as a list of songs. The artists are here, the albums on their own page.
+            .filter { e -> kind != null || e.type != EntryType.ALBUM }
             .filter { e ->
                 when (source) {
                     LibrarySource.YOUTUBE -> e.youtube

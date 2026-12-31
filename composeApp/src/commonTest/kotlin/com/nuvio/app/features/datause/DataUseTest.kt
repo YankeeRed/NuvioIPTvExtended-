@@ -48,6 +48,29 @@ class DataUseTest {
         assertEquals(7, use.summary(DataRange.WEEK, dec30).bars.size)
     }
 
+    @Test fun lostDaysComeBackFromThePhonesCount() {
+        // Days of a hundred, to keep it readable. The app's own count began in the middle of day 10.
+        val dayOf = { ms: Long -> (ms / 100).let { CountedDay(it, it * 100, it * 100 + 100) } }
+        val bytes = mapOf(10L to 50L, 9L to 7L, 7L to 3L)
+        val phone = { start: Long, end: Long -> if (end > start) NetBytes(wifi = bytes[start / 100] ?: 0) else null }
+        val began = DataUse(since = 1_040).add(10, mapOf(DataKind.VIDEOS to NetBytes(wifi = 20)))
+        val use = began.counted(1_060, 8, 30, dayOf, phone)
+        assertEquals(setOf(7L, 9L, 10L), use.days.keys)
+        assertEquals(700L, use.since)
+        assertEquals(30, use.days.getValue(10).other.wifi)
+        assertEquals(true, use.days.getValue(9).closed)
+        // Only once, and not when the phone says nothing.
+        val again = use.counted(1_060, 8, 30, dayOf, phone)
+        assertEquals(use.since, again.since)
+        assertEquals(use.days, again.days.filterKeys { it in use.days })
+        // The quiet day between them is only noted as looked up.
+        assertEquals(0, again.days.getValue(8).total.total)
+        assertEquals(again, again.counted(1_060, 8, 30, dayOf, phone))
+        assertEquals(began, began.counted(1_060, 8, 30, dayOf) { _, _ -> null })
+        // After a reset the days before it stay away.
+        assertEquals(setOf(10L), DataUse(since = 1_040, filled = true).counted(1_060, 8, 30, dayOf, phone).days.keys)
+    }
+
     @Test fun oldDaysStayInAllTime() {
         var use = DataUse(since = 1)
         repeat(450) { i ->

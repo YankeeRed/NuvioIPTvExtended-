@@ -13,6 +13,9 @@ internal data class NetBytes(val wifi: Long = 0, val mobile: Long = 0) {
     operator fun plus(other: NetBytes) = NetBytes(wifi + other.wifi, mobile + other.mobile)
 }
 
+/** One day of the phone's clock. */
+internal class CountedDay(val key: Long, val startMs: Long, val endMs: Long)
+
 internal fun Iterable<NetBytes>.sum(): NetBytes = fold(NetBytes(), NetBytes::plus)
 
 /** One day. [phone] is what Android itself counted for the whole app; [closed] once that can't change any more. */
@@ -27,9 +30,33 @@ internal data class DayUse(val kinds: Map<DataKind, NetBytes> = emptyMap(), val 
     val total: NetBytes get() = kinds.values.sum() + other
 }
 
-/** The phone's data use since [since], by epoch day. Days that left the list are together in [older]. */
+/**
+ * The phone's data use since [since], by epoch day. Days that left the list are together in [older].
+ * [filled] once the days from before the app's own count were taken from Android's.
+ */
 @Serializable
-internal data class DataUse(val since: Long = 0, val days: Map<Long, DayUse> = emptyMap(), val older: DayUse = DayUse()) {
+internal data class DataUse(val since: Long = 0, val days: Map<Long, DayUse> = emptyMap(), val older: DayUse = DayUse(), val filled: Boolean = false) {
+    /** Takes the days up to [now] from what Android counted. [dayOf] gives the day a moment is in. */
+    fun counted(now: Long, most: Int, settledMs: Long, dayOf: (Long) -> CountedDay, phone: (Long, Long) -> NetBytes?): DataUse {
+        var use = this
+        var day = dayOf(now)
+        var answered = false
+        repeat(most) {
+            val old = day.endMs <= since
+            if ((!filled || !old) && (!filled || days[day.key]?.closed != true)) {
+                phone(if (filled) maxOf(day.startMs, since) else day.startMs, minOf(day.endMs, now))?.let { bytes ->
+                    answered = true
+                    if (!old || bytes.total > 0) {
+                        use = use.withPhone(day.key, bytes, closed = now > day.endMs + settledMs)
+                        if (!filled && bytes.total > 0) use = use.copy(since = minOf(use.since, day.startMs))
+                    }
+                }
+            }
+            day = dayOf(day.startMs - 1)
+        }
+        return if (answered) use.copy(filled = true) else use
+    }
+
     fun add(day: Long, bytes: Map<DataKind, NetBytes>): DataUse {
         val known = days[day] ?: DayUse()
         return copy(days = days + (day to known.copy(kinds = addKinds(known.kinds, bytes)))).trimmed()

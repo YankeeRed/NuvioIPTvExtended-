@@ -169,6 +169,7 @@ import nuvio.composeapp.generated.resources.livetv_recording_commercial_auto_des
 import nuvio.composeapp.generated.resources.livetv_recording_commercial_detect_title
 import nuvio.composeapp.generated.resources.livetv_recording_commercial_detect_description
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.livetv_without_guide
 import nuvio.composeapp.generated.resources.mobile_auto_clean
 import nuvio.composeapp.generated.resources.mobile_auto_clean_desc
 import nuvio.composeapp.generated.resources.mobile_clean_terms
@@ -762,6 +763,12 @@ internal fun LiveTvSettingsBody(
     val tokens = MaterialTheme.nuvio
     val playlists by LiveTvPreferences.playlists.collectAsStateWithLifecycle()
     val epgs by LiveTvPreferences.epgSources.collectAsStateWithLifecycle()
+    val matchedToGuide by LiveTvRepository.autoMatches.collectAsStateWithLifecycle()
+    val listedChannels by LiveTvRepository.channels.collectAsStateWithLifecycle()
+    val withoutGuide = remember(matchedToGuide, listedChannels) {
+        val picked = LiveTvPreferences.currentUserState().epgOverrides
+        if (matchedToGuide.isEmpty() && picked.isEmpty()) 0 else listedChannels.count { it.key !in matchedToGuide && it.key !in picked }
+    }
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     val accounts by LiveTvPreferences.playlistAccounts.collectAsStateWithLifecycle()
     val status by remember { LiveTvRepository.ensureLoaded(); LiveTvRepository.status }.collectAsStateWithLifecycle()
@@ -886,7 +893,8 @@ internal fun LiveTvSettingsBody(
                 if (epgs.isNotEmpty()) SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.livetv_add_epg),
-                    description = stringResource(Res.string.livetv_add_epg_description),
+                    description = stringResource(Res.string.livetv_add_epg_description) +
+                        (if (withoutGuide > 0) " " + pluralStringResource(Res.plurals.livetv_without_guide, withoutGuide, withoutGuide) else ""),
                     icon = Icons.Filled.Add,
                     isTablet = isTablet,
                     onClick = { dialog = LiveDialog.AddEpg },

@@ -50,6 +50,7 @@ internal object AnimeTitles {
 /** Says on which page of Home a title belongs. Each title is on one page besides All. */
 internal class HomeSorter(private val anime: Set<String>) {
     fun pageOf(type: String, id: String, genres: List<String> = emptyList()): HomePage? = when {
+        isBroadcast(type, id) -> HomePage.Live
         type.trim().equals("anime", ignoreCase = true) || id in anime || id.startsWith("anidb:") || isAnimeContent(id, genres, null) -> HomePage.Anime
         type.trim().equals("movie", ignoreCase = true) || type.trim().equals("film", ignoreCase = true) -> HomePage.Movies
         type.isEpisodicType() -> HomePage.Series
@@ -61,6 +62,12 @@ internal class HomeSorter(private val anime: Set<String>) {
     fun fits(page: HomePage, type: String, id: String): Boolean = page == HomePage.All || pageOf(type, id) == page
 }
 
+private val broadcastTypes = setOf("tv", "channel", "channels", "live", "event", "events", "sport", "sports")
+private val titleId = Regex("""^(tt\d|(tmdb|tvdb|trakt|imdb|simkl|kitsu|mal|anilist|anidb|tvmaze)[:/_-])""", RegexOption.IGNORE_CASE)
+
+/** A channel or a game of an add-on. Some add-ons call their shows "tv" as well; those have the id of a title. */
+internal fun isBroadcast(type: String, id: String): Boolean = type.trim().lowercase() in broadcastTypes && !titleId.containsMatchIn(id.trim())
+
 /** Everything in a row called anime is anime, whatever type its add-on gives it. */
 internal fun animeIds(sections: List<HomeCatalogSection>, learned: Set<String>): Set<String> = learned +
     sections.filter { it.title.contains("anime", ignoreCase = true) }.flatMap { section -> section.items.map { it.id } }
@@ -68,7 +75,6 @@ internal fun animeIds(sections: List<HomeCatalogSection>, learned: Set<String>):
 /** What the rows of [page] show, by row key. A row with nothing for it is left out. */
 internal fun sectionsFor(page: HomePage, sections: List<HomeCatalogSection>, sorter: HomeSorter): Map<String, HomeCatalogSection> = when (page) {
     HomePage.All -> sections
-    HomePage.Live -> emptyList()
     else -> sections.map { section -> section.copy(items = section.items.filter { sorter.pageOf(it) == page }) }
 }.filter { it.items.isNotEmpty() }.associateBy { it.key }
 

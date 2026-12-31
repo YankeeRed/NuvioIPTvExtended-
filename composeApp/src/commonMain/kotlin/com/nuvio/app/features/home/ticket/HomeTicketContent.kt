@@ -190,7 +190,7 @@ internal fun HomeTicketContent(
                 background = Color.Transparent,
             ) {
                 if (page == HomePage.Live) {
-                    livePage(chosenLive.filter { liveRowFits(page, it) }, pageLive, emptyLiveRowIds, rows, padding, pictureHeight, heroEnabled)
+                    livePage(chosenLive.filter { liveRowFits(page, it) }, pageLive, emptyLiveRowIds, rows, padding, pictureHeight, heroEnabled, shown, catalogRow)
                     return@NuvioScreen
                 }
                 if (featured.isNotEmpty()) {
@@ -277,6 +277,9 @@ private fun LazyListScope.livePage(
     padding: Dp,
     pictureHeight: Dp,
     heroEnabled: Boolean,
+    /** Rows of add-ons with channels and games, by their key. */
+    catalogs: Map<String, HomeCatalogSection>,
+    catalogRow: @Composable (HomeCatalogSection, numbered: Boolean, Dp) -> Unit,
 ) {
     val places = order.withIndex().associate { (place, item) -> item.value.key to place }
     // The rows on the user's Home keep their order.
@@ -289,7 +292,9 @@ private fun LazyListScope.livePage(
     all.forEach { row ->
         item(key = "ticket_live_${row.id}", contentType = "live_row") { HomeLiveRowSection(row.key, padding, Modifier.padding(bottom = RowGap)) }
     }
-    if (all.isEmpty()) item(key = "ticket_empty", contentType = "empty") {
+    val fromAddons = order.mapNotNull { entry -> catalogs[entry.value.key]?.let { entry.lazyKey to it } }
+    fromAddons.forEach { (key, section) -> item(key = key, contentType = "catalog") { catalogRow(section, false, padding) } }
+    if (all.isEmpty() && fromAddons.isEmpty()) item(key = "ticket_empty", contentType = "empty") {
         HomeEmptyStateCard(
             title = stringResource(Res.string.ticket_empty_title), message = stringResource(Res.string.ticket_empty_live),
             modifier = Modifier.padding(horizontal = TicketMargin),

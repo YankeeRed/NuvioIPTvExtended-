@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshots.Snapshot
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.features.home.ticket.ContinueMedia
 import com.nuvio.app.features.home.ticket.ContinueMediaTicket
@@ -367,6 +369,17 @@ private fun HomeContinueWatchingSectionContent(
 
         if (media.isNotEmpty() && LocalTicketLook.current) {
             val mixed: List<Pair<String, Any>> = mixedByTime(displayEntries, { times[it.item.parentMetaId] }, media, { it.key to it }, { it.key to it })
+            // The podcasts are there before the shows are: the row stays at its start when those come in front.
+            val front = mixed.firstOrNull()?.first
+            val before = remember { arrayOf(front) }
+            SideEffect {
+                if (before[0] != front) {
+                    before[0] = front
+                    Snapshot.withoutReadObservation {
+                        if (!listState.isScrollInProgress && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+                    }
+                }
+            }
             NuvioShelfSection(
                 title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
                 entries = mixed,

@@ -99,6 +99,11 @@ internal fun namedArtists(songs: List<Song>, known: Set<String>): List<NamedArti
 internal fun leadArtist(song: Song): String =
     MusicFilters.cleanArtistName(MusicFilters.splitArtistNames(song.artist).firstOrNull() ?: song.artist)
 
+/** A song by the artist who made most of an album's [songs]; null when they are by many. */
+internal fun albumArtist(songs: List<Song>): Song? = songs.filter { leadArtist(it).isNotBlank() }
+    .groupBy { MusicFilters.normalizeArtistName(leadArtist(it)) }.values.maxByOrNull { it.size }
+    ?.takeIf { it.size * 2 > songs.size }?.let { mine -> mine.firstOrNull { pageIdOf(listOf(it)).isNotEmpty() } ?: mine.first() }
+
 internal fun Song.toStoredSong() = StoredSong(
     videoId = videoId, title = title, artist = artist, thumbnailUrl = thumbnailUrl, durationText = durationText,
     artistId = artistId, albumId = albumId, albumName = albumName, isVideo = isVideo, localUri = localUri, localPath = localPath, isEpisode = isEpisode,
