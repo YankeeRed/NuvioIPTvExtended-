@@ -197,7 +197,7 @@ internal fun GameChannelTicket(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(color))
                     Text(
-                        listOfNotNull(line?.second, state).joinToString(" · ").ifBlank { detail.orEmpty() }, Modifier.weight(1f, fill = false),
+                        listOfNotNull(line?.second, state).joinToString(" · ").ifBlank { detail.orEmpty() },
                         style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (detail != null && (line != null || state != null)) Text(detail, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)

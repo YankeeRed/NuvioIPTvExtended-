@@ -2366,7 +2366,7 @@
     <string name="player_torrent_peer_info">%1$d 个种子 · %2$d 个对等节点</string>
     <string name="player_torrent_buffered_status">%1$s 已缓冲 · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d 个对等节点 · %2$d 个种子 · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d 个对等节点 · %2$d 个种子 · %3$d%</string>
     <string name="player_torrent_connecting_peers">正在连接至对等节点…</string>
     <string name="player_torrent_starting_engine">正在启动 P2P 引擎…</string>
     <string name="player_torrent_fetching_metadata">正在获取种子元数据…</string>
@@ -2558,7 +2558,7 @@
     <string name="livetv_rec_optimization">录像优化</string>
     <string name="livetv_rec_optimization_description">在此设备上，将新完成的录像和回看下载压缩为 HEVC。可能会损失部分画面细节。在应用打开且没有播放视频或录像时运行。转换期间屏幕保持常亮。需要硬件编码器和临时可用空间。在较小的副本检查完成前保留原文件。</string>
     <string name="livetv_rec_optimization_off">关</string>
-    <string name="livetv_rec_optimization_progress">正在转换为 HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">正在转换为 HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">取消转换</string>
     <string name="livetv_rec_optimization_retry">重试 HEVC 转换</string>
     <string name="livetv_rec_keep_forever">永久保留</string>
@@ -2598,7 +2598,7 @@
     <string name="livetv_recording_skip_commercial">跳过广告</string>
     <string name="livetv_recording_commercial_find">查找广告</string>
     <string name="livetv_recording_commercial_cancel">取消广告检查</string>
-    <string name="livetv_recording_commercial_progress">正在查找广告：%1$d%%</string>
+    <string name="livetv_recording_commercial_progress">正在查找广告：%1$d%</string>
     <string name="livetv_recording_commercial_waiting">等待应用处于打开、充电、低温且空闲状态</string>
     <string name="livetv_recording_commercial_show_title">显示“跳过广告”(测试版)</string>
     <string name="livetv_recording_commercial_show_description">为已保存的广告标记显示“跳过广告”。</string>

@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Збережено: події %1$s використовують %2$s</string>
     <string name="iptv_sports_just_this_game">Лише цю гру</string>
     <string name="iptv_sports_pick_channel_for_game">Виберіть канал для %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% на перемогу</string>
+    <string name="iptv_sports_win_chance_short">%1$d% на перемогу</string>
     <string name="iptv_sports_record_for">Рекорд для</string>
     <string name="iptv_sports_none_for_game">Немає для цієї гри</string>
     <string name="iptv_sports_use_channel_for_more">Використовувати %1$s для інших ігор?</string>

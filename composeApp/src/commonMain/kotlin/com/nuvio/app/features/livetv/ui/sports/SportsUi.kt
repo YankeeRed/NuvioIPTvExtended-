@@ -98,6 +98,7 @@ import nuvio.composeapp.generated.resources.livetv_sports_until_date
 import nuvio.composeapp.generated.resources.livetv_sports_week
 import nuvio.composeapp.generated.resources.livetv_sports_yesterday
 import nuvio.composeapp.generated.resources.livetv_sports_you_follow_team
+import nuvio.composeapp.generated.resources.ticket_in_hours
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -225,6 +226,7 @@ internal fun countdownLabel(startMs: Long, now: Long): String {
     return when {
         m <= 0 -> stringResource(Res.string.livetv_sports_starting)
         m < 60 -> pluralStringResource(Res.plurals.livetv_sports_in_min, m, m)
+        m < 24 * 60 && m % 60 == 0 -> stringResource(Res.string.ticket_in_hours, m / 60)
         m < 24 * 60 -> stringResource(Res.string.livetv_sports_in_hours_mins, m / 60, m % 60)
         else -> {
             val d = m / (24 * 60); val h = (m % (24 * 60)) / 60

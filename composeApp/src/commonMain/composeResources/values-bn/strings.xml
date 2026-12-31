@@ -2266,7 +2266,7 @@
     <string name="player_torrent_peer_info">%1$d সিডস · %2$d পিয়ার্স</string>
     <string name="player_torrent_buffered_status">%1$s বাফার করা হয়েছে · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d পিয়ার্স · %2$d সিডস · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d পিয়ার্স · %2$d সিডস · %3$d%</string>
     <string name="player_torrent_connecting_peers">পিয়ারদের সাথে কানেক্ট হচ্ছে…</string>
     <string name="player_torrent_starting_engine">P2P ইঞ্জিন শুরু হচ্ছে…</string>
     <string name="player_torrent_fetching_metadata">টরেন্ট মেটাডেটা আনা হচ্ছে…</string>
@@ -2546,7 +2546,7 @@
     <string name="livetv_rec_optimization">রেকর্ডিং অপটিমাইজেশন</string>
     <string name="livetv_rec_optimization_description">এই ডিভাইসে নতুন শেষ হওয়া রেকর্ডিং ও ক্যাচ-আপ ডাউনলোড HEVC-তে সংকুচিত করে। ছবির কিছু খুঁটিনাটি হারাতে পারে। অ্যাপ খোলা থাকলে এবং কোনো ভিডিও বা রেকর্ডিং না চললে চলে। রূপান্তরের সময় স্ক্রিন চালু থাকে। হার্ডওয়্যার এনকোডার ও সাময়িক খালি জায়গা লাগে। ছোট কপি যাচাই না হওয়া পর্যন্ত মূল ফাইল রাখা হয়।</string>
     <string name="livetv_rec_optimization_off">বন্ধ</string>
-    <string name="livetv_rec_optimization_progress">HEVC-তে রূপান্তর হচ্ছে · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">HEVC-তে রূপান্তর হচ্ছে · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">রূপান্তর বাতিল করুন</string>
     <string name="livetv_rec_optimization_retry">আবার HEVC রূপান্তর করুন</string>
     <string name="livetv_rec_keep_forever">চিরকাল রাখুন</string>
@@ -2586,7 +2586,7 @@
     <string name="livetv_recording_skip_commercial">বিজ্ঞাপন এড়িয়ে যান</string>
     <string name="livetv_recording_commercial_find">বিজ্ঞাপন খুঁজুন</string>
     <string name="livetv_recording_commercial_cancel">বিজ্ঞাপন খোঁজা বাতিল করুন</string>
-    <string name="livetv_recording_commercial_progress">বিজ্ঞাপন খোঁজা হচ্ছে: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">বিজ্ঞাপন খোঁজা হচ্ছে: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">অ্যাপ খোলা, চার্জে, ঠান্ডা ও নিষ্ক্রিয় হওয়ার অপেক্ষা</string>
     <string name="livetv_recording_commercial_show_title">«বিজ্ঞাপন এড়িয়ে যান» দেখান (BETA)</string>
     <string name="livetv_recording_commercial_show_description">সংরক্ষিত বিজ্ঞাপন চিহ্নের জন্য «বিজ্ঞাপন এড়িয়ে যান» দেখায়।</string>

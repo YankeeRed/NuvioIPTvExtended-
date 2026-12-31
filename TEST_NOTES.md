@@ -26,6 +26,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Percentages show one percent sign.** Win chances, HEVC and commercial progress and some download messages showed two, like 66%%.
+  - The text files had the sign written twice, and the app shows them exactly as written. This is fixed in every language.
 - **Sports has the ticket look.** Every game is a wide ticket where the two teams' colors meet. The stub shows the start time, how long until it starts, or that it is on now. Your teams, the leagues, the channels, the game page and Sports settings have the same look.
   - A game is one ticket on every page of Sports and in the Calendar. Dark or very similar team colors are changed a little so that you can always tell the two sides apart. "Card design" in Sports settings has no effect on these tickets. Turning off the ticket look brings the earlier Sports pages back.
 - **Channel names on a game page are readable.** When many channels have nearly the same long name, the part that differs is now first and large.

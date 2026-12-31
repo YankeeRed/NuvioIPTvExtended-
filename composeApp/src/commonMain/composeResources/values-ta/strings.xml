@@ -24,7 +24,7 @@
     <string name="livetv_rec_optimization">பதிவு உகப்பாக்கம்</string>
     <string name="livetv_rec_optimization_description">இந்தச் சாதனத்தில் புதிதாக முடிந்த பதிவுகளையும் கேட்ச்-அப் பதிவிறக்கங்களையும் HEVC ஆகச் சுருக்குகிறது. படத்தின் சில விவரங்கள் இழக்கப்படலாம். ஆப் திறந்திருந்து வீடியோவோ பதிவோ இயங்காதபோது இயங்கும். மாற்றும்போது திரை எரிந்தபடி இருக்கும். வன்பொருள் குறியாக்கியும் தற்காலிக காலி இடமும் தேவை. சிறிய நகல் சரிபார்க்கப்படும் வரை அசல் வைக்கப்படும்.</string>
     <string name="livetv_rec_optimization_off">அணை</string>
-    <string name="livetv_rec_optimization_progress">HEVC ஆக மாற்றுகிறது · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">HEVC ஆக மாற்றுகிறது · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">மாற்றத்தை ரத்துசெய்</string>
     <string name="livetv_rec_optimization_retry">HEVC மாற்றத்தை மீண்டும் முயல்</string>
     <string name="livetv_rec_keep_forever">எப்போதும் வை</string>
@@ -64,7 +64,7 @@
     <string name="livetv_recording_skip_commercial">விளம்பரத்தைத் தவிர்</string>
     <string name="livetv_recording_commercial_find">விளம்பரங்களைக் கண்டறி</string>
     <string name="livetv_recording_commercial_cancel">விளம்பரத் தேடலை ரத்துசெய்</string>
-    <string name="livetv_recording_commercial_progress">விளம்பரங்களைக் கண்டறிகிறது: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">விளம்பரங்களைக் கண்டறிகிறது: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">ஆப் திறந்து, சார்ஜில், குளிர்ந்து, ஓய்வாக இருக்கக் காத்திருக்கிறது</string>
     <string name="livetv_recording_commercial_show_title">«விளம்பரத்தைத் தவிர்» காட்டு (BETA)</string>
     <string name="livetv_recording_commercial_show_description">சேமித்த விளம்பரக் குறிகளுக்கு «விளம்பரத்தைத் தவிர்» காட்டும்.</string>

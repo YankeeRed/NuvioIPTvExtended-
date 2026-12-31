@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Gespeichert: %1$s Events nutzen %2$s</string>
     <string name="iptv_sports_just_this_game">Nur dieses Spiel</string>
     <string name="iptv_sports_pick_channel_for_game">Wähle den Sender für %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% Siegchance</string>
+    <string name="iptv_sports_win_chance_short">%1$d% Siegchance</string>
     <string name="iptv_sports_record_for">Aufnehmen für</string>
     <string name="iptv_sports_none_for_game">Keine für dieses Spiel</string>
     <string name="iptv_sports_use_channel_for_more">%1$s für weitere Spiele nutzen?</string>

@@ -207,7 +207,7 @@ class TicketSportsTest {
     @Test fun everyGame() {
         place(SportsPlace.GAMES)
         save("ticket-sports-games")
-        compose.onAllNodesWithText("KINGS").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("BEARS").onFirst().assertIsDisplayed()
     }
 
     @Test fun findingATeam() {
@@ -228,7 +228,8 @@ class TicketSportsTest {
         compose.onAllNodesWithText("ON YOUR CHANNELS").onFirst().assertExists()
         // What sets the channels apart comes first, not the words that they share.
         compose.onAllNodesWithText("Sky Harbor", substring = true, ignoreCase = true).onFirst().assertExists()
-        compose.onAllNodes(hasScrollToIndexAction())[1].performTouchInput { swipeUp() }
+        compose.onAllNodesWithText("66% win", substring = true).onFirst().assertExists()
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performTouchInput { swipeUp() }
         settle()
         save("ticket-sports-game-more")
     }
@@ -327,7 +328,7 @@ class TicketSportsTest {
         val folder = System.getenv("NUVIO_TEST_SCREENSHOTS")?.takeIf { it.isNotBlank() } ?: return
         // The newest window, or what is under it when nothing but the window is shown.
         val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
-        val bitmap = roots[roots.fetchSemanticsNodes().indexOfFirst { it.size.width > 0 && it.size.height > 0 }].captureToImage().asAndroidBitmap()
+        val bitmap = roots[roots.fetchSemanticsNodes().indexOfLast { it.size.width > 0 && it.size.height > 0 }].captureToImage().asAndroidBitmap()
         File(folder, "$name.jpg").apply { parentFile!!.mkdirs() }.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
 }

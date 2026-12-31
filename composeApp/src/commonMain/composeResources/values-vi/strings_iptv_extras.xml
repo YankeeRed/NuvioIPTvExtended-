@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Đã lưu: %1$s sự kiện dùng %2$s</string>
     <string name="iptv_sports_just_this_game">Chỉ trận đấu này</string>
     <string name="iptv_sports_pick_channel_for_game">Chọn kênh cho %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% thắng</string>
+    <string name="iptv_sports_win_chance_short">%1$d% thắng</string>
     <string name="iptv_sports_record_for">Ghi cho</string>
     <string name="iptv_sports_none_for_game">Không có cho trận đấu này</string>
     <string name="iptv_sports_use_channel_for_more">Dùng %1$s cho thêm trận đấu nữa?</string>

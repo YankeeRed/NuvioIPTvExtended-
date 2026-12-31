@@ -25,7 +25,7 @@
     <string name="iptv_sports_saved_league_events">Opgeslagen: %1$s-evenementen gebruiken %2$s</string>
     <string name="iptv_sports_just_this_game">Alleen deze wedstrijd</string>
     <string name="iptv_sports_pick_channel_for_game">Kies het kanaal voor %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% winkans</string>
+    <string name="iptv_sports_win_chance_short">%1$d% winkans</string>
     <string name="iptv_sports_record_for">Opnemen voor</string>
     <string name="iptv_sports_none_for_game">Geen voor deze wedstrijd</string>
     <string name="iptv_sports_use_channel_for_more">%1$s voor meer wedstrijden gebruiken?</string>

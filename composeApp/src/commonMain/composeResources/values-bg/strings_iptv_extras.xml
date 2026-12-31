@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Запазено: %1$s събития използват %2$s</string>
     <string name="iptv_sports_just_this_game">Само този мач</string>
     <string name="iptv_sports_pick_channel_for_game">Изберете канала за %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% победа</string>
+    <string name="iptv_sports_win_chance_short">%1$d% победа</string>
     <string name="iptv_sports_record_for">Баланс за</string>
     <string name="iptv_sports_none_for_game">Няма за този мач</string>
     <string name="iptv_sports_use_channel_for_more">Да се използва ли %1$s за още мачове?</string>

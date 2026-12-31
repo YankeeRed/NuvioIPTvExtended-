@@ -2447,7 +2447,7 @@
     <string name="player_torrent_peer_info">Сидов: %1$d · Пиров: %2$d</string>
     <string name="player_torrent_buffered_status">%1$s буферизовано · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">Пиров: %1$d · Сидов: %2$d · %3$d%%</string>
+    <string name="player_torrent_stats">Пиров: %1$d · Сидов: %2$d · %3$d%</string>
     <string name="player_torrent_connecting_peers">Подключение к пирам…</string>
     <string name="player_torrent_starting_engine">Запуск P2P-движка…</string>
     <string name="player_torrent_fetching_metadata">Получение метаданных торрента…</string>
@@ -2665,7 +2665,7 @@
     <string name="livetv_rec_optimization">Оптимизация записей</string>
     <string name="livetv_rec_optimization_description">На этом устройстве сжимает новые готовые записи и загрузки из архива в HEVC. Часть деталей изображения может потеряться. Работает, пока приложение открыто и не идёт видео или запись. Экран не гаснет во время преобразования. Нужен аппаратный кодировщик и временное свободное место. Оригинал хранится, пока меньшая копия не проверена.</string>
     <string name="livetv_rec_optimization_off">Выкл.</string>
-    <string name="livetv_rec_optimization_progress">Преобразование в HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Преобразование в HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Отменить преобразование</string>
     <string name="livetv_rec_optimization_retry">Повторить преобразование в HEVC</string>
     <string name="livetv_rec_keep_forever">Хранить всегда</string>
@@ -2705,7 +2705,7 @@
     <string name="livetv_recording_skip_commercial">Пропустить рекламу</string>
     <string name="livetv_recording_commercial_find">Найти рекламу</string>
     <string name="livetv_recording_commercial_cancel">Отменить поиск рекламы</string>
-    <string name="livetv_recording_commercial_progress">Поиск рекламы: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Поиск рекламы: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Ожидание: приложение открыто, заряжается, не нагрето и простаивает</string>
     <string name="livetv_recording_commercial_show_title">Показывать «Пропустить рекламу» (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Показывает «Пропустить рекламу» для отмеченных блоков.</string>

@@ -2456,7 +2456,7 @@
     <string name="player_torrent_peer_info">%1$d 個種子 · %2$d 個對等節點</string>
     <string name="player_torrent_buffered_status">已緩衝 %1$s · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d 個對等節點 · %2$d 個種子 · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d 個對等節點 · %2$d 個種子 · %3$d%</string>
     <string name="player_torrent_connecting_peers">正在連接對等節點…</string>
     <string name="player_torrent_starting_engine">正在啟動 P2P 引擎…</string>
     <string name="player_torrent_fetching_metadata">正在取得 torrent 中繼資料…</string>
@@ -2672,7 +2672,7 @@
     <string name="livetv_rec_optimization">錄影最佳化</string>
     <string name="livetv_rec_optimization_description">在此裝置上，將新完成的錄影和回看下載壓縮為 HEVC。可能損失部分畫面細節。在應用程式開啟且沒有播放影片或錄影時執行。轉換期間螢幕保持開啟。需要硬體編碼器和暫時的可用空間。較小的副本檢查完成前會保留原始檔案。</string>
     <string name="livetv_rec_optimization_off">關</string>
-    <string name="livetv_rec_optimization_progress">正在轉換為 HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">正在轉換為 HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">取消轉換</string>
     <string name="livetv_rec_optimization_retry">重試 HEVC 轉換</string>
     <string name="livetv_rec_keep_forever">永久保留</string>
@@ -2712,7 +2712,7 @@
     <string name="livetv_recording_skip_commercial">略過廣告</string>
     <string name="livetv_recording_commercial_find">尋找廣告</string>
     <string name="livetv_recording_commercial_cancel">取消廣告檢查</string>
-    <string name="livetv_recording_commercial_progress">正在尋找廣告：%1$d%%</string>
+    <string name="livetv_recording_commercial_progress">正在尋找廣告：%1$d%</string>
     <string name="livetv_recording_commercial_waiting">等待應用程式處於開啟、充電、低溫且閒置狀態</string>
     <string name="livetv_recording_commercial_show_title">顯示「略過廣告」(測試版)</string>
     <string name="livetv_recording_commercial_show_description">為已儲存的廣告標記顯示「略過廣告」。</string>

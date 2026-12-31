@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Salvat: evenimentele %1$s folosesc %2$s</string>
     <string name="iptv_sports_just_this_game">Doar acest meci</string>
     <string name="iptv_sports_pick_channel_for_game">Alegeți canalul pentru %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% șanse de câștig</string>
+    <string name="iptv_sports_win_chance_short">%1$d% șanse de câștig</string>
     <string name="iptv_sports_record_for">Înregistrează pentru</string>
     <string name="iptv_sports_none_for_game">Niciunul pentru acest meci</string>
     <string name="iptv_sports_use_channel_for_more">Folosiți %1$s pentru mai multe meciuri?</string>

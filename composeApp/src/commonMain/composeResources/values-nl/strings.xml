@@ -2386,7 +2386,7 @@
     <string name="player_torrent_peer_info">%1$d seeds · %2$d peers</string>
     <string name="player_torrent_buffered_status">%1$s gebufferd · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%</string>
     <string name="player_torrent_connecting_peers">Verbinden met peers...</string>
     <string name="player_torrent_starting_engine">P2P-engine starten...</string>
     <string name="player_torrent_fetching_metadata">Torrentmetadata ophalen...</string>
@@ -2580,7 +2580,7 @@
     <string name="livetv_rec_optimization">Opnameoptimalisatie</string>
     <string name="livetv_rec_optimization_description">Op dit apparaat nieuwe voltooide opnames en terugkijkdownloads naar HEVC comprimeren. Er kan wat beelddetail verloren gaan. Werkt terwijl de app open is en er geen video of opname loopt. Het scherm blijft aan tijdens het omzetten. Vereist een hardware-encoder en tijdelijk vrije ruimte. Het origineel blijft tot de kleinere kopie is gecontroleerd.</string>
     <string name="livetv_rec_optimization_off">Uit</string>
-    <string name="livetv_rec_optimization_progress">Omzetten naar HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Omzetten naar HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Omzetten annuleren</string>
     <string name="livetv_rec_optimization_retry">HEVC-omzetting opnieuw proberen</string>
     <string name="livetv_rec_keep_forever">Voor altijd bewaren</string>
@@ -2620,7 +2620,7 @@
     <string name="livetv_recording_skip_commercial">Reclame overslaan</string>
     <string name="livetv_recording_commercial_find">Reclame zoeken</string>
     <string name="livetv_recording_commercial_cancel">Reclamecontrole annuleren</string>
-    <string name="livetv_recording_commercial_progress">Reclame zoeken: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Reclame zoeken: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Wacht tot de app open is, laadt, koel en inactief is</string>
     <string name="livetv_recording_commercial_show_title">'Reclame overslaan' tonen (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Toont 'Reclame overslaan' bij opgeslagen reclamemarkeringen.</string>

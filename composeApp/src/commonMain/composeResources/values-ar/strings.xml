@@ -2353,7 +2353,7 @@
     <string name="player_torrent_peer_info">%1$d Seeders · %2$d Peers</string>
     <string name="player_torrent_buffered_status">تم تخزين %1$s مؤقتًا · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d Peers · %2$d Seeders · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d Peers · %2$d Seeders · %3$d%</string>
     <string name="player_torrent_connecting_peers">جارٍ الاتصال بـ Peers…</string>
     <string name="player_torrent_starting_engine">جارٍ تشغيل محرك P2P…</string>
     <string name="player_torrent_fetching_metadata">جارٍ جلب البيانات الوصفية للتورنت…</string>
@@ -2550,7 +2550,7 @@
     <string name="livetv_rec_optimization">تحسين التسجيلات</string>
     <string name="livetv_rec_optimization_description">على هذا الجهاز، يضغط التسجيلات المكتملة الجديدة وتنزيلات الإعادة إلى HEVC. قد تُفقد بعض تفاصيل الصورة. يعمل والتطبيق مفتوح دون تشغيل فيديو أو تسجيل. تبقى الشاشة مضاءة أثناء التحويل. يتطلب مُرمِّزًا عتاديًا ومساحة فارغة مؤقتة. يُحتفظ بالأصل حتى يتم التحقق من النسخة الأصغر.</string>
     <string name="livetv_rec_optimization_off">إيقاف</string>
-    <string name="livetv_rec_optimization_progress">التحويل إلى HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">التحويل إلى HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">إلغاء التحويل</string>
     <string name="livetv_rec_optimization_retry">إعادة محاولة التحويل إلى HEVC</string>
     <string name="livetv_rec_keep_forever">الاحتفاظ دائمًا</string>
@@ -2590,7 +2590,7 @@
     <string name="livetv_recording_skip_commercial">تخطي الإعلان</string>
     <string name="livetv_recording_commercial_find">البحث عن الإعلانات</string>
     <string name="livetv_recording_commercial_cancel">إلغاء البحث عن الإعلانات</string>
-    <string name="livetv_recording_commercial_progress">البحث عن الإعلانات: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">البحث عن الإعلانات: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">بانتظار أن يكون التطبيق مفتوحًا وقيد الشحن وباردًا وخاملًا</string>
     <string name="livetv_recording_commercial_show_title">إظهار «تخطي الإعلان» (تجريبي)</string>
     <string name="livetv_recording_commercial_show_description">يُظهر «تخطي الإعلان» لعلامات الإعلانات المحفوظة.</string>

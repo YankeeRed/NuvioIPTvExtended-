@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Mentve: a(z) %1$s eseményei a(z) %2$s csatornát használják</string>
     <string name="iptv_sports_just_this_game">Csak ez a mérkőzés</string>
     <string name="iptv_sports_pick_channel_for_game">Válaszd ki a csatornát ehhez: %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% győzelem</string>
+    <string name="iptv_sports_win_chance_short">%1$d% győzelem</string>
     <string name="iptv_sports_record_for">Mérleg:</string>
     <string name="iptv_sports_none_for_game">Ehhez a mérkőzéshez nincs</string>
     <string name="iptv_sports_use_channel_for_more">Használjam a(z) %1$s csatornát több mérkőzéshez is?</string>

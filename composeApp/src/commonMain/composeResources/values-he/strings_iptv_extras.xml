@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">נשמר: %1$s אירועים משתמשים ב־%2$s</string>
     <string name="iptv_sports_just_this_game">רק המשחק הזה</string>
     <string name="iptv_sports_pick_channel_for_game">בחרו את הערוץ עבור %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% ניצחון</string>
+    <string name="iptv_sports_win_chance_short">%1$d% ניצחון</string>
     <string name="iptv_sports_record_for">הקלטה עבור</string>
     <string name="iptv_sports_none_for_game">אין למשחק הזה</string>
     <string name="iptv_sports_use_channel_for_more">להשתמש ב־%1$s לעוד משחקים?</string>

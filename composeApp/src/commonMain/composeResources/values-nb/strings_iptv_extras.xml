@@ -25,7 +25,7 @@
     <string name="iptv_sports_saved_league_events">Lagret: %1$s arrangementer bruker %2$s</string>
     <string name="iptv_sports_just_this_game">Bare denne kampen</string>
     <string name="iptv_sports_pick_channel_for_game">Velg kanal for %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% vinnersjanse</string>
+    <string name="iptv_sports_win_chance_short">%1$d% vinnersjanse</string>
     <string name="iptv_sports_record_for">Ta opp for</string>
     <string name="iptv_sports_none_for_game">Ingen for denne kampen</string>
     <string name="iptv_sports_use_channel_for_more">Bruke %1$s for flere kamper?</string>

@@ -2202,7 +2202,7 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="player_torrent_peer_info">%1$d seed · %2$d eş</string>
     <string name="player_torrent_buffered_status">%1$s önbelleğe alındı · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d eş · %2$d seed · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d eş · %2$d seed · %3$d%</string>
     <string name="player_torrent_connecting_peers">Eşlere bağlanılıyor…</string>
     <string name="player_torrent_starting_engine">P2P motoru başlatılıyor…</string>
     <string name="player_torrent_fetching_metadata">Torrent üst verileri alınıyor…</string>
@@ -2690,7 +2690,7 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="livetv_rec_optimization">Kayıt optimizasyonu</string>
     <string name="livetv_rec_optimization_description">Bu cihazda yeni biten kayıtları ve geriye dönük indirmeleri HEVC'ye sıkıştırır. Bazı görüntü ayrıntıları kaybolabilir. Uygulama açıkken ve video ya da kayıt yokken çalışır. Dönüştürme sırasında ekran açık kalır. Donanım kodlayıcı ve geçici boş alan gerekir. Küçük kopya kontrol edilene kadar orijinal saklanır.</string>
     <string name="livetv_rec_optimization_off">Kapalı</string>
-    <string name="livetv_rec_optimization_progress">HEVC'ye dönüştürülüyor · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">HEVC'ye dönüştürülüyor · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Dönüştürmeyi iptal et</string>
     <string name="livetv_rec_optimization_retry">HEVC dönüştürmeyi yeniden dene</string>
     <string name="livetv_rec_keep_forever">Sonsuza dek sakla</string>
@@ -2730,7 +2730,7 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="livetv_recording_skip_commercial">Reklamı atla</string>
     <string name="livetv_recording_commercial_find">Reklamları bul</string>
     <string name="livetv_recording_commercial_cancel">Reklam aramasını iptal et</string>
-    <string name="livetv_recording_commercial_progress">Reklamlar aranıyor: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Reklamlar aranıyor: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Uygulamanın açık, şarjda, serin ve boşta olması bekleniyor</string>
     <string name="livetv_recording_commercial_show_title">«Reklamı atla»yı göster (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Kaydedilmiş reklam işaretleri için «Reklamı atla»yı gösterir.</string>

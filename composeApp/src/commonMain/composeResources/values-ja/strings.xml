@@ -2385,7 +2385,7 @@
     <string name="player_torrent_peer_info">%1$d シード · %2$d ピア</string>
     <string name="player_torrent_buffered_status">%1$s バッファ済み · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d ピア · %2$d シード · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d ピア · %2$d シード · %3$d%</string>
     <string name="player_torrent_connecting_peers">ピアに接続中…</string>
     <string name="player_torrent_starting_engine">P2Pエンジンを起動中…</string>
     <string name="player_torrent_fetching_metadata">トレントのメタデータを取得中…</string>
@@ -2579,7 +2579,7 @@
     <string name="livetv_rec_optimization">録画の最適化</string>
     <string name="livetv_rec_optimization_description">この端末で、新しく完了した録画と見逃し配信のダウンロードをHEVCに圧縮します。画質の一部が失われることがあります。アプリが開いていて、動画再生や録画をしていないときに動作します。変換中は画面がオンのままです。ハードウェアエンコーダーと一時的な空き容量が必要です。小さいコピーの確認が済むまで元のファイルは残ります。</string>
     <string name="livetv_rec_optimization_off">オフ</string>
-    <string name="livetv_rec_optimization_progress">HEVCに変換中 · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">HEVCに変換中 · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">変換をキャンセル</string>
     <string name="livetv_rec_optimization_retry">HEVC変換を再試行</string>
     <string name="livetv_rec_keep_forever">ずっと保存</string>
@@ -2619,7 +2619,7 @@
     <string name="livetv_recording_skip_commercial">CMをスキップ</string>
     <string name="livetv_recording_commercial_find">CMを探す</string>
     <string name="livetv_recording_commercial_cancel">CM検出をキャンセル</string>
-    <string name="livetv_recording_commercial_progress">CMを検出中: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">CMを検出中: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">アプリが開いていて、充電中、低温、待機中になるのを待っています</string>
     <string name="livetv_recording_commercial_show_title">「CMをスキップ」を表示 (BETA)</string>
     <string name="livetv_recording_commercial_show_description">保存されたCMマーカーに「CMをスキップ」を表示します。</string>

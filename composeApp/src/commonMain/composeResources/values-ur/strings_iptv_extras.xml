@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">محفوظ: %1$s ایونٹس %2$s استعمال کرتے ہیں</string>
     <string name="iptv_sports_just_this_game">صرف یہ میچ</string>
     <string name="iptv_sports_pick_channel_for_game">%1$s کے لیے چینل چنیں</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% جیت</string>
+    <string name="iptv_sports_win_chance_short">%1$d% جیت</string>
     <string name="iptv_sports_record_for">ریکارڈ برائے</string>
     <string name="iptv_sports_none_for_game">اس میچ کا کوئی ریکارڈ نہیں</string>
     <string name="iptv_sports_use_channel_for_more">مزید میچز کے لیے %1$s استعمال کریں؟</string>
