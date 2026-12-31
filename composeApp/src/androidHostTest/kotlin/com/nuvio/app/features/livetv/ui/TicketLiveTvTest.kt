@@ -215,6 +215,8 @@ class TicketLiveTvTest {
         try {
             content()
         } finally {
+            // First, so the app's own channel list, which follows the settings, isn't rebuilt through a stand-in that is just going away.
+            unmockkAll()
             LiveTvPreferences.updateSettings { it.copy(use24HourClock = false, guideFilterListings = "ALL", guideFilterLanguage = "", guideFilterIncludeUnknown = true) }
         }
     }
