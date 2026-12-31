@@ -17,6 +17,7 @@ internal data class SavedMusicLibrary(
     val albums: List<SavedLibraryItem> = emptyList(),
     val artists: List<SavedLibraryItem> = emptyList(),
     val shows: List<SavedLibraryItem> = emptyList(),
+    val disliked: List<StoredSong> = emptyList(),
 )
 
 @Serializable
@@ -29,7 +30,9 @@ internal data class MusicBackup(
 
 /** What is here comes first; a playlist in both gets the songs it misses. */
 internal fun SavedMusicLibrary.plus(saved: SavedMusicLibrary) = SavedMusicLibrary(
-    liked = (liked + saved.liked).distinctBy { it.videoId },
+    // What this phone says about a song counts more than what the backup says.
+    liked = (liked + saved.liked.filter { song -> disliked.none { it.videoId == song.videoId } }).distinctBy { it.videoId },
+    disliked = (disliked + saved.disliked.filter { song -> liked.none { it.videoId == song.videoId } }).distinctBy { it.videoId },
     recents = (recents + saved.recents).distinctBy { it.videoId },
     playlists = playlists.map { own ->
         val same = saved.playlists.firstOrNull { it.id == own.id } ?: return@map own
@@ -43,7 +46,7 @@ internal fun SavedMusicLibrary.plus(saved: SavedMusicLibrary) = SavedMusicLibrar
 /** Songs that are files on the phone the backup came from can't be played anywhere else. */
 internal fun SavedMusicLibrary.withoutLocalFiles(): SavedMusicLibrary {
     fun List<StoredSong>.online() = filter { it.toSong().isYouTubeTrack() }.map { it.copy(localPath = null) }
-    return copy(liked = liked.online(), recents = recents.online(), playlists = playlists.map { it.copy(songs = it.songs.online()) })
+    return copy(liked = liked.online(), disliked = disliked.online(), recents = recents.online(), playlists = playlists.map { it.copy(songs = it.songs.online()) })
 }
 
 /** Reads and adds to a profile's music, whether Music is open or not. */

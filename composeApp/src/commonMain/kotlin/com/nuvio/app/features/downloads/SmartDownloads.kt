@@ -460,6 +460,7 @@ internal object SmartDownloads {
         val sameAddon = DownloadsRepository.uiState.value.items.firstOrNull { it.parentMetaId == showId }?.providerAddonId
         val limit = maxGb * GB
         return streams
+            .filterNot(com.nuvio.app.features.streams.BadSources::isBad)
             .filter { !OnDemandStreams.isOnDemandGroup(it.addonId) && !it.isUsenet && it.behaviorHints.clearKeys == null }
             .map { stream ->
                 stream to smartDownloadSizeBytes(

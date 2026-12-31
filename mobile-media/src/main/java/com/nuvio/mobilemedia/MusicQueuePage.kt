@@ -120,11 +120,15 @@ internal fun Queue(state: MusicPlayerStore.State, select: (Song) -> Unit) {
                     Text(stringResource(R.string.look_sleep_left, formatMusicTime(it)), Modifier.padding(top = 4.dp),
                         color = MusicPalette.textSecondary, fontSize = 13.sp)
                 }
+                if (state.sleepAfterSong) Text(stringResource(R.string.look_sleep_after_song), Modifier.padding(top = 4.dp), color = MusicPalette.textSecondary, fontSize = 13.sp)
                 Spacer(Modifier.height(10.dp))
                 Strip { listOf(0, 15, 30, 45, 60, 90).forEach {
                     Choice(if (it == 0) stringResource(R.string.look_sleep_off) else stringResource(R.string.look_minutes, it),
-                        (state.sleepTimerMinutes ?: 0) == it) { player.setSleepTimer(it.takeIf { value -> value != 0 }) }
+                        (state.sleepTimerMinutes ?: 0) == it && !state.sleepAfterSong) { player.setSleepTimer(it.takeIf { value -> value != 0 }) }
+                    if (it == 0) Choice(stringResource(R.string.look_sleep_song_end), state.sleepAfterSong) { player.sleepAfterSong() }
                 } }
+                val finish by MusicSettings.finishSong.collectAsState()
+                Toggle(stringResource(R.string.look_sleep_finish), finish, MusicSettings::setFinishSong)
             }
         }
         val next = state.index + 1..state.queue.lastIndex

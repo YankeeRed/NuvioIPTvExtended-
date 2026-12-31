@@ -26,7 +26,7 @@ A personal, unofficial version of [Nuvio + IPTV Mobile](https://github.com/homel
 ### New in Extended
 
 **A new look**
-- **Tickets:** Home, Search, Library, Downloads, Live TV, Calendar and Sports, in the colors of what is on them.
+- **Tickets:** Home, Search, Library, Downloads, Live TV, Calendar, Sports, More and Settings, in the colors of what is on them.
 - **Home pages** for All, Movies, Series, Anime and Live.
 - **Music as a hi-fi:** Now Playing is a turntable whose record flips to the next song.
 - **Free-Tube as film:** videos on film strips and channels as reels.

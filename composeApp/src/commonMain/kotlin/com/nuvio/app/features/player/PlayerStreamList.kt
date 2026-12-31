@@ -34,6 +34,7 @@ import com.nuvio.app.features.streams.StreamFiltersHideAll
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.isSelectableForPlayback
+import com.nuvio.app.features.streams.rememberBadSourceMark
 import com.nuvio.app.features.streams.rememberStreamSizeLabelFormat
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_no_streams_found
@@ -125,6 +126,7 @@ internal fun PlayerStreamList(
                 listState.scrollToItem(currentStreamIndex)
             }
             val formatStreamSize = rememberStreamSizeLabelFormat()
+            val markBad = rememberBadSourceMark()
             CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
             LazyColumn(
                 state = listState,
@@ -147,6 +149,7 @@ internal fun PlayerStreamList(
                         isCurrent = index == currentStreamIndex,
                         currentLabel = currentLabel,
                         onClick = { onStreamSelected(stream) },
+                        onLongClick = { markBad(stream) },
                     )
                 }
                 if (streamsUiState.isAnyLoading) {

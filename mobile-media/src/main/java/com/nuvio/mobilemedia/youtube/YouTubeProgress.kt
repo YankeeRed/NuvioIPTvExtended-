@@ -161,6 +161,9 @@ object YouTubeProgress {
     internal fun unfinished(context: Context, profile: Int): List<YouTubeHistoryItem> =
         unfinishedIn(context.getSharedPreferences("${PREFS}_$profile", Context.MODE_PRIVATE))
 
+    internal fun forget(context: Context, profile: Int, videoId: String) =
+        context.getSharedPreferences("${PREFS}_$profile", Context.MODE_PRIVATE).edit().remove(videoId).apply()
+
     private fun unfinishedIn(prefs: android.content.SharedPreferences): List<YouTubeHistoryItem> =
         prefs.all.asSequence()
             .mapNotNull { (id, raw) -> parse(id, raw as? String) }

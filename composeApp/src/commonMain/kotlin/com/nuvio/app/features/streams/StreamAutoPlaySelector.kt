@@ -103,7 +103,7 @@ object StreamAutoPlaySelector {
                 !com.nuvio.app.features.livetv.ondemand.OnDemandStreams.autoPlayAllowed() &&
                 preferredBingeGroup?.trim() != com.nuvio.app.features.livetv.ondemand.OnDemandStreams.BINGE_GROUP
         }
-        val candidateStreams = sourceScopedStreams.filter { stream ->
+        val candidateStreams = sourceScopedStreams.filterNot(BadSources::isBad).filter { stream ->
             val isAddonStream = stream.addonName in installedAddonNames
             if (stream.serverTarget != null || stream.cloudFileKey != null) {
                 true

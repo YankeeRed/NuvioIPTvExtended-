@@ -66,11 +66,21 @@ internal class Likes(private val local: List<StoredSong>, private val account: L
     }
 }
 
+internal fun currentLikes() = Likes(MusicLibrary.liked.value, MusicAccountRepository.likedSongs.value, spotifyLikes(MusicLibrary.playlists.value))
+
 /** The heart: likes [song] here and on its service, or takes the like away everywhere. Returns true when it is liked now. */
 internal fun toggleLike(song: Song, scope: CoroutineScope): Boolean {
     if (song.videoId.isBlank()) return false
-    val likes = Likes(MusicLibrary.liked.value, MusicAccountRepository.likedSongs.value, spotifyLikes(MusicLibrary.playlists.value))
-    val on = song !in likes
+    val likes = currentLikes()
+    val disliked = MusicLibrary.disliked.value.versionsOf(song)
+    // A song disliked here can still be among the account's likes when YouTube didn't take the dislike.
+    val on = disliked.isNotEmpty() || song !in likes
+    if (disliked.isNotEmpty()) {
+        MusicLibrary.takeDislikeBack(disliked.mapTo(HashSet()) { it.videoId })
+        // Liking takes it back on YouTube as well; that leaves the other versions.
+        disliked.filter { it.videoId != song.videoId }.map { it.toSong() }.filter { MusicFilters.run { it.isYouTubeTrack() } }
+            .forEach { MusicAccountRepository.syncDislike(it, false) }
+    }
     val phone = likes.onPhone(song)
     if (on) MusicLibrary.like(song) else {
         MusicLibrary.unlike(phone.mapTo(HashSet()) { it.videoId })

@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -321,6 +323,9 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
             if (!it.whole) com.nuvio.mobilemedia.MobileMedia.report("Music: YouTube stopped after ${it.items.size} entries of a list")
         }
 
+    /** One rating after the other, so taking a like away can't undo the dislike that follows it. */
+    private val ratings = Mutex()
+
     /** Best-effort sync of the heart to the account's Liked Music. The local like is immediate. */
     fun syncLike(song: Song, liked: Boolean) {
         if (song.videoId.isBlank() || song.localUri != null || !isSignedIn()) return
@@ -330,7 +335,7 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
             if (liked) listOf(song) + others else others
         }
         scope.launch {
-            runCatching {
+            ratings.withLock { runCatching {
                 val item = YouTubeMediaItem.fromIds(song.videoId, song.artistId)
                 val call = if (liked) {
                     service().mediaItemService.setLikeObserve(item)
@@ -338,7 +343,7 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
                     service().mediaItemService.removeLikeObserve(item)
                 }
                 call.ignoreElements().blockingAwait()
-            }.onSuccess {
+            } }.onSuccess {
                 invalidate()
             }.onFailure {
                 Log.w(TAG, "Could not sync like for ${song.videoId}", it)
@@ -351,6 +356,21 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
                         else -> others.toMutableList().apply { add(before.coerceAtMost(size), song) }
                     }
                 }
+            }
+        }
+    }
+
+    /** The thumb down on YouTube, or taking it back. What this phone keeps stays either way. */
+    fun syncDislike(song: Song, disliked: Boolean) {
+        if (song.videoId.isBlank() || song.localUri != null || !isSignedIn()) return
+        if (disliked) _likedSongs.update { all -> all.filterNot { it.videoId == song.videoId } }
+        scope.launch {
+            ratings.withLock {
+                runCatching {
+                    val item = YouTubeMediaItem.fromIds(song.videoId, song.artistId)
+                    val service = service().mediaItemService
+                    (if (disliked) service.setDislikeObserve(item) else service.removeDislikeObserve(item)).ignoreElements().blockingAwait()
+                }.onSuccess { invalidate() }.onFailure { Log.w(TAG, "Could not sync dislike for ${song.videoId}", it) }
             }
         }
     }

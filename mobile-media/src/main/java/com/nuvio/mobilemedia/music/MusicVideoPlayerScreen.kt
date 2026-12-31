@@ -344,14 +344,18 @@ internal fun MusicVideoPlayerScreen(
     Dialog(onDismissRequest = { onClose(songPosition()) },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val asSong = musicState.song?.takeIf { !it.isMusicVideo() && (it.videoId == video.videoId || musicState.videoSong?.videoId == shown.videoId) }
+        val disliked by MusicLibrary.disliked.collectAsState()
+        val isDisliked = remember(disliked, shown, asSong) { (asSong ?: shown) in Dislikes(disliked) }
         MusicVideoContent(
             song = shown, playing = isPlaying, waiting = loading, positionMs = positionMs, durationMs = durationMs, error = error,
-            state = musicState, liked = remember(liked, accountLikes, ownLists, shown, asSong) { (asSong ?: shown) in Likes(liked, accountLikes, spotifyLikes(ownLists)) },
+            state = musicState, liked = !isDisliked && remember(liked, accountLikes, ownLists, shown, asSong) { (asSong ?: shown) in Likes(liked, accountLikes, spotifyLikes(ownLists)) },
+            disliked = isDisliked,
             lyrics = lyricsState, lyricsShiftMs = shifts[shown.videoId] ?: 0L,
             actions = MusicVideoActions(
                 close = { onClose(songPosition()) }, minimize = { onMinimize(positionMs) }, toggle = ::toggle, seek = ::seek, skip = onSkip,
                 shuffle = { MusicPlayer.setShuffle(!musicState.shuffle) }, repeat = MusicPlayer::cycleRepeat,
-                like = { toggleLike(asSong ?: shown, scope) }, jump = onSelectQueue,
+                like = { toggleLike(asSong ?: shown, scope) },
+                dislike = { if (toggleDislike(asSong ?: shown, scope) && musicState.index < musicState.queue.lastIndex) onSkip(1) }, jump = onSelectQueue,
                 loadLyrics = { lyricsViewModel.load(shown, asSong) },
                 shiftLyrics = { MusicSettings.setLyricsShift(shown.videoId, it) },
             ),
@@ -367,7 +371,7 @@ internal fun MusicVideoPlayerScreen(
 /** What the video page's buttons do, so it can be drawn without a player. */
 internal class MusicVideoActions(
     val close: () -> Unit = {}, val minimize: () -> Unit = {}, val toggle: () -> Unit = {}, val seek: (Long) -> Unit = {}, val skip: (Int) -> Unit = {},
-    val shuffle: () -> Unit = {}, val repeat: () -> Unit = {}, val like: () -> Unit = {}, val jump: (Int) -> Unit = {},
+    val shuffle: () -> Unit = {}, val repeat: () -> Unit = {}, val like: () -> Unit = {}, val dislike: () -> Unit = {}, val jump: (Int) -> Unit = {},
     val loadLyrics: () -> Unit = {}, val shiftLyrics: (Long) -> Unit = {},
 )
 
@@ -377,7 +381,7 @@ private enum class VideoPanel(val labelRes: Int) { QUEUE(R.string.mplay_next_up)
 @Composable
 internal fun MusicVideoContent(
     song: Song, playing: Boolean, waiting: Boolean, positionMs: Long, durationMs: Long, error: String?, state: MusicPlayerStore.State, liked: Boolean,
-    lyrics: MusicLyricsViewModel.State, lyricsShiftMs: Long, actions: MusicVideoActions, modifier: Modifier = Modifier,
+    lyrics: MusicLyricsViewModel.State, lyricsShiftMs: Long, actions: MusicVideoActions, modifier: Modifier = Modifier, disliked: Boolean = false,
     picture: @Composable (Modifier) -> Unit,
 ) {
     var panel by remember { mutableStateOf(VideoPanel.QUEUE) }
@@ -450,7 +454,7 @@ internal fun MusicVideoContent(
                     Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
                         PlayerSeekBar(positionMs, durationMs, { touched++; actions.seek(it) }, barHeight = 32.dp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (!song.isEpisode) ModeButtons(state, liked, actions)
+                            if (!song.isEpisode) ModeButtons(state, liked, disliked, actions)
                             Spacer(Modifier.weight(1f))
                             if (!song.isEpisode) PlayerRoundButton(Icons.Default.Lyrics, stringResource(R.string.touch_music_ui_lyrics)) { open(VideoPanel.LYRICS) }
                             PlayerRoundButton(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.mplay_next_up)) { open(VideoPanel.QUEUE) }
@@ -482,7 +486,7 @@ internal fun MusicVideoContent(
                             overflow = TextOverflow.Ellipsis)
                         Text(tidyArtist(song.artist), Modifier.padding(top = 2.dp), color = PlayerDim, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (!song.isEpisode) LikeButton(liked, actions.like)
+                    if (!song.isEpisode) { DislikeButton(disliked, actions.dislike); LikeButton(liked, actions.like) }
                 }
                 PlayerSeekBar(positionMs, durationMs, actions.seek, Modifier.padding(top = 4.dp), barHeight = 36.dp)
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -495,7 +499,7 @@ internal fun MusicVideoContent(
                             fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.weight(1f))
-                    if (!song.isEpisode) ModeButtons(state, null, actions)
+                    if (!song.isEpisode) ModeButtons(state, null, false, actions)
                 }
                 VideoPanelBody(panel, state, lyrics, positionMs, playing, lyricsShiftMs, actions, Modifier.weight(1f).fillMaxWidth()) {}
             }
@@ -517,8 +521,8 @@ private fun LikeButton(liked: Boolean, onClick: () -> Unit) = PlayerRoundButton(
     stringResource(if (liked) R.string.touch_youtube_ui_liked else R.string.touch_music_ui_like), iconSize = 28.dp, tint = if (liked) LikedRed else Color.White, onClick = onClick)
 
 @Composable
-private fun ModeButtons(state: MusicPlayerStore.State, liked: Boolean?, actions: MusicVideoActions) {
-    if (liked != null) LikeButton(liked, actions.like)
+private fun ModeButtons(state: MusicPlayerStore.State, liked: Boolean?, disliked: Boolean, actions: MusicVideoActions) {
+    if (liked != null) { DislikeButton(disliked, actions.dislike); LikeButton(liked, actions.like) }
     PlayerRoundButton(Icons.Default.Shuffle, stringResource(if (state.shuffle) R.string.touch_music_ui_shuffle_on else R.string.touch_music_ui_shuffle), on = state.shuffle,
         tint = if (state.shuffle) Color.White else PlayerDim, onClick = actions.shuffle)
     val repeats = state.repeatMode != RepeatMode.OFF

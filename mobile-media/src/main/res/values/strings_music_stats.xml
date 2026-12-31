@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="mstats_title">Your listening</string>
-    <string name="mstats_pin">Top artists, songs and time</string>
     <string name="mstats_week">7 days</string>
     <string name="mstats_month">30 days</string>
     <string name="mstats_year">Year</string>

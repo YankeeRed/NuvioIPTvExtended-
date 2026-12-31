@@ -11,11 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.PlayerSettingsRepository
@@ -70,7 +72,8 @@ class SettingsPagesTest {
         assertEquals(SettingsPage.Layout, opened)
         compose.onNodeWithText("Playback").performScrollTo().performClick()
         assertEquals(SettingsPage.Playback, opened)
-        compose.onNodeWithText("Tracking").performScrollTo().performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Tracking"))
+        compose.onNodeWithText("Tracking").performClick()
         assertEquals(SettingsPage.TraktAuthentication, opened)
     }
 
@@ -211,6 +214,14 @@ class SettingsPagesTest {
         compose.onNodeWithText("Hold To Speed").performScrollTo().assertIsNotEnabled()
     }
 
+    /** The page it opens, also when it goes to one row of that page. */
+    private val SettingsSearchTarget.page: SettingsPage?
+        get() = when (this) {
+            is SettingsSearchTarget.Page -> page
+            is SettingsSearchTarget.Row -> page
+            else -> null
+        }
+
     @Test
     fun searchOpensTheMovedControlsAndFiltersUnsupportedBufferOptions() {
         var entries = emptyList<SettingsSearchEntry>()
@@ -244,7 +255,7 @@ class SettingsPagesTest {
                 "catalogs" to SettingsPage.Catalogs,
                 "catalogs-follow-addons-order" to SettingsPage.Catalogs,
             ).forEach { (key, page) ->
-                assertEquals(SettingsSearchTarget.Page(page), entries.single { it.key == key }.target)
+                assertEquals(page, entries.single { it.key == key }.target.page, key)
             }
             assertEquals("Services", entries.single { it.key == "tracking" }.category)
             assertEquals(SettingsSearchTarget.Collections, entries.single { it.key == "collections" }.target)
@@ -252,8 +263,8 @@ class SettingsPagesTest {
             PlayerSettingsRepository.setAndroidPlaybackEngine(AndroidPlaybackEngine.Libmpv)
         }
         compose.runOnIdle {
-            assertTrue(entries.none { it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackBuffer) })
-            assertTrue(entries.any { it.target == SettingsSearchTarget.Page(SettingsPage.PlaybackVideo) })
+            assertTrue(entries.none { it.target.page == SettingsPage.PlaybackBuffer })
+            assertTrue(entries.any { it.target.page == SettingsPage.PlaybackVideo })
         }
     }
 }

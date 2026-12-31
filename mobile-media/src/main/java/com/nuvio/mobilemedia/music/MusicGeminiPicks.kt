@@ -75,7 +75,7 @@ internal object MusicGeminiPicks {
         var songs = emptyList<Song>()
         for (idea in ideas) {
             val results = YtMusicRepository.search("${idea.artist} ${idea.title}", SearchFilter.SONGS).getOrNull() ?: break
-            songFor(idea, results)?.let { songs = newSongs(songs + it, known) }
+            songFor(idea, results)?.let { songs = newSongs(songs + it, known + MusicLibrary.disliked.value.map { song -> song.toSong() }) }
             if (songs.size >= SHOWN) break
             delay(400L)
         }

@@ -1212,7 +1212,7 @@ private fun SettingsSearchField(
         onValueChange = onQueryChange,
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+        shape = RoundedCornerShape(if (LocalTicketSettings.current) 4.dp else NuvioTokens.Radius.xl),
         leadingIcon = {
             Icon(
                 imageVector = Icons.Rounded.Search,
@@ -1243,7 +1243,7 @@ private fun SettingsSearchField(
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = tokens.colors.textPrimary),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = tokens.colors.borderFocus,
-            unfocusedBorderColor = tokens.colors.borderDefault,
+            unfocusedBorderColor = if (LocalTicketSettings.current) tokens.colors.surfaceCard else tokens.colors.borderDefault,
             focusedContainerColor = tokens.colors.surfaceCard,
             unfocusedContainerColor = tokens.colors.surfaceCard,
             cursorColor = tokens.colors.accent,

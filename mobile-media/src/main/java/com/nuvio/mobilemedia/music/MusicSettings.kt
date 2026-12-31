@@ -45,6 +45,8 @@ class MusicSettingsStore internal constructor(profile: Int) {
     private val KEY_SPEED = "playback_speed"
     private val KEY_EPISODE_SPEED = "episode_speed"
     private val KEY_FADE = "fade_seconds"
+    private val KEY_EVEN_VOLUME = "even_volume"
+    private val KEY_FINISH_SONG = "sleep_finish_song"
     private val KEY_EQUALIZER = "equalizer_preset"
     private val KEY_DOWNLOAD_QUALITY = "download_quality"
     private val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
@@ -73,6 +75,14 @@ class MusicSettingsStore internal constructor(profile: Int) {
     /** 0 = gapless, otherwise the fade-in/fade-out length in seconds. */
     private val _fadeSeconds = MutableStateFlow(0)
     val fadeSeconds: StateFlow<Int> = _fadeSeconds.asStateFlow()
+
+    /** Brings songs to about the same loudness. */
+    private val _evenVolume = MutableStateFlow(false)
+    val evenVolume: StateFlow<Boolean> = _evenVolume.asStateFlow()
+
+    /** The sleep timer lets the song that is on play to its end. */
+    private val _finishSong = MutableStateFlow(true)
+    val finishSong: StateFlow<Boolean> = _finishSong.asStateFlow()
 
     private val _equalizerPreset = MutableStateFlow(MusicEqualizerPreset.OFF)
     val equalizerPreset: StateFlow<MusicEqualizerPreset> = _equalizerPreset.asStateFlow()
@@ -107,7 +117,9 @@ class MusicSettingsStore internal constructor(profile: Int) {
         _skipSilence.value = store.getBoolean(KEY_SKIP_SILENCE, false)
         _playbackSpeed.value = store.getFloat(KEY_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
         _episodeSpeed.value = store.getFloat(KEY_EPISODE_SPEED, 1.0f).coerceIn(0.5f, 2.5f)
-        _fadeSeconds.value = store.getInt(KEY_FADE, 0).coerceIn(0, 4)
+        _fadeSeconds.value = store.getInt(KEY_FADE, 0).coerceIn(0, 10)
+        _evenVolume.value = store.getBoolean(KEY_EVEN_VOLUME, false)
+        _finishSong.value = store.getBoolean(KEY_FINISH_SONG, true)
         _equalizerPreset.value = runCatching {
             MusicEqualizerPreset.valueOf(store.getString(KEY_EQUALIZER, null).orEmpty())
         }.getOrDefault(MusicEqualizerPreset.OFF)
@@ -149,9 +161,19 @@ class MusicSettingsStore internal constructor(profile: Int) {
     }
 
     fun setFadeSeconds(value: Int) {
-        val safe = value.coerceIn(0, 4)
+        val safe = value.coerceIn(0, 10)
         _fadeSeconds.value = safe
         edit { putInt(KEY_FADE, safe) }
+    }
+
+    fun setEvenVolume(value: Boolean) {
+        _evenVolume.value = value
+        edit { putBoolean(KEY_EVEN_VOLUME, value) }
+    }
+
+    fun setFinishSong(value: Boolean) {
+        _finishSong.value = value
+        edit { putBoolean(KEY_FINISH_SONG, value) }
     }
 
     fun setEqualizerPreset(value: MusicEqualizerPreset) {

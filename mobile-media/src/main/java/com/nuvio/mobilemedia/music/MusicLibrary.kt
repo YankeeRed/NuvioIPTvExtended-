@@ -77,6 +77,7 @@ data class StoredPlaylist(
 class MusicLibraryStore internal constructor(private val library: MusicRuntime) {
     private val PREFS_NAME = "nuvio_music_library"
     private val KEY_LIKED = "liked_songs"
+    private val KEY_DISLIKED = "disliked_songs"
     private val KEY_RECENTS = "recent_songs"
     private val KEY_PLAYLISTS = "playlists"
     private val KEY_ALBUMS = "saved_albums"
@@ -98,6 +99,10 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
 
     private val _liked = MutableStateFlow<List<StoredSong>>(emptyList())
     val liked: StateFlow<List<StoredSong>> = _liked.asStateFlow()
+
+    private val _disliked = MutableStateFlow<List<StoredSong>>(emptyList())
+    /** Songs that shouldn't come up by themselves again, newest first. */
+    val disliked: StateFlow<List<StoredSong>> = _disliked.asStateFlow()
 
     private val _recents = MutableStateFlow<List<StoredSong>>(emptyList())
     val recents: StateFlow<List<StoredSong>> = _recents.asStateFlow()
@@ -123,6 +128,7 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         val store = library.musicSecurePreferences.open(context, PREFS_NAME)
         prefs = store
         _liked.value = decode(store.getString(KEY_LIKED, null), emptyList<StoredSong>())
+        _disliked.value = decode(store.getString(KEY_DISLIKED, null), emptyList<StoredSong>())
         _recents.value = decode(store.getString(KEY_RECENTS, null), emptyList<StoredSong>())
         _playlists.value = decode(store.getString(KEY_PLAYLISTS, null), emptyList<StoredPlaylist>())
         _albums.value = decode(store.getString(KEY_ALBUMS, null), emptyList<SavedLibraryItem>())
@@ -176,6 +182,19 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         if (_liked.value.none { it.videoId in videoIds }) return
         _liked.value = _liked.value.filterNot { it.videoId in videoIds }
         persist(KEY_LIKED, _liked.value)
+    }
+
+    /** Kept on this phone; the thumb down itself goes through [toggleDislike]. */
+    fun dislike(song: Song) {
+        if (song.videoId.isBlank() || _disliked.value.any { it.videoId == song.videoId }) return
+        _disliked.value = listOf(song.toStored()) + _disliked.value
+        persist(KEY_DISLIKED, _disliked.value)
+    }
+
+    fun takeDislikeBack(videoIds: Set<String>) {
+        if (_disliked.value.none { it.videoId in videoIds }) return
+        _disliked.value = _disliked.value.filterNot { it.videoId in videoIds }
+        persist(KEY_DISLIKED, _disliked.value)
     }
 
     /** Moves [song] to the front of Recently Played, keeping one entry per video. */
@@ -281,7 +300,7 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
 
     /** Everything in the library, for a backup. */
     internal fun saved(): SavedMusicLibrary =
-        SavedMusicLibrary(_liked.value, _recents.value, _playlists.value, _albums.value, _artists.value, _shows.value)
+        SavedMusicLibrary(_liked.value, _recents.value, _playlists.value, _albums.value, _artists.value, _shows.value, _disliked.value)
 
     /** Adds what [saved] has and this library doesn't. True when that was something. */
     @Synchronized
@@ -290,6 +309,8 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         val next = before.plus(saved)
         if (next == before) return false
         _liked.value = next.liked
+        _disliked.value = next.disliked
+        persist(KEY_DISLIKED, _disliked.value)
         _recents.value = next.recents.take(MAX_RECENTS)
         _playlists.value = next.playlists
         _albums.value = next.albums

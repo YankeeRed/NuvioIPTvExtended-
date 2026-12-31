@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -81,6 +83,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     // The playlist to open once the page has changed to Library (from Imports).
     var openNext by remember { mutableStateOf<String?>(null) }
     var last by remember { mutableStateOf<List<YtAccount>?>(null) }
+    // The artist or album opened from Your listening: Back goes there again.
+    var overListening by remember { mutableStateOf<String?>(null) }
     val detail = state.detail
     val explore = state.explore
     val scope = rememberCoroutineScope()
@@ -134,7 +138,10 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
             showNowPlaying -> showNowPlaying = false
             panel.isNotEmpty() -> panel = if (panel == "Import") "Settings" else ""
             yoursOpen -> showYours = false
-            detail.open -> vm.closeDetail()
+            detail.open -> {
+                if (overListening == detail.title) { overListening = null; panel = "Listening" }
+                vm.closeDetail()
+            }
             playlist != null -> playlist = null
             else -> vm.closeMood()
         }
@@ -147,6 +154,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         if (open == null && state.tab == ui.musicTab && !detail.open && playlist == null && explore.selected == null) return@LaunchedEffect
         vm.closeAllDetails()
         vm.closeMood()
+        overListening = null
         panel = ""
         playlist = open
         vm.selectTab(ui.musicTab)
@@ -284,12 +292,22 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                 }
             }) {
                 // The browsing pages set their own side margins, so their rows and lists reach the screen's edge.
-                val browsing = panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
+                val browsing = panel == "Listening" || panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
                 Box(Modifier.weight(1f).then(if (browsing) Modifier.bleed(16.dp) else Modifier)) {
                     when (panel) {
                         "Account" -> Accounts(accounts, "Music")
                         "Settings" -> MusicOptions(onImports = { panel = "Import" })
                         "Party" -> Party()
+                        "Listening" -> {
+                            val plays by MusicPlays.plays.collectAsState()
+                            MusicStatsPage(plays, onPlay = { songs, index -> play(songs, index) }, onOpenArtist = { id, name, cover ->
+                                panel = ""; overListening = name
+                                if (id.isBlank()) vm.openArtistNamed(name, artistLabel, cover) else vm.openDetail(id, name, artistLabel, cover, BrowseType.ARTIST)
+                            }, onOpenAlbum = { id, title, artist, cover ->
+                                panel = ""; overListening = title
+                                vm.openDetail(id, title, artist, cover, BrowseType.ALBUM)
+                            }, onClear = MusicPlays::clear)
+                        }
                         "Drive" -> MusicDrivePage()
                         "Import" -> MusicImportPage(onOpen = { openNext = it; ui.musicTab = MusicTab.LIBRARY; ui.tabTaps++ })
                         "Queue" -> Queue(playerState.value, { selected = it })
@@ -299,7 +317,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                             )
                             state.detail.open -> detailPlaces.SaveableStateProvider(state.detail.browseId) { MusicDetailScreen(
                                 state = state.detail,
-                                onBack = vm::closeDetail,
+                                onBack = ::back,
                                 onPlay = { index ->
                                     musicVideo = null
                                     vm.playDetail(index)
@@ -527,7 +545,9 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         var saveTo by remember(song) { mutableStateOf(false) }
         val accountLikes by MusicAccountRepository.likedSongs.collectAsState()
         val likes = remember(likedTracks, accountLikes, playlists) { Likes(likedTracks, accountLikes, spotifyLikes(playlists)) }
-        val liked = song in likes
+        val dislikedSongs by MusicLibrary.disliked.collectAsState()
+        val disliked = remember(dislikedSongs, song) { song in Dislikes(dislikedSongs) }
+        val liked = song in likes && !disliked
         val downloads by MusicDownloads.state.collectAsState()
         val entry = downloads.entry(song.videoId)
         if (saveTo) {
@@ -577,6 +597,11 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                     }
                 } else SheetRow(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(if (liked) R.string.look_unlike else R.string.look_like)) {
                     toggleLike(song, scope)
+                }
+                if (!song.isEpisode) SheetRow(if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
+                    stringResource(if (disliked) R.string.music_dislike_undo else R.string.touch_youtube_ui_dislike),
+                    if (disliked) null else stringResource(R.string.music_dislike_sub)) {
+                    if (toggleDislike(song, scope)) { if (MusicPlayer.state.value.song?.videoId == song.videoId) MusicPlayer.leaveDisliked(); selected = null }
                 }
                 if (openPlaylist != null && panel.isEmpty() && !detail.open && openPlaylist.songs.any { it.videoId == song.videoId }) {
                     SheetRow(Icons.Default.Delete, stringResource(R.string.look_remove_from_playlist), danger = true) {

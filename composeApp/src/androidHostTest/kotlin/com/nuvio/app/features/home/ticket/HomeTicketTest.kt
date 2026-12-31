@@ -35,8 +35,10 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -252,6 +254,38 @@ class HomeTicketTest {
         settle(); save("home-movies")
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.12f) }
         settle(); save("home-movies-down")
+    }
+
+    private fun begun(id: String, at: Long, podcast: Boolean, open: () -> Unit = {}, remove: () -> Unit = {}) =
+        ContinueMedia(id, "$id title", "$id maker", "https://example.com/$id.jpg", 20 * 60_000L, 65 * 60_000L, at, podcast, open, remove)
+
+    @Test fun podcastsAndVideosGoBetweenTheShows() {
+        val media = listOf(begun("old", 10, true), begun("new", 90, false), begun("middle", 40, true))
+        val times = mapOf("a" to 50L, "c" to 20L)
+        assertEquals(listOf("new", "a", "b", "middle", "c", "old"), mixedByTime(listOf("a", "b", "c"), times::get, media, { it }, { it.id }))
+        assertEquals(listOf("a", "b"), mixedByTime(listOf("a", "b"), times::get, emptyList(), { it }, { it.id }))
+    }
+
+    @Test fun aPodcastTicketGoesOnAndCanBeRemoved() {
+        var opened = 0
+        var removed = 0
+        compose.setContent {
+            Look {
+                TicketThemed(TicketPalette.Amber) {
+                    Column(Modifier.fillMaxSize().background(MaterialTheme.nuvio.colors.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ContinueMediaTicket(begun("Podcast", 1, true, { opened++ }, { removed++ }))
+                        ContinueMediaTicket(begun("Video", 1, false))
+                    }
+                }
+            }
+        }
+        settle(); save("home-continue-media")
+        compose.onNodeWithText("Podcast maker").assertIsDisplayed()
+        compose.onAllNodes(hasClickAction())[0].performClick()
+        assertEquals(1, opened)
+        compose.onAllNodes(hasClickAction())[0].performTouchInput { longClick() }
+        compose.onNodeWithText("Remove").performClick()
+        assertEquals(1, removed)
     }
 
     @Config(qualifiers = "w340dp-h620dp-xhdpi")

@@ -585,7 +585,7 @@ private fun MobileSettingsScreen(
     val saveableStateHolder = rememberSaveableStateHolder()
     saveableStateHolder.SaveableStateProvider(page.name) {
         var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
-        var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
+        var rootSearchVisible by rememberSaveable { mutableStateOf(true) }
         var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
         val sharingLists=remember { mutableMapOf<String,androidx.compose.foundation.lazy.LazyListState>() }
         val listState = if(page==SettingsPage.Sharing) remember(sharingState.route) {sharingLists.getOrPut(sharingState.route) {androidx.compose.foundation.lazy.LazyListState()}} else rememberLazyListState()
@@ -650,6 +650,8 @@ private fun MobileSettingsScreen(
         }
 
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+        val tickets = com.nuvio.app.core.ui.LocalTicketLook.current
+        androidx.compose.runtime.CompositionLocalProvider(LocalTicketSettings provides tickets) {
         SettingsSearchLanding(settingTitle, listState, headerPadding = if (showInternalHeader) 68.dp else 0.dp) {
         NuvioScreen(
             titleAddsStatusBar = showInternalHeader,
@@ -691,7 +693,9 @@ private fun MobileSettingsScreen(
                         onQueryChange = { settingsSearchQuery = it },
                         onTargetClick = { openSearchTarget(it) },
                     )
-                    if (settingsSearchQuery.isBlank()) {
+                    if (settingsSearchQuery.isBlank() && tickets) {
+                        settingsTicketsContent({ openSearchTarget(SettingsSearchTarget.Page(it)) }, onSwitchProfile)
+                    } else if (settingsSearchQuery.isBlank()) {
                         settingsRootContent(
                             isTablet = false,
                             onPageClick = { openSearchTarget(SettingsSearchTarget.Page(it)) },
@@ -868,7 +872,10 @@ private fun MobileSettingsScreen(
                 SettingsPage.Music -> musicSettingsContent(isTablet = false)
                 SettingsPage.PhoneMenu -> phoneMenuSettingsContent(isTablet = false)
                 SettingsPage.Downloads -> downloadsSettingsContent(isTablet = false)
+                SettingsPage.GroupWatching, SettingsPage.GroupSections, SettingsPage.GroupLooks, SettingsPage.GroupAccounts, SettingsPage.GroupPhone ->
+                    settingsTicketContent(page, isTablet = false, onPageClick = { openSearchTarget(SettingsSearchTarget.Page(it)) }, onWatchParty = watchPartyRowClick)
             }
+        }
         }
         }
     }
@@ -1033,7 +1040,7 @@ private fun TabletSettingsScreen(
 
         saveableStateHolder.SaveableStateProvider(page.name) {
             var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
-            var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
+            var rootSearchVisible by rememberSaveable { mutableStateOf(true) }
             var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
             val hapticFeedback = LocalHapticFeedback.current
             val hapticScope = rememberCoroutineScope()
@@ -1316,6 +1323,8 @@ private fun TabletSettingsScreen(
                     SettingsPage.Music -> musicSettingsContent(isTablet = true)
                     SettingsPage.PhoneMenu -> phoneMenuSettingsContent(isTablet = true)
                     SettingsPage.Downloads -> downloadsSettingsContent(isTablet = true)
+                    SettingsPage.GroupWatching, SettingsPage.GroupSections, SettingsPage.GroupLooks, SettingsPage.GroupAccounts, SettingsPage.GroupPhone ->
+                        settingsTicketContent(page, isTablet = true, onPageClick = ::openInlinePage, onWatchParty = watchPartyRowClick)
                 }
             }
             }

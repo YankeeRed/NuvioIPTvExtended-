@@ -31,9 +31,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -775,6 +777,7 @@ internal fun StreamList(
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
     val torrentNotSupportedText = stringResource(Res.string.streams_torrent_not_supported)
+    val markBad = rememberBadSourceMark()
     val fetchingText = stringResource(Res.string.streams_fetching)
     val findingStreamsText = stringResource(Res.string.streams_finding_streams)
     val checkingMoreAddonsText = stringResource(Res.string.streams_checking_more_addons)
@@ -875,6 +878,7 @@ internal fun StreamList(
                         showAddonLogo = streamBadgeSettings.showAddonLogo,
                         badgePlacement = streamBadgeSettings.badgePlacement,
                         torrentNotSupportedText = torrentNotSupportedText,
+                        markBad = markBad,
                         fetchingText = fetchingText,
                         onStreamSelected = onStreamSelected,
                         onStreamLongPress = onStreamLongPress,
@@ -907,6 +911,7 @@ private fun LazyListScope.streamSection(
     showAddonLogo: Boolean,
     badgePlacement: StreamBadgePlacement,
     torrentNotSupportedText: String,
+    markBad: (StreamItem) -> Unit,
     fetchingText: String,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
     onStreamLongPress: (StreamItem) -> Unit,
@@ -970,10 +975,12 @@ private fun LazyListScope.streamSection(
                         NuvioToastController.show(torrentNotSupportedText)
                     }
                 },
-                onLongClick = if (downloadMode) null else {
+                onLongClick = if (downloadMode) ({ markBad(stream) }) else {
                     {
                         if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate || stream.cloudFileKey != null) {
                             onStreamLongPress(stream)
+                        } else {
+                            markBad(stream)
                         }
                     }
                 },
@@ -1117,6 +1124,18 @@ private fun StreamActionsSheet(
             }
 
             NuvioBottomSheetDivider()
+            val markBad = rememberBadSourceMark()
+            val bad = remember(stream) { BadSources.isBad(stream) }
+            NuvioBottomSheetActionRow(
+                icon = if (bad) Icons.Rounded.ThumbUp else Icons.Rounded.Block,
+                title = stringResource(if (bad) Res.string.source_bad_undo else Res.string.source_bad_mark),
+                onClick = {
+                    markBad(stream)
+                    coroutineScope.launch {
+                        dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                    }
+                },
+            )
             NuvioBottomSheetActionRow(
                 icon = Icons.Rounded.ContentCopy,
                 title = stringResource(Res.string.streams_copy_link),

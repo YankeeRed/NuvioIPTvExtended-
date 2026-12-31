@@ -77,7 +77,17 @@ import nuvio.composeapp.generated.resources.ticket_empty_title
 import org.jetbrains.compose.resources.stringResource
 
 /** What you are watching and what comes next, for the page Home is on. */
-internal class HomeWatching(val continuing: List<ContinueWatchingItem>, val upcoming: List<ContinueWatchingItem>, val episodes: List<HomeUpcomingEpisode>) {
+internal class HomeWatching(
+    val continuing: List<ContinueWatchingItem>,
+    val upcoming: List<ContinueWatchingItem>,
+    val episodes: List<HomeUpcomingEpisode>,
+    /** When each show was last on, by its id. */
+    val times: Map<String, Long> = emptyMap(),
+    /** Podcasts and videos that go between the shows. */
+    val media: List<ContinueMedia> = emptyList(),
+) {
+    fun with(media: List<ContinueMedia>) = if (media.isEmpty()) this else HomeWatching(continuing, upcoming, episodes, times, media)
+
     fun on(page: HomePage, sorter: HomeSorter): HomeWatching = when (page) {
         HomePage.All -> this
         HomePage.Live -> HomeWatching(emptyList(), emptyList(), emptyList())
@@ -85,10 +95,11 @@ internal class HomeWatching(val continuing: List<ContinueWatchingItem>, val upco
             continuing.filter { sorter.fits(page, it.parentMetaType, it.parentMetaId) },
             upcoming.filter { sorter.fits(page, it.parentMetaType, it.parentMetaId) },
             episodes.filter { sorter.fits(page, it.contentType, it.contentId) },
+            times,
         )
     }
 
-    val isEmpty: Boolean get() = continuing.isEmpty() && upcoming.isEmpty() && episodes.isEmpty()
+    val isEmpty: Boolean get() = continuing.isEmpty() && media.isEmpty() && upcoming.isEmpty() && episodes.isEmpty()
 }
 
 /** Home in the ticket look: the same rows in the same order as without it, on five pages in the colors of the featured title. */
@@ -119,12 +130,15 @@ internal fun HomeTicketContent(
     collectionRow: (key: String) -> (@Composable (Dp) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val liveOn = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.showInSidebar
+    val live = LiveTvPreferences.settings.collectAsStateWithLifecycle().value
+    val liveOn = live.showInSidebar
+    val mixed = live.mediaInContinue && MediaPages.unfinished != null
+    val media = if (mixed) MediaPages.unfinished?.invoke().orEmpty() else emptyList()
     val page = HomePage.current.takeIf { it != HomePage.Live || liveOn } ?: HomePage.All
     val learned by AnimeTitles.ids.collectAsStateWithLifecycle()
     val sorter = remember(ui.sections, learned) { HomeSorter(animeIds(ui.sections, learned)) }
     val shown = remember(page, ui.sections, sorter) { sectionsFor(page, ui.sections, sorter) }
-    val mine = remember(page, watching, sorter) { watching.on(page, sorter) }
+    val mine = remember(page, watching, sorter, media) { watching.on(page, sorter).let { if (page == HomePage.All) it.with(media) else it } }
     val featured = remember(page, ui.heroItems, shown, rows, sorter, heroEnabled) {
         if (!heroEnabled) emptyList() else featuredFor(page, ui.heroItems, rows.mapNotNull { shown[it.value.key] }, sorter)
     }
@@ -195,7 +209,7 @@ internal fun HomeTicketContent(
                 } else if (heroEnabled && loadingHero) {
                     item(key = "ticket_hero_place", contentType = "ticket_hero") { TicketHeroPlace(width, pictureHeight) }
                 }
-                if (page == HomePage.All && showVideos) MediaPages.continueVideos?.let { content ->
+                if (page == HomePage.All && showVideos && !mixed) MediaPages.continueVideos?.let { content ->
                     item(key = "home_nutube_progress", contentType = "nutube") { content() }
                 }
                 watchingRows(mine, padding)

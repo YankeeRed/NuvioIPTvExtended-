@@ -94,7 +94,7 @@ internal data class SongDownloadState(val progress: Float? = null, val done: Boo
 /** What the buttons of Now Playing do, apart from the player itself, so the page can be drawn without one. */
 internal class NowPlayingActions(
     val close: () -> Unit = {}, val toggle: () -> Unit = {}, val next: () -> Unit = {}, val previous: () -> Unit = {},
-    val seek: (Long) -> Unit = {}, val shuffle: () -> Unit = {}, val repeat: () -> Unit = {}, val like: () -> Unit = {},
+    val seek: (Long) -> Unit = {}, val shuffle: () -> Unit = {}, val repeat: () -> Unit = {}, val like: () -> Unit = {}, val dislike: () -> Unit = {},
     val jump: (Int) -> Unit = {}, val manageQueue: () -> Unit = {}, val radio: () -> Unit = {}, val save: () -> Unit = {},
     val download: () -> Unit = {}, val video: () -> Unit = {}, val artist: () -> Unit = {}, val album: () -> Unit = {},
     val share: () -> Unit = {}, val sound: () -> Unit = {}, val settings: () -> Unit = {},
@@ -115,6 +115,7 @@ internal fun MusicNowPlayingScreen(
     val scope = rememberCoroutineScope()
     val state by MusicPlayer.state.collectAsState()
     val liked by MusicLibrary.liked.collectAsState()
+    val disliked by MusicLibrary.disliked.collectAsState()
     val accountLikes by MusicAccountRepository.likedSongs.collectAsState()
     val playlists by MusicLibrary.playlists.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
@@ -153,13 +154,14 @@ internal fun MusicNowPlayingScreen(
     BackHandler(onBack = onClose)
 
     val isLiked = remember(liked, accountLikes, playlists, song?.videoId, song?.title) { song != null && song in Likes(liked, accountLikes, spotifyLikes(playlists)) }
+    val isDisliked = remember(disliked, song?.videoId, song?.title) { song != null && song in Dislikes(disliked) }
     NowPlayingContent(
-        state = state, liked = isLiked, download = download, lyrics = lyrics, lyricsShiftMs = song?.let { shifts[it.videoId] } ?: 0L, speed = speed,
+        state = state, liked = isLiked && !isDisliked, disliked = isDisliked, download = download, lyrics = lyrics, lyricsShiftMs = song?.let { shifts[it.videoId] } ?: 0L, speed = speed,
         modifier = modifier,
         actions = NowPlayingActions(
             close = onClose, toggle = MusicPlayer::toggle, next = { MusicPlayer.next() }, previous = MusicPlayer::previous, seek = MusicPlayer::seekTo,
             shuffle = { MusicPlayer.setShuffle(!state.shuffle) }, repeat = MusicPlayer::cycleRepeat,
-            like = { song?.let { toggleLike(it, scope) } },
+            like = { song?.let { toggleLike(it, scope) } }, dislike = MusicPlayer::dislike,
             jump = { MusicPlayer.jumpTo(it) }, manageQueue = onManageQueue,
             radio = { song?.let { MusicPlayer.startRadio(it) } },
             save = { picking = true },
@@ -211,6 +213,7 @@ internal fun MusicNowPlayingScreen(
 internal fun NowPlayingContent(
     state: MusicPlayerStore.State, liked: Boolean, download: SongDownloadState?, lyrics: MusicLyricsViewModel.State, actions: NowPlayingActions,
     modifier: Modifier = Modifier, lyricsShiftMs: Long = 0L, speed: Float = 1f, startPanel: NowPlayingPanel? = null,
+    disliked: Boolean = false,
 ) {
     val song = state.song
     var panel by remember { mutableStateOf(startPanel) }
@@ -230,7 +233,7 @@ internal fun NowPlayingContent(
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
                     verticalArrangement = Arrangement.spacedBy(if (roomy) 10.dp else 2.dp, Alignment.CenterVertically)) {
                     if (state.videoSong != null) SongVideoSwitch(false, {}, actions.video, Modifier.align(Alignment.CenterHorizontally), episode = song?.isEpisode == true)
-                    TitleRow(state, liked, actions, big = false, menu = { MoreMenu(state, actions) { panel = NowPlayingPanel.INFO } })
+                    TitleRow(state, liked, disliked, actions, big = false, menu = { MoreMenu(state, actions) { panel = NowPlayingPanel.INFO } })
                     Seek(state, actions, 34.dp)
                     Transport(state, actions, 60.dp)
                     ActionRow(state, download, actions, speed) { panel = it }
@@ -251,7 +254,7 @@ internal fun NowPlayingContent(
             // The record runs off the left edge of a phone; a wide page shows all of it.
             if (hifi) Turntable(state, actions, Modifier.weight(1f).bleed(24.dp).fillMaxWidth().padding(vertical = 4.dp), cut = phoneWide)
             else Cover(state, actions, Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp))
-            TitleRow(state, liked, actions, big = true)
+            TitleRow(state, liked, disliked, actions, big = true)
             Problem(state.error)
             Spacer(Modifier.height(10.dp))
             Seek(state, actions, 40.dp)
@@ -335,7 +338,7 @@ private fun Cover(state: MusicPlayerStore.State, actions: NowPlayingActions, mod
 }
 
 @Composable
-private fun TitleRow(state: MusicPlayerStore.State, liked: Boolean, actions: NowPlayingActions, big: Boolean, menu: @Composable () -> Unit = {}) {
+private fun TitleRow(state: MusicPlayerStore.State, liked: Boolean, disliked: Boolean, actions: NowPlayingActions, big: Boolean, menu: @Composable () -> Unit = {}) {
     val song = state.song
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -357,6 +360,7 @@ private fun TitleRow(state: MusicPlayerStore.State, liked: Boolean, actions: Now
                 fontSize = if (big) 17.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (song != null && !song.isEpisode) DislikeButton(disliked, actions.dislike)
         if (song != null && !song.isEpisode) PlayerRoundButton(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
             stringResource(if (liked) R.string.touch_youtube_ui_liked else R.string.touch_music_ui_like), iconSize = 28.dp,
             tint = if (liked) (if (hifi) HiFiBlue else LikedRed) else Color.White, onClick = actions.like)

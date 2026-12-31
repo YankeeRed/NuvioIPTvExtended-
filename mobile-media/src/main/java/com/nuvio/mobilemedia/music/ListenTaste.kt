@@ -9,9 +9,10 @@ import kotlin.math.exp
  * What the play log says about taste: a song heard to its end counts fully, one left halfway counts half, and one
  * skipped right away counts against it. Everything fades over about three weeks.
  */
-internal class ListenTaste(log: List<MusicPlay>, private val now: Long) {
+internal class ListenTaste(log: List<MusicPlay>, private val now: Long, disliked: List<StoredSong> = emptyList()) {
     private val byId = HashMap<String, Double>()
     private val byName = HashMap<String, Double>()
+    private val dislikes = Dislikes(disliked)
     /** Songs skipped more than they were enjoyed. */
     private val unwanted: Set<String>
 
@@ -38,8 +39,10 @@ internal class ListenTaste(log: List<MusicPlay>, private val now: Long) {
     /** How much the song is enjoyed lately, or null when the log doesn't know it. Below zero: mostly skipped. */
     fun of(id: String): Double? = byId[id]
 
-    fun isUnwanted(song: Song): Boolean = unwanted.isNotEmpty() &&
-        (sameSongKey(song.title, song.artist).ifEmpty { song.videoId } in unwanted)
+    fun isUnwanted(song: Song): Boolean = isDisliked(song) || (unwanted.isNotEmpty() &&
+        (sameSongKey(song.title, song.artist).ifEmpty { song.videoId } in unwanted))
+
+    fun isDisliked(song: Song): Boolean = song in dislikes
 
     /** What skipping its songs takes from an artist. */
     val skipped: List<MusicPlay> = log.filter { it.skipped }

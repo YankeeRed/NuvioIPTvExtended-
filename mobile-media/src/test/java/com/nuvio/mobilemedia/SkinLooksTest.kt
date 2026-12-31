@@ -63,6 +63,7 @@ import com.nuvio.mobilemedia.music.NowPlayingActions
 import com.nuvio.mobilemedia.music.NowPlayingContent
 import com.nuvio.mobilemedia.music.NowPlayingPanel
 import com.nuvio.mobilemedia.music.SongDownloadState
+import com.nuvio.mobilemedia.music.armAngle
 import com.nuvio.mobilemedia.music.armLift
 import com.nuvio.mobilemedia.music.flipMove
 import com.nuvio.mobilemedia.music.flipWay
@@ -81,6 +82,7 @@ import com.nuvio.mobilemedia.youtube.YtUiState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -172,12 +174,38 @@ class SkinLooksTest {
         picture("hifi-turntable")
         listOf("Lyrics", "Radio", "1:21", "3:44", "Mira Vale").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithContentDescription("Liked").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dislike").assertIsDisplayed()
         state = playing.copy(song = songs[2], index = 2, positionMs = 0)
         compose.mainClock.advanceTimeBy(560)
         picture("hifi-flip")
         compose.mainClock.advanceTimeBy(1_500)
         compose.onNodeWithText("Odd Lanterns").assertIsDisplayed()
         picture("hifi-flipped")
+    }
+
+    @Test
+    fun theArmIsNearTheLabelAtTheEnd() {
+        page(MediaSkin.HIFI, side = 0) { NowPlayingContent(playing.copy(positionMs = 215_000), true, SongDownloadState(), words, actions = NowPlayingActions()) }
+        compose.mainClock.advanceTimeBy(1_500)
+        picture("hifi-arm-end")
+    }
+
+    @Test
+    fun theSleepTimerWaitsForTheSong() {
+        page(MediaSkin.HIFI) { MediaHeader("Queue", {}); Queue(playing.copy(sleepAfterSong = true)) {} }
+        compose.onNodeWithText("Music stops after this song").assertIsDisplayed()
+        compose.onNodeWithText("End of song").assertIsDisplayed()
+        compose.onNodeWithText("Let the last song finish").assertIsDisplayed()
+        picture("hifi-sleep")
+    }
+
+    @Test
+    fun aDislikedSong() {
+        var asked = 0
+        page(MediaSkin.HIFI, side = 0) { NowPlayingContent(playing, false, SongDownloadState(), words, disliked = true, actions = NowPlayingActions(dislike = { asked++ })) }
+        compose.onNodeWithContentDescription("Disliked").performClick()
+        assertEquals(1, asked)
+        picture("hifi-disliked")
     }
 
     @Test
@@ -197,7 +225,7 @@ class SkinLooksTest {
     @Test
     fun theLibraryOnTheDisplay() {
         page(MediaSkin.HIFI) {
-            MediaHeader("Library", {})
+            MediaHeader("Library", {}) { listOf(MediaIcons.Party, MediaIcons.Listening, MediaIcons.Account, MediaIcons.Settings).forEach { MediaIconButton(it, "") {} } }
             MusicLibraryScreen(
                 liked = emptyList(), recents = songs, playlists = emptyList(), accountName = "You", accountLiked = songs, accountPlaylists = emptyList(),
                 accountTaste = AccountTaste(), accountLoading = false, onRefreshAccount = {}, onSignIn = {}, onPlay = { _, _ -> }, onOpenAccountPlaylist = {}, onOpenPlaylist = {},
@@ -330,6 +358,9 @@ class SkinLooksTest {
     fun aFlipLiftsTheArmFirst() {
         assertEquals(0f, armLift(0f), .001f)
         assertEquals(1f, armLift(.5f), .001f)
+        // Inward as the song goes on, and clear of the record while it is up, wherever it was.
+        assertTrue(armAngle(0f, 0f) < armAngle(.5f, 0f) && armAngle(.5f, 0f) < armAngle(1f, 0f))
+        assertEquals(armAngle(0f, 1f), armAngle(1f, 1f), .001f)
         assertEquals(0f, armLift(1f), .001f)
         assertEquals(0f, flipMove(.1f), .001f)
         assertEquals(1f, flipMove(.9f), .001f)

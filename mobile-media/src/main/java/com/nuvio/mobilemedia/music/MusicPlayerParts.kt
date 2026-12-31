@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -205,6 +207,12 @@ internal fun PlayerRoundButton(
         if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(5.dp).clip(CircleShape).background(if (hifi) HiFiBlue else Color.White))
     }
 }
+
+/** The thumb down beside the heart. */
+@Composable
+internal fun DislikeButton(disliked: Boolean, onClick: () -> Unit) = PlayerRoundButton(if (disliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+    stringResource(if (disliked) R.string.music_disliked else R.string.touch_youtube_ui_dislike), iconSize = 25.dp,
+    tint = if (!disliked) Color.White else if (hifi) HiFiBlue else LikedRed, onClick = onClick)
 
 /** An icon with its name under it. [progress] draws how far a download is. */
 @Composable

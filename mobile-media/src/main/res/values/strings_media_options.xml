@@ -71,7 +71,8 @@
     <string name="mopt_autoplay">Autoplay</string>
     <string name="mopt_skip_silence">Skip silence</string>
     <string name="mopt_speed">Playback speed</string>
-    <string name="mopt_fade">Fade</string>
+    <string name="mopt_fade">Crossfade: songs blend into each other</string>
+    <string name="mopt_even_volume">Even volume for all songs</string>
     <string name="mopt_seconds">%1$d s</string>
     <string name="mopt_equalizer">Equalizer</string>
     <string name="mopt_eq_flat">Flat</string>

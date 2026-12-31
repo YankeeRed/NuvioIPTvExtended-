@@ -164,6 +164,7 @@ internal object LiveTvKeys {
     const val calendarInMenu = "calendar_in_menu"
     const val calendarUpcomingRow = "calendar_upcoming_row"
     const val sagasRow = "sagas_row"
+    const val mediaInContinue = "media_in_continue"
     const val calendarNewEpisodeCards = "calendar_new_episode_cards"
     const val calendarHideSpoilers = "calendar_hide_spoilers"
     const val calendarCountry = "calendar_country"
@@ -1418,6 +1419,7 @@ internal open class LiveTvPreferencesStore {
             calendarInMenu = p.bool(LiveTvKeys.calendarInMenu) ?: d.calendarInMenu,
             calendarUpcomingRow = p.bool(LiveTvKeys.calendarUpcomingRow) ?: d.calendarUpcomingRow,
             sagasRow = p.bool(LiveTvKeys.sagasRow) ?: d.sagasRow,
+            mediaInContinue = p.bool(LiveTvKeys.mediaInContinue) ?: d.mediaInContinue,
             calendarNewEpisodeCards = p.bool(LiveTvKeys.calendarNewEpisodeCards) ?: d.calendarNewEpisodeCards,
             calendarHideSpoilers = p.bool(LiveTvKeys.calendarHideSpoilers) ?: d.calendarHideSpoilers,
             calendarCountry = p.str(LiveTvKeys.calendarCountry) ?: d.calendarCountry,
@@ -1837,6 +1839,7 @@ internal open class LiveTvPreferencesStore {
         // keys are never written here, so a TV's choices pass through untouched.
         p[LiveTvKeys.calendarUpcomingRow] = s.calendarUpcomingRow
         p[LiveTvKeys.sagasRow] = s.sagasRow
+        p[LiveTvKeys.mediaInContinue] = s.mediaInContinue
         p[LiveTvKeys.calendarNewEpisodeCards] = s.calendarNewEpisodeCards
         p[LiveTvKeys.calendarHideSpoilers] = s.calendarHideSpoilers
         p[LiveTvKeys.calendarCountry] = s.calendarCountry
