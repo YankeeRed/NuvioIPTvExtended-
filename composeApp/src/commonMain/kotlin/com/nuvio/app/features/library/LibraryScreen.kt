@@ -119,6 +119,7 @@ import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.withCustomPosterUrl
 import com.nuvio.app.features.watchprogress.startedShows
+import com.nuvio.app.features.watchprogress.watchedCount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -1132,7 +1133,7 @@ internal fun LibraryChip(
     error: Boolean = false,
     onClick: () -> Unit,
 ) {
-    if (LocalTicketLook.current && !loading && !error) return TicketChip(label, selected, onClick)
+    if (LocalTicketLook.current && !loading && !error) return TicketChip(label, selected, onClick = onClick)
     val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier

@@ -282,7 +282,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
 
 @Composable
 private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
-    if (LocalTicketLook.current) TicketChip(label, selected, onClick)
+    if (LocalTicketLook.current) TicketChip(label, selected, onClick = onClick)
     else FilterChip(selected = selected, onClick = onClick, label = { Text(label, maxLines = 1) })
 }
 

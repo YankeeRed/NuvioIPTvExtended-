@@ -26,6 +26,14 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Live TV in the new look.** Live TV, the TV guide and Multiview are tickets too, like Home, Search, Library and Downloads.
+  - Groups are tickets with a peek at their channels, and the stub counts them. Tap one to open it. The star for picking favorites, holding for options and locked groups work as before.
+  - A channel's stub shows how much of the show is left, or the live score of the game it is showing. Without guide information it shows the channel number.
+  - Tap the playlist ticket to see all your playlists at once. Hold one to give it another name.
+  - In the guide, the name of a show that started earlier stays in view, and the time it is now has its own tag above the grid.
+  - Guide filters open in the same window as in the Library and work right away. The filters that are on show under the groups; tap one to take it away.
+  - Multiview marks the channel you hear with a colored frame and name, and its window shows what is on for each channel.
+  - Your Live TV settings for logos, names, numbers, compact or detailed rows and the now line still count. Turn off Ticket look in Settings to get the old screens back.
 - **Library in the new look.** Saved, Downloaded and Cloud are big names at the top, on one line with the buttons. Type, order and filters are on one ticket, and shows you've started say how far you are on the poster, like 3/12.
   - Everything to filter by (list, genre, year, watched) is in one window under Filters, together with how the page is shown. The filters that are on stand under the ticket; tap one to take it off.
   - Downloaded titles and Cloud titles are tickets with the number of episodes or files and the size or the service on the part to tear off. In Cloud, service, kind and view are on one ticket and refresh is in the search box. The Cloud list shows two lines of a file's name.

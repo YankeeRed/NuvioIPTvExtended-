@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,13 +57,13 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.PartsTicket
 import com.nuvio.app.core.ui.SlantedTabs
 import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketFilterChip
 import com.nuvio.app.core.ui.TicketPart
 import com.nuvio.app.core.ui.TicketProgress
 import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.ticketChip
 import com.nuvio.app.features.home.ticket.StubLine
 import com.nuvio.app.features.home.ticket.StubNumber
 import com.nuvio.app.features.home.ticket.TicketFrame
@@ -79,7 +78,6 @@ import nuvio.composeapp.generated.resources.library_source_saved
 import nuvio.composeapp.generated.resources.library_source_servers
 import nuvio.composeapp.generated.resources.ticket_episodes
 import nuvio.composeapp.generated.resources.ticket_files
-import nuvio.composeapp.generated.resources.ticket_filter_remove
 import nuvio.composeapp.generated.resources.ticket_filters
 import nuvio.composeapp.generated.resources.ticket_filters_clear
 import nuvio.composeapp.generated.resources.ticket_filters_none
@@ -157,15 +155,7 @@ internal fun TicketLibraryControls(
                 if (source != null) Text(source, style = MaterialTheme.typography.bodyMedium, color = colors.textMuted, maxLines = 1)
                 on.forEach { filter ->
                     val label = filter.options.firstOrNull { it.key == filter.selectedKey }?.label ?: filter.selectedKey
-                    Box(Modifier.height(48.dp).clickable(role = Role.Button, onClick = filter::clear), Alignment.Center) {
-                        Row(
-                            Modifier.ticketChip(on = true, outlined = true).padding(start = 13.dp, end = 9.dp, top = 7.dp, bottom = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.accent, maxLines = 1)
-                            Icon(Icons.Rounded.Close, stringResource(Res.string.ticket_filter_remove), Modifier.size(15.dp), tint = colors.accent)
-                        }
-                    }
+                    TicketFilterChip(label, filter::clear)
                 }
             }
             if (count != null) Text(
@@ -174,7 +164,12 @@ internal fun TicketLibraryControls(
             )
         }
     }
-    if (open) TicketFilterSheet(filters, view, count) { open = false }
+    if (open) TicketFilterSheet(
+        filters = filters + listOfNotNull(view),
+        button = if (count != null) pluralStringResource(Res.plurals.ticket_show_titles, count, count) else stringResource(Res.string.action_done),
+        onClear = if (on.isNotEmpty()) ({ filters.forEach(TicketFilter::clear) }) else null,
+        onDismiss = { open = false },
+    )
 }
 
 private val ThreeParts = listOf(0.31f, 0.37f, 0.32f)
@@ -182,7 +177,14 @@ private val TwoParts = listOf(0.5f, 0.5f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TicketFilterSheet(filters: List<TicketFilter>, view: TicketFilter?, count: Int?, onDismiss: () -> Unit) {
+internal fun TicketFilterSheet(
+    filters: List<TicketFilter>,
+    button: String,
+    onClear: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    /** More under the choices of the filter with this index. */
+    after: @Composable (Int) -> Unit = {},
+) {
     val colors = MaterialTheme.nuvio.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -191,21 +193,21 @@ private fun TicketFilterSheet(filters: List<TicketFilter>, view: TicketFilter?, 
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = nuvioSafeBottomPadding(16.dp))) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 TicketTitle(stringResource(Res.string.ticket_filters), 29.sp, Modifier.weight(1f))
-                if (filters.any { it.isOn }) TextButton(onClick = { filters.forEach(TicketFilter::clear) }) {
+                if (onClear != null) TextButton(onClick = onClear) {
                     Text(stringResource(Res.string.ticket_filters_clear), color = colors.accent, fontWeight = FontWeight.Bold)
                 }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                (filters + listOfNotNull(view)).forEach { TicketFilterChoices(it) }
+                filters.forEachIndexed { index, filter ->
+                    TicketFilterChoices(filter)
+                    after(index)
+                }
             }
             Box(
                 Modifier.padding(top = 18.dp).fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(4.dp)).background(colors.accent).clickable(role = Role.Button, onClick = close),
                 Alignment.Center,
             ) {
-                Text(
-                    if (count != null) pluralStringResource(Res.plurals.ticket_show_titles, count, count) else stringResource(Res.string.action_done),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.onAccent,
-                )
+                Text(button, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.onAccent)
             }
         }
     }

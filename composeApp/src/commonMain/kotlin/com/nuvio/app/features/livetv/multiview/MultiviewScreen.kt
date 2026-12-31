@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -56,6 +57,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +70,17 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.TicketSearchField
+import com.nuvio.app.core.ui.TicketTitle
+import com.nuvio.app.core.ui.partsTicket
+import com.nuvio.app.features.livetv.model.LiveTvClock
+import com.nuvio.app.features.livetv.ui.AddChannel
+import com.nuvio.app.features.livetv.ui.PaneName
+import com.nuvio.app.features.livetv.ui.PickerChannelTicket
+import com.nuvio.app.features.livetv.ui.localizedGuideTitle
+import com.nuvio.app.features.livetv.ui.visibleListing
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -166,6 +179,7 @@ import nuvio.composeapp.generated.resources.livetv_mv_three_left
 import nuvio.composeapp.generated.resources.livetv_mv_four_top
 import nuvio.composeapp.generated.resources.livetv_ui_sports
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.ticket_sports_games
 import org.jetbrains.compose.resources.stringResource
 import nuvio.composeapp.generated.resources.livetv_mv_dual
 import nuvio.composeapp.generated.resources.livetv_mv_quad
@@ -574,7 +588,7 @@ internal data class MultiviewPickerGroup(val id: String, val title: String, val 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MultiviewPane(
+internal fun MultiviewPane(
     ownerId: Int,
     pane: Int,
     channel: LiveChannel?,
@@ -603,10 +617,12 @@ private fun MultiviewPane(
         if (overlaysShown || busy || channel == null || !playbackActive) 1f else 0f,
         tween(MULTIVIEW_FADE_MS), label = "multiviewPaneOverlay",
     )
+    val ticketLook = LocalTicketLook.current
     val edge = if (focused) tokens.colors.accent else tokens.colors.borderDefault
+    val paneShape = if (ticketLook) RoundedCornerShape(5.dp) else tokens.shapes.compactCard
     Box(
-        modifier.clip(tokens.shapes.compactCard).background(tokens.colors.surfaceCard)
-            .border(if (focused) 2.dp else 1.dp, edge.copy(alpha = edge.alpha * overlay), tokens.shapes.compactCard),
+        modifier.clip(paneShape).background(tokens.colors.surfaceCard)
+            .border(if (focused) 2.dp else 1.dp, edge.copy(alpha = edge.alpha * overlay), paneShape),
     ) {
         if (channel != null && playbackActive) {
             // A replacement gets a new native owner; disposing the old pane closes its connection.
@@ -691,7 +707,8 @@ private fun MultiviewPane(
             },
             contentAlignment = Alignment.Center,
         ) {
-            if (channel == null) {
+            if (channel == null && ticketLook) AddChannel()
+            else if (channel == null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
                     Icon(Icons.Filled.Add, contentDescription = null, tint = tokens.colors.accent)
                     Text(stringResource(Res.string.livetv_ui_mv_add_channel), color = tokens.colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
@@ -713,19 +730,23 @@ private fun MultiviewPane(
                 .graphicsLayer { alpha = overlay }
                 .background(Brush.verticalGradient(listOf(
                     tokens.colors.background.copy(alpha = 0f),
-                    tokens.colors.background.copy(alpha = 0.6f),
+                    tokens.colors.background.copy(alpha = if (ticketLook && channel == null) 0f else 0.6f),
                 )))
-                .padding(start = NuvioTokens.Space.s8, top = NuvioTokens.Space.s16),
+                .padding(start = if (ticketLook) 0.dp else NuvioTokens.Space.s8, top = NuvioTokens.Space.s16),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
         ) {
-            if (focused) Icon(
+            if (ticketLook) PaneName(
+                channel?.name ?: stringResource(Res.string.livetv_ui_mv_pane_n, pane + 1), nowTitle, heard = focused, empty = channel == null,
+                modifier = Modifier.weight(1f).padding(bottom = NuvioTokens.Space.s6),
+            )
+            if (focused && !ticketLook) Icon(
                 Icons.Filled.VolumeUp,
                 contentDescription = stringResource(Res.string.livetv_ui_mv_audio_selected),
                 tint = tokens.colors.textPrimary,
                 modifier = Modifier.padding(bottom = NuvioTokens.Space.s8).size(14.dp),
             )
-            Column(Modifier.weight(1f).padding(bottom = NuvioTokens.Space.s6)) {
+            if (!ticketLook) Column(Modifier.weight(1f).padding(bottom = NuvioTokens.Space.s6)) {
                 Text(
                     channel?.name ?: stringResource(Res.string.livetv_ui_mv_pane_n, pane + 1),
                     style = MaterialTheme.typography.labelMedium,
@@ -760,7 +781,7 @@ private fun MultiviewCornerButton(onClick: () -> Unit, content: @Composable () -
     val tokens = MaterialTheme.nuvio
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(40.dp).clip(CircleShape).background(tokens.colors.background.copy(alpha = 0.6f)),
+        modifier = Modifier.size(40.dp).clip(if (LocalTicketLook.current) RoundedCornerShape(5.dp) else CircleShape).background(tokens.colors.background.copy(alpha = 0.6f)),
     ) { content() }
 }
 
@@ -810,12 +831,75 @@ internal fun MultiviewControlsSheet(
             // With an IME-reduced 180dp window, merge the header into that same toolbar:
             // The merged toolbar also removes outer search spacing to preserve a full row.
             val mergedToolbar = maxHeight < 240.dp
+            // Too short for the search box and the groups under each other: the rows of the other look.
+            val ticketLook = LocalTicketLook.current && maxHeight >= 300.dp
+            val wide = maxWidth >= 560.dp
             val actions: @Composable () -> Unit = {
                 IconButton(onClick = { onClear(target) }, enabled = selection.channels[target] != null, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.DeleteOutline, contentDescription = stringResource(Res.string.livetv_ui_mv_clear_pane, target + 1), tint = if (selection.channels[target] == null) tokens.colors.textDisabled else tokens.colors.textPrimary)
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.livetv_ui_mv_close_controls), tint = tokens.colors.textPrimary)
+                }
+            }
+            if (ticketLook) return@BoxWithConstraints Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TicketTitle(stringResource(Res.string.livetv_ui_multiview), 27.sp)
+                    Text(
+                        stringResource(Res.string.livetv_ui_mv_pane_n, target + 1) + " · " + (selection.channels[target]?.name ?: stringResource(Res.string.livetv_ui_mv_empty_pane)),
+                        Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    actions()
+                }
+                if (wide) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LayoutTicket(selection, expandedLandscapeWindow, onLayout, Modifier.weight(1f))
+                    PaneSquares(selection, target) { targetPane = it }
+                } else {
+                    LayoutTicket(selection, expandedLandscapeWindow, onLayout, Modifier.fillMaxWidth())
+                    Box(Modifier.padding(top = 8.dp)) { PaneSquares(selection, target) { targetPane = it } }
+                }
+                val searchLabel = stringResource(Res.string.livetv_ui_mv_search, target + 1)
+                TicketSearchField(
+                    query, { query = it }, groupTitle?.let { stringResource(Res.string.livetv_ui_mv_search_group, it, target + 1) } ?: searchLabel, focused = false,
+                    modifier = Modifier.padding(top = 8.dp).semantics { contentDescription = searchLabel },
+                )
+                if (onSports != null || groups.isNotEmpty()) {
+                    val titles = remember(groups) { groups.associate { it.id to it.title + " · " + it.channels.size } }
+                    SlantedTabs(
+                        listOf(AllChannels) + listOfNotNull(SportsGames.takeIf { onSports != null }) + groups.map { it.id }, group ?: AllChannels,
+                        { id -> if (id == SportsGames) onSports?.invoke(target) else onGroup(id.takeIf { it != AllChannels }) }, Modifier.fillMaxWidth().padding(top = 4.dp).height(44.dp),
+                    ) { id ->
+                        when (id) {
+                            AllChannels -> stringResource(Res.string.livetv_ui_all_groups)
+                            SportsGames -> stringResource(Res.string.ticket_sports_games)
+                            else -> titles[id].orEmpty()
+                        }
+                    }
+                } else Spacer(Modifier.height(8.dp))
+                val generation by LiveTvRepository.guideGeneration.collectAsStateWithLifecycle()
+                val now by produceState(LiveTvClock.nowMs()) {
+                    while (true) { delay(30_000); value = LiveTvClock.nowMs() }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp)) {
+                    if (matches.isEmpty()) item {
+                        Text(
+                            when {
+                                channels.isEmpty() -> stringResource(Res.string.livetv_ui_mv_no_available)
+                                query.isBlank() && groupTitle != null -> stringResource(Res.string.livetv_ui_mv_none_in, groupTitle)
+                                else -> stringResource(Res.string.livetv_ui_mv_no_match)
+                            },
+                            Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted,
+                        )
+                    }
+                    items(matches, key = { it.key }) { channel ->
+                        PickerChannelTicket(
+                            channel,
+                            playing = visibleListing(channel.key, now, generation)?.now?.title?.let { localizedGuideTitle(it) },
+                            pane = selection.channels.indexOfFirst { it?.key == channel.key }.takeIf { it in 0 until selection.layout.paneCount },
+                            isPicked = selection.channels[target]?.key == channel.key,
+                            onClick = { onAssign(target, channel) },
+                        )
+                    }
                 }
             }
             Column(Modifier.fillMaxSize()) {
@@ -882,6 +966,62 @@ internal fun MultiviewControlsSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+private const val AllChannels = "all"
+private const val SportsGames = "sports"
+
+/** How many channels at once, each with a little picture, on one ticket. */
+@Composable
+private fun LayoutTicket(selection: MultiviewSelection, expandedLandscape: Boolean, onLayout: (MultiviewLayout) -> Unit, modifier: Modifier) {
+    val tokens = MaterialTheme.nuvio
+    val layouts = tabletMultiviewChoices(expandedLandscape)
+    val picked = effectiveMultiviewLayout(selection.layout, expandedLandscape, false)
+    // A tablet has more layouts than fit on a ticket.
+    if (layouts.size > 4) return Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        layouts.forEach { LayoutChip(it, selected = it == picked, onClick = { onLayout(it) }) }
+    }
+    Row(modifier.height(44.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).partsTicket(List(layouts.size) { 1f / layouts.size })) {
+        layouts.forEach { layout ->
+            val color = if (layout == picked) tokens.colors.accent else tokens.colors.textMuted
+            Row(
+                Modifier.weight(1f).fillMaxHeight().selectable(selected = layout == picked, role = Role.RadioButton, onClick = { onLayout(layout) }).padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                LayoutPicture(layout, color)
+                TicketTitle(multiviewLayoutLabel(layout), 19.sp, Modifier.padding(top = 2.dp), color)
+            }
+        }
+    }
+}
+
+/** Which place in Multiview the picked channel goes to. */
+@Composable
+private fun PaneSquares(selection: MultiviewSelection, target: Int, onTarget: (Int) -> Unit) {
+    val colors = MaterialTheme.nuvio.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.livetv_ui_pane), style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
+        repeat(selection.layout.paneCount) { pane ->
+            val on = pane == target
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(4.dp)).background(if (on) colors.accent else colors.surfaceCard)
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onTarget(pane) }),
+                contentAlignment = Alignment.Center,
+            ) { TicketTitle("${pane + 1}", 20.sp, Modifier.padding(top = 2.dp), if (on) colors.onAccent else colors.textMuted) }
+        }
+    }
+}
+
+@Composable
+private fun LayoutPicture(layout: MultiviewLayout, color: Color) {
+    Canvas(Modifier.size(width = 26.dp, height = 18.dp)) {
+        val gap = 1.dp.toPx()
+        layout.paneBounds(tall = false, expandedLandscape = true).forEach { pane ->
+            drawRoundRect(color = color, topLeft = Offset(size.width * pane.left + gap / 2, size.height * pane.top + gap / 2),
+                size = Size((size.width * (pane.right - pane.left) - gap).coerceAtLeast(0f), (size.height * (pane.bottom - pane.top) - gap).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius(2.dp.toPx()))
         }
     }
 }
@@ -986,14 +1126,7 @@ private fun LayoutChip(layout: MultiviewLayout, selected: Boolean, onClick: () -
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
     ) {
-        Canvas(Modifier.size(width = 26.dp, height = 18.dp)) {
-            val gap = 1.dp.toPx()
-            layout.paneBounds(tall = false, expandedLandscape = true).forEach { pane ->
-                drawRoundRect(color = color, topLeft = Offset(size.width * pane.left + gap / 2, size.height * pane.top + gap / 2),
-                    size = Size((size.width * (pane.right - pane.left) - gap).coerceAtLeast(0f), (size.height * (pane.bottom - pane.top) - gap).coerceAtLeast(0f)),
-                    cornerRadius = CornerRadius(2.dp.toPx()))
-            }
-        }
+        LayoutPicture(layout, color)
         Text(multiviewLayoutLabel(layout), style = MaterialTheme.typography.labelLarge, color = color)
     }
 }

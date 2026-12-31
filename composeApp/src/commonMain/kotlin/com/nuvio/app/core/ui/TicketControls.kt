@@ -3,6 +3,7 @@ package com.nuvio.app.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_search_clear
+import nuvio.composeapp.generated.resources.ticket_filter_remove
 import org.jetbrains.compose.resources.stringResource
 
 internal val TicketFieldHeight = 54.dp
@@ -125,13 +129,30 @@ internal fun Modifier.ticketChip(on: Boolean, outlined: Boolean): Modifier {
 }
 
 @Composable
-internal fun TicketChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun TicketChip(label: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.nuvio.colors
-    Box(Modifier.height(48.dp).selectable(selected, interactionSource = null, indication = null, role = Role.Tab, onClick = onClick), Alignment.Center) {
+    val tap = if (onLongClick == null) Modifier.selectable(selected, interactionSource = null, indication = null, role = Role.Tab, onClick = onClick)
+        else Modifier.semantics { this.selected = selected }.combinedClickable(interactionSource = null, indication = null, role = Role.Tab, onLongClick = onLongClick, onClick = onClick)
+    Box(Modifier.height(48.dp).then(tap), Alignment.Center) {
         Text(
             label, Modifier.ticketChip(selected, outlined = true).padding(horizontal = 13.dp, vertical = 8.dp),
             style = MaterialTheme.typography.labelLarge, color = if (selected) colors.accent else colors.textMuted, maxLines = 1,
         )
+    }
+}
+
+/** A filter that is on. A tap takes it away. */
+@Composable
+internal fun TicketFilterChip(label: String, onRemove: () -> Unit) {
+    val colors = MaterialTheme.nuvio.colors
+    Box(Modifier.height(48.dp).clickable(role = Role.Button, onClick = onRemove), Alignment.Center) {
+        Row(
+            Modifier.ticketChip(on = true, outlined = true).padding(start = 13.dp, end = 9.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.accent, maxLines = 1)
+            Icon(Icons.Rounded.Close, stringResource(Res.string.ticket_filter_remove), Modifier.size(15.dp), tint = colors.accent)
+        }
     }
 }
 
@@ -165,23 +186,27 @@ internal class TicketPart(
     val onSelected: (NuvioDropdownOption) -> Unit = {},
 )
 
+/** A card as a ticket in parts, that tears between them. [shares] are their parts of the width, and add up to 1. */
+@Composable
+internal fun Modifier.partsTicket(shares: List<Float>): Modifier {
+    val colors = MaterialTheme.nuvio.colors
+    val line = colors.accent.copy(alpha = 0.75f)
+    val shape = remember(shares) { PartsShape(if (shares.size < 2) emptyList() else shares.dropLast(1).runningReduce(Float::plus), 8.dp) }
+    return clip(shape).background(colors.surfaceCard).drawWithContent {
+        drawContent()
+        val gap = shape.notch.toPx() + 4.dp.toPx()
+        val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
+        shape.places(size.width, layoutDirection).forEach { at ->
+            drawLine(line, Offset(at, gap), Offset(at, size.height - gap), strokeWidth = 1.5.dp.toPx(), pathEffect = dashes)
+        }
+    }
+}
+
 /** Several choices on one ticket. [shares] are their parts of the width, and add up to 1. */
 @Composable
 internal fun PartsTicket(parts: List<TicketPart>, shares: List<Float>, modifier: Modifier = Modifier, thin: Boolean = false) {
-    val colors = MaterialTheme.nuvio.colors
-    val line = colors.accent.copy(alpha = 0.75f)
     val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
-    val shape = remember(shares) { PartsShape(shares.dropLast(1).runningReduce(Float::plus), 8.dp) }
-    Row(
-        modifier.fillMaxWidth().height((if (thin) 48.dp else 70.dp) * scale).clip(shape).background(colors.surfaceCard).drawWithContent {
-            drawContent()
-            val gap = shape.notch.toPx() + 4.dp.toPx()
-            val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
-            shape.places(size.width, layoutDirection).forEach { at ->
-                drawLine(line, Offset(at, gap), Offset(at, size.height - gap), strokeWidth = 1.5.dp.toPx(), pathEffect = dashes)
-            }
-        },
-    ) {
+    Row(modifier.fillMaxWidth().height((if (thin) 48.dp else 70.dp) * scale).partsTicket(shares)) {
         parts.forEachIndexed { index, part -> PartOfTicket(part, shares[index], thin) }
     }
 }

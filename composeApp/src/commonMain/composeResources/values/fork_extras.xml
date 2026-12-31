@@ -882,4 +882,17 @@
         <item quantity="one">Show %1$d title</item>
         <item quantity="other">Show %1$d titles</item>
     </plurals>
+    <string name="ticket_playlist">Playlist</string>
+    <string name="ticket_playlists">Playlists</string>
+    <string name="ticket_playlist_hold">Hold a playlist to rename it.</string>
+    <string name="ticket_known_language">Known language</string>
+    <string name="ticket_sports_games">Sports games</string>
+    <plurals name="ticket_channels">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <plurals name="ticket_show_channels">
+        <item quantity="one">Show %1$d channel</item>
+        <item quantity="other">Show %1$d channels</item>
+    </plurals>
 </resources>

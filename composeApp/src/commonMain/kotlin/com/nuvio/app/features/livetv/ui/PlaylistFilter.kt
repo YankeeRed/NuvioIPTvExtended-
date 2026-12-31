@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,9 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.LiveTvRepository
@@ -117,8 +120,8 @@ internal fun PlaylistDropdown(
     val renameOwner = if (onRename != null) rememberPlaylistRenameOwner() else null
     val latestChoices = rememberUpdatedState(choices)
     var renameRequest by remember { mutableStateOf<PlaylistRenameRequest?>(null) }
-    fun rename() {
-        val choice = editable ?: return
+    fun rename(choice: PlaylistChoice? = editable) {
+        if (choice == null) return
         val save = onRename ?: return
         val owner = renameOwner ?: return
         if (!owner.current()) return
@@ -127,6 +130,24 @@ internal fun PlaylistDropdown(
         }) { name -> save(choice, name) }
         menuOpen = false
     }
+    if (LocalTicketLook.current) {
+        val name = current?.name ?: editable?.name?.takeIf { onRename != null } ?: stringResource(if (compact) Res.string.livetv_ui_all else Res.string.livetv_ui_all_playlists)
+        Box(modifier.fillMaxWidth()) {
+            if (!compact) PlaylistTicket(name, current?.detail ?: allDetail, onOpen = { menuOpen = true }, onRename = if (onRename != null && current != null) ({ rename() }) else null)
+            else Row(Modifier.fillMaxWidth().clickable { menuOpen = true }.padding(vertical = NuvioTokens.Space.s6), verticalAlignment = Alignment.CenterVertically) {
+                TicketTitle(name, 18.sp, Modifier.weight(1f))
+                Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = tokens.colors.textMuted, modifier = Modifier.size(NuvioTokens.Icon.sm))
+            }
+        }
+        if (menuOpen) PlaylistSheet(
+            choices, current?.id, hidden, onSelect,
+            onRename = if (onRename != null) ({ rename(it) }) else null,
+            onOpenHidden = onOpenHidden,
+            onDismiss = { menuOpen = false },
+        )
+        renameRequest?.let { request -> PlaylistRenameDialog(request) { renameRequest = null } }
+        return
+    }
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -134,7 +155,7 @@ internal fun PlaylistDropdown(
                 .clip(RoundedCornerShape(NuvioTokens.Radius.md))
                 .background(tokens.colors.surface)
                 .then(if (onRename != null && editable != null) Modifier.combinedClickable(
-                    onClick = { menuOpen = true }, onLongClick = ::rename,
+                    onClick = { menuOpen = true }, onLongClick = { rename() },
                 ) else Modifier.clickable { menuOpen = true })
                 .padding(horizontal = if (compact) NuvioTokens.Space.s8 else NuvioTokens.Space.s12, vertical = if (compact) NuvioTokens.Space.s6 else NuvioTokens.Space.s10),
             verticalAlignment = Alignment.CenterVertically,
@@ -158,7 +179,7 @@ internal fun PlaylistDropdown(
                 MenuItem(text = c.name, selected = current?.id == c.id, onClick = { menuOpen = false; onSelect(c.id) })
             }
             if (onRename != null && editable != null) {
-                MenuItem(text = stringResource(Res.string.livetv_rec_rename) + ": " + editable.name, onClick = ::rename)
+                MenuItem(text = stringResource(Res.string.livetv_rec_rename) + ": " + editable.name, onClick = { rename() })
             }
             hidden.forEach { h ->
                 HiddenPlaylistItem(h, onClick = onOpenHidden?.let { open -> { menuOpen = false; open(h) } })
@@ -169,7 +190,7 @@ internal fun PlaylistDropdown(
 }
 
 @Composable
-private fun HiddenPlaylistItem(item: HiddenPlaylist, onClick: (() -> Unit)?) {
+internal fun HiddenPlaylistItem(item: HiddenPlaylist, onClick: (() -> Unit)?) {
     val tokens = MaterialTheme.nuvio
     val reason = stringResource(if (item.profileHidden) Res.string.livetv_ui_playlist_profile_hidden else Res.string.livetv_ui_playlist_all_hidden)
     Column(
