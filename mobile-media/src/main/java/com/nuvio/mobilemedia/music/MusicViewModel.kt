@@ -302,12 +302,14 @@ class MusicViewModel constructor(
                     val liked = readAccountTaste()
                     // Once every like has come in, their albums.
                     accountJob?.join()
-                    val all = liked.map { it.toSong() } + _state.value.accountLibrary.liked
+                    val account = MusicAccountTaste.taste.value
+                    val sense = senseOf(liked.map { it.toSong() }, _state.value.accountLibrary.liked, account, MusicLibrary.artists.value)
+                    // Those of the history as well: whoever sang them is in the library.
+                    val all = liked.map { it.toSong() } + _state.value.accountLibrary.liked + account.history.map { it.toSong() }
                     if (MusicAccountRepository.isSignedIn()) {
                         // Its own coroutine: the lists take a while, and the albums of the likes don't wait for them.
                         launch {
-                            MusicAccountTaste.readLists(context, _state.value.accountLibrary.playlists,
-                                all.mapTo(HashSet()) { MusicFilters.normalizeArtistName(leadArtist(it)) } - "")
+                            MusicAccountTaste.readLists(context, _state.value.accountLibrary.playlists, sense.artists)
                             MusicAccountTaste.readLinks(context, MusicAccountTaste.taste.value.listSongs())
                         }
                         MusicAccountTaste.readLinks(context, all)
@@ -372,12 +374,18 @@ class MusicViewModel constructor(
         withTimeoutOrNull(20_000L) {
             while (_state.value.accountLibrary.liked.isEmpty() && accountJob?.isActive == true) delay(200L)
         }
-        val liked = (own + _state.value.accountLibrary.liked.take(1_000).map { it.toStoredSong() }).distinctBy { it.videoId }
-        val artists = (liked + MusicLibrary.recents.value).mapTo(HashSet()) { MusicFilters.normalizeArtistName(leadArtist(it.toSong())) }
-        MusicAccountTaste.readHistory(context, artists - "")
+        withContext(Dispatchers.IO) { MusicAccountTaste.load(context) }
+        val sense = withContext(Dispatchers.Default) {
+            // Playing a video in Music doesn't make its channel an artist.
+            MusicSense(own.map { it.toSong() } + _state.value.accountLibrary.liked + MusicLibrary.recents.value.map { it.toSong() },
+                MusicAccountTaste.taste.value.links, MusicLibrary.artists.value + MusicAccountTaste.taste.value.followed)
+        }
+        val liked = (own + _state.value.accountLibrary.liked.filterNot(sense::isVideo).take(1_000).map { it.toStoredSong() }).distinctBy { it.videoId }
+        val artists = sense.artists
+        MusicAccountTaste.readHistory(context, artists)
         // Looking up the subscriptions can take a while. They count from the next time on.
-        viewModelScope.launch { MusicAccountTaste.readFollowed(context, artists - "" +
-            MusicAccountTaste.taste.value.history.map { MusicFilters.normalizeArtistName(leadArtist(it.toSong())) }) }
+        viewModelScope.launch { MusicAccountTaste.readFollowed(context, artists +
+            MusicSense(MusicAccountTaste.taste.value.history.map { it.toSong() }, MusicAccountTaste.taste.value.links).artists) }
         return liked
     }
 

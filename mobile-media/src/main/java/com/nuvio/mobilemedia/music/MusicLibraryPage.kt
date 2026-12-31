@@ -244,11 +244,14 @@ internal fun MusicLibraryScreen(
     val stats = remember(recents, liked, accountLiked) { runCatching { MusicListeningStore.trackStats() }.getOrDefault(emptyMap()) }
     val downloaded = downloads.completed.map { it.song }
     val downloadedIds = remember(downloaded) { downloaded.mapTo(HashSet()) { it.videoId } }
-    val likedSongs = remember(liked, accountLiked, downloadedIds, playlists) {
-        mergeLiked(liked, accountLiked, downloadedIds, spotifyLikes(playlists).map { it.toSong() })
+    val sense = remember(liked, accountLiked, accountTaste.links, accountTaste.history, accountTaste.lists, accountTaste.followed, followed) {
+        senseOf(liked, accountLiked, accountTaste, followed)
     }
-    val librarySongs = remember(likedSongs, downloaded, playlists, accountTaste.links, accountTaste.lists) {
-        keptSongs(likedSongs, downloaded, playlists, accountTaste.links, accountTaste.listSongs())
+    val likedSongs = remember(liked, accountLiked, downloadedIds, playlists, sense) {
+        mergeLiked(liked, accountLiked.filterNot(sense::isVideo), downloadedIds, spotifyLikes(playlists).map { it.toSong() })
+    }
+    val librarySongs = remember(likedSongs, downloaded, playlists, accountTaste.links, accountTaste.lists, sense) {
+        keptSongs(likedSongs, downloaded, playlists, accountTaste.links, accountTaste.listSongs().filter(sense::isSongOfList))
     }
 
     val dislikes by MusicLibrary.disliked.collectAsState()
@@ -315,7 +318,7 @@ internal fun MusicLibraryScreen(
     val fromHistory = stringResource(R.string.music_lib_from_history)
     val songCount: (Int) -> String = { n -> context.resources.getQuantityString(R.plurals.music_dl_songs, n, n) }
 
-    val entries = remember(playlists, accountPlaylists, savedAlbums, followed, shows, episodes, librarySongs, accountTaste, stats) {
+    val entries = remember(playlists, accountPlaylists, savedAlbums, followed, shows, episodes, librarySongs, accountTaste, stats, sense) {
         buildList {
             playlists.forEach { p ->
                 val plays = p.songs.sumOf { stats[it.videoId]?.plays ?: 0 }
@@ -330,7 +333,7 @@ internal fun MusicLibraryScreen(
                     )
                 )
             }
-            accountPlaylists.forEachIndexed { index, p ->
+            accountPlaylists.filter { it.id !in VIDEO_LISTS && accountTaste.lists[it.id]?.isVideos != true }.forEachIndexed { index, p ->
                 add(
                     LibraryEntry(
                         key = "yt:" + p.id, type = EntryType.PLAYLIST, title = p.title,
@@ -405,7 +408,8 @@ internal fun MusicLibraryScreen(
                 )
             }
             // The artists the YouTube account subscribes to.
-            accountTaste.followed.forEachIndexed { index, a ->
+            // Those without a page were taken for artists by a video in the library. They need a song.
+            accountTaste.followed.filter { it.browseId.isNotBlank() || MusicFilters.normalizeArtistName(it.title) in sense.artists }.forEachIndexed { index, a ->
                 if ((a.browseId.isBlank() || artistIds.add(a.browseId)) && artistNames.add(MusicFilters.normalizeArtistName(a.title))) add(
                     LibraryEntry(
                         key = "ar:" + a.browseId.ifBlank { "name:" + MusicFilters.normalizeArtistName(a.title) },
@@ -419,7 +423,7 @@ internal fun MusicLibraryScreen(
             // Everybody else you have songs by, then those only in the history. Known by name: YouTube often leaves out the page.
             val ownIds = librarySongs.mapTo(HashSet()) { it.song.videoId }
             val history = accountTaste.history.map { it.toSong() }.filter { it.videoId !in ownIds }
-            namedArtists(librarySongs.map { it.song } + history, artistNames).forEachIndexed { index, artist ->
+            namedArtists((librarySongs.map { it.song } + history).filter(sense::givesArtist), artistNames).forEachIndexed { index, artist ->
                 val mine = artist.songs.filter { it.videoId in ownIds }
                 val cover = artist.songs.first().thumbnailUrl
                 val key = MusicFilters.normalizeArtistName(artist.name)
@@ -668,6 +672,9 @@ internal fun MusicLibraryScreen(
         }
     }
 }
+
+internal fun senseOf(liked: List<Song>, accountLiked: List<Song>, taste: AccountTaste, followed: List<SavedLibraryItem>): MusicSense =
+    MusicSense(liked + accountLiked + taste.history.map { it.toSong() } + taste.listSongs(), taste.links, followed + taste.followed)
 
 /** This phone's likes first (the newest you made here), then YouTube Music's, then Spotify's, each song once: its music video is the same song. */
 internal fun mergeLiked(local: List<Song>, account: List<Song>, downloaded: Set<String>, spotify: List<Song> = emptyList()): List<LibrarySong> {

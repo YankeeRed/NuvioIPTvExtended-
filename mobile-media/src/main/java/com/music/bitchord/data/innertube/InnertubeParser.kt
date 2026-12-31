@@ -1311,6 +1311,14 @@ object InnertubeParser {
 
     private const val MUSIC_VIDEO_TYPE_ATV = "MUSIC_VIDEO_TYPE_ATV"
 
+    /** What kind of upload YouTube Music calls the tracks of a watch queue, by video id. Tracks it says nothing about are left out. */
+    fun parseTrackTypes(root: JsonElement): Map<String, String> = buildMap {
+        collectRenderers(root, "playlistPanelVideoRenderer").forEach { row ->
+            val id = row.s("videoId") ?: return@forEach
+            row.musicVideoType()?.let { put(id, it) }
+        }
+    }
+
     /**
      * Tracks of a watch queue (`next` response) — the AutoPlay radio mix.
      *

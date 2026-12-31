@@ -26,6 +26,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Videos stay out of the Music library.** Liked videos, Watch later and playlists with only videos are no longer listed, and channels that don't make music aren't listed as artists.
+  - A video is anything over 15 minutes that isn't an album, mix or concert, or one called an episode, trailer, gameplay, review and so on. YouTube Music is also asked which tracks are official songs. An upload it doesn't know stays under Songs when you liked it, but its channel isn't an artist.
+  - Playing a video in Music no longer makes its channel an artist. Playlists with music in them stay as they are, videos included, but those videos aren't added to Songs.
+  - What you add yourself in the app (a heart, a download or your own playlist) is kept. Nothing is changed on your YouTube account. The first time takes a few minutes, while your songs are looked up again.
 - **One row per channel when you search.** With Group duplicate channels on, searching the guide or Live TV shows each channel once as well. Its other copies are under Backups in the player.
   - The switch is in Settings › Live TV › Channel display. It worked on the lists but not on search results. Channels with different names, like a 24/7 channel of one show, stay apart.
 - **The language filter understands country tags.** Pick English in the guide's Channel filters and channels tagged with another country ("DE: Cartoon Network", or a group called "ES | Kids") are gone.

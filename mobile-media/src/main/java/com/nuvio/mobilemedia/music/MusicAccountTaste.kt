@@ -50,23 +50,39 @@ internal data class AccountTaste(
 )
 
 @Serializable
-internal data class AccountListSongs(val songs: List<StoredSong> = emptyList(), val at: Long = 0L)
+internal data class AccountListSongs(val songs: List<StoredSong> = emptyList(), val at: Long = 0L,
+    /** How many entries it has, and how many are clearly videos; below zero when it was read before that counted. */
+    val total: Int = 0, val videos: Int = -1) {
+    /** A playlist of videos: no song among them. */
+    val isVideos: Boolean get() = songs.isEmpty() && total > 0 && videos * 2 >= total
+}
 
 /** Every song in the account's playlists, once. */
 internal fun AccountTaste.listSongs(): List<Song> = lists.values.flatMap { it.songs }.distinctBy { it.videoId }.map { it.toSong() }
 
 /** All empty for a song without an album, so it isn't looked up again. */
 @Serializable
-internal data class SongLinks(val artistId: String? = null, val albumId: String? = null, val albumName: String? = null)
+internal data class SongLinks(val artistId: String? = null, val albumId: String? = null, val albumName: String? = null,
+    /** Whether YouTube Music calls it a song or an artist's own video; null when it didn't say. */
+    val official: Boolean? = null,
+    /** Which lookup this is from. Older ones didn't ask whether it is official. */
+    val asked: Int = 0)
+
+private const val LINKS_ASKED = 1
+private val officialTypes = setOf("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC")
 
 internal fun Song.with(links: SongLinks?): Song = if (links == null) this else copy(
     artistId = links.artistId ?: artistId, albumId = albumId ?: links.albumId, albumName = albumName ?: links.albumName,
 )
 
 /** What [found] says about the tracks [asked] for; empty links for those YouTube Music doesn't know. */
-internal fun linksOf(asked: List<String>, found: List<Song>): Map<String, SongLinks> {
+internal fun linksOf(asked: List<String>, found: List<Song>, types: Map<String, String> = emptyMap()): Map<String, SongLinks> {
     val byId = found.associateBy { it.videoId }
-    return asked.associateWith { id -> byId[id]?.let { SongLinks(it.artistId, it.albumId, it.albumName) } ?: SongLinks() }
+    return asked.associateWith { id ->
+        // An answer without any kind says nothing about those that miss it.
+        val official = if (types.isEmpty()) null else types[id] in officialTypes
+        byId[id]?.let { SongLinks(it.artistId, it.albumId, it.albumName, official, LINKS_ASKED) } ?: SongLinks(official = official, asked = LINKS_ASKED)
+    }
 }
 
 /** An album that belongs in the library by itself: two of its songs are there, or one that isn't just a single. */
@@ -83,7 +99,7 @@ internal val musicTitle = Regex("""\bofficial (?:music |lyrics? )?(?:video|audio
 internal fun songsIn(watched: List<Song>, artists: Set<String>): List<Song> = watched.filter { song ->
     val channel = song.artist.trim()
     val byKnown = MusicFilters.normalizeArtistName(channel) in artists && song.durationMillis().let { it == 0L || it in 60_000L..480_000L }
-    song.isUsable() && (channel.endsWith(" - Topic", ignoreCase = true) || channel.endsWith("VEVO", ignoreCase = true) ||
+    song.isUsable() && !isClearlyVideo(song) && (channel.endsWith(" - Topic", ignoreCase = true) || channel.endsWith("VEVO", ignoreCase = true) ||
         musicTitle.containsMatchIn(song.title) || byKnown)
 }.distinctBy { it.videoId }
 
@@ -212,10 +228,11 @@ internal class MusicAccountTasteStore(private val library: MusicRuntime) {
             if (_taste.value.lists.keys.any { it !in wanted }) keep(context, from) { old -> old.copy(lists = old.lists.filterKeys { it in wanted }) }
             for (id in wanted) {
                 if (from != account || paused()) return@withContext
-                if (System.currentTimeMillis() - (_taste.value.lists[id]?.at ?: 0L) < LIST_FRESH_MS) continue
+                val known = _taste.value.lists[id]
+                if (known != null && known.videos >= 0 && System.currentTimeMillis() - known.at < LIST_FRESH_MS) continue
                 val songs = library.musicAccountRepository.playlistSongs(id).getOrNull() ?: continue
                 val music = musicOfList(songs, artists).map { it.toStoredSong() }
-                keep(context, from) { it.copy(lists = it.lists + (id to AccountListSongs(music, System.currentTimeMillis()))) }
+                keep(context, from) { it.copy(lists = it.lists + (id to AccountListSongs(music, System.currentTimeMillis(), songs.size, songs.count(::isClearlyVideo)))) }
                 delay(LISTS_EVERY_MS)
             }
         } finally {
@@ -229,14 +246,15 @@ internal class MusicAccountTasteStore(private val library: MusicRuntime) {
         if (!linking.tryLock()) return@withContext
         try {
             val from = account
-            val open = songs.filter { it.albumId == null && it.videoId.isNotBlank() && it.localUri == null && it.videoId !in _taste.value.links }
+            val open = songs.filter { it.albumId == null && it.videoId.isNotBlank() && it.localUri == null &&
+                _taste.value.links[it.videoId].let { link -> link == null || (link.albumId == null && link.asked < LINKS_ASKED) } }
                 .map { it.videoId }.distinct()
             for (batch in open.chunked(LINKS_AT_ONCE)) {
                 if (from != account || paused()) return@withContext
                 val found = YtMusicRepository.tracksLinks(batch).getOrElse { return@withContext pause(context, it) }
                 // An answer without any song says nothing about them.
-                if (found.isEmpty()) return@withContext
-                keep(context, from) { it.copy(links = it.links + linksOf(batch, found)) }
+                if (found.songs.isEmpty()) return@withContext
+                keep(context, from) { it.copy(links = it.links + linksOf(batch, found.songs, found.types)) }
                 delay(LINKS_EVERY_MS)
             }
         } finally {

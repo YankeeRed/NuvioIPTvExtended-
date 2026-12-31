@@ -46,10 +46,10 @@ internal fun keepKnown(read: List<Song>, known: List<Song>): List<Song> {
 
 /** YouTube's own lists that aren't somebody's music: liked videos, Watch later and endless mixes. */
 internal fun isMusicList(id: String): Boolean =
-    id.isNotBlank() && id !in setOf("LL", "WL", "HL", LIKED_MUSIC_ID) && !id.startsWith("RD")
+    id.isNotBlank() && id !in VIDEO_LISTS && id != LIKED_MUSIC_ID && !id.startsWith("RD")
 
 /** The songs of a YouTube playlist, or only what surely is music when it is mostly other videos. */
 internal fun musicOfList(songs: List<Song>, artists: Set<String>): List<Song> {
     val sure = songsIn(songs, artists)
-    return if (sure.size * 3 >= songs.size) songs.filter { it.isUsable() }.distinctBy { it.videoId } else sure
+    return if (sure.size * 3 >= songs.size) songs.filter { it.isUsable() && !isClearlyVideo(it) }.distinctBy { it.videoId } else sure
 }

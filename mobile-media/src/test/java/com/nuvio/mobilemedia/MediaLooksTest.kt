@@ -176,22 +176,28 @@ class MediaLooksTest {
     fun libraryListsTheArtistsOfLikedSongs() {
         MusicRuntime.attach(1, AccountScope(Any()))
         fun song(id: Int, title: String, artist: String) = Song("lib$id", title, artist, "https://example.com/l$id.jpg", "3:20")
-        val liked = listOf(song(1, "Night Drive", "Neon Harbour"), song(2, "Last Light", "Paper Lanterns"), song(3, "Signals", "Neon Harbour"),
+        val videos = listOf(song(8, "Harbour walk, episode 4", "Door Workshop"), song(9, "A long evening", "Whatever").copy(durationText = "18:27"))
+        val liked = videos + listOf(song(1, "Night Drive", "Neon Harbour"), song(2, "Last Light", "Paper Lanterns"), song(3, "Signals", "Neon Harbour"),
             song(4, "Undertow", "The Quiet Miles"), song(5, "Glass", "Mara Vale"))
         val taste = AccountTaste(
             history = listOf(StoredSong("h1", "Embers", "Coastline Radio", "https://example.com/h1.jpg")),
             links = mapOf("lib3" to SongLinks(artistId = "UCnh")),
+            lists = mapOf("PLv" to com.nuvio.mobilemedia.music.AccountListSongs(emptyList(), 1L, 1, 1), "PLm" to com.nuvio.mobilemedia.music.AccountListSongs(emptyList(), 1L, 0, 0)),
             followed = listOf(SavedLibraryItem("UC1", "Iron Meadow", thumbnailUrl = "https://example.com/a1.jpg")),
         )
         var opened = ""
         show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
             MusicLibraryScreen(
                 liked = emptyList(), recents = emptyList(), playlists = emptyList(), accountName = "You", accountLiked = liked,
-                accountPlaylists = emptyList(), accountTaste = taste, accountLoading = false, onRefreshAccount = {}, onSignIn = {},
+                accountPlaylists = listOf("LL" to "Liked videos", "WL" to "Watch later", "PLv" to "Monster movie", "PLm" to "Road trip")
+                    .map { com.nuvio.mobilemedia.music.MusicAccountPlaylist(it.first, it.second, null) }, accountTaste = taste, accountLoading = false, onRefreshAccount = {}, onSignIn = {},
                 onPlay = { _, _ -> }, onOpenAccountPlaylist = {}, onOpenPlaylist = {}, onCreatePlaylist = {},
                 onOpenAlbum = { _, _, _, _ -> }, onOpenArtist = { id, name, _ -> opened = "$name $id" }, onOpenDownloaded = {},
             )
         } } }
+        // The account's videos are no music: not their lists, nor who made them.
+        compose.onNodeWithText("Road trip").performScrollTo().assertIsDisplayed()
+        listOf("Liked videos", "Watch later", "Monster movie", "Whatever", "Door Workshop").forEach { compose.onAllNodesWithText(it).assertCountEquals(0) }
         // Among everything there are artists, not their albums as well: each of those opens the same kind of page.
         compose.onNodeWithText("Neon Harbour").performScrollTo().performClick()
         assertEquals("Neon Harbour UCnh", opened)

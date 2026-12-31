@@ -709,9 +709,13 @@ object YtMusicRepository {
     }
 
     /** Like [trackLinks] for many tracks at once, which costs YouTube Music one request. It leaves out what it can't find. */
-    suspend fun tracksLinks(videoIds: List<String>): Result<List<Song>> = call("links:${videoIds.size}") {
-        InnertubeParser.parseWatchQueue(Innertube.queue(videoIds))
+    suspend fun tracksLinks(videoIds: List<String>): Result<TrackLinks> = call("links:${videoIds.size}") {
+        val queue = Innertube.queue(videoIds)
+        TrackLinks(InnertubeParser.parseWatchQueue(queue), InnertubeParser.parseTrackTypes(queue))
     }
+
+    /** [types] is what kind of upload YouTube Music calls each of them, by video id. */
+    class TrackLinks(val songs: List<Song>, val types: Map<String, String>)
 
     /**
      * One page of a browse feed's tracks, and the token for the page after
