@@ -835,4 +835,15 @@
     <string name="ticket_empty_live">No games, channels or recordings to show right now. Favorite a channel in Live TV and it shows up here.</string>
     <string name="settings_ticket_look">Ticket look</string>
     <string name="settings_ticket_look_desc">Home as tickets in the colors of the featured show, and a bar at the bottom with names and the music player joined to it. Off brings back your theme color, AMOLED Black and menu bar style.</string>
+    <string name="ticket_searched_before">Searched before</string>
+    <string name="ticket_best_match">Best match</string>
+    <string name="ticket_episodes">episodes</string>
+    <string name="ticket_you_are_on">you&apos;re on</string>
+    <string name="ticket_watched_all">All watched</string>
+    <string name="ticket_genre">Genre</string>
+    <string name="ticket_saved">Saved</string>
+    <string name="ticket_on_phone">on phone</string>
+    <string name="ticket_seeds">seeds</string>
+    <string name="ticket_to_start">to start</string>
+    <string name="ticket_search_none">Nothing of this kind for this search. Go back to All to see the rest.</string>
 </resources>

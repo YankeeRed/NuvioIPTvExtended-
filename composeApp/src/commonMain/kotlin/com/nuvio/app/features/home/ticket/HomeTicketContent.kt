@@ -3,14 +3,12 @@ package com.nuvio.app.features.home.ticket
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,10 +27,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,7 +39,7 @@ import com.nuvio.app.core.ui.DuplicateSafeLazyEntry
 import com.nuvio.app.core.ui.HomeTicketColors
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioScreen
-import com.nuvio.app.core.ui.SlantedShape
+import com.nuvio.app.core.ui.SlantedTabs
 import com.nuvio.app.core.ui.TicketPalette
 import com.nuvio.app.core.ui.TicketThemed
 import com.nuvio.app.core.ui.TicketTitle
@@ -303,26 +298,12 @@ internal fun HomePageBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.nuvio.colors
-    Column(modifier.fillMaxWidth().drawBehind { drawRect(background()) }.padding(top = topPadding)) {
+    Column(modifier.fillMaxWidth().drawBehind { drawRect(background()) }.pointerInput(Unit) {}.padding(top = topPadding)) {
         Row(
             Modifier.fillMaxWidth().height(PageBarHeight).padding(LocalVerticalBarPadding.current).padding(start = 6.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                pages.forEach { page ->
-                    val on = page == picked
-                    Box(
-                        Modifier.fillMaxHeight().selectable(on, interactionSource = null, indication = null, role = Role.Tab) { onPick(page) }.padding(horizontal = 1.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TicketTitle(
-                            stringResource(page.label).uppercase(), 21.sp,
-                            Modifier.clip(SlantedShape).then(if (on) Modifier.background(colors.accent) else Modifier).padding(horizontal = 11.dp, vertical = 6.dp),
-                            color = if (on) colors.onAccent else colors.textMuted,
-                        )
-                    }
-                }
-            }
+            SlantedTabs(pages, picked, onPick, Modifier.weight(1f)) { stringResource(it.label) }
             if (showDate) {
                 val (month, day) = remember { CurrentDateProvider.todayIsoDate().split('-').drop(1).mapNotNull { it.toIntOrNull() }.let { it.getOrElse(0) { 1 } to it.getOrElse(1) { 1 } } }
                 TicketTitle("${localizedShortMonthName(month).uppercase()} $day", 21.sp, Modifier.padding(start = 10.dp))

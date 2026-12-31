@@ -25,9 +25,15 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Search has the new look too.** Type, catalog and genre are three parts of one ticket, so all three fit on the screen, and they stay at the top in a thin strip while you scroll. Shows you've started have your place on the poster, like 60/170.
+  - The count is there once you've watched an episode and goes away when you're done. It needs the show's episode list, so it can take a moment to appear.
+  - Searches you did before show as tickets when you tap the box, and the X on the end removes one.
+- **Search results start with the best match.** It's a big ticket with the number of episodes and the one you're on, or the year and rating for a movie. A switch shows only Movies, Series, Anime or Live TV.
+  - The best match is the title whose name fits what you typed best. When two fit equally well, the one your add-ons list first wins. An anime with several seasons opens its list of seasons.
+- **Search all shows files as tickets.** The end of each ticket has the file's size with Play or Download, Saved when it's already on your phone, or the seeds of a torrent.
 - **Home has a new look.** The featured show is a big ticket, and Home takes its colors from that show's picture. What you're watching shows as tickets with the episodes and minutes left on the stub, and your next episodes show the day.
   - The featured shows change every 8 seconds and can be swiped. Play goes on with the episode you're on, or opens the show's page if you haven't started it. My list adds it to your library.
-  - Your own rows, their names and their order stay the same. The rest of the app keeps one steady amber color for now.
+  - Your own rows, their names and their order stay the same. Everything outside Home keeps one steady amber color.
   - Don't like it? Switch off Settings › Appearance › Ticket look, and your theme color, AMOLED Black and menu bar style are back.
 - **Home has a switch: All, Movies, Series, Anime and Live.** Each page shows only that kind, and it stays at the top while you scroll. The app always opens on All.
   - Live has the game that's on with its score, your channels, sports and recordings. It's only there while Live TV is on in Settings.

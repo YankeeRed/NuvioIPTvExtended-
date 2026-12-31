@@ -60,6 +60,7 @@ import nuvio.composeapp.generated.resources.livetv_header_guide
 import nuvio.composeapp.generated.resources.ticket_game_page
 import nuvio.composeapp.generated.resources.ticket_left
 import nuvio.composeapp.generated.resources.ticket_page_live
+import nuvio.composeapp.generated.resources.ticket_to_start
 import org.jetbrains.compose.resources.stringResource
 
 /** Dark enough for white letters. */
@@ -67,22 +68,22 @@ private fun shirt(side: Side): Color = teamColor(side.team).let { Color(it.red *
 
 /** What is on a channel now, with the time it has left on the stub. */
 @Composable
-internal fun ChannelTicket(entry: HomeChannelEntry, now: Long, onClick: () -> Unit, onLongClick: () -> Unit) {
+internal fun ChannelTicket(entry: HomeChannelEntry, now: Long, onClick: () -> Unit, onLongClick: (() -> Unit)?, /** Shows what comes next in place of what is on. */ later: Boolean = false) {
     val colors = MaterialTheme.nuvio.colors
-    val program = entry.now
-    val minutes = program?.let { ((it.stopMs - now) / 60_000L).toInt() }?.takeIf { it > 0 }
+    val program = if (later) entry.next else entry.now
+    val minutes = program?.let { (((if (later) it.startMs else it.stopMs) - now) / 60_000L).toInt() }?.takeIf { it > 0 }
     Column(Modifier.width(ContinueTicketWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TicketFrame(
             width = ContinueTicketWidth, height = 112.dp, stubWidth = 86.dp, onClick = onClick, onLongClick = onLongClick,
             stub = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (minutes != null) StubNumber(ticketMinutes(minutes), stringResource(Res.string.ticket_left), size = if (minutes < 60) 34.sp else 24.sp, color = colors.accent)
+                    if (minutes != null) StubNumber(ticketMinutes(minutes), stringResource(if (later) Res.string.ticket_to_start else Res.string.ticket_left), size = if (minutes < 60) 34.sp else 24.sp, color = colors.accent)
                     else TicketTag(stringResource(Res.string.ticket_page_live), size = 15.sp)
                 }
             },
         ) {
             Box(Modifier.fillMaxSize().background(colors.surface), Alignment.Center) { ChannelLogo(entry.channel, width = 150.dp, height = 74.dp) }
-            if (program != null) NuvioProgressBar(
+            if (program != null && !later) NuvioProgressBar(
                 progress = ((now - program.startMs).toFloat() / (program.stopMs - program.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f),
                 height = 5.dp, modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
             )

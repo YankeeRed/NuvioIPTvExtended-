@@ -55,7 +55,11 @@ import com.nuvio.app.features.livetv.ondemand.VodKind
 import com.nuvio.app.features.livetv.parental.ParentalControls
 import com.nuvio.app.features.livetv.stalker.StalkerGateway
 import androidx.compose.runtime.produceState
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioPosterCard
+import com.nuvio.app.core.ui.TicketShelfHeader
+import com.nuvio.app.features.home.ticket.ChannelTicket
+import com.nuvio.app.features.livetv.home.HomeChannelEntry
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CancellationException
@@ -120,11 +124,14 @@ private fun guideFor(c: LiveChannel, programs: Map<String, List<EpgProgram>>): L
 internal fun LiveTvSearchRow(
     query: String,
     modifier: Modifier = Modifier,
+    /** Shown once the search is done and no channel has it. */
+    none: (@Composable () -> Unit)? = null,
 ) {
     val list by LiveTvViewState.list.collectAsStateWithLifecycle()
     val programs by LiveTvRepository.programs.collectAsStateWithLifecycle()
     val revision by LiveTvRepository.guideGeneration.collectAsStateWithLifecycle()
     var hits by remember { mutableStateOf(emptyList<LiveSearchHit>()) }
+    var searched by remember { mutableStateOf("") }
 
     LaunchedEffect(query) {
         if (query.trim().length < 2) {
@@ -159,17 +166,17 @@ internal fun LiveTvSearchRow(
             }
             out
         }
+        searched = query
     }
-    if (hits.isEmpty() || query.trim().length < 2) return
+    if (hits.isEmpty() || query.trim().length < 2) {
+        if (searched == query) none?.invoke()
+        return
+    }
+    val ticket = LocalTicketLook.current
     val layout = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.searchResultsView
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(Res.string.livetv_search_row_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        SearchRowTitle(stringResource(Res.string.livetv_search_row_title))
         if (layout == "list") {
             androidx.compose.foundation.lazy.LazyColumn(
                 Modifier.height(240.dp), contentPadding = PaddingValues(horizontal = 16.dp)
@@ -187,10 +194,24 @@ internal fun LiveTvSearchRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(hits, key = { it.channel.key }) { hit ->
-                LiveSearchCard(hit, layout == "posters")
+                if (ticket && layout != "posters") ChannelTicket(
+                    HomeChannelEntry(hit.channel, hit.program.takeIf { hit.live }, hit.program.takeIf { !hit.live }), LiveTvClock.nowMs(),
+                    onClick = { LiveTvDeepLinks.handle(LiveTvDeepLinks.channelUrl(hit.channel.key)) }, onLongClick = null, later = hit.program != null && !hit.live,
+                ) else LiveSearchCard(hit, layout == "posters")
             }
         }
     }
+}
+
+@Composable
+private fun SearchRowTitle(text: String) {
+    if (LocalTicketLook.current) TicketShelfHeader(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    else Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 @Composable
@@ -297,6 +318,7 @@ private fun providerSearchItemCurrent(item: VodItem, providers: Map<String, Play
 internal fun OnDemandSearchRows(
     query: String,
     modifier: Modifier = Modifier,
+    kinds: List<VodKind> = listOf(VodKind.MOVIE, VodKind.SERIES),
 ) {
     val q = query.trim()
     if (q.length < 2) return
@@ -337,7 +359,7 @@ internal fun OnDemandSearchRows(
             )
         }
         Column(modifier = modifier.fillMaxWidth()) {
-            for (kind in listOf(VodKind.MOVIE, VodKind.SERIES)) {
+            for (kind in kinds) key(kind) {
                 val items by produceState(emptyList<VodItem>(), kind, lifecycle, active) {
                     value = emptyList()
                     if (!active || !policy.enabled) return@produceState
@@ -358,11 +380,7 @@ internal fun OnDemandSearchRows(
                     }
                 }
                 if (active && lifecycleState.isAtLeast(Lifecycle.State.STARTED) && items.isNotEmpty()) {
-                    Text(
-                        text = stringResource(if (kind == VodKind.MOVIE) Res.string.livetv_search_ondemand_movies else Res.string.livetv_search_ondemand_series),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                    SearchRowTitle(stringResource(if (kind == VodKind.MOVIE) Res.string.livetv_search_ondemand_movies else Res.string.livetv_search_ondemand_series))
                     if (settings.searchResultsView == "list") {
                         androidx.compose.foundation.lazy.LazyColumn(Modifier.height(240.dp)) {
                             items(items, key = { it.uid }) { item ->

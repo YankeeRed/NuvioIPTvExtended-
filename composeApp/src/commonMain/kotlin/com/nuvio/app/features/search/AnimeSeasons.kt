@@ -158,14 +158,7 @@ internal fun SearchCatalogRow(
     onPosterLongClick: ((MetaPreview) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val byName = remember(section.items) { AnimeSeasons.group(section.items) }
-    val shows by produceState(byName, section.items) {
-        value = byName
-        val anime = section.items.filter(AnimeSeasons::isAnime)
-        if (anime.size < 2) return@produceState
-        val known = CurioAnimeIds.showsOf(anime.map { it.id })
-        if (known.isNotEmpty()) value = AnimeSeasons.group(section.items, known)
-    }
+    val shows = rememberAnimeShows(section.items)
     var open by remember(section.key) { mutableStateOf<AnimeShow?>(null) }
     val combined = shows.filter { it.seasons.size > 1 }.associateBy { it.first.stableKey() }
 
@@ -194,8 +187,22 @@ internal fun SearchCatalogRow(
     }
 }
 
+/** [items] with the seasons of an anime put together. */
 @Composable
-private fun AnimeShow.sizeLabel(): String {
+internal fun rememberAnimeShows(items: List<MetaPreview>): List<AnimeShow> {
+    val byName = remember(items) { AnimeSeasons.group(items) }
+    val shows by produceState(byName, items) {
+        value = byName
+        val anime = items.filter(AnimeSeasons::isAnime)
+        if (anime.size < 2) return@produceState
+        val known = CurioAnimeIds.showsOf(anime.map { it.id })
+        if (known.isNotEmpty()) value = AnimeSeasons.group(items, known)
+    }
+    return shows
+}
+
+@Composable
+internal fun AnimeShow.sizeLabel(): String {
     val numbered = seasons.mapNotNull { it.season }.filter { it > 0 }.distinct().size
     return if (numbered > 1) stringResource(Res.string.search_anime_seasons, numbered)
     else stringResource(Res.string.search_anime_titles, seasons.size)
@@ -203,7 +210,7 @@ private fun AnimeShow.sizeLabel(): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SeasonsSheet(show: AnimeShow, onDismiss: () -> Unit, onPick: (MetaPreview) -> Unit) {
+internal fun SeasonsSheet(show: AnimeShow, onDismiss: () -> Unit, onPick: (MetaPreview) -> Unit) {
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
             text = show.first.name,
@@ -275,7 +282,7 @@ private fun SeasonRow(season: AnimeSeason, onPick: (MetaPreview) -> Unit) {
 
 private val YEAR = Regex("""(?:19|20)\d{2}""")
 
-private fun yearOf(text: String?): String? = YEAR.find(text.orEmpty())?.value
+internal fun yearOf(text: String?): String? = YEAR.find(text.orEmpty())?.value
 
 /** "Kenshin (1996)"; a name that already has the year stays as it is. */
 internal fun nameWithYear(name: String, year: String?): String = if (year == null || year in name) name else "$name ($year)"
