@@ -26,6 +26,11 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Like and dislike buttons for music.** Now Playing has a thumb down next to the heart, and the notification and lock screen have both buttons too. You also find Dislike when you hold a song, and next to the heart on the music video page.
+  - Disliking goes on to the next song, takes your like away and keeps the song out of mixes, radio, autoplay and suggestions, also when it is another upload or the video of the same song. Songs you start yourself or keep in a playlist still play. Tap the thumb again to take it back.
+  - With a YouTube account connected, the dislike goes to YouTube as well. Disliked songs are in the backup. Which buttons the notification shows is up to the phone: some makers' own media cards leave extra ones out. Podcast episodes have neither.
+- **Bigger cover and a real tonearm on the turntable.** The album picture on the record is half as big again, and the arm is now a curved chrome one with a bearing, a weight and a needle head.
+  - It lifts off and comes back down between songs as before; its shadow moves away while it is up.
 - **Music looks like a hi-fi.** All of Music now has a hi-fi look: metal panels, glowing blue displays, keys to press and a radio dial.
   - Part of the new look, so it can be switched off in the same place as before. The bottom row and the song bar on top of it match. The progress line of the player is a radio dial with a red needle: drag it to move in the song. Albums show as a record coming out of its sleeve.
 - **Now Playing is a turntable.** The record turns while a song plays and slows to a stop when you pause. On to the next song the arm lifts, the record flips off to the left and the next one flips in from the right with its own cover.

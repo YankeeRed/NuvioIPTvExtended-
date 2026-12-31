@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -527,7 +529,9 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         var saveTo by remember(song) { mutableStateOf(false) }
         val accountLikes by MusicAccountRepository.likedSongs.collectAsState()
         val likes = remember(likedTracks, accountLikes, playlists) { Likes(likedTracks, accountLikes, spotifyLikes(playlists)) }
-        val liked = song in likes
+        val dislikedSongs by MusicLibrary.disliked.collectAsState()
+        val disliked = remember(dislikedSongs, song) { song in Dislikes(dislikedSongs) }
+        val liked = song in likes && !disliked
         val downloads by MusicDownloads.state.collectAsState()
         val entry = downloads.entry(song.videoId)
         if (saveTo) {
@@ -577,6 +581,11 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                     }
                 } else SheetRow(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(if (liked) R.string.look_unlike else R.string.look_like)) {
                     toggleLike(song, scope)
+                }
+                if (!song.isEpisode) SheetRow(if (disliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
+                    stringResource(if (disliked) R.string.music_dislike_undo else R.string.touch_youtube_ui_dislike),
+                    if (disliked) null else stringResource(R.string.music_dislike_sub)) {
+                    if (toggleDislike(song, scope)) { if (MusicPlayer.state.value.song?.videoId == song.videoId) MusicPlayer.leaveDisliked(); selected = null }
                 }
                 if (openPlaylist != null && panel.isEmpty() && !detail.open && openPlaylist.songs.any { it.videoId == song.videoId }) {
                     SheetRow(Icons.Default.Delete, stringResource(R.string.look_remove_from_playlist), danger = true) {

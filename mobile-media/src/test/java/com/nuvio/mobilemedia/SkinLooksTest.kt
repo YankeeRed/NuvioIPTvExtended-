@@ -172,12 +172,22 @@ class SkinLooksTest {
         picture("hifi-turntable")
         listOf("Lyrics", "Radio", "1:21", "3:44", "Mira Vale").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithContentDescription("Liked").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dislike").assertIsDisplayed()
         state = playing.copy(song = songs[2], index = 2, positionMs = 0)
         compose.mainClock.advanceTimeBy(560)
         picture("hifi-flip")
         compose.mainClock.advanceTimeBy(1_500)
         compose.onNodeWithText("Odd Lanterns").assertIsDisplayed()
         picture("hifi-flipped")
+    }
+
+    @Test
+    fun aDislikedSong() {
+        var asked = 0
+        page(MediaSkin.HIFI, side = 0) { NowPlayingContent(playing, false, SongDownloadState(), words, disliked = true, actions = NowPlayingActions(dislike = { asked++ })) }
+        compose.onNodeWithContentDescription("Disliked").performClick()
+        assertEquals(1, asked)
+        picture("hifi-disliked")
     }
 
     @Test

@@ -39,4 +39,7 @@
     <string name="mhome_listening">Your listening</string>
     <string name="mhome_this_week">This week</string>
     <string name="mhome_most_played">Most played: %1$s</string>
+    <string name="music_disliked">Disliked</string>
+    <string name="music_dislike_undo">Take dislike back</string>
+    <string name="music_dislike_sub">It won\'t come up by itself again</string>
 </resources>

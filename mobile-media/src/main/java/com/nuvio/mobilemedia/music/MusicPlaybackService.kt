@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -46,6 +47,8 @@ class MusicPlaybackService : Service() {
         private const val ACTION_TOGGLE = "com.nuvio.mobilemedia.music.TOGGLE"
         private const val ACTION_NEXT = "com.nuvio.mobilemedia.music.NEXT"
         private const val ACTION_PREVIOUS = "com.nuvio.mobilemedia.music.PREVIOUS"
+        private const val ACTION_LIKE = "com.nuvio.mobilemedia.music.LIKE"
+        private const val ACTION_DISLIKE = "com.nuvio.mobilemedia.music.DISLIKE"
         private const val ACTION_STOP = "com.nuvio.mobilemedia.music.STOP"
 
         @Volatile
@@ -63,6 +66,7 @@ class MusicPlaybackService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var notificationJob: Job? = null
+    private var rating = SongRating.NONE
 
     private val owner = MusicRuntime.current
 
@@ -75,10 +79,9 @@ class MusicPlaybackService : Service() {
         // Satisfy the foreground start immediately; the notification is refined as tracks change.
         startForeground(NOTIFICATION_ID, buildNotification())
         notificationJob = scope.launch {
-            MusicPlayer.state
-                .map { Triple(it.song?.videoId, it.isPlaying, it.error) }
-                .distinctUntilChanged()
+            combine(MusicPlayer.state.map { Triple(it.song?.videoId, it.isPlaying, it.error) }.distinctUntilChanged(), ratingNow()) { _, now -> now }
                 .collect {
+                    rating = it
                     if (MusicPlayer.state.value.song == null) return@collect
                     startForeground(NOTIFICATION_ID, buildNotification())
                 }
@@ -94,6 +97,8 @@ class MusicPlaybackService : Service() {
             ACTION_TOGGLE -> MusicPlayer.toggle()
             ACTION_NEXT -> MusicPlayer.next()
             ACTION_PREVIOUS -> MusicPlayer.previous()
+            ACTION_LIKE -> MusicPlayer.like()
+            ACTION_DISLIKE -> MusicPlayer.dislike()
             ACTION_STOP -> {
                 MusicPlayer.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -150,7 +155,11 @@ class MusicPlaybackService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(state.isPlaying)
-            .addAction(
+        // Before Android 13 these are the buttons; since then the phone takes them from the session.
+        val rated = state.song != null && !state.song.isEpisode
+        if (rated) builder.addAction(if (rating == SongRating.DISLIKED) R.drawable.ic_music_disliked else R.drawable.ic_music_dislike,
+            getString(if (rating == SongRating.DISLIKED) R.string.music_disliked else R.string.touch_youtube_ui_dislike), serviceIntent(ACTION_DISLIKE, 5))
+        builder.addAction(
                 android.R.drawable.ic_media_previous,
                 "Previous",
                 serviceIntent(ACTION_PREVIOUS, 1)
@@ -166,11 +175,13 @@ class MusicPlaybackService : Service() {
                 "Next",
                 serviceIntent(ACTION_NEXT, 3)
             )
+        if (rated) builder.addAction(if (rating == SongRating.LIKED) R.drawable.ic_music_liked else R.drawable.ic_music_like,
+            getString(if (rating == SongRating.LIKED) R.string.touch_youtube_ui_liked else R.string.touch_music_ui_like), serviceIntent(ACTION_LIKE, 6))
 
         MusicPlayer.mediaSession?.let { session ->
             builder.setStyle(
                 MediaStyleNotificationHelper.MediaStyle(session)
-                    .setShowActionsInCompactView(0, 1, 2)
+                    .apply { if (rated) setShowActionsInCompactView(1, 2, 3) else setShowActionsInCompactView(0, 1, 2) }
             )
         }
         return builder.build()

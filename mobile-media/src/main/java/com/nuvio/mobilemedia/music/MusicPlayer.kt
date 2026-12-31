@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.media3.common.AudioAttributes
@@ -27,7 +28,12 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.durationMillis
@@ -45,6 +51,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -100,6 +109,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     private var appContext: Context? = null
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
+    private var controls: ListenableFuture<MediaController>? = null
+    private var ratingJob: Job? = null
     private var trackSelector: DefaultTrackSelector? = null
     private var audioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
     private var resolutionJob: Job? = null
@@ -248,15 +259,29 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         session = MediaSession.Builder(app, sessionPlayer)
             .setId("music-" + library.profile)
             .setCallback(mediaSessionCallback)
+            .setMediaButtonPreferences(ratingButtons(app, SongRating.NONE, episode = false))
             .build()
+            .also { ratedSession(app, it) }
         MusicEqualizer.attach(audioSessionId)
         MusicEqualizer.apply(MusicSettings.equalizerPreset.value)
         ensureTicker()
     }
 
+    /** Like and dislike in the phone's media controls, always as the song that is on is rated. */
+    private fun ratedSession(app: Context, session: MediaSession) {
+        controls = notificationController(app, session)
+        ratingJob?.cancel()
+        ratingJob = scope.launch {
+            combine(ratingNow(), _state.map { it.song?.isEpisode == true }.distinctUntilChanged()) { rating, episode -> ratingButtons(app, rating, episode) }
+                .collect { session.setMediaButtonPreferences(it) }
+        }
+    }
+
     /** Plays a row the app put together, without the songs of it that were just heard. */
     fun playMix(songs: List<Song>, startIndex: Int = 0) =
-        playQueue(mixFrom(songs, startIndex, justHeard(MusicPlays.plays.value, System.currentTimeMillis())))
+        playQueue(Dislikes(MusicLibrary.disliked.value).let { disliked ->
+            mixFrom(songs, startIndex, justHeard(MusicPlays.plays.value, System.currentTimeMillis())).filterIndexed { index, song -> index == 0 || song !in disliked }
+        })
 
     /** Plays [songs] from [startIndex]. The list becomes the up-next queue. */
     fun playQueue(songs: List<Song>, startIndex: Int = 0) {
@@ -328,6 +353,18 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     fun pauseForVideo() {
         if (_state.value.isPlaying || _state.value.isBuffering) pause()
     }
+
+    /** The song that is on was just disliked: goes on when something comes after it. A paused song stays paused. */
+    fun leaveDisliked() {
+        val now = _state.value
+        val more = now.index < now.queue.lastIndex || (now.repeatMode == RepeatMode.ALL && now.queue.size > 1) ||
+            (MusicSettings.autoplay.value && now.song.canSeedRadio())
+        if (more && (now.isPlaying || now.isBuffering)) next()
+    }
+
+    fun like() { _state.value.song?.takeIf { !it.isEpisode }?.let { toggleLike(it, scope) } }
+
+    fun dislike() { if (_state.value.song?.let { toggleDislike(it, scope) } == true) leaveDisliked() }
 
     fun next(auto: Boolean = false) {
         val current = _state.value
@@ -647,7 +684,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                     if (songs.isEmpty()) {
                         _state.update { it.copy(error = appContext?.getString(R.string.music_player_no_radio) ?: "No radio tracks were found.") }
                     } else {
-                        playQueue(songs, 0)
+                        val disliked = Dislikes(MusicLibrary.disliked.value)
+                        playQueue(songs.filterIndexed { index, song -> index == 0 || song !in disliked }, 0)
                     }
                 },
                 onFailure = { error ->
@@ -670,12 +708,12 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         val queue = _state.value.queue
         val now = System.currentTimeMillis()
         val log = MusicPlays.plays.value
-        val taste = ListenTaste(log, now)
+        val taste = ListenTaste(log, now, MusicLibrary.disliked.value)
         val other = queue.dropLast(1).filter { it.canSeedRadio() }.randomOrNull()
         val enjoyed = log.filter { !it.skipped }.takeLast(300).map { it.toSong() }
             .filter { it.canSeedRadio() && !taste.isUnwanted(it) }.randomOrNull()
         val seeds = listOfNotNull(queue.lastOrNull { it.canSeedRadio() }, other, enjoyed).distinctBy { it.videoId }
-        val radios = seeds.map { seed -> async(Dispatchers.IO) { YtMusicRepository.radio(seed.videoId).getOrNull().orEmpty() } }.awaitAll()
+        val radios = seeds.map { seed -> async(Dispatchers.IO) { YtMusicRepository.radio(seed.videoId).getOrNull().orEmpty().filterNot(taste::isDisliked) } }.awaitAll()
         moreSongs(queue, radios, justHeard(log, now).keys, taste::isUnwanted)
     }
 
@@ -811,6 +849,9 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         sleepTimerEndsAt = null
         stayAwake(false)
         MusicEqualizer.release()
+        ratingJob?.cancel()
+        controls?.let { MediaController.releaseFuture(it) }
+        controls = null
         runCatching { session?.release() }
         session = null
         runCatching { player?.release() }
@@ -1338,6 +1379,17 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
 
     /** Hardware Next/Previous keys. The session's own Next and Previous go through [MusicSessionPlayer]. */
     private val mediaSessionCallback = object : MediaSession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo) = withRatings(session, controller)
+
+        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                COMMAND_LIKE -> like()
+                COMMAND_DISLIKE -> dislike()
+                else -> return Futures.immediateFuture(done(false))
+            }
+            return Futures.immediateFuture(done(true))
+        }
+
         override fun onMediaButtonEvent(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,

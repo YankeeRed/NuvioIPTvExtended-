@@ -19,6 +19,13 @@ class MusicBackupTest {
         assertEquals(both, both.plus(saved))
     }
 
+    @Test fun whatThisPhoneSaysAboutASongCounts() {
+        val own = SavedMusicLibrary(liked = listOf(song("a")), disliked = listOf(song("b")))
+        val both = own.plus(SavedMusicLibrary(liked = listOf(song("b"), song("c")), disliked = listOf(song("a"), song("d"))))
+        assertEquals(listOf("a", "c"), both.liked.map { it.videoId })
+        assertEquals(listOf("b", "d"), both.disliked.map { it.videoId })
+    }
+
     @Test fun filesOfTheOldPhoneStayBehind() {
         val library = SavedMusicLibrary(liked = listOf(song("a", path = "/old/a.m4a"), song("local:1"), song("b", uri = "content://b"))).withoutLocalFiles()
         assertEquals(listOf(song("a")), library.liked)

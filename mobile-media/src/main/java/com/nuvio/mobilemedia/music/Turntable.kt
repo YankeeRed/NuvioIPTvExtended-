@@ -31,22 +31,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.mobilemedia.HiFiBlue
 import com.nuvio.mobilemedia.SkinGround
 import kotlin.math.abs
 
@@ -178,19 +171,7 @@ internal fun Turntable(state: MusicPlayerStore.State, actions: NowPlayingActions
             key(shown.id) { Flipped(shown, disc, out = false, way, { if (leaving == null) 1f else flip.value }) { turn.value } }
             val move = if (cut) 0f else 28f
             Canvas(Modifier.fillMaxSize()) {
-                // The arm, from the drawing: the pivot top right, a bent rod and the blue head on the record's edge.
-                scale(fit * density, Offset.Zero) {
-                    val pivot = Offset(363f + move, 50f)
-                    drawCircle(Color(0xFF2B2D31), 38f, pivot)
-                    drawCircle(Color(0xFFCFD3D8), 25f, pivot)
-                    rotate(-26f * (if (leaving == null) 0f else armLift(flip.value)), pivot) {
-                        val rod = Path().apply { moveTo(pivot.x, pivot.y); lineTo(pivot.x + 4f, pivot.y + 198f); lineTo(pivot.x - 60f, pivot.y + 276f) }
-                        drawPath(rod, Color.Black.copy(alpha = .3f), style = Stroke(13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        drawPath(rod, Color(0xFFE6E9EE), style = Stroke(9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        val head = Offset(pivot.x - 73f, pivot.y + 287f)
-                        rotate(38f, head) { drawRoundRect(HiFiBlue, Offset(head.x - 13f, head.y - 23f), Size(26f, 46f), CornerRadius(4f)) }
-                    }
-                }
+                scale(fit * density, Offset.Zero) { toneArm(Offset(363f + move, 50f), if (leaving == null) 0f else armLift(flip.value)) }
             }
         }
     }
@@ -207,5 +188,5 @@ private fun Flipped(disc: Disc, modifier: Modifier, out: Boolean, way: Int, at: 
         val dip = 1f - .12f * (1f - abs(2f * x - 1f))
         scaleX = dip; scaleY = dip
         cameraDistance = 14f * density
-    }) { VinylRecord(disc.cover, Modifier.fillMaxSize().shadow(12.dp, CircleShape), artworkPx = 720, turn = turn) }
+    }) { VinylRecord(disc.cover, Modifier.fillMaxSize().shadow(12.dp, CircleShape), label = .54f, artworkPx = 900, turn = turn) }
 }
