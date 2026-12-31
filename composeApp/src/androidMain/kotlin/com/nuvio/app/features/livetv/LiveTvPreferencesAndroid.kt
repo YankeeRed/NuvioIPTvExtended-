@@ -37,6 +37,8 @@ internal object LiveTvPreferencesAndroid {
     fun initialize(context: Context) {
         if (initialized) return
         LiveTvFiles.initialize(context)
+        val app = context.applicationContext ?: context
+        com.nuvio.app.core.format.PhoneClock.uses24Hours = { android.text.format.DateFormat.is24HourFormat(app) }
         // The DNS setting, before any Live TV request.
         com.nuvio.app.features.livetv.data.ForkDns.init(context)
         val manager = context.getSystemService(android.app.ActivityManager::class.java)

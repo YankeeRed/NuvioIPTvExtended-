@@ -69,6 +69,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
     @Composable fun s(id: Int) = stringResource(id)
     Column(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
         if (appSwitches) MobileMedia.musicSwitches?.invoke()
+        OptionPanel {
         // Which rows Music Home shows, and in what order.
         var editHome by remember { mutableStateOf(false) }
         ListItem(
@@ -94,6 +95,8 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
             }
         }
         // Song download folder and quality, Wi-Fi and Google Drive now live in Settings › Downloads.
+        }
+        OptionPanel {
         Text(s(R.string.mopt_streaming_quality))
         Strip { MusicAudioQuality.entries.forEach { Choice(s(it.labelRes), it == audio) { player.setAudioQuality(it) } } }
         Toggle(s(R.string.mopt_songs_not_videos), songsOnly, settings::setSongsNotVideos)
@@ -105,7 +108,8 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
         Strip { listOf(0, 1, 2, 3, 5, 8, 10).forEach { Choice(stringResource(R.string.mopt_seconds, it), it == fade) { player.setFadeSeconds(it) } } }
         Text(s(R.string.mopt_equalizer))
         Strip { MusicEqualizerPreset.entries.forEach { Choice(s(it.labelRes), it == equalizer) { player.setEqualizerPreset(it) } } }
-        Text(s(R.string.mopt_music_addons), style = MaterialTheme.typography.titleMedium)
+        }
+        OptionGroup(s(R.string.mopt_music_addons)) {
         Toggle(s(R.string.mopt_prefer_addons), prefer, settings::setPreferAddonSources)
         var testStatus by remember { mutableStateOf("") }
         if (testStatus.isNotEmpty()) Text(testStatus)
@@ -140,7 +144,8 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
         }
         if (busy) LinearProgressIndicator()
         if (error) Text(s(R.string.mopt_connect_failed))
-        Text("Last.fm", style = MaterialTheme.typography.titleMedium)
+        }
+        OptionGroup("Last.fm") {
         val clients = library.integrations
         val keys by clients.lastFm.collectAsState()
         if (!keys.ready) ClientForm(false)
@@ -159,6 +164,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
                     finally { password = ""; busy = false }
                 }
             }
+        }
         }
     }
 }

@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Kaydedildi: %1$s etkinlikleri %2$s kullanıyor</string>
     <string name="iptv_sports_just_this_game">Yalnızca bu maç</string>
     <string name="iptv_sports_pick_channel_for_game">%1$s için kanalı seç</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% kazanma şansı</string>
+    <string name="iptv_sports_win_chance_short">%1$d% kazanma şansı</string>
     <string name="iptv_sports_record_for">Skor durumu:</string>
     <string name="iptv_sports_none_for_game">Bu maç için yok</string>
     <string name="iptv_sports_use_channel_for_more">Daha fazla maç için %1$s kullanılsın mı?</string>

@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">已保存：%1$s 的赛事使用 %2$s</string>
     <string name="iptv_sports_just_this_game">仅这场比赛</string>
     <string name="iptv_sports_pick_channel_for_game">为 %1$s 选择频道</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% 胜率</string>
+    <string name="iptv_sports_win_chance_short">%1$d% 胜率</string>
     <string name="iptv_sports_record_for">录制：</string>
     <string name="iptv_sports_none_for_game">这场比赛未设置录制</string>
     <string name="iptv_sports_use_channel_for_more">更多比赛也使用 %1$s 吗？</string>

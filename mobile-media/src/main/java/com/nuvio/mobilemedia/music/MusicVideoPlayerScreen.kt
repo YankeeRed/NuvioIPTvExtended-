@@ -157,6 +157,7 @@ internal fun MusicVideoPlayerScreen(
     val shifts by MusicSettings.lyricsShift.collectAsState()
     val liked by MusicLibrary.liked.collectAsState()
     val accountLikes by MusicAccountRepository.likedSongs.collectAsState()
+    val ownLists by MusicLibrary.playlists.collectAsState()
     /** The queue holds songs; the one shown is the video of it. */
     var shown by remember(video.videoId) { mutableStateOf(video) }
     /** The place in the song the queue holds, for going back to it. */
@@ -345,7 +346,7 @@ internal fun MusicVideoPlayerScreen(
         val asSong = musicState.song?.takeIf { !it.isMusicVideo() && (it.videoId == video.videoId || musicState.videoSong?.videoId == shown.videoId) }
         MusicVideoContent(
             song = shown, playing = isPlaying, waiting = loading, positionMs = positionMs, durationMs = durationMs, error = error,
-            state = musicState, liked = remember(liked, accountLikes, shown, asSong) { (asSong ?: shown) in Likes(liked, accountLikes) },
+            state = musicState, liked = remember(liked, accountLikes, ownLists, shown, asSong) { (asSong ?: shown) in Likes(liked, accountLikes, spotifyLikes(ownLists)) },
             lyrics = lyricsState, lyricsShiftMs = shifts[shown.videoId] ?: 0L,
             actions = MusicVideoActions(
                 close = { onClose(songPosition()) }, minimize = { onMinimize(positionMs) }, toggle = ::toggle, seek = ::seek, skip = onSkip,

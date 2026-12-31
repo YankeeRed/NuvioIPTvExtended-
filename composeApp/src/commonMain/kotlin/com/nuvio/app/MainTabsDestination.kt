@@ -1,5 +1,11 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.ui.TicketThemed
+import com.nuvio.app.core.ui.TicketPalette
+import com.nuvio.app.core.ui.NuvioDockedBar
+import com.nuvio.app.core.ui.HomeTicketColors
+import com.nuvio.app.core.ui.DockedBarCorner
+import com.nuvio.app.core.ui.LocalTicketLook
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,6 +45,7 @@ import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.FloatingNavigationBar
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.nuvioBottomNavigationBarInsets
 import com.nuvio.app.core.ui.rememberNuvioNavBarScrollState
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.ui.MediaPages
@@ -108,7 +115,10 @@ internal fun MainTabsDestination(
         val tabsRouteActive = rootRouteActive
         val navBarScrollState = rememberNuvioNavBarScrollState()
         val navBarHazeState = rememberHazeState()
-        val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
+        val chosenNavBarStyle by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
+        // The ticket look has one bar of its own, fixed at the bottom like the classic one.
+        val docked = LocalTicketLook.current && !isTabletLayout && !useNativeBottomTabs
+        val navBarStyleSetting = if (docked) NavBarStyle.CLASSIC else chosenNavBarStyle
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         val liveTvSettings by remember { LiveTvPreferences.settings }.collectAsStateWithLifecycle()
         val showLiveTvTab = liveTvSettings.showInSidebar
@@ -264,7 +274,18 @@ internal fun MainTabsDestination(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC && section.isNotEmpty()) {
+                if (docked) {
+                    val onHome = selectedTab == AppScreenTab.Home && mediaShowing == null && section.isEmpty()
+                    val player = MediaPages.musicBar
+                    val sectionBar = MediaPages.sectionBar
+                    if (sectionBar != null && MediaPages.hostedInline && section.isNotEmpty()) {
+                        sectionBar(mediaShowing == MediaPages.VIDEOS, MediaPages.section, ::pickSection, nuvioBottomNavigationBarInsets().asPaddingValues()) {
+                            if (player != null && rootRouteActive) player(Modifier, true)
+                        }
+                    } else TicketThemed(if (onHome) HomeTicketColors.palette else TicketPalette.Amber) {
+                        NuvioDockedBar(floatingNavigationItems) { if (player != null && rootRouteActive) player(Modifier, true) }
+                    }
+                } else if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC && section.isNotEmpty()) {
                     NuvioClassicNavigationBar(itemCount = section.size) {
                         section.forEach { tab ->
                             NavItem(selected = tab.selected, onClick = { pickSection(tab.id) }, icon = tab.icon, contentDescription = tab.label)
@@ -361,8 +382,11 @@ internal fun MainTabsDestination(
             },
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
+                // Pages run on under the round corners of the docked bar, and scroll that much further.
+                val pagePadding = if (docked) PaddingValues(bottom = (innerPadding.calculateBottomPadding() - DockedBarCorner).coerceAtLeast(0.dp)) else innerPadding
+                val underCorners = if (docked) (DockedBarCorner - WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).coerceAtLeast(0.dp) else 0.dp
                 CompositionLocalProvider(
-                    LocalNuvioBottomNavigationOverlayPadding provides (if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navBarStyleSetting != NavBarStyle.CLASSIC) 72.dp else 0.dp) + musicBarRoom,
+                    LocalNuvioBottomNavigationOverlayPadding provides (if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navBarStyleSetting != NavBarStyle.CLASSIC) 72.dp else 0.dp) + musicBarRoom + underCorners,
                     LocalNuvioNavBarScrollState provides navBarScrollState,
                     LocalSportsPlacesInBar provides !useNativeBottomTabs,
                 ) {
@@ -379,7 +403,7 @@ internal fun MainTabsDestination(
                                 else -> Modifier
                             })
                             .then(if (navBarStyleSetting == NavBarStyle.ADAPTIVE) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
-                            .padding(innerPadding),
+                            .padding(pagePadding),
                     )
                 }
 
@@ -393,7 +417,7 @@ internal fun MainTabsDestination(
 
                 // Music playing: its bar sits just above the menu bar on every page.
                 val musicBar = MediaPages.musicBar
-                if (musicBar != null && rootRouteActive && !useNativeBottomTabs) {
+                if (musicBar != null && rootRouteActive && !useNativeBottomTabs && !docked) {
                     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val above = when {
                         isTabletLayout -> navBottom + 8.dp
@@ -402,6 +426,7 @@ internal fun MainTabsDestination(
                     }
                     val shown = musicBar(
                         Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth().padding(bottom = above),
+                        false,
                     )
                     SideEffect { musicBarShown = shown }
                 } else {

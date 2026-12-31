@@ -8,6 +8,12 @@
 
 package com.nuvio.mobilemedia.youtube
 
+import com.nuvio.mobilemedia.film
+import com.nuvio.mobilemedia.MediaButton
+import com.nuvio.mobilemedia.HiFiHeading
+import com.nuvio.mobilemedia.FilmRow
+import com.nuvio.mobilemedia.FilmReel
+import androidx.compose.material3.ButtonDefaults
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -138,26 +144,27 @@ internal fun SubscriptionsFeed(
 }
 
 @Composable
-private fun ChannelStrip(channels: List<YtItem>, picked: YtItem?, onPick: (YtItem) -> Unit, onAll: () -> Unit) {
+internal fun ChannelStrip(channels: List<YtItem>, picked: YtItem?, onPick: (YtItem) -> Unit, onAll: () -> Unit) {
     val listState = rememberLazyListState()
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.Top) {
         LazyRow(
             state = listState,
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            contentPadding = PaddingValues(start = if (film) 0.dp else 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(channels, key = { it.channelKey() }) { channel ->
                 val on = picked?.channelKey() == channel.channelKey()
                 Column(
-                    Modifier.width(64.dp)
+                    Modifier.width(if (film) 80.dp else 64.dp)
                         .alpha(if (picked == null || on) 1f else 0.45f)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { onPick(channel) }
                         .padding(vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ChannelAvatar(
+                    if (film) FilmReel(channel.thumbnail, 80.dp, lit = on || channel.hasNew)
+                    else ChannelAvatar(
                         channel, 56,
                         if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape).padding(4.dp) else Modifier,
                     )
@@ -172,11 +179,11 @@ private fun ChannelStrip(channels: List<YtItem>, picked: YtItem?, onPick: (YtIte
                         color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(4.dp))
-                    NewDot(channel.hasNew && !on)
+                    if (!film) NewDot(channel.hasNew && !on)
                 }
             }
         }
-        TextButton(onClick = onAll, modifier = Modifier.padding(top = 18.dp)) {
+        TextButton(onClick = onAll, modifier = Modifier.padding(top = if (film) 26.dp else 18.dp)) {
             Text(stringResource(R.string.nutube_subs_all), fontWeight = FontWeight.SemiBold)
         }
     }
@@ -215,7 +222,7 @@ private fun LatestFeed(
     val app = LocalContext.current.applicationContext
     var filterName by rememberSaveable { mutableStateOf(SubsFilter.ALL.name) }
     val filter = SubsFilter.valueOf(filterName)
-    Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
+    Box(Modifier.padding(horizontal = if (film) 0.dp else 12.dp).padding(bottom = 8.dp)) {
         Strip {
             SubsFilter.entries.forEach { f ->
                 Choice(stringResource(f.label()), f == filter) { filterName = f.name }
@@ -250,7 +257,7 @@ private fun LatestFeed(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = if (allShorts) 150.dp else 340.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = if (film) 0.dp else 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (allShorts) 12.dp else 0.dp),
     ) {
@@ -276,6 +283,7 @@ private fun LatestFeed(
                     previewPlayer = previewPlayer,
                     soundOn = soundOn,
                     onSoundChange = { soundOn = it },
+                    frame = index + 1,
                 ) { onItem(item, shown) }
                 // Your channels' Shorts sit after the first video, like the YouTube app.
                 if (index == 0 && shelf.isNotEmpty()) ShortsSection(stringResource(R.string.nutube_tab_shorts), shelf) { onItem(it, shelf) }
@@ -301,7 +309,8 @@ private fun SubsFilter.label(): Int = when (this) {
 @Composable
 private fun ShortsSection(title: String, items: List<YtItem>, onItem: (YtItem) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        Text(
+        if (film) HiFiHeading(title, Modifier.padding(top = 14.dp, bottom = 8.dp))
+        else Text(
             title,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 10.dp),
@@ -325,10 +334,10 @@ private fun PickedChannel(channel: YtItem, vm: YouTubeViewModel, onItem: (YtItem
     val live = items.filter { it.isLive }
 
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(start = if (film) 0.dp else 16.dp, end = if (film) 0.dp else 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChannelAvatar(channel, 44)
+        if (film) FilmReel(channel.thumbnail, 64.dp, lit = true) else ChannelAvatar(channel, 44)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(channel.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -341,7 +350,7 @@ private fun PickedChannel(channel: YtItem, vm: YouTubeViewModel, onItem: (YtItem
         }
         channel.channelId?.let { id -> SubscribeButton(id, vm) }
     }
-    Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp)) {
+    Box(Modifier.padding(horizontal = if (film) 0.dp else 16.dp).padding(bottom = 6.dp)) {
         Strip {
             ChannelFilter.entries.forEach { f ->
                 val label = when (f) {
@@ -366,7 +375,7 @@ private fun PickedChannel(channel: YtItem, vm: YouTubeViewModel, onItem: (YtItem
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Adaptive(minSize = 150.dp),
-            contentPadding = PaddingValues(12.dp),
+            contentPadding = if (film) PaddingValues(vertical = 8.dp) else PaddingValues(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -391,7 +400,7 @@ private fun PickedChannel(channel: YtItem, vm: YouTubeViewModel, onItem: (YtItem
             CompactVideoRow(item) { onItem(item, list) }
             // The channel's Shorts as a shelf after its first few videos.
             if (filter == ChannelFilter.VIDEOS && shorts.isNotEmpty() && index == minOf(3, list.size - 1)) {
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Box(Modifier.padding(horizontal = if (film) 0.dp else 12.dp, vertical = 8.dp)) {
                     ShortsSection(stringResource(R.string.nutube_subs_shorts_from, channel.title), shorts) { onItem(it, shorts) }
                 }
             }
@@ -430,11 +439,11 @@ private fun SubscribeButton(channelId: String, vm: YouTubeViewModel, left: Mutab
         }
     }
     if (subscribed) {
-        FilledTonalButton(onClick = toggle, enabled = !busy) {
+        FilledTonalButton(onClick = toggle, enabled = !busy, shape = if (film) RoundedCornerShape(5.dp) else ButtonDefaults.filledTonalShape) {
             Text(stringResource(R.string.touch_youtube_ui_subscribed), maxLines = 1)
         }
     } else {
-        Button(onClick = toggle, enabled = !busy) {
+        MediaButton(onClick = toggle, enabled = !busy) {
             Text(stringResource(R.string.touch_youtube_ui_subscribe), maxLines = 1)
         }
     }
@@ -444,6 +453,10 @@ private fun SubscribeButton(channelId: String, vm: YouTubeViewModel, left: Mutab
 @Composable
 private fun CompactVideoRow(item: YtItem, onClick: () -> Unit) {
     val menu = LocalVideoMenu.current
+    if (film) {
+        FilmRow(item, onHold = { menu(item) }, onClick = onClick)
+        return
+    }
     val app = LocalContext.current.applicationContext
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu(item) })
@@ -550,7 +563,7 @@ private fun AllChannels(subs: YtSubsPage, vm: YouTubeViewModel, onBack: () -> Un
                             .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ChannelAvatar(channel, 44)
+                        if (film) FilmReel(channel.thumbnail, 56.dp, lit = channel.hasNew) else ChannelAvatar(channel, 44)
                         Column(Modifier.weight(1f).padding(start = 14.dp)) {
                             Text(channel.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                             if (channel.hasNew) {

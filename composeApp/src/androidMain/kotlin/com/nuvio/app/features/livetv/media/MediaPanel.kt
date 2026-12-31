@@ -68,13 +68,20 @@ internal fun installMediaPages(app: Context) {
     com.nuvio.app.features.backup.BackupLinks.downloadRules = com.nuvio.app.features.downloads.DownloadRules.Backup(app)
     // NuTube videos and songs on the Downloads page, their rows in Settings › Downloads.
     installMediaDownloads(app)
-    MediaPages.musicBar = { modifier ->
+    MediaPages.musicBar = { modifier, docked ->
         val settings by com.nuvio.app.features.livetv.data.LiveTvPreferences.settings.collectAsState()
-        settings.musicEnabled && com.nuvio.mobilemedia.MusicBar(modifier) { MediaPages.open(MediaPages.MUSIC) }
+        settings.musicEnabled && com.nuvio.mobilemedia.MusicBar(modifier, docked) { MediaPages.open(MediaPages.MUSIC) }
+    }
+    MediaPages.sectionBar = { videos, tabs, pick, room, player ->
+        com.nuvio.mobilemedia.MobileMedia.BottomBar(videos, tabs.map { com.nuvio.mobilemedia.SectionTab(it.id, it.label, it.icon, it.selected) }, pick, room, player)
     }
     MediaPages.content = { videos, profile, close, inline ->
         key(profile, videos) {
             val tokens = MaterialTheme.nuvio
+            // The new look: Free-Tube is film, Music is a hi-fi.
+            val newLook = com.nuvio.app.core.ui.LocalTicketLook.current
+            val look = if (newLook) videos else null
+            val ground = if (newLook) com.nuvio.mobilemedia.MobileMedia.lookGround else tokens.colors.background
             val title = if (videos) "Free-Tube" else stringResource(R.string.nt_music)
             // The page itself: its heading (name and icons), tabs and content, like the app's other pages.
             @Composable
@@ -88,17 +95,17 @@ internal fun installMediaPages(app: Context) {
             if (inline != null) {
                 // A section of its own: the bar below shows its places in place of the app's pages. Back leaves it.
                 androidx.activity.compose.BackHandler(onBack = close)
-                Surface(color = tokens.colors.background, contentColor = tokens.colors.textPrimary, modifier = Modifier.fillMaxSize()) {
+                Surface(color = ground, contentColor = tokens.colors.textPrimary, modifier = Modifier.fillMaxSize()) {
                     // Keep the bar's clearance inside the surface so the tab below cannot show or receive taps.
-                    Box(inline.statusBarsPadding()) { Page(onBack = close) }
+                    Box(inline.statusBarsPadding()) { com.nuvio.mobilemedia.MobileMedia.Look(look) { Page(onBack = close) } }
                 }
             } else {
                 // Opened from another page (More, Live TV, Settings): over everything, with a back arrow.
                 Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false,
                     decorFitsSystemWindows = false)) {
-                    Surface(color = tokens.colors.background, contentColor = tokens.colors.textPrimary,
+                    Surface(color = ground, contentColor = tokens.colors.textPrimary,
                         modifier = Modifier.fillMaxSize()) {
-                        Box(Modifier.safeDrawingPadding().imePadding()) { Page(onBack = close) }
+                        Box(Modifier.safeDrawingPadding().imePadding()) { com.nuvio.mobilemedia.MobileMedia.Look(look) { Page(onBack = close) } }
                     }
                 }
             }

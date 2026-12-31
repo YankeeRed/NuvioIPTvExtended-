@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv.sports
 
 import com.nuvio.app.core.format.formatLocalTime12h
+import com.nuvio.app.core.format.phoneUses24HourClock
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.data.CivilTime
 import com.nuvio.app.features.livetv.data.LiveTvTimeZones
@@ -43,7 +44,7 @@ internal class SyncSet<T> {
 internal fun floorMod(a: Int, n: Int): Int = ((a % n) + n) % n
 
 /** "7:30 PM" or "19:30" (the Live TV clock setting), for text built off the main thread. The 12-hour form uses the device's language for AM/PM. */
-internal fun clockText(ms: Long, use24h: Boolean = LiveTvPreferences.currentSettings().use24HourClock): String {
+internal fun clockText(ms: Long, use24h: Boolean = LiveTvPreferences.currentSettings().use24HourClock || phoneUses24HourClock()): String {
     val t = CivilTime.at(ms, LiveTvTimeZones.SYSTEM)
     if (use24h) return t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0')
     return formatLocalTime12h(ms)

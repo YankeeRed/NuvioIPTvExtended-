@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Αποθηκεύτηκε: οι εκδηλώσεις %1$s χρησιμοποιούν το %2$s</string>
     <string name="iptv_sports_just_this_game">Μόνο αυτός ο αγώνας</string>
     <string name="iptv_sports_pick_channel_for_game">Διαλέξτε το κανάλι για %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% νίκη</string>
+    <string name="iptv_sports_win_chance_short">%1$d% νίκη</string>
     <string name="iptv_sports_record_for">Εγγραφή για</string>
     <string name="iptv_sports_none_for_game">Κανένα για αυτόν τον αγώνα</string>
     <string name="iptv_sports_use_channel_for_more">Να χρησιμοποιηθεί το %1$s για περισσότερους αγώνες;</string>

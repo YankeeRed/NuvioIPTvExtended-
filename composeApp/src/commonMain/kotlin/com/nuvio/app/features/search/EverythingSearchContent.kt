@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -41,7 +42,11 @@ import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketShelfHeader
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.cloud.CloudLibraryFile
@@ -76,6 +81,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.everything_all_kinds
 import nuvio.composeapp.generated.resources.everything_all_sources
 import nuvio.composeapp.generated.resources.everything_cloud_missing
@@ -106,6 +112,8 @@ import nuvio.composeapp.generated.resources.everything_vpn_off
 import nuvio.composeapp.generated.resources.everything_vpn_replaces
 import nuvio.composeapp.generated.resources.magnet_copied
 import nuvio.composeapp.generated.resources.magnet_copy
+import nuvio.composeapp.generated.resources.ticket_on_phone
+import nuvio.composeapp.generated.resources.ticket_saved
 import nuvio.composeapp.generated.resources.torrent_search_add
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -226,6 +234,7 @@ internal fun rememberEverythingSearchState(query: String, sections: List<HomeCat
 /** Above the results: the usual search for titles, or everything. */
 @Composable
 internal fun SearchScopeChips(everything: Boolean, onChange: (Boolean) -> Unit) {
+    if (LocalTicketLook.current) return TicketScope(everything, onChange)
     ChipRow {
         Choice(stringResource(Res.string.everything_scope_titles), !everything) { onChange(false) }
         Choice(stringResource(Res.string.everything_scope), everything) { onChange(true) }
@@ -234,7 +243,8 @@ internal fun SearchScopeChips(everything: Boolean, onChange: (Boolean) -> Unit) 
 
 @Composable
 internal fun EverythingFilterChips(state: EverythingSearchState) {
-    ChipRow {
+    if (LocalTicketLook.current) EverythingKindTabs(state)
+    else ChipRow {
         Choice(stringResource(Res.string.everything_all_kinds), state.kind == null) { state.onKind(null) }
         EverythingKind.entries.forEach { kind ->
             Choice(stringResource(kind.label), state.kind == kind) { state.onKind(kind) }
@@ -255,6 +265,13 @@ internal fun EverythingFilterChips(state: EverythingSearchState) {
     }
 }
 
+/** Which kind of files, as the switch of the ticket look. */
+@Composable
+internal fun EverythingKindTabs(state: EverythingSearchState, onKind: (EverythingKind?) -> Unit = state.onKind) =
+    SlantedTabs(listOf<EverythingKind?>(null) + EverythingKind.entries, state.kind, onKind, Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(48.dp)) { kind ->
+        stringResource(kind?.label ?: Res.string.everything_all_kinds)
+    }
+
 @Composable
 private fun ChipRow(content: @Composable () -> Unit) {
     Row(
@@ -265,7 +282,8 @@ private fun ChipRow(content: @Composable () -> Unit) {
 
 @Composable
 private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(label, maxLines = 1) })
+    if (LocalTicketLook.current) TicketChip(label, selected, onClick = onClick)
+    else FilterChip(selected = selected, onClick = onClick, label = { Text(label, maxLines = 1) })
 }
 
 @Composable
@@ -283,23 +301,25 @@ internal fun LazyListScope.everythingSections(
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)?,
     onDownloadPlay: ((DownloadItem) -> Unit)?,
     onDownloadsClick: () -> Unit,
+    ticket: Boolean = false,
 ) {
     val files = state.files
     val library = state.library
     val downloads = state.downloads
     val sections = state.addonSections
-    val rowPadding = Modifier.padding(horizontal = horizontalPadding, vertical = 6.dp)
+    val rowPadding = Modifier.padding(horizontal = horizontalPadding, vertical = if (ticket) 0.dp else 6.dp)
 
     if (downloads.isNotEmpty()) {
         header("downloads", Res.string.everything_source_downloads, horizontalPadding)
         items(downloads, key = { "everything_download:${it.id}" }) { item ->
             Box(rowPadding) {
-                DownloadRow(
-                    artwork = { FileIcon(if (item.isFile) Icons.AutoMirrored.Rounded.InsertDriveFile else Icons.Rounded.Movie) },
+                FoundRow(
+                    icon = if (item.isFile) Icons.AutoMirrored.Rounded.InsertDriveFile else Icons.Rounded.Movie,
                     title = item.title,
-                    subtitle = listOfNotNull(item.episodeLabel(), item.totalBytes?.let(::formatBytes)).joinToString(" · "),
+                    about = listOfNotNull(item.episodeLabel(), item.totalBytes?.let(::formatBytes)).joinToString(" · "),
+                    number = stringResource(Res.string.ticket_saved),
+                    unit = stringResource(Res.string.ticket_on_phone),
                     onClick = { onDownloadPlay?.invoke(item) },
-                    onLongClick = null,
                 )
             }
         }
@@ -409,6 +429,7 @@ private fun LazyListScope.header(key: String, title: StringResource, horizontalP
 
 @Composable
 private fun Header(text: String, horizontalPadding: Dp) {
+    if (LocalTicketLook.current) return TicketShelfHeader(text, Modifier.padding(horizontal = horizontalPadding))
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
@@ -426,6 +447,24 @@ private fun Note(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(vertical = 8.dp),
     )
+}
+
+/** Something a search found, as a ticket in the ticket look: [number] and [unit] are on its stub, [about] says the rest. */
+@Composable
+internal fun FoundRow(
+    icon: ImageVector,
+    title: String,
+    /** Under the name without the ticket look, where nothing else has the size or the seeds. */
+    about: String,
+    number: String,
+    unit: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    ticketAbout: String = about,
+    bright: Boolean = false,
+) {
+    if (LocalTicketLook.current) FileTicket(icon, title, ticketAbout, number, unit, bright, onClick, onLongClick)
+    else DownloadRow(artwork = { FileIcon(icon) }, title = title, subtitle = about, onClick = onClick, onLongClick = onLongClick)
 }
 
 /** A video plays. Anything else is downloaded once and then opens in another app. */
@@ -455,16 +494,26 @@ internal fun CloudFileRow(
         DownloadStatus.Completed -> stringResource(Res.string.everything_downloaded)
         else -> stringResource(Res.string.everything_downloading)
     }
-    DownloadRow(
-        artwork = {
-            FileIcon(
-                hit.kind.icon,
-            )
-        },
+    val saved = download?.status == DownloadStatus.Completed
+    val size = hit.file.sizeBytes?.let(::formatBytes)
+    FoundRow(
+        icon = hit.kind.icon,
         title = hit.file.name,
-        subtitle = listOfNotNull(
+        number = if (saved) stringResource(Res.string.ticket_saved) else size ?: hit.item.providerName,
+        unit = when {
+            saved -> stringResource(Res.string.ticket_on_phone)
+            hit.file.playable -> stringResource(Res.string.action_play)
+            else -> state ?: stringResource(Res.string.everything_download)
+        },
+        bright = !saved,
+        ticketAbout = listOfNotNull(
+            size.takeIf { saved },
+            hit.item.providerName,
+            hit.item.name.takeIf { it != hit.file.name },
+        ).joinToString(" · "),
+        about = listOfNotNull(
             state,
-            hit.file.sizeBytes?.let(::formatBytes),
+            size,
             hit.item.providerName,
             hit.item.name.takeIf { it != hit.file.name },
         ).joinToString(" · "),

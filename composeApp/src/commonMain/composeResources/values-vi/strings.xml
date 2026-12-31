@@ -2496,7 +2496,7 @@
     <string name="player_torrent_peer_info">%1$d seed · %2$d peer</string>
     <string name="player_torrent_buffered_status">Đã đệm %1$s · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d peer · %2$d seed · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peer · %2$d seed · %3$d%</string>
     <string name="player_torrent_connecting_peers">Đang kết nối tới các người dùng ngang hàng…</string>
     <string name="player_torrent_starting_engine">Đang khởi động lõi P2P…</string>
     <string name="player_torrent_fetching_metadata">Đang lấy siêu dữ liệu torrent…</string>
@@ -2732,7 +2732,7 @@
     <string name="livetv_rec_optimization">Tối ưu bản ghi</string>
     <string name="livetv_rec_optimization_description">Trên thiết bị này, nén sang HEVC các bản ghi mới hoàn tất và bản tải xem lại. Có thể mất một phần chi tiết hình ảnh. Chạy khi ứng dụng đang mở và không phát video hay ghi hình. Màn hình luôn bật trong khi chuyển đổi. Cần bộ mã hóa phần cứng và dung lượng trống tạm thời. Bản gốc được giữ đến khi bản nhỏ hơn được kiểm tra.</string>
     <string name="livetv_rec_optimization_off">Tắt</string>
-    <string name="livetv_rec_optimization_progress">Đang chuyển sang HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Đang chuyển sang HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Hủy chuyển đổi</string>
     <string name="livetv_rec_optimization_retry">Thử lại chuyển đổi HEVC</string>
     <string name="livetv_rec_keep_forever">Giữ vĩnh viễn</string>
@@ -2772,7 +2772,7 @@
     <string name="livetv_recording_skip_commercial">Bỏ qua quảng cáo</string>
     <string name="livetv_recording_commercial_find">Tìm quảng cáo</string>
     <string name="livetv_recording_commercial_cancel">Hủy kiểm tra quảng cáo</string>
-    <string name="livetv_recording_commercial_progress">Đang tìm quảng cáo: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Đang tìm quảng cáo: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Đang chờ ứng dụng mở, đang sạc, mát và rảnh</string>
     <string name="livetv_recording_commercial_show_title">Hiện «Bỏ qua quảng cáo» (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Hiện «Bỏ qua quảng cáo» cho các mốc quảng cáo đã lưu.</string>

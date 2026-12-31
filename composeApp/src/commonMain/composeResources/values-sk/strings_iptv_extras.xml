@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">Uložené: %1$s udalostí používa %2$s</string>
     <string name="iptv_sports_just_this_game">Len tento zápas</string>
     <string name="iptv_sports_pick_channel_for_game">Vyberte kanál pre %1$s</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% šanca na výhru</string>
+    <string name="iptv_sports_win_chance_short">%1$d% šanca na výhru</string>
     <string name="iptv_sports_record_for">Nahrávať pre</string>
     <string name="iptv_sports_none_for_game">Žiadny pre tento zápas</string>
     <string name="iptv_sports_use_channel_for_more">Používať %1$s aj pre ďalšie zápasy?</string>

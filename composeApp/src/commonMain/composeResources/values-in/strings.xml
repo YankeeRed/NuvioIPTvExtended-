@@ -1521,7 +1521,7 @@
     <string name="livetv_rec_optimization">Optimasi rekaman</string>
     <string name="livetv_rec_optimization_description">Di perangkat ini, kompres rekaman baru yang selesai dan unduhan tonton ulang ke HEVC. Sebagian detail gambar bisa hilang. Berjalan saat aplikasi terbuka dan tidak ada video atau rekaman yang berjalan. Layar tetap menyala selama konversi. Memerlukan encoder perangkat keras dan ruang kosong sementara. File asli disimpan hingga salinan yang lebih kecil diperiksa.</string>
     <string name="livetv_rec_optimization_off">Mati</string>
-    <string name="livetv_rec_optimization_progress">Mengonversi ke HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Mengonversi ke HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Batalkan konversi</string>
     <string name="livetv_rec_optimization_retry">Coba lagi konversi HEVC</string>
     <string name="livetv_rec_keep_forever">Simpan selamanya</string>
@@ -1561,7 +1561,7 @@
     <string name="livetv_recording_skip_commercial">Lewati iklan</string>
     <string name="livetv_recording_commercial_find">Cari iklan</string>
     <string name="livetv_recording_commercial_cancel">Batalkan pencarian iklan</string>
-    <string name="livetv_recording_commercial_progress">Mencari iklan: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Mencari iklan: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Menunggu aplikasi terbuka, mengisi daya, dingin, dan tidak aktif</string>
     <string name="livetv_recording_commercial_show_title">Tampilkan «Lewati iklan» (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Menampilkan «Lewati iklan» untuk penanda iklan yang tersimpan.</string>

@@ -3,6 +3,7 @@ package com.nuvio.app.features.search
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,17 +17,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.network.NetworkCondition
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
+import com.nuvio.app.core.ui.TicketPart
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
+import com.nuvio.app.core.ui.TicketShelfHeader
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.home.components.PosterGridSkeletonRow
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.ticket_genre
+import nuvio.composeapp.generated.resources.ticket_page_all
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.discoverContent(
@@ -42,12 +49,20 @@ internal fun LazyListScope.discoverContent(
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    ticket: Boolean = false,
+    badge: (@Composable (MetaPreview) -> String?)? = null,
 ) {
     item {
-        DiscoverSectionHeader(modifier = Modifier.padding(horizontal = 16.dp))
+        if (ticket) TicketShelfHeader(stringResource(Res.string.compose_search_discover_title), Modifier.padding(horizontal = 16.dp))
+        else DiscoverSectionHeader(modifier = Modifier.padding(horizontal = 16.dp))
     }
     item {
-        DiscoverFilterRow(
+        if (ticket) Column(Modifier.padding(horizontal = 16.dp)) {
+            DiscoverTicket(discoverFilters(state, onTypeSelected, onCatalogSelected, onGenreSelected))
+            state.selectedCatalog?.addonName?.takeIf { it.isNotBlank() }?.let {
+                Text(it, Modifier.padding(start = 4.dp, top = 9.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else DiscoverFilterRow(
             state = state,
             modifier = Modifier.padding(horizontal = 16.dp),
             onTypeSelected = onTypeSelected,
@@ -55,7 +70,7 @@ internal fun LazyListScope.discoverContent(
             onGenreSelected = onGenreSelected,
         )
     }
-    state.selectedCatalog?.let { selectedCatalog ->
+    if (!ticket) state.selectedCatalog?.let { selectedCatalog ->
         item {
             Text(
                 text = stringResource(
@@ -106,6 +121,7 @@ internal fun LazyListScope.discoverContent(
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     onPosterClick = onPosterClick,
                     onPosterLongClick = onPosterLongClick,
+                    badge = badge,
                 )
             }
             if (state.isLoading) {
@@ -129,6 +145,53 @@ private fun DiscoverSectionHeader(modifier: Modifier = Modifier) {
     )
 }
 
+/** Type, catalog and genre, in that order. */
+@Composable
+internal fun discoverFilters(
+    state: DiscoverUiState,
+    onTypeSelected: (String) -> Unit,
+    onCatalogSelected: (String) -> Unit,
+    onGenreSelected: (String?) -> Unit,
+): List<TicketPart> {
+    val selectedCatalog = state.selectedCatalog
+    val allGenres = stringResource(Res.string.discover_all_genres)
+    val genreOptions = buildList {
+        if (selectedCatalog?.genreRequired != true) add(NuvioDropdownOption(key = "", label = allGenres))
+        addAll(state.genreOptions.map { genre -> NuvioDropdownOption(key = genre, label = genre) })
+    }
+    val typeName = stringResource(Res.string.discover_type)
+    val catalogName = stringResource(Res.string.discover_catalog)
+    return listOf(
+        TicketPart(
+            title = stringResource(Res.string.discover_select_type),
+            name = typeName,
+            label = state.selectedType?.displayTypeLabel() ?: typeName,
+            selectedKey = state.selectedType,
+            options = state.typeOptions.map { NuvioDropdownOption(key = it, label = it.displayTypeLabel()) },
+            enabled = state.typeOptions.isNotEmpty(),
+            onSelected = { onTypeSelected(it.key) },
+        ),
+        TicketPart(
+            title = stringResource(Res.string.discover_select_catalog),
+            name = catalogName,
+            label = selectedCatalog?.catalogName ?: catalogName,
+            selectedKey = state.selectedCatalogKey,
+            options = state.catalogOptions.map { option -> NuvioDropdownOption(key = option.key, label = option.catalogName) },
+            enabled = state.catalogOptions.isNotEmpty(),
+            onSelected = { onCatalogSelected(it.key) },
+        ),
+        TicketPart(
+            title = stringResource(Res.string.discover_select_genre),
+            name = stringResource(Res.string.ticket_genre),
+            label = state.selectedGenre ?: if (LocalTicketLook.current) stringResource(Res.string.ticket_page_all) else allGenres,
+            selectedKey = state.selectedGenre ?: "",
+            options = genreOptions,
+            enabled = genreOptions.size > 1 || selectedCatalog?.genreRequired == true,
+            onSelected = { option -> onGenreSelected(option.key.ifBlank { null }) },
+        ),
+    )
+}
+
 @Composable
 private fun DiscoverFilterRow(
     state: DiscoverUiState,
@@ -141,40 +204,9 @@ private fun DiscoverFilterRow(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        NuvioDropdownChip(
-            title = stringResource(Res.string.discover_select_type),
-            label = state.selectedType?.displayTypeLabel() ?: stringResource(Res.string.discover_type),
-            selectedKey = state.selectedType,
-            options = state.typeOptions.map { NuvioDropdownOption(key = it, label = it.displayTypeLabel()) },
-            enabled = state.typeOptions.isNotEmpty(),
-            onSelected = { onTypeSelected(it.key) },
-        )
-        NuvioDropdownChip(
-            title = stringResource(Res.string.discover_select_catalog),
-            label = state.selectedCatalog?.catalogName ?: stringResource(Res.string.discover_catalog),
-            selectedKey = state.selectedCatalogKey,
-            options = state.catalogOptions.map { option -> NuvioDropdownOption(key = option.key, label = option.catalogName) },
-            enabled = state.catalogOptions.isNotEmpty(),
-            onSelected = { onCatalogSelected(it.key) },
-        )
-
-        val selectedCatalog = state.selectedCatalog
-        val genreOptions = buildList {
-            if (selectedCatalog?.genreRequired != true) {
-                add(NuvioDropdownOption(key = "", label = stringResource(Res.string.discover_all_genres)))
-            }
-            addAll(state.genreOptions.map { genre -> NuvioDropdownOption(key = genre, label = genre) })
+        discoverFilters(state, onTypeSelected, onCatalogSelected, onGenreSelected).forEach {
+            NuvioDropdownChip(title = it.title, label = it.label, selectedKey = it.selectedKey, options = it.options, enabled = it.enabled, onSelected = it.onSelected)
         }
-        NuvioDropdownChip(
-            title = stringResource(Res.string.discover_select_genre),
-            label = state.selectedGenre ?: stringResource(Res.string.discover_all_genres),
-            selectedKey = state.selectedGenre ?: "",
-            options = genreOptions,
-            enabled = genreOptions.size > 1 || selectedCatalog?.genreRequired == true,
-            onSelected = { option ->
-                onGenreSelected(option.key.ifBlank { null })
-            },
-        )
     }
 }
 

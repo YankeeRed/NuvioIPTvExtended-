@@ -5,6 +5,14 @@
 
 package com.nuvio.mobilemedia.youtube
 
+import com.nuvio.mobilemedia.filmEdges
+import com.nuvio.mobilemedia.film
+import com.nuvio.mobilemedia.KeepWatchingStrip
+import com.nuvio.mobilemedia.HiFiHeading
+import com.nuvio.mobilemedia.FilmStrip
+import com.nuvio.mobilemedia.FilmRow
+import com.nuvio.mobilemedia.FilmKey
+import com.nuvio.mobilemedia.FilmBrown
 import androidx.lifecycle.compose.currentStateAsState
 import com.nuvio.mobilemedia.R
 
@@ -69,7 +77,17 @@ internal fun FeedRows(
     resolvePreview: suspend (YtItem) -> YtPlayable?,
     onItem: (YtItem, List<YtItem>) -> Unit,
     onMoreRow: (Int) -> Unit,
+    /** The film look's Home: videos you didn't finish, and where "See all" goes. */
+    keepWatching: List<YouTubeHistoryItem> = emptyList(),
+    onKeep: (YouTubeHistoryItem) -> Unit = {},
+    openFeed: ((YtTab) -> Unit)? = null,
 ) {
+    val film = film
+    // Search results after the first video, and your own lists, are small rows on film.
+    val firstVideo = remember(state.rows) { state.rows.flatMap { it.items }.firstOrNull { it.kind == YtKind.VIDEO } }
+    // The videos of all rows are one film: how many come before each row.
+    val before = remember(state.rows) { state.rows.runningFold(0) { sum, row -> sum + if (row.items.size > 1 && row.items.all { it.isShorts }) 0 else row.items.size } }
+    val keepIn = remember(state.rows) { state.rows.indexOfFirst { row -> row.items.any { !it.isShorts } } }
     var soundOn by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val screenActive = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
@@ -89,7 +107,10 @@ internal fun FeedRows(
         state.rows.forEachIndexed { rowIndex, row ->
             if (row.title.isNotBlank()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "h:$rowIndex") {
-                    Text(
+                    if (film) {
+                        val shorts = openFeed != null && row.items.size > 1 && row.items.all { it.isShorts }
+                        HiFiHeading(row.title, Modifier.padding(top = 14.dp, bottom = 8.dp), if (shorts) stringResource(R.string.film_see_all) else null) { openFeed?.invoke(YtTab.SHORTS) }
+                    } else Text(
                         row.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
@@ -109,14 +130,27 @@ internal fun FeedRows(
                 if (row.canLoadMore && index >= row.items.size - 4) {
                     LaunchedEffect(row.items.size) { onMoreRow(rowIndex) }
                 }
-                BigVideoCard(
-                    item = item,
-                    active = activeKey == "$VIDEO_KEY_PREFIX$rowIndex:$index:${item.videoId ?: item.title}",
-                    resolvePreview = resolvePreview,
-                    previewPlayer = previewPlayer,
-                    soundOn = soundOn,
-                    onSoundChange = { soundOn = it },
-                ) { onItem(item, row.items) }
+                if (film && state.search != null && item.kind != YtKind.CHANNEL && item !== firstVideo) {
+                    val menu = LocalVideoMenu.current
+                    FilmRow(item, onHold = { menu(item) }) { onItem(item, row.items) }
+                    return@itemsIndexed
+                }
+                Column {
+                    BigVideoCard(
+                        item = item,
+                        active = activeKey == "$VIDEO_KEY_PREFIX$rowIndex:$index:${item.videoId ?: item.title}",
+                        resolvePreview = resolvePreview,
+                        previewPlayer = previewPlayer,
+                        soundOn = soundOn,
+                        onSoundChange = { soundOn = it },
+                        modifier = if (film && state.search != null) Modifier.padding(bottom = 8.dp) else Modifier,
+                        frame = before[rowIndex] + index + 1,
+                    ) { onItem(item, row.items) }
+                    // After the first few videos: what you were watching.
+                    if (film && keepWatching.isNotEmpty() && rowIndex == keepIn && index == minOf(1, row.items.lastIndex)) {
+                        KeepWatchingStrip(keepWatching, openFeed?.let { open -> { open(YtTab.HISTORY) } }, onKeep)
+                    }
+                }
             }
         }
     }
@@ -181,6 +215,10 @@ internal fun FeedGrid(
     onItem: (YtItem) -> Unit,
     onMore: () -> Unit,
 ) {
+    val film = film
+    val firstVideo = remember(state.grid) { state.grid.firstOrNull { it.kind == YtKind.VIDEO } }
+    // Search results after the first video, and your own lists, are small rows on film.
+    val small = film && (state.search != null || (state.subTitle == null && (state.tab == YtTab.HISTORY || state.tab == YtTab.PLAYLISTS)))
     var soundOn by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val screenActive = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
@@ -204,6 +242,11 @@ internal fun FeedGrid(
                 VideoCard(item, Modifier.fillMaxWidth()) { onItem(item) }
                 return@itemsIndexed
             }
+            if (small && item.kind != YtKind.CHANNEL && (state.search == null || item !== firstVideo)) {
+                val menu = LocalVideoMenu.current
+                FilmRow(item, onHold = { menu(item) }) { onItem(item) }
+                return@itemsIndexed
+            }
             BigVideoCard(
                 item = item,
                 active = activeKey == "$VIDEO_KEY_PREFIX$index:${item.videoId ?: item.title}",
@@ -211,6 +254,8 @@ internal fun FeedGrid(
                 previewPlayer = previewPlayer,
                 soundOn = soundOn,
                 onSoundChange = { soundOn = it },
+                modifier = if (small) Modifier.padding(bottom = 8.dp) else Modifier,
+                frame = index + 1,
             ) { onItem(item) }
         }
         if (state.canLoadMore) {
@@ -230,6 +275,16 @@ internal fun ShortsShelf(items: List<YtItem>, canLoadMore: Boolean, onMore: () -
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last -> if (canLoadMore && last >= items.size - 4) onMore() }
     }
+    if (film) {
+        val menu = LocalVideoMenu.current
+        FilmStrip(items, 116.dp, 196.dp, { it.videoId ?: it.title }, Modifier.padding(bottom = 10.dp), listState) { item ->
+            Box(Modifier.width(116.dp).height(196.dp).clip(RoundedCornerShape(4.dp)).background(FilmKey)
+                .combinedClickable(onClickLabel = item.title, onClick = { onItem(item) }, onLongClick = { menu(item) })) {
+                AsyncImage(item.thumbnail, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+        return
+    }
     LazyRow(
         state = listState,
         modifier = Modifier.padding(bottom = 18.dp),
@@ -244,8 +299,11 @@ internal fun ShortsShelf(items: List<YtItem>, canLoadMore: Boolean, onMore: () -
 @Composable
 internal fun VideoCard(item: YtItem, modifier: Modifier, onClick: () -> Unit) {
     val menu = LocalVideoMenu.current
-    Column(modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = { menu(item) })) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (item.isShorts) 9f / 16f else 16f / 9f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    val film = film
+    val corner = RoundedCornerShape(if (film) 4.dp else 12.dp)
+    Column(modifier.clip(corner).then(if (film) Modifier.background(FilmBrown).padding(6.dp) else Modifier).combinedClickable(onClick = onClick, onLongClick = { menu(item) })) {
+        Box(Modifier.fillMaxWidth().then(if (film) Modifier.filmEdges(small = true).padding(vertical = 19.dp) else Modifier)
+            .aspectRatio(if (item.isShorts) 9f / 16f else 16f / 9f).clip(corner).background(MaterialTheme.colorScheme.surfaceVariant)) {
             AsyncImage(
                 model = item.thumbnail,
                 contentDescription = null,

@@ -2011,7 +2011,7 @@
     <string name="player_torrent_preparing_stream">Προετοιμασία ροής torrent…</string>
     <string name="player_torrent_connecting_status">%1$s · %2$s · %3$s</string>
     <string name="player_torrent_loading_status">%1$s ληφθέντα · %2$s · %3$s</string>
-    <string name="player_torrent_stats">%1$d ομότιμοι · %2$d διαμοιραστές · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d ομότιμοι · %2$d διαμοιραστές · %3$d%</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
     <string name="player_video_settings_brightness">Φωτεινότητα</string>
     <string name="player_video_settings_contrast">Αντίθεση</string>
@@ -2688,7 +2688,7 @@
     <string name="livetv_rec_optimization">Βελτιστοποίηση εγγραφών</string>
     <string name="livetv_rec_optimization_description">Σε αυτή τη συσκευή, συμπιέζει σε HEVC τις νέες ολοκληρωμένες εγγραφές και τις λήψεις catch-up. Μπορεί να χαθεί κάποια λεπτομέρεια εικόνας. Εκτελείται όταν η εφαρμογή είναι ανοιχτή και δεν παίζει βίντεο ούτε γίνεται εγγραφή. Η οθόνη μένει αναμμένη κατά τη μετατροπή. Απαιτεί κωδικοποιητή υλικού και προσωρινό ελεύθερο χώρο. Το πρωτότυπο κρατιέται μέχρι να ελεγχθεί το μικρότερο αντίγραφο.</string>
     <string name="livetv_rec_optimization_off">Ανενεργό</string>
-    <string name="livetv_rec_optimization_progress">Μετατροπή σε HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Μετατροπή σε HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Ακύρωση μετατροπής</string>
     <string name="livetv_rec_optimization_retry">Επανάληψη μετατροπής HEVC</string>
     <string name="livetv_rec_keep_forever">Διατήρηση για πάντα</string>
@@ -2728,7 +2728,7 @@
     <string name="livetv_recording_skip_commercial">Παράλειψη διαφήμισης</string>
     <string name="livetv_recording_commercial_find">Εύρεση διαφημίσεων</string>
     <string name="livetv_recording_commercial_cancel">Ακύρωση ελέγχου διαφημίσεων</string>
-    <string name="livetv_recording_commercial_progress">Εύρεση διαφημίσεων: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Εύρεση διαφημίσεων: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Αναμονή η εφαρμογή να είναι ανοιχτή, σε φόρτιση, δροσερή και αδρανής</string>
     <string name="livetv_recording_commercial_show_title">Εμφάνιση «Παράλειψη διαφήμισης» (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Εμφανίζει «Παράλειψη διαφήμισης» για αποθηκευμένα σημάδια διαφημίσεων.</string>

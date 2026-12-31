@@ -63,9 +63,9 @@ internal object HomeLiveRowsData {
     private val clock = flow { while (true) { emit(LiveTvClock.nowMs()); delay(30_000) } }
     val now: StateFlow<Long> = clock.stateIn(scope, SharingStarted.Eagerly, LiveTvClock.nowMs())
 
-    private val channelRows = HomeLiveRows.shownRows.map { l -> l.filter { it.kind == HomeLiveRow.KIND_CHANNELS } }.distinctUntilChanged()
-    private val sportsRows = HomeLiveRows.shownRows.map { l -> l.filter { it.kind == HomeLiveRow.KIND_SPORTS } }.distinctUntilChanged()
-    private val vodRows = HomeLiveRows.shownRows.map { l -> l.filter { it.kind == HomeLiveRow.KIND_VOD } }.distinctUntilChanged()
+    private val channelRows = HomeLiveRows.dataRows.map { l -> l.filter { it.kind == HomeLiveRow.KIND_CHANNELS } }.distinctUntilChanged()
+    private val sportsRows = HomeLiveRows.dataRows.map { l -> l.filter { it.kind == HomeLiveRow.KIND_SPORTS } }.distinctUntilChanged()
+    private val vodRows = HomeLiveRows.dataRows.map { l -> l.filter { it.kind == HomeLiveRow.KIND_VOD } }.distinctUntilChanged()
 
     /** Each channels row's channels before what's on is filled in, by row id. */
     private val selections: StateFlow<Map<String, List<LiveChannel>>> = combine(
@@ -183,7 +183,7 @@ internal object HomeLiveRowsData {
         // Rows with nothing to show are left off Home (no gap where they'd be).
         scope.launch {
             combine(
-                combine(HomeLiveRows.shownRows, channelEntries, sportsFallback, vodItems) { rows, channels, sports, vod -> Triple(rows, channels, sports) to vod },
+                combine(HomeLiveRows.dataRows, channelEntries, sportsFallback, vodItems) { rows, channels, sports, vod -> Triple(rows, channels, sports) to vod },
                 HomeSavedRowsData.downloads.map { it.isEmpty() }.distinctUntilChanged(),
                 HomeSavedRowsData.recordings.map { it.entries.isEmpty() }.distinctUntilChanged(),
             ) { (live, vod), noDownloads, noRecordings ->

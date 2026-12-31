@@ -8,6 +8,7 @@ import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.availableAppThemes
 import com.nuvio.app.features.membership.resolveAppTheme
 import com.nuvio.app.features.membership.resolveCustomThemeColors
+import com.nuvio.app.isIos
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,10 @@ object ThemeSettingsRepository {
     private val _navBarGlowEnabled = MutableStateFlow(true)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
+    private val _ticketLook = MutableStateFlow(false)
+    /** Home as tickets and the joined bottom bar. Leaves the chosen theme, AMOLED and bar style as they are. */
+    val ticketLook: StateFlow<Boolean> = _ticketLook.asStateFlow()
+
     private var hasLoaded = false
     private var observesMembership = false
 
@@ -70,6 +75,7 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
         _navBarStyle.value = NavBarStyle.ADAPTIVE
+        _ticketLook.value = false
     }
 
     fun applyProfileTheme(profileId: Int) {
@@ -91,6 +97,7 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
+        _ticketLook.value = ThemeSettingsStorage.loadTicketLook() ?: !isIos
     }
 
     fun setTheme(theme: AppTheme) {
@@ -142,6 +149,13 @@ object ThemeSettingsRepository {
         if (_navBarStyle.value == style) return
         _navBarStyle.value = style
         ThemeSettingsStorage.saveNavBarStyle(style.key)
+    }
+
+    fun setTicketLook(enabled: Boolean) {
+        ensureLoaded()
+        if (_ticketLook.value == enabled) return
+        _ticketLook.value = enabled
+        ThemeSettingsStorage.saveTicketLook(enabled)
     }
 
     fun setNavBarGlowEnabled(enabled: Boolean) {

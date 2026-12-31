@@ -7,6 +7,11 @@
  */
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.lcdPanel
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.ampPanel
+import com.nuvio.mobilemedia.HiFiKey
+import com.nuvio.mobilemedia.HiFiBlue
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -174,7 +179,7 @@ internal fun MusicLocalScreen(
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Download, null, tint = MusicPalette.accent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.music_dl_downloaded), color = MusicPalette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.music_dl_downloaded), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     listOfNotNull(
@@ -259,7 +264,7 @@ internal fun MusicLocalScreen(
         }
 
         item(key = "phone-head") {
-            Text(stringResource(R.string.music_local_on_phone), color = MusicPalette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.music_local_on_phone), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
         }
         item(key = "phone-music") {
@@ -498,6 +503,7 @@ private fun AlbumSongRow(number: Int, item: MusicDownloadItem, onClick: () -> Un
 
 @Composable
 private fun SmallAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    if (hifi) return HiFiKey(label, icon = icon, height = 36.dp, onClick = onClick)
     Row(
         Modifier.heightIn(min = 36.dp).clip(CircleShape).background(MusicPalette.surface).clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -511,6 +517,17 @@ private fun SmallAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 @Composable
 private fun SourceRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    if (hifi) return Row(
+        Modifier.padding(vertical = 5.dp).fillMaxWidth().ampPanel().clickable(onClick = onClick).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(50.dp).lcdPanel(4.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(24.dp), tint = HiFiBlue) }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = MusicPalette.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = HiFiBlue)
+    }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

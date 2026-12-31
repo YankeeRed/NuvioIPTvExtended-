@@ -104,7 +104,7 @@ internal fun MediaIconButton(icon: ImageVector, label: String, on: Boolean = fal
 internal fun MediaTabRow(content: @Composable RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (film) 21.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -113,6 +113,14 @@ internal fun MediaTabRow(content: @Composable RowScope.() -> Unit) {
 /** The page's chip: a soft pill, filled with the theme colour when picked. */
 @Composable
 internal fun MediaChip(label: String, selected: Boolean = false, onClick: () -> Unit) {
+    if (hifi) {
+        HiFiKey(label, on = selected, height = 38.dp, onClick = onClick)
+        return
+    }
+    if (film) {
+        if (LocalChoiceButtons.current) FilmChoice(label, selected, onClick) else FilmTab(label, selected, onClick)
+        return
+    }
     val text = MaterialTheme.colorScheme.onSurface
     Surface(
         selected = selected,

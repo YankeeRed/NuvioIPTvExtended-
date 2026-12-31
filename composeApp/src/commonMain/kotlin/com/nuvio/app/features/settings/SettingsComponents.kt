@@ -35,6 +35,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
@@ -55,12 +57,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.LocalNuvioListItemSpacing
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioDragHandle
 import com.nuvio.app.core.ui.NuvioSectionLabel
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
@@ -77,6 +81,9 @@ import nuvio.composeapp.generated.resources.settings_homescreen_visible
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
+/** Whether settings are drawn in the ticket look: tall accent headings and dashed lines between the rows. */
+internal val LocalTicketSettings = staticCompositionLocalOf { false }
+
 @Composable
 private fun SettingsCard(
     isTablet: Boolean,
@@ -87,7 +94,7 @@ private fun SettingsCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = tokens.colors.surface,
-        shape = tokens.shapes.card,
+        shape = if (LocalTicketSettings.current) RoundedCornerShape(4.dp) else tokens.shapes.card,
         border = BorderStroke(
             tokens.borders.hairline,
             tokens.colors.borderSubtle,
@@ -171,6 +178,13 @@ internal fun Modifier.settingsCardSegment(
 
 @Composable
 internal fun SettingsGroupDivider(isTablet: Boolean) {
+    if (LocalTicketSettings.current) {
+        val line = MaterialTheme.nuvio.colors.textPrimary.copy(alpha = 0.2f)
+        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).drawBehind {
+            drawLine(line, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())))
+        })
+        return
+    }
     val tokens = MaterialTheme.nuvio
     HorizontalDivider(
         modifier = Modifier.padding(start = if (isTablet) NuvioTokens.Space.s80 - NuvioTokens.Space.s2 else NuvioTokens.Space.s64 + NuvioTokens.Space.s2),
@@ -287,7 +301,7 @@ internal fun SettingsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NuvioSectionLabel(text = title)
+            if (LocalTicketSettings.current) TicketTitle(title.uppercase(), 24.sp, color = tokens.colors.accent) else NuvioSectionLabel(text = title)
             Row(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,

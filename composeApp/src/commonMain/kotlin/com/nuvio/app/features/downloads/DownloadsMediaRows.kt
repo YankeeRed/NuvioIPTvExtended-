@@ -40,8 +40,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketShelfHeader
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
 import nuvio.composeapp.generated.resources.Res
@@ -74,6 +77,14 @@ internal fun StorageBar(movies: Long, videos: Long, music: Long, free: Long?, me
     val tokens = MaterialTheme.nuvio
     val used = movies + videos + music
     if (used <= 0L && free == null) return
+    if (LocalTicketLook.current && free != null) {
+        val kinds = listOf(
+            Triple(stringResource(Res.string.dlp_movies), movies, tokens.colors.accent),
+            Triple(stringResource(Res.string.dlp_videos), videos, tokens.colors.danger),
+            Triple(stringResource(Res.string.dlp_music), music, tokens.colors.textPrimary),
+        )
+        return StorageTicket(used, free, kinds.filter { mediaShown || it.second > 0L })
+    }
     val whole = (used + (free ?: 0L)).coerceAtLeast(1L).toFloat()
     val parts = listOf(
         Triple(stringResource(Res.string.dlp_movies), movies, tokens.colors.accent),
@@ -135,6 +146,13 @@ internal fun DownloadFilterChips(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = NuvioTokens.Space.s4),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (LocalTicketLook.current) {
+            TicketChip(stringResource(Res.string.dlp_filter_all), selected == DownloadFilter.All) { onSelect(DownloadFilter.All) }
+            TicketChip(stringResource(Res.string.dlp_movies) + " · " + movies, selected == DownloadFilter.Movies) { onSelect(DownloadFilter.Movies) }
+            if (videos != null) TicketChip(stringResource(Res.string.dlp_videos) + " · " + videos, selected == DownloadFilter.Videos) { onSelect(DownloadFilter.Videos) }
+            if (music != null) TicketChip(stringResource(Res.string.dlp_music) + " · " + music, selected == DownloadFilter.Music) { onSelect(DownloadFilter.Music) }
+            return@Row
+        }
         Chip(stringResource(Res.string.dlp_filter_all), selected == DownloadFilter.All, { onSelect(DownloadFilter.All) })
         Chip(stringResource(Res.string.dlp_movies) + " · " + movies, selected == DownloadFilter.Movies, { onSelect(DownloadFilter.Movies) })
         if (videos != null) Chip(stringResource(Res.string.dlp_videos) + " · " + videos, selected == DownloadFilter.Videos,
@@ -153,6 +171,13 @@ internal fun ActiveDownloadsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    if (LocalTicketLook.current) {
+        Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            TicketShelfHeader(title, onViewAllClick = onAction.takeIf { actionText != null }, action = actionText)
+            content()
+        }
+        return
+    }
     Column(
         Modifier.fillMaxWidth().padding(top = NuvioTokens.Space.s8).clip(RoundedCornerShape(14.dp))
             .background(tokens.colors.surfaceCard).padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -176,7 +201,8 @@ internal fun ActiveDownloadsCard(
 @Composable
 internal fun ActiveMediaRow(item: MediaDownload, onToggle: () -> Unit, onRemove: () -> Unit) {
     val tokens = MaterialTheme.nuvio
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val card = if (LocalTicketLook.current) Modifier.clip(RoundedCornerShape(4.dp)).background(tokens.colors.surfaceCard).padding(start = 10.dp, top = 8.dp, bottom = 8.dp) else Modifier
+    Row(card, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         MediaArt(item, height = 44)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary,

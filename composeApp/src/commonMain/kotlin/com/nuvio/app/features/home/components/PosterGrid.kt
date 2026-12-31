@@ -32,12 +32,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
+import com.nuvio.app.core.ui.PosterTicket
+import com.nuvio.app.core.ui.TicketMark
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.core.ui.SkeletonPoster
+import com.nuvio.app.core.ui.TicketTag
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
@@ -69,8 +75,13 @@ internal fun PosterGridRow(
     isWatched: ((MetaPreview) -> Boolean)? = null,
     isLocked: ((MetaPreview) -> Boolean)? = null,
     secondaryDetail: (@Composable (MetaPreview) -> String?)? = null,
+    /** A few letters on the corner of a poster, such as how far you are (ticket look). */
+    badge: (@Composable (MetaPreview) -> String?)? = null,
+    /** Makes a poster a ticket, with these two on its stub (ticket look). */
+    stub: (@Composable (MetaPreview) -> Pair<String, String>?)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
+    val ticket = LocalTicketLook.current
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -80,7 +91,9 @@ internal fun PosterGridRow(
         items.forEach { item ->
             PosterGridTile(
                 item = item,
-                cornerRadiusDp = posterCardStyle.cornerRadiusDp,
+                badge = badge?.invoke(item),
+                stub = stub?.invoke(item),
+                cornerRadiusDp = if (ticket) 4 else posterCardStyle.cornerRadiusDp,
                 hideLabels = posterCardStyle.hideLabelsEnabled,
                 modifier = Modifier.weight(1f),
                 secondaryDetail = secondaryDetail?.invoke(item),
@@ -114,7 +127,7 @@ internal fun PosterGridSkeletonRow(
         repeat(columns) {
             SkeletonPoster(
                 modifier = Modifier.weight(1f),
-                cornerRadius = posterCardStyle.cornerRadiusDp.dp,
+                cornerRadius = if (LocalTicketLook.current) 4.dp else posterCardStyle.cornerRadiusDp.dp,
                 showLabels = !posterCardStyle.hideLabelsEnabled,
             )
         }
@@ -131,6 +144,8 @@ private fun PosterGridTile(
     isWatched: Boolean = false,
     isLocked: Boolean = false,
     secondaryDetail: String? = null,
+    badge: String? = null,
+    stub: Pair<String, String>? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -138,21 +153,23 @@ private fun PosterGridTile(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
+        val picture = @Composable { Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(item.posterShape.posterGridAspectRatio())
-                .clip(RoundedCornerShape(cornerRadiusDp.dp))
+                .then(if (stub == null) Modifier.clip(RoundedCornerShape(cornerRadiusDp.dp)) else Modifier)
                 .background(MaterialTheme.colorScheme.surface)
-                .nuvioCardDepth(
-                    shape = RoundedCornerShape(cornerRadiusDp.dp),
-                    surface = NuvioCardDepthSurface.Posters,
-                )
-                .posterCardClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    zoomImageUrl = item.poster,
-                    zoomCornerRadius = cornerRadiusDp.dp,
+                .then(
+                    // A ticket is tapped as a whole, its stub included.
+                    if (stub != null) Modifier else Modifier.nuvioCardDepth(
+                        shape = RoundedCornerShape(cornerRadiusDp.dp),
+                        surface = NuvioCardDepthSurface.Posters,
+                    ).posterCardClickable(
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                        zoomImageUrl = item.poster,
+                        zoomCornerRadius = cornerRadiusDp.dp,
+                    ),
                 ),
         ) {
             if (item.poster != null) {
@@ -188,7 +205,9 @@ private fun PosterGridTile(
                 isWatched = isWatched,
                 isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),
             )
-            if (isLocked) Icon(
+            if (badge != null) TicketTag(badge, Modifier.align(Alignment.TopStart).padding(6.dp), 15.sp)
+            if (isLocked && LocalTicketLook.current) TicketMark(Icons.Rounded.Lock, stringResource(Res.string.downloads_locked), Modifier.align(Alignment.TopStart).padding(6.dp))
+            else if (isLocked) Icon(
                 imageVector = Icons.Rounded.Lock,
                 contentDescription = stringResource(Res.string.downloads_locked),
                 modifier = Modifier
@@ -199,11 +218,12 @@ private fun PosterGridTile(
                     .size(14.dp),
                 tint = Color.White,
             )
-        }
+        } }
+        if (stub != null) PosterTicket(stub.first, stub.second, onClick = onClick, onLongClick = onLongClick, picture = picture) else picture()
         if (!hideLabels) {
             Text(
                 text = item.name,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = (if (LocalTicketLook.current) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium).copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -212,7 +232,7 @@ private fun PosterGridTile(
             if (detail != null) {
                 Text(
                     text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (LocalTicketLook.current) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

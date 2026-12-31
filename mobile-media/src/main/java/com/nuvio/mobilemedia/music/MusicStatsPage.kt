@@ -1,6 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.lcdPanel
+import com.nuvio.mobilemedia.hifi
+import androidx.compose.ui.draw.drawBehind
+import com.nuvio.mobilemedia.ampPanel
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import com.nuvio.mobilemedia.LcdText
+import com.nuvio.mobilemedia.HiFiRed
+import com.nuvio.mobilemedia.HiFiHeading
+import com.nuvio.mobilemedia.HiFiBlue
+import com.nuvio.mobilemedia.BarlowFont
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -152,7 +163,8 @@ internal fun MusicStatsPage(
                             Column(Modifier.width(124.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = album.pageId != null) {
                                 onOpenAlbum(album.pageId.orEmpty(), album.name, album.by, album.art)
                             }) {
-                                MusicArtwork(album.art, Modifier.size(124.dp), cornerRadius = 12.dp, artworkPx = 360)
+                                if (hifi) SleeveAndRecord(album.art, 97.dp, artworkPx = 360)
+                                else MusicArtwork(album.art, Modifier.size(124.dp), cornerRadius = 12.dp, artworkPx = 360)
                                 Text(album.name, Modifier.padding(top = 8.dp), color = MusicPalette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(playCount(album.plays), color = MusicPalette.textSecondary, fontSize = 13.sp)
@@ -181,12 +193,54 @@ private fun playCount(plays: Int) = pluralStringResource(R.plurals.mstats_plays,
 private fun Heading(text: String) = Text(text, Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 10.dp), color = MusicPalette.text,
     fontFamily = MusicDisplay, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
+/** Bars made of little lights, the top of the fullest one red. */
+private fun Modifier.ledBar(color: Color, top: Boolean) = drawBehind {
+    val step = 5.dp.toPx()
+    val light = 3.6.dp.toPx()
+    val lights = (size.height / step).toInt().coerceAtLeast(1)
+    for (i in 0 until lights) drawRect(if (top && i >= lights - 2 && lights > 4) HiFiRed else color, Offset(0f, size.height - (i + 1) * step + (step - light)), Size(size.width, light))
+}
+
+/** Music Home's display with what was listened to this week. */
+@Composable
+internal fun ListeningPanel(modifier: Modifier = Modifier, now: Long = System.currentTimeMillis()) {
+    val log by MusicPlays.plays.collectAsState()
+    val stats by produceState<ListeningStats?>(null, log) {
+        value = withContext(Dispatchers.Default) { listeningStats(log.filterNot { it.skipped }, StatsRange.WEEK, now) }
+    }
+    val shown = stats?.takeIf { it.ms >= 60_000L } ?: return
+    val most = shown.bars.maxOfOrNull { it.ms }?.coerceAtLeast(1L) ?: 1L
+    Column(modifier) {
+        HiFiHeading(stringResource(R.string.mhome_listening), Modifier.padding(horizontal = 4.dp), stringResource(R.string.mhome_this_week))
+        Row(Modifier.padding(top = 8.dp).fillMaxWidth().lcdPanel().padding(14.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f)) {
+                LcdText(time(shown.ms), size = 33.sp)
+                shown.artists.firstOrNull()?.let { Text(stringResource(R.string.mhome_most_played, it.name), Modifier.padding(top = 4.dp), color = MusicPalette.textSecondary,
+                    fontSize = 13.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+                shown.bars.forEach { bar ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(15.dp, 76.dp), contentAlignment = Alignment.BottomCenter) {
+                            Box(Modifier.fillMaxWidth().fillMaxHeight((bar.ms.toFloat() / most).coerceAtLeast(.07f)).ledBar(HiFiBlue.copy(alpha = if (bar.ms > 0L) 1f else .25f), bar.ms == most))
+                        }
+                        Text(bar.from.dayOfWeek.getDisplayName(TextStyle.NARROW_STANDALONE, Locale.getDefault()), Modifier.padding(top = 4.dp), color = MusicPalette.textSecondary,
+                            fontFamily = BarlowFont, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Summary(stats: ListeningStats, range: StatsRange) {
-    val card = Modifier.clip(RoundedCornerShape(18.dp)).background(MusicPalette.surfaceRaised.copy(alpha = 0.6f))
+    val hiFi = hifi
+    val card = if (hiFi) Modifier.ampPanel() else Modifier.clip(RoundedCornerShape(18.dp)).background(MusicPalette.surfaceRaised.copy(alpha = 0.6f))
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(card.fillMaxWidth().padding(18.dp)) {
-            Text(time(stats.ms), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
+            if (hiFi) LcdText(time(stats.ms), Modifier.padding(bottom = 8.dp).fillMaxWidth().lcdPanel(4.dp).padding(horizontal = 12.dp, vertical = 5.dp), size = 40.sp)
+            else Text(time(stats.ms), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.mstats_listened), color = MusicPalette.textSecondary, fontSize = 15.sp)
             val before = stats.msBefore
             if (before != null && before >= 60_000L) {
@@ -202,7 +256,7 @@ private fun Summary(stats: ListeningStats, range: StatsRange) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(stats.plays to R.string.mstats_tile_plays, stats.songCount to R.string.mstats_tile_songs, stats.artistCount to R.string.mstats_tile_artists).forEach { (n, label) ->
                 Column(card.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Text("%,d".format(n), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    if (hiFi) LcdText("%,d".format(n), size = 27.sp) else Text("%,d".format(n), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(stringResource(label), color = MusicPalette.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -225,6 +279,7 @@ private fun hourName(hour: Int): String {
 /** Listening per day or month. Tap a bar for its numbers. */
 @Composable
 private fun Bars(bars: List<StatsBar>) {
+    val hiFi = hifi
     val most = bars.maxOfOrNull { it.ms } ?: 0L
     if (most <= 0L) return
     var picked by remember(bars) { mutableIntStateOf(bars.indexOfLast { it.ms > 0L }) }
@@ -237,7 +292,9 @@ private fun Bars(bars: List<StatsBar>) {
                 val label = barName(bar) + ", " + time(bar.ms)
                 Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = label }
                     .clickable(remember { MutableInteractionSource() }, null) { picked = i }, contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight((bar.ms.toFloat() / most).coerceAtLeast(0.015f))
+                    val tall = Modifier.fillMaxWidth().fillMaxHeight((bar.ms.toFloat() / most).coerceAtLeast(if (hiFi) .04f else .015f))
+                    if (hiFi) Box(tall.ledBar(HiFiBlue.copy(alpha = if (i == picked) 1f else if (bar.ms > 0L) .5f else .2f), bar.ms == most))
+                    else Box(tall
                         .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                         .background(MusicPalette.accent.copy(alpha = if (i == picked) 1f else if (bar.ms > 0L) 0.45f else 0.18f)))
                 }
@@ -264,7 +321,7 @@ private fun LocalDate.name(pattern: String): String = format(DateTimeFormatter.o
 private fun RankRow(place: Int, item: RankedMusic, most: Int, onClick: () -> Unit) {
     val menu = LocalTrackMenu.current
     Row(Modifier.fillMaxWidth().press(onClick) { menu(item.song) }.padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("$place", Modifier.width(26.dp), color = MusicPalette.textSecondary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        if (hifi) LcdText("%02d".format(place), Modifier.width(30.dp), size = 23.sp) else Text("$place", Modifier.width(26.dp), color = MusicPalette.textSecondary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         MusicArtwork(item.art, Modifier.size(50.dp), cornerRadius = 8.dp, artworkPx = 200)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(item.name, color = MusicPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

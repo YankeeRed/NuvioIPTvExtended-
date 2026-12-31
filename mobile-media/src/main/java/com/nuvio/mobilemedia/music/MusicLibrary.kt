@@ -236,6 +236,13 @@ class MusicLibraryStore internal constructor(private val library: MusicRuntime) 
         persist(KEY_PLAYLISTS, _playlists.value)
     }
 
+    /** Takes songs out of the likes that were brought in from Spotify. */
+    @Synchronized
+    fun removeSpotifyLikes(ids: Set<String>) {
+        _playlists.value = _playlists.value.map { list -> if (spotifyLikes(listOf(list)).isEmpty()) list else list.copy(songs = list.songs.filterNot { it.videoId in ids }) }
+        persist(KEY_PLAYLISTS, _playlists.value)
+    }
+
     fun removeFromPlaylist(playlistId: String, videoId: String) {
         val current = _playlists.value
         val playlist = current.firstOrNull { it.id == playlistId } ?: return

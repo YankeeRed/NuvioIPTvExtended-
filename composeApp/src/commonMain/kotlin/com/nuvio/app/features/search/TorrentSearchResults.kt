@@ -18,8 +18,6 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.cloud.CloudLibraryRepository
 import com.nuvio.app.features.debrid.DebridSettingsRepository
-import com.nuvio.app.features.downloads.DownloadRow
-import com.nuvio.app.features.downloads.FileIcon
 import com.nuvio.app.features.downloads.formatBytes
 import com.nuvio.app.features.settings.text
 import com.nuvio.app.features.torrentsearch.TorboxAddResult
@@ -44,6 +42,7 @@ import nuvio.composeapp.generated.resources.torrent_result_seeders
 import nuvio.composeapp.generated.resources.torrent_result_torbox
 import nuvio.composeapp.generated.resources.torrent_result_torbox_added
 import nuvio.composeapp.generated.resources.torrent_result_torbox_refused
+import nuvio.composeapp.generated.resources.ticket_seeds
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -96,12 +95,16 @@ internal fun TorrentHitRow(hit: TorrentHit) {
         hit.seeders?.let { stringResource(Res.string.torrent_result_seeders, it) },
         hit.site.ifEmpty { null },
     ).joinToString(" · ")
-    DownloadRow(
-        artwork = { FileIcon(hit.kind.icon) },
+    val size = hit.sizeBytes?.let(::formatBytes)
+    val seeders = hit.seeders
+    FoundRow(
+        icon = hit.kind.icon,
         title = hit.title,
-        subtitle = details,
+        about = details,
+        ticketAbout = listOfNotNull(size, hit.site.ifEmpty { null }).joinToString(" · "),
+        number = seeders?.toString() ?: "–",
+        unit = stringResource(Res.string.ticket_seeds),
         onClick = { open = true },
-        onLongClick = null,
     )
     if (open) TorrentHitDialog(hit, details) { open = false }
 }

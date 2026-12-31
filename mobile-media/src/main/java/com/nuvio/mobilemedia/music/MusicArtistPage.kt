@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.ampPanel
+import com.nuvio.mobilemedia.HiFiHeading
+import com.nuvio.mobilemedia.HiFiBlue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -113,6 +117,7 @@ internal fun ArtistHero(state: MusicDetailState, compact: Boolean, onBack: () ->
 
 @Composable
 internal fun RoundBack(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    if (hifi) return IconButton(onBack, modifier.size(44.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.touch_action_back), Modifier.size(24.dp), MusicPalette.text) }
     Box(
         modifier.size(44.dp).clip(CircleShape).background(MusicPalette.background.copy(alpha = 0.6f)).clickable(onClick = onBack),
         contentAlignment = Alignment.Center,
@@ -151,7 +156,7 @@ internal fun LazyListScope.artistContent(
         }
         itemsIndexed(state.songs.take(POPULAR), key = { index, song -> "${song.videoId}#$index" }) { index, song ->
             MusicTrackRow(
-                song = song, index = index, isCurrent = playingId == song.videoId, isPlaying = playing && playingId == song.videoId,
+                song = song, index = index, isCurrent = playingId == song.videoId, isPlaying = playing && playingId == song.videoId, last = index == minOf(POPULAR, state.songs.size) - 1,
                 onClick = { onPlay(index) }, compact = compact, modifier = Modifier.padding(horizontal = if (compact) 12.dp else 26.dp),
             )
         }
@@ -211,6 +216,7 @@ private fun LazyListScope.shelf(
 
 @Composable
 private fun SectionTitle(text: String, modifier: Modifier = Modifier, action: String? = null, busy: Boolean = false, onAction: () -> Unit) {
+    if (hifi && !busy) return HiFiHeading(text, modifier.heightIn(min = 48.dp), action, onAction)
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text, Modifier.weight(1f), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 21.sp, lineHeight = 26.sp,
@@ -223,6 +229,17 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier, action: St
 
 @Composable
 private fun LatestRelease(item: ShelfItem, modifier: Modifier, onOpen: () -> Unit) {
+    if (hifi) return Column(modifier) {
+        HiFiHeading(stringResource(R.string.music_artist_latest), Modifier.heightIn(min = 44.dp))
+        Row(Modifier.fillMaxWidth().ampPanel().clickable(onClick = onOpen).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            SleeveAndRecord(item.thumbnailUrl, 98.dp, out = .38f)
+            Column(Modifier.weight(1f)) {
+                Text(item.title, color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 22.sp, lineHeight = 28.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(item.subtitle.withoutMusicServiceBrand(), Modifier.padding(top = 3.dp), color = MusicPalette.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Default.PlayArrow, null, Modifier.size(30.dp), HiFiBlue)
+        }
+    }
     val (first, second) = musicAuroraColors(item.thumbnailUrl)
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MusicPalette.surfaceRaised)
@@ -244,7 +261,7 @@ private fun LatestRelease(item: ShelfItem, modifier: Modifier, onOpen: () -> Uni
 @Composable
 private fun YourSongs(songs: List<Song>, artist: String, modifier: Modifier, actions: ArtistActions) {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MusicPalette.surfaceRaised).clickable(onClick = actions.onOpenYours)
+        modifier.fillMaxWidth().then(if (hifi) Modifier.ampPanel() else Modifier.clip(RoundedCornerShape(16.dp)).background(MusicPalette.surfaceRaised)).clickable(onClick = actions.onOpenYours)
             .heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -261,6 +278,7 @@ private fun YourSongs(songs: List<Song>, artist: String, modifier: Modifier, act
 
 @Composable
 private fun ArtistBubble(item: ShelfItem, onOpen: () -> Unit) {
+    if (hifi) return HiFiArtist(item.title, item.thumbnailUrl, Modifier.width(128.dp), onOpen)
     Column(Modifier.width(128.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         MusicArtwork(item.thumbnailUrl, Modifier.size(112.dp), cornerRadius = 56.dp)
         Text(
@@ -273,7 +291,7 @@ private fun ArtistBubble(item: ShelfItem, onOpen: () -> Unit) {
 @Composable
 private fun AboutArtist(state: MusicDetailState, details: ArtistDetails, modifier: Modifier) {
     var open by rememberSaveable(state.browseId) { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MusicPalette.surfaceRaised).clickable { open = !open }) {
+    Column(modifier.fillMaxWidth().then(if (hifi) Modifier.ampPanel() else Modifier.clip(RoundedCornerShape(20.dp)).background(MusicPalette.surfaceRaised)).clickable { open = !open }) {
         MusicArtwork(state.thumbnailUrl, Modifier.fillMaxWidth().height(180.dp), cornerRadius = 0.dp, artworkPx = 1080)
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.music_artist_about, state.title), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 20.sp, fontWeight = FontWeight.Bold)

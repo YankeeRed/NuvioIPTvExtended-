@@ -40,20 +40,25 @@ internal fun sameSongKey(title: String, artist: String): String {
     return if (lead.isBlank() || name.isBlank()) "" else "$lead|$name"
 }
 
-/** Everything liked: on this phone and on the YouTube account. */
-internal class Likes(private val local: List<StoredSong>, private val account: List<Song>) {
-    private val ids = HashSet<String>().apply { local.mapTo(this) { it.videoId }; account.mapTo(this) { it.videoId } }
+/** Everything liked: on this phone, on the YouTube account and on Spotify. */
+internal class Likes(private val local: List<StoredSong>, private val account: List<Song>, private val spotify: List<StoredSong> = emptyList()) {
+    private val ids = HashSet<String>().apply { local.mapTo(this) { it.videoId }; account.mapTo(this) { it.videoId }; spotify.mapTo(this) { it.videoId } }
     private val keys = HashSet<String>().apply {
         local.mapTo(this) { sameSongKey(it.title, it.artist) }
         account.mapTo(this) { sameSongKey(it.title, it.artist) }
+        spotify.mapTo(this) { sameSongKey(it.title, it.artist) }
         remove("")
     }
 
     operator fun contains(song: Song): Boolean = song.videoId in ids || sameSongKey(song.title, song.artist) in keys
 
     /** The liked entries that are [song], in whichever version they were liked. */
-    fun onPhone(song: Song): List<StoredSong> = sameSongKey(song.title, song.artist).let { key ->
-        local.filter { it.videoId == song.videoId || (key.isNotEmpty() && sameSongKey(it.title, it.artist) == key) }
+    fun onPhone(song: Song): List<StoredSong> = same(local, song)
+
+    fun fromSpotify(song: Song): List<StoredSong> = same(spotify, song)
+
+    private fun same(songs: List<StoredSong>, song: Song): List<StoredSong> = sameSongKey(song.title, song.artist).let { key ->
+        songs.filter { it.videoId == song.videoId || (key.isNotEmpty() && sameSongKey(it.title, it.artist) == key) }
     }
 
     fun onAccount(song: Song): List<Song> = sameSongKey(song.title, song.artist).let { key ->
@@ -64,10 +69,15 @@ internal class Likes(private val local: List<StoredSong>, private val account: L
 /** The heart: likes [song] here and on its service, or takes the like away everywhere. Returns true when it is liked now. */
 internal fun toggleLike(song: Song, scope: CoroutineScope): Boolean {
     if (song.videoId.isBlank()) return false
-    val likes = Likes(MusicLibrary.liked.value, MusicAccountRepository.likedSongs.value)
+    val likes = Likes(MusicLibrary.liked.value, MusicAccountRepository.likedSongs.value, spotifyLikes(MusicLibrary.playlists.value))
     val on = song !in likes
     val phone = likes.onPhone(song)
-    if (on) MusicLibrary.like(song) else MusicLibrary.unlike(phone.mapTo(HashSet()) { it.videoId })
+    if (on) MusicLibrary.like(song) else {
+        MusicLibrary.unlike(phone.mapTo(HashSet()) { it.videoId })
+        // Only the copy here; nothing is changed on Spotify.
+        val gone = likes.fromSpotify(song).mapTo(HashSet()) { it.videoId }
+        if (gone.isNotEmpty()) MusicLibrary.removeSpotifyLikes(gone)
+    }
     when {
         song.videoId.startsWith("navidrome:") -> scope.launch(Dispatchers.IO) { MusicNavidrome.setStarred(song, on) }
         !song.localUri.isNullOrBlank() -> Unit

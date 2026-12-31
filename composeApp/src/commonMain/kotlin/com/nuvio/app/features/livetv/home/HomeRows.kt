@@ -200,6 +200,29 @@ internal object HomeLiveRows {
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    /** Rows of Home's Live page that aren't in the list: what it shows when the user chose none of a kind. */
+    val pageRows = MutableStateFlow<List<HomeLiveRow>>(emptyList())
+
+    /** Every row that needs something to show. */
+    val dataRows: StateFlow<List<HomeLiveRow>> = combine(shownRows, pageRows) { chosen, page -> chosen + page }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Fills up the Live page: games, favorites, what was watched and recordings, unless a row that is on ([shown] has its key) does. */
+    fun openLivePage(shown: Set<String>) {
+        val chosen = shownRows.value.filter { it.key in shown }
+        val live = prefs.settings.value.showInSidebar
+        fun has(kind: String, source: String? = null) = chosen.any { it.kind == kind && (source == null || it.source == source) }
+        pageRows.value = buildList {
+            if (live && !has(HomeLiveRow.KIND_SPORTS)) add(HomeLiveRow(PAGE_ROW + "sports", HomeLiveRow.KIND_SPORTS, ""))
+            if (live && !has(HomeLiveRow.KIND_CHANNELS, ChannelGroup.FAVORITES)) add(HomeLiveRow(PAGE_ROW + "favorites", HomeLiveRow.KIND_CHANNELS, ChannelGroup.FAVORITES))
+            if (live && !has(HomeLiveRow.KIND_CHANNELS, ChannelGroup.RECENT)) add(HomeLiveRow(PAGE_ROW + "recent", HomeLiveRow.KIND_CHANNELS, ChannelGroup.RECENT))
+            if (!has(HomeLiveRow.KIND_RECORDINGS)) add(HomeLiveRow(PAGE_ROW + "recordings", HomeLiveRow.KIND_RECORDINGS, ""))
+        }
+    }
+
+    private const val PAGE_ROW = "page_"
+
     // Only catalog publication or a row source change reads group names. Presentation changes
     // use this small snapshot; they never reload titles or repeat metadata enrichment.
     private val vodNames: StateFlow<Map<String, String>> = combine(
@@ -214,7 +237,7 @@ internal object HomeLiveRows {
 
     /** Each row's name as shown on Home and in Settings › Homescreen, by row id. */
     val names: StateFlow<Map<String, String>> = combine(
-        rows,
+        combine(rows, pageRows) { chosen, page -> chosen + page },
         prefs.userState.map { Triple(it.customGroups, it.groupNames, it.vodGroupNames) }.distinctUntilChanged(),
         LiveTvViewState.list.map { l -> l.sections.associate { it.group.id to (it.group.title to it.group.sourceId) } }.distinctUntilChanged(),
         combine(prefs.playlists.map { l -> l.associate { it.id to it.name } }.distinctUntilChanged(), vodNames) { playlists, vod -> playlists to vod },

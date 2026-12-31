@@ -180,6 +180,22 @@ object MobileMedia {
         }
     }
 
+    /**
+     * The new look around a page or the bar: Free-Tube's film ([video] true) or Music's hi-fi (false). Null leaves the
+     * app's own look.
+     */
+    @Composable
+    fun Look(video: Boolean?, content: @Composable () -> Unit) =
+        MediaSkinned(when (video) { null -> MediaSkin.PLAIN; true -> MediaSkin.FILM; false -> MediaSkin.HIFI }, content)
+
+    /** The page color of the new look. */
+    val lookGround: androidx.compose.ui.graphics.Color get() = SkinGround
+
+    /** The app's bottom bar while Free-Tube or Music is open, in the section's own look. [room]: the space the phone's own buttons need. */
+    @Composable
+    fun BottomBar(video: Boolean, tabs: List<SectionTab>, pick: (String) -> Unit, room: PaddingValues, player: @Composable () -> Unit) =
+        Look(video) { SectionBar(video, tabs, pick, room, player = player) }
+
     @Composable
     fun Panel(
         profile: Int,
@@ -260,7 +276,21 @@ object MobileMedia {
             // Imports is a page of the settings.
             MediaHeader(panelTitle, onBack = { ui.panel = if (ui.panel == "Import") "Settings" else "" })
         } else {
-            MediaHeader(title, onBack) {
+            // In the new look the heading names the place picked in the bottom row.
+            val place = when {
+                LocalMediaSkin.current == MediaSkin.PLAIN -> title
+                video -> when (section) {
+                    TubeSection.HOME -> title
+                    TubeSection.SHORTS -> stringResource(R.string.nutube_tab_shorts)
+                    TubeSection.SEARCH -> stringResource(R.string.media_search)
+                    TubeSection.SUBSCRIPTIONS -> stringResource(R.string.nutube_tab_subscriptions)
+                    TubeSection.LIBRARY -> stringResource(R.string.music_tab_library)
+                }
+                ui.personal != null -> stringResource(MusicTab.LOCAL.titleRes)
+                ui.musicTab == MusicTab.HOME -> title
+                else -> stringResource(ui.musicTab.titleRes)
+            }
+            MediaHeader(place, onBack) {
                 if (online && ui.personal == null) {
                     if (!video) MediaIconButton(MediaIcons.Party, stringResource(R.string.media_party)) { ui.panel = "Party" }
                     MediaIconButton(MediaIcons.Account, stringResource(R.string.media_account)) { ui.panel = "Account" }
@@ -324,7 +354,7 @@ object MobileMedia {
 
 @Composable
 internal fun Strip(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp),
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(if (film && !LocalChoiceButtons.current) 21.dp else 6.dp),
         Alignment.CenterVertically, content)
 }
 
@@ -335,7 +365,7 @@ internal fun Choice(label: String, selected: Boolean = false, action: () -> Unit
 }
 
 @Composable
-internal fun Accounts(accounts: YouTubeAccountViewModel, name: String) {
+internal fun Accounts(accounts: YouTubeAccountViewModel, name: String) = CompositionLocalProvider(LocalChoiceButtons provides true) {
     val context = LocalContext.current
     val state by accounts.state.collectAsState()
     val code = state.code
@@ -392,14 +422,14 @@ internal fun AccountPage(state: YouTubeAccountState, name: String, select: (Int)
                     Text(code, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineLarge, color = colors.primary,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
                     Text(stringResource(R.string.look_code_at, state.url), Modifier.padding(top = 4.dp, bottom = 14.dp), color = colors.onSurface)
-                    Button(openPage, Modifier.fillMaxWidth()) { Text(stringResource(R.string.look_open_page)) }
+                    MediaButton(openPage, Modifier.fillMaxWidth()) { Text(stringResource(R.string.look_open_page)) }
                     Row {
                         TextButton({ copy(code) }) { Text(stringResource(R.string.nutube_copy_code)) }
                         TextButton(cancel) { Text(stringResource(R.string.touch_action_cancel)) }
                     }
                 }
             } else if (state.checked) Column {
-                Button(signIn, Modifier.fillMaxWidth()) {
+                MediaButton(signIn, Modifier.fillMaxWidth()) {
                     Text(stringResource(if (state.signedIn) R.string.look_add_account else R.string.look_sign_in))
                 }
                 Row {

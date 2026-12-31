@@ -20,7 +20,7 @@
     <string name="iptv_sports_saved_league_events">சேமிக்கப்பட்டது: %1$s நிகழ்வுகள் %2$s-ஐப் பயன்படுத்தும்</string>
     <string name="iptv_sports_just_this_game">இந்தப் போட்டி மட்டும்</string>
     <string name="iptv_sports_pick_channel_for_game">%1$s-க்கான சேனலைத் தேர்ந்தெடுக்கவும்</string>
-    <string name="iptv_sports_win_chance_short">%1$d%% வெற்றி வாய்ப்பு</string>
+    <string name="iptv_sports_win_chance_short">%1$d% வெற்றி வாய்ப்பு</string>
     <string name="iptv_sports_record_for">பதிவு செய்ய:</string>
     <string name="iptv_sports_none_for_game">இந்தப் போட்டிக்கு எதுவுமில்லை</string>
     <string name="iptv_sports_use_channel_for_more">மேலும் போட்டிகளுக்கு %1$s-ஐப் பயன்படுத்தவா?</string>

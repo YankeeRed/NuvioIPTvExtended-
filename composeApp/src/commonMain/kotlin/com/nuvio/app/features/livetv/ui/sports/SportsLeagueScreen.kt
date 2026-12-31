@@ -1,5 +1,8 @@
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.TicketChip
 import com.nuvio.app.features.livetv.ui.liveTvSideInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,6 +72,7 @@ import nuvio.composeapp.generated.resources.livetv_sports_playoff_line
 import nuvio.composeapp.generated.resources.livetv_sports_playoffs
 import nuvio.composeapp.generated.resources.livetv_sports_table
 import nuvio.composeapp.generated.resources.livetv_sports_table_updated
+import nuvio.composeapp.generated.resources.livetv_sports_today
 import nuvio.composeapp.generated.resources.livetv_sports_view_conference
 import nuvio.composeapp.generated.resources.livetv_sports_view_division
 import nuvio.composeapp.generated.resources.livetv_sports_view_league
@@ -143,7 +147,32 @@ fun SportsLeagueScreen(
                 modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8),
             )
         }
-        Row(
+        val ticketLook = LocalTicketLook.current
+        if (ticketLook) {
+            val tableName = stringResource(Res.string.livetv_sports_table)
+            val gamesName = stringResource(Res.string.livetv_sports_games)
+            SlantedTabs(
+                if (showTable) listOf(true, false) else listOf(false), tableSelected, onPick = { mode = if (it) "table" else "games" },
+                Modifier.height(46.dp).padding(horizontal = NuvioTokens.Space.s8),
+            ) { if (it) tableName else gamesName }
+            if (tableSelected && table?.hasDivisions == true) {
+                ChoiceTicket(StandingsView.entries.toList(), StandingsView.entries.first { it.name == view }, onPick = { view = it.name }, Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4)) {
+                    stringResource(
+                        when (it) {
+                            StandingsView.DIVISION -> Res.string.livetv_sports_view_division
+                            StandingsView.CONFERENCE -> Res.string.livetv_sports_view_conference
+                            StandingsView.LEAGUE -> Res.string.livetv_sports_view_league
+                        },
+                    )
+                }
+                if (view != StandingsView.LEAGUE.name) Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s16), horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+                ) { table.conferences.forEach { c -> TicketChip(Standings.shortGroupName(c), (conference ?: table.conferences.first()) == c) { conference = c } } }
+            }
+            if (tableSelected && table?.groupTabs == true) Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s16), horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+            ) { table.tabs.forEach { tab -> TicketChip(table.tabLabel(tab), tab == table.tabName(conference)) { conference = tab } } }
+        } else Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = NuvioTokens.Space.s12, vertical = NuvioTokens.Space.s6),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         ) {
@@ -176,7 +205,13 @@ fun SportsLeagueScreen(
                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             ) {
                 if (games.isEmpty()) item { Text(stringResource(Res.string.livetv_sports_no_games_ahead), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted, modifier = Modifier.padding(vertical = NuvioTokens.Space.s16)) }
-                items(games, key = { it.id }) { ev -> GameCard(ev, follows, now, use24h, settings.hideScores, channels = null) { SportsAutoplay.selectGame(ev, actions) } }
+                if (ticketLook) games.groupBy { SportsDates.dayOf(it.startMs) }.forEach { (day, onDay) ->
+                    item(key = "d:$day") {
+                        val today = SportsDates.dayOf(now)
+                        TicketHeading(if (day == today) stringResource(Res.string.livetv_sports_today) else SportsDates.dayLabel(day), Modifier.padding(top = NuvioTokens.Space.s8))
+                    }
+                    items(onDay, key = { it.id }) { ev -> GameCard(ev, follows, now, use24h, settings.hideScores, channels = null, showLeague = false, day = false) { SportsAutoplay.selectGame(ev, actions) } }
+                } else items(games, key = { it.id }) { ev -> GameCard(ev, follows, now, use24h, settings.hideScores, channels = null) { SportsAutoplay.selectGame(ev, actions) } }
             }
         } else {
             when {
@@ -193,12 +228,14 @@ fun SportsLeagueScreen(
 @Composable
 private fun TableView(table: Standings, view: StandingsView, conference: String?, mine: Set<String>, onTeam: (StandingsRow) -> Unit) {
     val tokens = MaterialTheme.nuvio
+    val ticketLook = LocalTicketLook.current
+    val numbers = remember(table, ticketLook) { if (ticketLook) ticketColumns(table) else null }
     val groups = table.view(view, conference, leagueFallback = stringResource(Res.string.livetv_sports_view_league))
     val lines = table.playoffLines(view, playoffLineLabel = stringResource(Res.string.livetv_sports_playoff_line), playoffsLabel = stringResource(Res.string.livetv_sports_playoffs), playInLabel = stringResource(Res.string.livetv_sports_play_in))
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = NuvioTokens.Space.s12, end = NuvioTokens.Space.s12, bottom = nuvioSafeBottomPadding(NuvioTokens.Space.s16)),
-        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
+        verticalArrangement = Arrangement.spacedBy(if (numbers != null) 5.dp else NuvioTokens.Space.s2),
     ) {
         item(key = "meta") {
             Text(
@@ -207,7 +244,8 @@ private fun TableView(table: Standings, view: StandingsView, conference: String?
             )
         }
         groups.forEachIndexed { gi, g ->
-            item(key = "g:$gi") {
+            if (numbers != null) item(key = "g:$gi") { TableHeading(g.name, numbers) }
+            else item(key = "g:$gi") {
                 // Same side padding as a row and the columns in one gap-free block, so every label
                 // sits exactly over its numbers.
                 Row(modifier = Modifier.fillMaxWidth().padding(start = NuvioTokens.Space.s8, end = NuvioTokens.Space.s8, top = NuvioTokens.Space.s10, bottom = NuvioTokens.Space.s4), verticalAlignment = Alignment.CenterVertically) {
@@ -219,7 +257,8 @@ private fun TableView(table: Standings, view: StandingsView, conference: String?
             }
             g.rows.forEachIndexed { i, r ->
                 item(key = "r:$gi:" + r.id) {
-                    StandingsLine(table, r, r.id in mine, onClick = { onTeam(r) })
+                    if (numbers != null) TableRowTicket(table, r, numbers, r.id in mine) { onTeam(r) }
+                    else StandingsLine(table, r, r.id in mine, onClick = { onTeam(r) })
                     lines.firstOrNull { it.first == r.pos }?.let { (_, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = NuvioTokens.Space.s2)) {
                             Box(Modifier.weight(1f).height(1.dp).background(tokens.colors.accent))

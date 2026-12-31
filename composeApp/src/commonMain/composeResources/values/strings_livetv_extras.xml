@@ -403,7 +403,7 @@
     <item quantity="one">in %1$d min</item>
     <item quantity="other">in %1$d min</item>
 </plurals>
-<string name="livetv_sports_in_hours_mins">in %1$d h %2$d</string>
+<string name="livetv_sports_in_hours_mins">in %1$d h %2$d min</string>
 <plurals name="livetv_sports_in_days">
     <item quantity="one">in %1$d day</item>
     <item quantity="other">in %1$d days</item>

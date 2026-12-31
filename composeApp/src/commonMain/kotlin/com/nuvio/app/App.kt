@@ -103,7 +103,9 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
 
     val customThemeColors by ThemeSettingsRepository.customThemeColors.collectAsStateWithLifecycle()
 
-    NuvioTheme(appTheme = selectedTheme, amoled = amoledEnabled, customThemeColors = customThemeColors) {
+    val ticketLook by ThemeSettingsRepository.ticketLook.collectAsStateWithLifecycle()
+
+    NuvioTheme(appTheme = selectedTheme, amoled = amoledEnabled, customThemeColors = customThemeColors, ticketLook = ticketLook) {
         content()
     }
 }

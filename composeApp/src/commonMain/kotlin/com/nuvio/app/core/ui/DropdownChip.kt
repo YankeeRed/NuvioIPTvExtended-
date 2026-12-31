@@ -37,7 +37,6 @@ data class NuvioDropdownOption(
     val label: String,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NuvioDropdownChip(
     title: String,
@@ -50,41 +49,55 @@ fun NuvioDropdownChip(
     fillWidth: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
+    NuvioDropdown(title, selectedKey, options, onSelected) { open ->
+        Row(
+            modifier = modifier
+                .clip(tokens.shapes.compactCard)
+                .background(tokens.colors.surface)
+                .then(
+                    if (enabled) {
+                        Modifier.clickable(onClick = open)
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = NuvioTokens.Space.s12, vertical = tokens.components.chipVerticalPadding),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
+            )
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier.size(NuvioTokens.Icon.sm + NuvioTokens.Space.s2),
+                tint = if (enabled) tokens.colors.textMuted else tokens.colors.borderDefault,
+            )
+        }
+    }
+}
+
+/** Opens a sheet to pick one of [options] from; [trigger] is what is tapped for it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NuvioDropdown(
+    title: String,
+    selectedKey: String?,
+    options: List<NuvioDropdownOption>,
+    onSelected: (NuvioDropdownOption) -> Unit,
+    trigger: @Composable (open: () -> Unit) -> Unit,
+) {
     var isSheetVisible by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
 
-    Row(
-        modifier = modifier
-            .clip(tokens.shapes.compactCard)
-            .background(tokens.colors.surface)
-            .then(
-                if (enabled) {
-                    Modifier.clickable { isSheetVisible = true }
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = NuvioTokens.Space.s12, vertical = tokens.components.chipVerticalPadding),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
-        )
-        Icon(
-            imageVector = Icons.Rounded.KeyboardArrowDown,
-            contentDescription = null,
-            modifier = Modifier.size(NuvioTokens.Icon.sm + NuvioTokens.Space.s2),
-            tint = if (enabled) tokens.colors.textMuted else tokens.colors.borderDefault,
-        )
-    }
-
+    trigger { isSheetVisible = true }
     if (isSheetVisible) {
         NuvioDropdownOptionsSheet(
             title = title,

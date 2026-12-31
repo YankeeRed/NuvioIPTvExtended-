@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.DialogButton
@@ -247,7 +249,8 @@ internal fun GameSourceOrderButton(
 ) {
     var open by remember { mutableStateOf(false) }
     var showOrderSettings by remember { mutableStateOf(false) }
-    Chip(label = stringResource(Res.string.livetv_game_sort_sources),
+    if (LocalTicketLook.current) IconButton(onClick = { open = true }) { Icon(Icons.Filled.SwapVert, stringResource(Res.string.livetv_game_sort_sources), tint = MaterialTheme.nuvio.colors.textPrimary) }
+    else Chip(label = stringResource(Res.string.livetv_game_sort_sources),
         selected = BackupOrder.groupBy(settings) == BackupOrder.SOURCE && settings.backupSourceOrder.isNotBlank(),
         onClick = { open = true })
     if (showOrderSettings) BackupOrderDialog(onDismiss = { showOrderSettings = false })

@@ -153,9 +153,16 @@ object YouTubeProgress {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(YouTubeAccountScopes.file(PREFS), Context.MODE_PRIVATE)
 
+    /** [unfinished] of the profile Free-Tube is open for. */
+    internal fun unfinishedHere(context: Context): List<YouTubeHistoryItem> =
+        unfinishedIn(context.applicationContext.getSharedPreferences(YouTubeAccountScopes.file(PREFS), Context.MODE_PRIVATE))
+
     // Read the explicit profile on Home, without starting the account or playback engine.
     internal fun unfinished(context: Context, profile: Int): List<YouTubeHistoryItem> =
-        context.getSharedPreferences("${PREFS}_$profile", Context.MODE_PRIVATE).all.asSequence()
+        unfinishedIn(context.getSharedPreferences("${PREFS}_$profile", Context.MODE_PRIVATE))
+
+    private fun unfinishedIn(prefs: android.content.SharedPreferences): List<YouTubeHistoryItem> =
+        prefs.all.asSequence()
             .mapNotNull { (id, raw) -> parse(id, raw as? String) }
             .filter { it.videoId.matches(VALID_ID) && it.durationMs > 0 && it.positionMs >= 5000L && !it.isFinished }
             .sortedByDescending { it.lastWatched }.take(30).toList()

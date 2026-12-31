@@ -5,6 +5,9 @@
 
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.hifi
+import com.nuvio.mobilemedia.HiFiLed
+import com.nuvio.mobilemedia.HiFiKey
 import com.nuvio.mobilemedia.R
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -125,7 +128,7 @@ internal fun MusicDetailScreen(
         state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
+        verticalArrangement = Arrangement.spacedBy(if (hifi) 0.dp else if (compact) 4.dp else 8.dp)
     ) {
         item(key = "detail-header") {
             MusicDetailHeader(
@@ -182,6 +185,7 @@ internal fun MusicDetailScreen(
                         compact = compact,
                         // An album's songs all have the cover at the top of the page.
                         showArtwork = state.type != BrowseType.ALBUM,
+                        last = index == state.songs.lastIndex && !state.loadingMore,
                         modifier = Modifier
                             .padding(horizontal = if (compact) 12.dp else 26.dp)
                             .then(
@@ -251,6 +255,21 @@ private fun MusicDetailHeader(
             }
         }
         return
+    }
+    if (hifi) return Box(Modifier.fillMaxWidth().playerBackdrop(rememberCoverColor(state.thumbnailUrl))) {
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, MusicPalette.background))))
+        if (compact) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 14.dp)) {
+            RoundBack(onBack, Modifier.padding(top = 10.dp))
+            SleeveAndRecord(state.thumbnailUrl, 216.dp, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp), out = .3f, artworkPx = 1080)
+            Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 14.dp)) { DetailWords(state, TextAlign.Start, 30) }
+            actions()
+            DownloadProblem(state)
+        } else Row(Modifier.fillMaxWidth().padding(horizontal = side).padding(top = 26.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            RoundBack(onBack)
+            SleeveAndRecord(state.thumbnailUrl, 220.dp, out = .3f, artworkPx = 1080)
+            Column(Modifier.weight(1f)) { DetailWords(state, TextAlign.Start, 38); Spacer(Modifier.height(20.dp)); actions(); DownloadProblem(state) }
+        }
     }
     Box(Modifier.fillMaxWidth()) {
         // The cover, large and soft, behind everything.
@@ -339,6 +358,19 @@ private fun MusicDetailActions(
         label = stringResource(R.string.touch_music_ui_musicdetaildownloadprogress)
     )
 
+    if (hifi) return FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HiFiKey(stringResource(R.string.touch_action_play), Modifier.focusRequester(playFocus), on = true, icon = Icons.Default.PlayArrow, height = 44.dp) { if (state.songs.isNotEmpty()) onPlay() }
+        if (state.songs.size > 1 && state.type != BrowseType.PODCAST) HiFiKey(null, icon = MediaIcons.Shuffle, description = stringResource(R.string.touch_music_ui_shuffle), height = 44.dp, onClick = onShuffle)
+        if (state.artist?.radio != null) HiFiKey(stringResource(R.string.music_artist_mix), height = 44.dp, onClick = onMix)
+        if (state.type != BrowseType.PODCAST && (progress.total > 0 || progress.canQueue)) {
+            // Only the picture while nothing is on its way; what it's doing in words otherwise.
+            val busy = state.preparingDownload || progress.active || progress.paused || allDownloaded
+            val words = downloadWords(state, progress, allDownloaded)
+            HiFiKey(words.takeIf { busy }, on = progress.active, icon = if (allDownloaded) Icons.Default.DownloadDone else Icons.Default.Download, description = words, height = 44.dp,
+                tint = if (allDownloaded) HiFiLed else null) { if (progress.canQueue && !state.preparingDownload) onDownload() }
+        }
+        LibrarySaveButton(state, firstTrackFocus)
+    }
     // Keep both actions visible. Long translations or large system text may need a second line.
     FlowRow(
         Modifier.fillMaxWidth(),
@@ -453,17 +485,7 @@ private fun MusicDetailActions(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = when {
-                            state.preparingDownload -> stringResource(R.string.touch_music_ui_preparing)
-                            allDownloaded -> stringResource(R.string.music_dl_downloaded)
-                            progress.canQueue && progress.completed == progress.total && state.continuation.isNullOrBlank() ->
-                                stringResource(R.string.music_lib_download_all)
-                            progress.canQueue && (progress.completed > 0 || progress.active) ->
-                                stringResource(R.string.music_dl_rest)
-                            progress.canQueue -> stringResource(R.string.music_dl_all)
-                            progress.paused -> stringResource(R.string.music_dl_paused)
-                            else -> stringResource(R.string.music_dl_downloading_pct, (progress.fraction * 100).roundToInt())
-                        },
+                        text = downloadWords(state, progress, allDownloaded),
                         color = when {
                             downloadFocused -> MusicPalette.background
                             allDownloaded -> MusicPalette.accent
@@ -477,6 +499,17 @@ private fun MusicDetailActions(
         }
         LibrarySaveButton(state, firstTrackFocus)
     }
+}
+
+@Composable
+private fun downloadWords(state: MusicDetailState, progress: CollectionProgress, allDownloaded: Boolean): String = when {
+    state.preparingDownload -> stringResource(R.string.touch_music_ui_preparing)
+    allDownloaded -> stringResource(R.string.music_dl_downloaded)
+    progress.canQueue && progress.completed == progress.total && state.continuation.isNullOrBlank() -> stringResource(R.string.music_lib_download_all)
+    progress.canQueue && (progress.completed > 0 || progress.active) -> stringResource(R.string.music_dl_rest)
+    progress.canQueue -> stringResource(R.string.music_dl_all)
+    progress.paused -> stringResource(R.string.music_dl_paused)
+    else -> stringResource(R.string.music_dl_downloading_pct, (progress.fraction * 100).roundToInt())
 }
 
 @Composable
@@ -504,6 +537,25 @@ private fun LibrarySaveButton(state: MusicDetailState, firstTrackFocus: FocusReq
     val on = if (show) shows.any { it.browseId == state.browseId } else if (artist) artists.any { it.browseId == state.browseId } else albums.any { it.browseId == state.browseId }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(50)
+    val toggle = {
+        val item = SavedLibraryItem(
+            browseId = state.browseId,
+            title = state.title,
+            subtitle = state.subtitle,
+            thumbnailUrl = state.thumbnailUrl ?: state.songs.firstOrNull()?.thumbnailUrl
+        )
+        if (show) MusicLibrary.toggleShow(item) else if (artist) MusicLibrary.toggleArtist(item) else MusicLibrary.toggleAlbum(item)
+        Unit
+    }
+    val words = stringResource(
+        when {
+            (artist || show) && on -> R.string.music_lib_following
+            artist || show -> R.string.music_lib_follow
+            on -> R.string.music_lib_saved_on
+            else -> R.string.music_lib_save
+        }
+    )
+    if (hifi) return HiFiKey(words, on = on, icon = if (on) Icons.Default.Check else null, height = 44.dp, onClick = toggle)
     Row(
         Modifier
             .clip(shape)
@@ -521,15 +573,7 @@ private fun LibrarySaveButton(state: MusicDetailState, firstTrackFocus: FocusReq
                     runCatching { firstTrackFocus.requestFocus() }.isSuccess
                 } else false
             }
-            .clickable {
-                val item = SavedLibraryItem(
-                    browseId = state.browseId,
-                    title = state.title,
-                    subtitle = state.subtitle,
-                    thumbnailUrl = state.thumbnailUrl ?: state.songs.firstOrNull()?.thumbnailUrl
-                )
-                if (show) MusicLibrary.toggleShow(item) else if (artist) MusicLibrary.toggleArtist(item) else MusicLibrary.toggleAlbum(item)
-            }
+            .clickable(onClick = toggle)
             .padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -546,14 +590,7 @@ private fun LibrarySaveButton(state: MusicDetailState, firstTrackFocus: FocusReq
             modifier = Modifier.size(20.dp)
         )
         Text(
-            text = stringResource(
-                when {
-                    (artist || show) && on -> R.string.music_lib_following
-                    artist || show -> R.string.music_lib_follow
-                    on -> R.string.music_lib_saved_on
-                    else -> R.string.music_lib_save
-                }
-            ),
+            text = words,
             color = tint,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold

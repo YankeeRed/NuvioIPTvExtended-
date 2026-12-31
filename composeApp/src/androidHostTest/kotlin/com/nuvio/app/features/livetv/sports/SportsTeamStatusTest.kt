@@ -75,4 +75,17 @@ class SportsTeamStatusTest {
         assertTrue(delay.apply(listOf(swap), 15_000L, now + 2_000).single().home!!.onOffense)
         assertTrue(delay.apply(listOf(swap), 15_000L, now + 18_000).single().away!!.onOffense)
     }
+
+    @Test fun aGameWithoutAKickoffYetHasOnlyItsDay() {
+        val league = requireNotNull(SportsCatalog.league("football/nfl"))
+        fun parsed(state: String, set: Boolean) = SportsFeeds.parseScoreboard(league, """{"events":[{"id":"7","date":"2027-01-10T05:00Z","competitions":[{
+            "timeValid":$set,"status":{"type":{"name":"STATUS","state":"$state"}},"competitors":[
+              {"homeAway":"home","team":{"id":"11","name":"Eagles"}},{"homeAway":"away","team":{"id":"12","name":"Tigers"}}]}]}]}""").single()
+        val open = parsed("pre", false)
+        assertFalse(open.hasTime)
+        assertEquals("tbc", open.noteCode)
+        assertEquals(SportsDates.localDate(2027, 1, 10), open.startMs)
+        assertTrue(parsed("pre", true).hasTime)
+        assertTrue(parsed("in", false).hasTime)
+    }
 }

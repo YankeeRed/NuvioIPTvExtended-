@@ -31,9 +31,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioInputField
@@ -126,7 +128,8 @@ internal fun LeaguesSheet(onDismiss: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         ) {
-            Text(stringResource(Res.string.livetv_sports_edit_league_list), style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (LocalTicketLook.current) TicketHeading(stringResource(Res.string.livetv_sports_edit_league_list), Modifier.weight(1f), 29.sp)
+            else Text(stringResource(Res.string.livetv_sports_edit_league_list), style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             DialogButton(text = stringResource(Res.string.action_done), style = DialogButtonStyle.Primary, onClick = onDismiss)
         }
         Text(
@@ -182,6 +185,10 @@ private fun LeaguesBulkRow(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun LeaguesHeading(text: String) {
+    if (LocalTicketLook.current) {
+        TicketHeading(text, Modifier.padding(top = NuvioTokens.Space.s10))
+        return
+    }
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.nuvio.colors.textPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = NuvioTokens.Space.s8))
 }
 

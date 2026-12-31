@@ -2500,7 +2500,7 @@
     <string name="player_torrent_peer_info">%1$d seeds · %2$d peers</string>
     <string name="player_torrent_buffered_status">%1$s buffered · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%</string>
     <string name="player_torrent_connecting_peers">Connecting to peers…</string>
     <string name="player_torrent_starting_engine">Starting P2P engine…</string>
     <string name="player_torrent_fetching_metadata">Fetching torrent metadata…</string>
@@ -3330,7 +3330,7 @@
     <string name="livetv_rec_optimization">Recording optimization</string>
     <string name="livetv_rec_optimization_description">On this device, compress new finished recordings and catch-up downloads to HEVC. Some picture detail may be lost. Runs while this app is open and no video or recording is running. The screen stays awake during conversion. Requires a hardware encoder and temporary free space. The original is kept until the smaller copy is checked.</string>
     <string name="livetv_rec_optimization_off">Off</string>
-    <string name="livetv_rec_optimization_progress">Converting to HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Converting to HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Cancel conversion</string>
     <string name="livetv_rec_optimization_retry">Retry HEVC conversion</string>
     <string name="livetv_rec_keep_forever">Keep forever</string>
@@ -3370,7 +3370,7 @@
     <string name="livetv_recording_skip_commercial">Skip commercial</string>
     <string name="livetv_recording_commercial_find">Find commercials</string>
     <string name="livetv_recording_commercial_cancel">Cancel commercial check</string>
-    <string name="livetv_recording_commercial_progress">Finding commercials: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Finding commercials: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Waiting for the app to be open, charging, cool and idle</string>
     <string name="livetv_recording_commercial_show_title">Show commercial skip (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Show Skip commercial for saved commercial markers.</string>

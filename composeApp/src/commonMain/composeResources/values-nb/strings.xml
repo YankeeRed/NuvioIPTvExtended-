@@ -1129,7 +1129,7 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="player_torrent_peer_info">%1$d seeds · %2$d peers</string>
     <string name="player_torrent_preparing_stream">Forbereder torrent-strøm…</string>
     <string name="player_torrent_starting_engine">Starter P2P-motor…</string>
-    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
     <string name="player_unable_to_play_stream">Kan ikke spille denne strømmen.</string>
     <string name="player_video_settings_brightness">Lysstyrke</string>
@@ -2347,7 +2347,7 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="livetv_rec_optimization">Optimalisering av opptak</string>
     <string name="livetv_rec_optimization_description">På denne enheten komprimeres nye ferdige opptak og nedlastinger av sendinger bakover til HEVC. Noe bildedetalj kan gå tapt. Kjører mens appen er åpen og ingen video eller opptak pågår. Skjermen forblir på under konverteringen. Krever en maskinvarekoder og midlertidig ledig plass. Originalen beholdes til den mindre kopien er kontrollert.</string>
     <string name="livetv_rec_optimization_off">Av</string>
-    <string name="livetv_rec_optimization_progress">Konverterer til HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Konverterer til HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Avbryt konvertering</string>
     <string name="livetv_rec_optimization_retry">Prøv HEVC-konvertering på nytt</string>
     <string name="livetv_rec_keep_forever">Behold for alltid</string>
@@ -2387,7 +2387,7 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="livetv_recording_skip_commercial">Hopp over reklame</string>
     <string name="livetv_recording_commercial_find">Finn reklame</string>
     <string name="livetv_recording_commercial_cancel">Avbryt reklamesøk</string>
-    <string name="livetv_recording_commercial_progress">Finner reklame: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Finner reklame: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Venter på at appen er åpen, lader, er kjølig og inaktiv</string>
     <string name="livetv_recording_commercial_show_title">Vis «Hopp over reklame» (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Viser «Hopp over reklame» for lagrede reklamemarkører.</string>

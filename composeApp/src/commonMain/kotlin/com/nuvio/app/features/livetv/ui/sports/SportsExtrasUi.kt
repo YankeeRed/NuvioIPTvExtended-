@@ -26,7 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.livetv.sports.GameExtras
 import com.nuvio.app.features.livetv.sports.GameState
@@ -74,7 +76,7 @@ internal fun LazyListScope.gameExtrasItems(ev: SportsEvent, x: GameExtras, sides
         Panel(stringResource(Res.string.sports_roster_top_players)) { SportsTopPlayers(x, sides) }
     }
     if (x.lineups.isNotEmpty()) item(key = "x:lineups") { Panel(stringResource(Res.string.livetv_sports_match_lineups)) { LineupsPanel(x) } }
-    if (!hideScores && x.form.isNotEmpty()) item(key = "x:form") { Panel(stringResource(Res.string.livetv_sports_match_form)) { FormPanel(x) } }
+    if (!hideScores && x.form.isNotEmpty()) item(key = "x:form") { Panel(stringResource(Res.string.livetv_sports_match_form)) { FormPanel(x, emptyList()) } }
     if (!hideScores && x.meetings.isNotEmpty()) item(key = "x:meet") { Panel(stringResource(Res.string.livetv_sports_match_earlier_meetings)) { MeetingsPanel(x) } }
     if (x.hasOdds && !hideScores) item(key = "x:odds") { Panel(if (pre) stringResource(Res.string.livetv_sports_match_chances) else stringResource(Res.string.livetv_sports_match_win_probability)) { ChancePanel(x, away, home) } }
     if (!hideScores && x.table.isNotEmpty()) item(key = "x:table") { Panel(x.tableTitle ?: stringResource(Res.string.livetv_sports_match_table)) { TablePanel(x) } }
@@ -115,7 +117,7 @@ internal fun gameExtrasTabs(
     val lineups = if (x.lineups.isNotEmpty()) GameTab(lineupsTabTitle) { Panel(stringResource(Res.string.livetv_sports_match_lineups)) { LineupsPanel(x) } } else null
     val h2h = if (!hideScores && (x.form.isNotEmpty() || x.meetings.isNotEmpty())) GameTab(if (x.meetings.isNotEmpty()) headToHeadTabTitle else formTabTitle) {
         Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
-            if (x.form.isNotEmpty()) Panel(stringResource(Res.string.livetv_sports_match_form)) { FormPanel(x) }
+            if (x.form.isNotEmpty()) Panel(stringResource(Res.string.livetv_sports_match_form)) { FormPanel(x, sides) }
             if (x.meetings.isNotEmpty()) Panel(stringResource(Res.string.livetv_sports_match_earlier_meetings)) { MeetingsPanel(x) }
         }
     } else null
@@ -133,7 +135,8 @@ private fun Panel(title: String, content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth().clip(tokens.shapes.card).background(tokens.colors.surface).padding(NuvioTokens.Space.s12),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
     ) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted, fontWeight = FontWeight.Black)
+        if (LocalTicketLook.current) TicketHeading(title, size = 21.sp)
+        else Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted, fontWeight = FontWeight.Black)
         content()
     }
 }
@@ -195,8 +198,23 @@ internal fun FormSquare(r: Char, size: androidx.compose.ui.unit.Dp = 14.dp) {
 }
 
 @Composable
-private fun FormPanel(x: GameExtras) {
+private fun FormPanel(x: GameExtras, sides: List<Side>) {
     val tokens = MaterialTheme.nuvio
+    if (LocalTicketLook.current) {
+        x.form.forEach { form ->
+            val team = sides.firstOrNull { it.team.id == form.teamId || it.team.name.equals(form.team, true) }?.team
+            val shade = clashShade(bandBase(team))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).teamShade(shade).padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (team != null) TeamLogo(team, 26.dp)
+                TicketTitle(form.team.uppercase(), 20.sp, Modifier.weight(1f), Color.White)
+                FormTiles(form.results.mapNotNull { it.firstOrNull()?.uppercaseChar() }, 20.dp)
+            }
+        }
+        return
+    }
     x.form.forEach { f ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
             Text(f.team, style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)

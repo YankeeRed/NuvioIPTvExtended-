@@ -2496,7 +2496,7 @@
     <string name="player_torrent_peer_info">%1$d seeder · %2$d peer</string>
     <string name="player_torrent_buffered_status">%1$s pufferelve · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d peer · %2$d seeder · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peer · %2$d seeder · %3$d%</string>
     <string name="player_torrent_connecting_peers">Kapcsolódás a peerekhez...</string>
     <string name="player_torrent_starting_engine">P2P-motor indítása...</string>
     <string name="player_torrent_fetching_metadata">Torrent-metaadatok lekérése...</string>
@@ -2721,7 +2721,7 @@
     <string name="livetv_rec_optimization">Felvételek optimalizálása</string>
     <string name="livetv_rec_optimization_description">Ezen az eszközön HEVC-re tömöríti az új befejezett felvételeket és visszajátszás-letöltéseket. A kép részletei kissé romolhatnak. Akkor fut, amikor az app nyitva van, és nincs folyamatban videó vagy felvétel. Átalakítás közben a képernyő bekapcsolva marad. Hardveres kódoló és ideiglenes szabad hely kell hozzá. Az eredeti megmarad, amíg a kisebb másolat ellenőrzése meg nem történik.</string>
     <string name="livetv_rec_optimization_off">Ki</string>
-    <string name="livetv_rec_optimization_progress">Átalakítás HEVC-re · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Átalakítás HEVC-re · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Átalakítás megszakítása</string>
     <string name="livetv_rec_optimization_retry">HEVC-átalakítás újra</string>
     <string name="livetv_rec_keep_forever">Megtartás örökre</string>
@@ -2761,7 +2761,7 @@
     <string name="livetv_recording_skip_commercial">Reklám átugrása</string>
     <string name="livetv_recording_commercial_find">Reklámok keresése</string>
     <string name="livetv_recording_commercial_cancel">Reklámkeresés megszakítása</string>
-    <string name="livetv_recording_commercial_progress">Reklámok keresése: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Reklámok keresése: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Várakozás, hogy az app nyitva legyen, töltődjön, hűvös és tétlen legyen</string>
     <string name="livetv_recording_commercial_show_title">„Reklám átugrása” megjelenítése (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Megjeleníti a „Reklám átugrása” gombot a mentett reklámjelölőknél.</string>

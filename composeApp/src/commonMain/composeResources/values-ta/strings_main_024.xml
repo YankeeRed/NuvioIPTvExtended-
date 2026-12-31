@@ -77,7 +77,7 @@
     <string name="player_torrent_peer_info">%1$d seeds · %2$d peers</string>
     <string name="player_torrent_buffered_status">%1$s buffer செய்யப்பட்டது · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%</string>
     <string name="player_torrent_connecting_peers">Peers-உடன் இணைக்கிறது…</string>
     <string name="player_torrent_starting_engine">P2P இயந்திரத்தைத் தொடங்குகிறது…</string>
     <string name="player_torrent_fetching_metadata">Torrent மெட்டாடேட்டாவைப் பெறுகிறது…</string>

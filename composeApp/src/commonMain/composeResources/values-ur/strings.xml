@@ -2289,7 +2289,7 @@
     <string name="player_torrent_peer_info">%1$d seeds · %2$d peers</string>
     <string name="player_torrent_buffered_status">%1$s buffered · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%</string>
     <string name="player_torrent_connecting_peers">Peers سے کنکشن ہو رہا ہے…</string>
     <string name="player_torrent_starting_engine">P2P engine شروع کیا جا رہا ہے…</string>
     <string name="player_torrent_fetching_metadata">Torrent metadata حاصل کیا جا رہا ہے…</string>
@@ -2414,7 +2414,7 @@
     <string name="livetv_rec_optimization">ریکارڈنگ کی بہتری</string>
     <string name="livetv_rec_optimization_description">اس ڈیوائس پر نئی مکمل ریکارڈنگز اور کیچ اپ ڈاؤن لوڈز کو HEVC میں کمپریس کرتا ہے۔ تصویر کی کچھ تفصیل ضائع ہو سکتی ہے۔ ایپ کھلی ہو اور کوئی ویڈیو یا ریکارڈنگ نہ چل رہی ہو تو چلتا ہے۔ تبدیلی کے دوران اسکرین آن رہتی ہے۔ ہارڈویئر انکوڈر اور عارضی خالی جگہ درکار ہے۔ چھوٹی کاپی کی جانچ تک اصل فائل رکھی جاتی ہے۔</string>
     <string name="livetv_rec_optimization_off">بند</string>
-    <string name="livetv_rec_optimization_progress">HEVC میں تبدیل ہو رہا ہے · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">HEVC میں تبدیل ہو رہا ہے · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">تبدیلی منسوخ کریں</string>
     <string name="livetv_rec_optimization_retry">HEVC تبدیلی دوبارہ آزمائیں</string>
     <string name="livetv_rec_keep_forever">ہمیشہ رکھیں</string>
@@ -2454,7 +2454,7 @@
     <string name="livetv_recording_skip_commercial">اشتہار چھوڑیں</string>
     <string name="livetv_recording_commercial_find">اشتہار تلاش کریں</string>
     <string name="livetv_recording_commercial_cancel">اشتہار کی تلاش منسوخ کریں</string>
-    <string name="livetv_recording_commercial_progress">اشتہار تلاش ہو رہے ہیں: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">اشتہار تلاش ہو رہے ہیں: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">ایپ کے کھلے، چارج پر، ٹھنڈے اور بیکار ہونے کا انتظار</string>
     <string name="livetv_recording_commercial_show_title">«اشتہار چھوڑیں» دکھائیں (BETA)</string>
     <string name="livetv_recording_commercial_show_description">محفوظ اشتہاری نشانات کے لیے «اشتہار چھوڑیں» دکھاتا ہے۔</string>

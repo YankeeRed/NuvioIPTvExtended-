@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.format.phoneUses24HourClock
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
@@ -96,6 +98,7 @@ import nuvio.composeapp.generated.resources.livetv_sports_until_date
 import nuvio.composeapp.generated.resources.livetv_sports_week
 import nuvio.composeapp.generated.resources.livetv_sports_yesterday
 import nuvio.composeapp.generated.resources.livetv_sports_you_follow_team
+import nuvio.composeapp.generated.resources.ticket_in_hours
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -223,6 +226,7 @@ internal fun countdownLabel(startMs: Long, now: Long): String {
     return when {
         m <= 0 -> stringResource(Res.string.livetv_sports_starting)
         m < 60 -> pluralStringResource(Res.plurals.livetv_sports_in_min, m, m)
+        m < 24 * 60 && m % 60 == 0 -> stringResource(Res.string.ticket_in_hours, m / 60)
         m < 24 * 60 -> stringResource(Res.string.livetv_sports_in_hours_mins, m / 60, m % 60)
         else -> {
             val d = m / (24 * 60); val h = (m % (24 * 60)) / 60
@@ -308,7 +312,7 @@ internal fun eventHeadline(ev: SportsEvent, league: League?): String =
 @Composable
 internal fun use24h(): Boolean {
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
-    return settings.use24HourClock
+    return settings.use24HourClock || phoneUses24HourClock()
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -594,9 +598,15 @@ internal fun GameCard(
     channels: Int?,
     modifier: Modifier = Modifier,
     showLeague: Boolean = true,
+    /** Whether the ticket names the day; not needed under the name of that day. */
+    day: Boolean = true,
     onHighlights: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    if (LocalTicketLook.current) {
+        GameTicket(ev, follows, now, use24h, hideScores, channels, modifier, day = day, showLeague = showLeague, onHighlights = onHighlights, onClick = onClick)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val league = SportsCatalog.league(ev.leagueId)
     val sport = league?.sport ?: Sport.OTHER
@@ -679,6 +689,10 @@ internal fun RowCard(
     onHighlights: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    if (LocalTicketLook.current) {
+        GameTicket(ev, follows, now, use24h, hideScores, channels, modifier, width = ClashTicketWidth, onHighlights = onHighlights, onClick = onClick)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val league = SportsCatalog.league(ev.leagueId)
     val sport = league?.sport ?: Sport.OTHER

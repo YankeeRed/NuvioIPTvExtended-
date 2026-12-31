@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.TheaterComedy
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.TicketSearchField
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.livetv_group_channels
 import nuvio.composeapp.generated.resources.livetv_group_one_channel
@@ -287,6 +289,7 @@ fun LiveTvScreen(
         }
     }
     /** The list position of a group's card (the sticky header is item 0). Mirrors the items below. */
+    val ticketLook = LocalTicketLook.current
     fun groupCardIndex(groupId: String): Int? {
         var index = 1
         sections.forEach { s ->
@@ -332,7 +335,10 @@ fun LiveTvScreen(
                             }
                         },
                     )
-                    Row(modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(bottom = NuvioTokens.Space.s4)) {
+                    if (ticketLook) LiveActionsTicket(
+                        headerActions.map { LiveAction(if (it.showClose) Icons.Rounded.Close else it.icon, it.label, it.short, alert = it.tint != tokens.colors.textPrimary, onClick = it.onClick) },
+                        Modifier.padding(bottom = NuvioTokens.Space.s8),
+                    ) else Row(modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(bottom = NuvioTokens.Space.s4)) {
                         headerActions.forEach { a -> HeaderButton(a, Modifier.weight(1f)) }
                     }
                     PlaylistDropdown(
@@ -343,9 +349,15 @@ fun LiveTvScreen(
                         modifier = Modifier.padding(bottom = NuvioTokens.Space.s8),
                         hidden = hiddenPlaylists,
                         onOpenHidden = { h -> if (h.profileHidden) onOpenSettings() else onOpenManage() },
+                        onRename = if (ticketLook && playlistChoices.size > 1) ({ choice, name ->
+                            val expected = playlists.firstOrNull { it.id == choice.id && it.name == choice.name }
+                            expected != null && LiveTvRepository.renamePlaylist(expected, name)
+                        }) else null,
                     )
                     AnimatedVisibility(visible = searching) {
-                        NuvioInputField(
+                        if (ticketLook) TicketSearchField(
+                            query, { query = it }, stringResource(Res.string.livetv_search_hint), focused = false, modifier = Modifier.padding(bottom = NuvioTokens.Space.s8),
+                        ) else NuvioInputField(
                             value = query,
                             onValueChange = { query = it },
                             placeholder = stringResource(Res.string.livetv_search_hint),
@@ -540,6 +552,7 @@ private fun GroupCard(
     onLongClick: (() -> Unit)? = null,
     onToggle: () -> Unit,
 ) {
+    if (LocalTicketLook.current) return GroupTicket(group, channels, !collapsed, playlistTag, onPickFavorites, onLongClick, onToggle)
     val tokens = MaterialTheme.nuvio
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     val open = !collapsed && !group.locked
@@ -625,6 +638,7 @@ private fun GroupCard(
 /** The open group's name, pinned under the header while its channels scroll; tap closes the group. */
 @Composable
 private fun PinnedGroupBar(group: ChannelGroup, onClose: () -> Unit) {
+    if (LocalTicketLook.current) return PinnedGroupTicket(group, onClose)
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
@@ -714,6 +728,7 @@ internal fun ChannelRow(
     val liveGames by SportsLive.byChannel.collectAsStateWithLifecycle()
     val sportsSettings by SportsRepository.settings.collectAsStateWithLifecycle()
     val game = liveGames[channel.key]?.takeIf { it.state == GameState.LIVE && !sportsSettings.hideScores && sportsSettings.scoreOnInfoBar }
+    if (LocalTicketLook.current) return ChannelTicket(channel, nowNext, nowMs, isFavorite, game, onClick, onLongClick, modifier)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -840,6 +855,7 @@ internal fun ChannelLogo(
     show: Boolean = true,
     inset: androidx.compose.ui.unit.Dp = NuvioTokens.Space.s4,
     radius: androidx.compose.ui.unit.Dp = NuvioTokens.Radius.md,
+    background: Color = MaterialTheme.nuvio.colors.surfaceCard,
 ) {
     val tokens = MaterialTheme.nuvio
     Box(
@@ -847,7 +863,7 @@ internal fun ChannelLogo(
             .width(width)
             .height(height)
             .clip(RoundedCornerShape(radius))
-            .background(tokens.colors.surfaceCard),
+            .background(background),
         contentAlignment = Alignment.Center,
     ) {
         // A logo that can't be loaded (a dead link, a site that refuses it) gives way to the other one.
@@ -878,7 +894,7 @@ internal fun ChannelLogo(
 @Composable
 internal fun formatClock(epochMs: Long): String {
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
-    return if (settings.use24HourClock) clock24(epochMs) else com.nuvio.app.core.format.formatLocalTime(epochMs)
+    return if (settings.use24HourClock || com.nuvio.app.core.format.phoneUses24HourClock()) clock24(epochMs) else com.nuvio.app.core.format.formatLocalTime(epochMs)
 }
 
 internal fun clock24(epochMs: Long): String {

@@ -2370,7 +2370,7 @@
     <string name="player_torrent_peer_info">%1$d semillas · %2$d pares</string>
     <string name="player_torrent_buffered_status">%1$s almacenado en búfer · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d pares · %2$d semillas · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d pares · %2$d semillas · %3$d%</string>
     <string name="player_torrent_connecting_peers">Conectándose con sus compañeros...</string>
     <string name="player_torrent_starting_engine">Arrancando el motor P2P...</string>
     <string name="player_torrent_fetching_metadata">Obteniendo metadatos del torrent…</string>
@@ -2574,7 +2574,7 @@
     <string name="livetv_rec_optimization">Optimización de grabaciones</string>
     <string name="livetv_rec_optimization_description">En este dispositivo, comprime a HEVC las grabaciones terminadas y las descargas de catch-up nuevas. Puede perderse algo de detalle de imagen. Funciona con la app abierta y sin vídeo ni grabación en curso. La pantalla se mantiene encendida durante la conversión. Requiere un codificador por hardware y espacio libre temporal. El original se conserva hasta comprobar la copia más pequeña.</string>
     <string name="livetv_rec_optimization_off">Desactivado</string>
-    <string name="livetv_rec_optimization_progress">Convirtiendo a HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Convirtiendo a HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Cancelar conversión</string>
     <string name="livetv_rec_optimization_retry">Reintentar conversión HEVC</string>
     <string name="livetv_rec_keep_forever">Guardar para siempre</string>
@@ -2614,7 +2614,7 @@
     <string name="livetv_recording_skip_commercial">Saltar anuncio</string>
     <string name="livetv_recording_commercial_find">Buscar anuncios</string>
     <string name="livetv_recording_commercial_cancel">Cancelar búsqueda de anuncios</string>
-    <string name="livetv_recording_commercial_progress">Buscando anuncios: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Buscando anuncios: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Esperando a que la app esté abierta, cargando, fresca e inactiva</string>
     <string name="livetv_recording_commercial_show_title">Mostrar «Saltar anuncio» (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Muestra «Saltar anuncio» en los anuncios marcados.</string>

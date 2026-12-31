@@ -1,5 +1,8 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.features.home.ticket.HomeTicketContent
+import com.nuvio.app.features.home.ticket.HomeWatching
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
@@ -149,7 +152,11 @@ fun HomeScreen(
     onSagaClick: (sagaId: String) -> Unit = {},
     onCurioClick: () -> Unit = {},
     onInitialContentRendered: (() -> Unit)? = null,
+    /** Plays a title from the big ticket, from where [ContinueWatchingItem] is when it was started already. */
+    onHeroPlay: ((MetaPreview, ContinueWatchingItem?) -> Unit)? = null,
+    onHeroToggleList: ((MetaPreview) -> Unit)? = null,
 ) {
+    val ticketLook = LocalTicketLook.current
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
         CollectionRepository.initialize()
@@ -166,7 +173,8 @@ fun HomeScreen(
         state.addons.enabledAddons().toHomeAddonSignals()
     }
     val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
-    HomeHeroMetaLoadEffect(homeUiState.heroItems)
+    // The ticket look asks for what its own page shows.
+    if (!ticketLook) HomeHeroMetaLoadEffect(homeUiState.heroItems)
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
@@ -1181,10 +1189,162 @@ fun HomeScreen(
             MetaPreview(id = episode.contentId, type = episode.contentType, name = episode.name, poster = episode.poster),
         )
     }
+    val nothingToShow = homeUiState.sections.isEmpty() && homeUiState.heroItems.isEmpty() &&
+        (!continueWatchingPreferences.isVisible || !hasContinueWatchingRows) &&
+        upcomingEpisodes.isEmpty() &&
+        !hasRenderableCollectionRows
+    val noSourcesCard: @Composable () -> Unit = {
+        when {
+            networkStatusUiState.isOfflineLike && addonManifestErrorMessage != null -> {
+                NuvioNetworkOfflineCard(
+                    condition = networkStatusUiState.condition,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    onRetry = {
+                        NetworkStatusRepository.requestRefresh(force = true)
+                        AddonRepository.refreshAll()
+                    },
+                )
+            }
+
+            addonManifestErrorMessage != null -> {
+                HomeEmptyStateCard(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    title = stringResource(Res.string.home_load_failed_title),
+                    message = addonManifestErrorMessage,
+                    actionLabel = stringResource(Res.string.action_retry),
+                    onActionClick = {
+                        NetworkStatusRepository.requestRefresh(force = true)
+                        AddonRepository.refreshAll()
+                    },
+                )
+            }
+
+            else -> {
+                HomeEmptyStateCard(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    title = stringResource(Res.string.home_empty_no_sources_title),
+                    message = stringResource(Res.string.home_empty_no_sources_message),
+                )
+            }
+        }
+    }
+    val noRowsCard: @Composable () -> Unit = {
+        val loadFailed = !homeUiState.errorMessage.isNullOrBlank()
+        if (networkStatusUiState.isOfflineLike && loadFailed) {
+            NuvioNetworkOfflineCard(
+                condition = networkStatusUiState.condition,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                onRetry = {
+                    NetworkStatusRepository.requestRefresh(force = true)
+                    HomeRepository.refresh(AddonRepository.uiState.value.addons.enabledAddons(), force = true)
+                },
+            )
+        } else {
+            HomeEmptyStateCard(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                title = stringResource(
+                    if (loadFailed) {
+                        Res.string.home_load_failed_title
+                    } else {
+                        Res.string.home_empty_no_rows_title
+                    },
+                ),
+                message = homeUiState.errorMessage
+                    ?: stringResource(Res.string.home_empty_no_rows_message),
+                actionLabel = if (loadFailed) stringResource(Res.string.action_retry) else null,
+                onActionClick = if (loadFailed) {
+                    {
+                        NetworkStatusRepository.requestRefresh(force = true)
+                        HomeRepository.refresh(AddonRepository.uiState.value.addons.enabledAddons(), force = true)
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+    }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
         val continueWatchingLayout = rememberContinueWatchingLayout(maxWidth.value, posterCardStyle)
+        if (ticketLook) {
+            HomeTicketContent(
+                ui = homeUiState,
+                rows = keyedEnabledHomeItems,
+                watching = remember(continueWatchingItems, upcomingItems, upcomingEpisodes) { HomeWatching(continueWatchingItems, upcomingItems, upcomingEpisodes) },
+                curioRows = curioRows,
+                emptyLiveRowIds = emptyLiveRowIds,
+                listState = homeListState,
+                rowStates = listOf(continueWatchingListState, upcomingListState),
+                heroEnabled = homeSettingsUiState.heroEnabled,
+                loadingHero = showHeroSkeleton,
+                loading = isInitialHomeContentLoading,
+                showSagas = calendarSettings.sagasRow,
+                showVideos = calendarSettings.videosEnabled,
+                problem = noSourcesCard.takeIf { showNoSources } ?: noRowsCard.takeIf { nothingToShow },
+                onOpen = { onPosterClick?.invoke(it) },
+                onPlay = { item -> onHeroPlay?.invoke(item, continueWatchingItems.firstOrNull { it.parentMetaId == item.id }) ?: onPosterClick?.invoke(item) },
+                onToggleList = onHeroToggleList,
+                onSagaClick = onSagaClick,
+                watchingRows = { shown, padding ->
+                    homeContinueWatchingSections(
+                        preferences = continueWatchingPreferences,
+                        continueWatchingItems = shown.continuing,
+                        upcomingItems = shown.upcoming,
+                        upcomingEpisodes = shown.episodes,
+                        onUpcomingClick = onUpcomingClick,
+                        dataSourceKey = effectiveWatchProgressSource,
+                        sectionPadding = padding,
+                        layout = continueWatchingLayout,
+                        continueWatchingListState = continueWatchingListState,
+                        upcomingListState = upcomingListState,
+                        onItemClick = onContinueWatchingClick,
+                        onItemLongPress = onContinueWatchingLongPress,
+                        disintegrationRequest = continueWatchingDisintegrationRequest,
+                    )
+                },
+                catalogRow = { section, numbered, padding ->
+                    HomeCatalogRowSection(
+                        section = section,
+                        entries = section.items.take(HOME_CATALOG_PREVIEW_LIMIT),
+                        modifier = Modifier.padding(bottom = 14.dp),
+                        sectionPadding = padding,
+                        // The list behind it is the whole one, also on a page that shows only some of its titles.
+                        onViewAllClick = (sectionsMap[section.key] ?: section).takeIf { it.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT) }
+                            ?.let { whole -> onCatalogClick?.let { open -> { open(whole) } } },
+                        watchedKeys = watchedUiState.watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
+                        numbered = numbered,
+                    )
+                },
+                curioRow = { row, padding ->
+                    com.nuvio.app.features.curio.CurioHomeRowSection(
+                        row = row,
+                        sectionPadding = padding,
+                        modifier = Modifier.padding(bottom = 14.dp),
+                        onOpen = onPosterClick,
+                        onLongPress = onPosterLongClick,
+                        onSeeAll = onCurioClick,
+                    )
+                },
+                collectionRow = { key ->
+                    collectionsMap[key]?.let { collection ->
+                        { padding ->
+                            HomeCollectionRowSection(
+                                collection = collection,
+                                modifier = Modifier.padding(bottom = 14.dp),
+                                sectionPadding = padding,
+                                animateGifs = animateCollectionGifs,
+                                onFolderClick = onFolderClick,
+                            )
+                        }
+                    }
+                },
+            )
+            return@BoxWithConstraints
+        }
         val nativeBottomNavigationOverlayHeight =
             if (LocalNuvioBottomNavigationOverlayPadding.current > 0.dp) {
                 nuvioSafeBottomPadding()
@@ -1316,82 +1476,11 @@ fun HomeScreen(
                         onItemLongPress = onContinueWatchingLongPress,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
-                    item(key = "home_empty", contentType = "empty") {
-                        when {
-                            networkStatusUiState.isOfflineLike && addonManifestErrorMessage != null -> {
-                                NuvioNetworkOfflineCard(
-                                    condition = networkStatusUiState.condition,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    onRetry = {
-                                        NetworkStatusRepository.requestRefresh(force = true)
-                                        AddonRepository.refreshAll()
-                                    },
-                                )
-                            }
-
-                            addonManifestErrorMessage != null -> {
-                                HomeEmptyStateCard(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    title = stringResource(Res.string.home_load_failed_title),
-                                    message = addonManifestErrorMessage,
-                                    actionLabel = stringResource(Res.string.action_retry),
-                                    onActionClick = {
-                                        NetworkStatusRepository.requestRefresh(force = true)
-                                        AddonRepository.refreshAll()
-                                    },
-                                )
-                            }
-
-                            else -> {
-                                HomeEmptyStateCard(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    title = stringResource(Res.string.home_empty_no_sources_title),
-                                    message = stringResource(Res.string.home_empty_no_sources_message),
-                                )
-                            }
-                        }
-                    }
+                    item(key = "home_empty", contentType = "empty") { noSourcesCard() }
                 }
 
-                homeUiState.sections.isEmpty() && homeUiState.heroItems.isEmpty() &&
-                    (!continueWatchingPreferences.isVisible || !hasContinueWatchingRows) &&
-                    upcomingEpisodes.isEmpty() &&
-                    !hasRenderableCollectionRows -> {
-                    item(key = "home_empty", contentType = "empty") {
-                        val loadFailed = !homeUiState.errorMessage.isNullOrBlank()
-                        if (networkStatusUiState.isOfflineLike && loadFailed) {
-                            NuvioNetworkOfflineCard(
-                                condition = networkStatusUiState.condition,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                onRetry = {
-                                    NetworkStatusRepository.requestRefresh(force = true)
-                                    HomeRepository.refresh(AddonRepository.uiState.value.addons.enabledAddons(), force = true)
-                                },
-                            )
-                        } else {
-                            HomeEmptyStateCard(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                title = stringResource(
-                                    if (loadFailed) {
-                                        Res.string.home_load_failed_title
-                                    } else {
-                                        Res.string.home_empty_no_rows_title
-                                    },
-                                ),
-                                message = homeUiState.errorMessage
-                                    ?: stringResource(Res.string.home_empty_no_rows_message),
-                                actionLabel = if (loadFailed) stringResource(Res.string.action_retry) else null,
-                                onActionClick = if (loadFailed) {
-                                    {
-                                        NetworkStatusRepository.requestRefresh(force = true)
-                                        HomeRepository.refresh(AddonRepository.uiState.value.addons.enabledAddons(), force = true)
-                                    }
-                                } else {
-                                    null
-                                },
-                            )
-                        }
-                    }
+                nothingToShow -> {
+                    item(key = "home_empty", contentType = "empty") { noRowsCard() }
                 }
 
                 else -> {

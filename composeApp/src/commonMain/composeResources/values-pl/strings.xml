@@ -1672,7 +1672,7 @@
     <string name="player_torrent_connecting_peers">Łączenie z peerami…</string>
     <string name="player_torrent_peer_info">%1$d seedów · %2$d peerów</string>
     <string name="player_torrent_starting_engine">Uruchamianie silnika P2P…</string>
-    <string name="player_torrent_stats">%1$d peerów · %2$d seedów · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peerów · %2$d seedów · %3$d%</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
     <string name="player_video_settings_brightness">Jasność</string>
     <string name="player_video_settings_contrast">Kontrast</string>
@@ -2661,7 +2661,7 @@
     <string name="livetv_rec_optimization">Optymalizacja nagrań</string>
     <string name="livetv_rec_optimization_description">Na tym urządzeniu kompresuje nowe ukończone nagrania i pobrania z archiwum do HEVC. Część szczegółów obrazu może zostać utracona. Działa, gdy aplikacja jest otwarta i nie trwa wideo ani nagrywanie. Ekran pozostaje włączony podczas konwersji. Wymaga sprzętowego kodera i tymczasowo wolnego miejsca. Oryginał jest zachowany do czasu sprawdzenia mniejszej kopii.</string>
     <string name="livetv_rec_optimization_off">Wył.</string>
-    <string name="livetv_rec_optimization_progress">Konwersja do HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Konwersja do HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Anuluj konwersję</string>
     <string name="livetv_rec_optimization_retry">Ponów konwersję HEVC</string>
     <string name="livetv_rec_keep_forever">Zachowaj na zawsze</string>
@@ -2701,7 +2701,7 @@
     <string name="livetv_recording_skip_commercial">Pomiń reklamę</string>
     <string name="livetv_recording_commercial_find">Znajdź reklamy</string>
     <string name="livetv_recording_commercial_cancel">Anuluj wyszukiwanie reklam</string>
-    <string name="livetv_recording_commercial_progress">Wyszukiwanie reklam: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Wyszukiwanie reklam: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Czeka, aż aplikacja będzie otwarta, ładowana, chłodna i bezczynna</string>
     <string name="livetv_recording_commercial_show_title">Pokazuj „Pomiń reklamę” (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Pokazuje „Pomiń reklamę” dla zapisanych znaczników reklam.</string>

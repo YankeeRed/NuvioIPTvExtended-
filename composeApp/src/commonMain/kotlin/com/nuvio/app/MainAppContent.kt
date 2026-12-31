@@ -1933,6 +1933,41 @@ internal fun MainAppContent(
                                 onDownloadPlay = ::openDownloadedItem,
                                 onDownloadedShowClick = { showId, title -> navController.navigate(DownloadShowRoute(showId, title)) },
                                 onContinueWatchingClick = onContinueWatchingClick,
+                                onHeroPlay = { preview, watching ->
+                                    when {
+                                        watching != null -> openContinueWatching(watching, false, false)
+                                        preview.type.equals("movie", ignoreCase = true) -> launchPlaybackWithDownloadPreference(
+                                            type = preview.type,
+                                            videoId = preview.id,
+                                            parentMetaId = preview.id,
+                                            parentMetaType = preview.type,
+                                            title = preview.name,
+                                            logo = preview.logo,
+                                            poster = preview.poster,
+                                            background = preview.banner,
+                                            seasonNumber = null,
+                                            episodeNumber = null,
+                                            episodeTitle = null,
+                                            episodeThumbnail = null,
+                                            pauseDescription = preview.description,
+                                            resumePositionMs = null,
+                                            resumeProgressFraction = null,
+                                            manualSelection = false,
+                                            startFromBeginning = false,
+                                        )
+                                        // A show that wasn't started: its page has the episodes.
+                                        else -> navController.openPreview(preview)
+                                    }
+                                },
+                                onHeroToggleList = { preview ->
+                                    coroutineScope.launch {
+                                        toggleLibraryWithFeedback(
+                                            item = preview.toLibraryItem(savedAtEpochMs = 0L),
+                                            failureMessage = trackingListsUpdateFailedMessage,
+                                            onRemovalConfirmation = { pending -> pendingTrackingRemoval = pending },
+                                        )
+                                    }
+                                },
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onSwitchProfile = onSwitchProfile,
                                 onSettingsPageClick = if (useNativeNavigation && !isTabletLayout) {

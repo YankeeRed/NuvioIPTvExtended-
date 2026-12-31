@@ -365,6 +365,7 @@ class YouTubeViewModel(
         channelBlockOn = true
         pushPage()
         val search = YtSearch(query.trim())
+        keepSearch(search.query)
         _state.update {
             it.copy(loading = true, error = null, rows = emptyList(), grid = emptyList(), canLoadMore = false,
                 subTitle = text(R.string.nutube_results_for, search.query), search = search)
@@ -1749,6 +1750,42 @@ class YouTubeViewModel(
 
     // ---- search suggestions and recent searches ----
 
+    private val _recent = MutableStateFlow<List<String>>(emptyList())
+    /** What was searched for on this phone, newest first. */
+    val recentSearches: StateFlow<List<String>> = _recent.asStateFlow()
+
+    private val _fresh = MutableStateFlow<List<YtItem>>(emptyList())
+    /** The newest videos of your channels, for the Search page before anything is typed. */
+    val fresh: StateFlow<List<YtItem>> = _fresh.asStateFlow()
+    private var freshJob: Job? = null
+    private var freshAt = 0L
+
+    /** Fills the Search page's first screen. The channels' videos are asked for at most every ten minutes. */
+    fun openSearchStart(signedIn: Boolean) {
+        viewModelScope.launch { _recent.value = withContext(Dispatchers.IO) { YouTubeSettings.recentSearches(context) } }
+        if (!signedIn) { _fresh.value = emptyList(); freshAt = 0L; return }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (freshJob?.isActive == true || (freshAt > 0L && now - freshAt < 600_000L)) return
+        freshJob = viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                runCatching { itemsOf(content.subscriptionsObserve.blockingFirst()?.mediaItems.orEmpty()) }
+                    .onFailure { Log.w(TAG, "new videos for Search failed", it) }.getOrNull()
+            } ?: return@launch
+            _fresh.value = found.filter { it.kind == YtKind.VIDEO && !it.isShorts }.take(15)
+            freshAt = now
+        }
+    }
+
+    private fun keepSearch(words: String) = changeRecent { YouTubeSettings.withSearch(it, words) }
+    fun forgetSearch(words: String) = changeRecent { it - words }
+    fun forgetSearches() = changeRecent { emptyList() }
+
+    private fun changeRecent(change: (List<String>) -> List<String>) {
+        viewModelScope.launch {
+            _recent.value = withContext(Dispatchers.IO) { change(YouTubeSettings.recentSearches(context)).also { YouTubeSettings.setRecentSearches(context, it) } }
+        }
+    }
+
     private val _suggestions = MutableStateFlow<List<String>>(emptyList())
     val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
     private var suggestJob: Job? = null
@@ -1766,6 +1803,7 @@ class YouTubeViewModel(
     }
 
     fun clearSearchHistory() {
+        forgetSearches()
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { content.clearSearchHistory() }
             _suggestions.value = emptyList()

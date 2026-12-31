@@ -1754,7 +1754,7 @@
     <string name="streams_no_direct_link">Nenhuma hiperligação de fonte direta disponível</string>
     <string name="streams_no_metadata">Nenhuns metadados disponíveis</string>
     <string name="streams_refresh">Atualizar fontes</string>
-    <string name="streams_resume_from_percent">Retomar a partir de %1$d%%</string>
+    <string name="streams_resume_from_percent">Retomar a partir de %1$d%</string>
     <string name="streams_resume_from_time">Retomar a partir de %1$s</string>
     <string name="streams_size">TAMANHO %1$s</string>
     <string name="streams_torrent_not_supported">Este tipo de fonte não é suportado</string>
@@ -1781,7 +1781,7 @@
     <string name="updates_download_failed">A transferência falhou</string>
     <string name="updates_download_empty_body">Corpo de transferência vazio</string>
     <string name="updates_download_file_missing">Falta o ficheiro de atualização transferido.</string>
-    <string name="updates_downloading_progress">A transferir %1$d%%</string>
+    <string name="updates_downloading_progress">A transferir %1$d%</string>
     <string name="updates_debug_test_complete">Teste de banner concluído</string>
     <string name="updates_debug_test_description">Pré-visualizar o banner e o progresso simulado da transferência.</string>
     <string name="updates_debug_test_title">Testar banner de atualização</string>
@@ -2425,7 +2425,7 @@
     <string name="player_torrent_peer_info">%1$d fontes · %2$d pares</string>
     <string name="player_torrent_buffered_status">%1$s em buffer · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d pares · %2$d fontes · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d pares · %2$d fontes · %3$d%</string>
     <string name="player_torrent_connecting_peers">A ligar aos pares…</string>
     <string name="player_torrent_starting_engine">A iniciar o motor P2P…</string>
     <string name="player_torrent_fetching_metadata">A obter metadados do torrent…</string>
@@ -2620,7 +2620,7 @@
     <string name="livetv_rec_optimization">Otimização de gravações</string>
     <string name="livetv_rec_optimization_description">Neste dispositivo, comprime em HEVC as novas gravações concluídas e os downloads de catch-up. Pode haver perda de detalhe da imagem. Funciona com o app aberto e sem vídeo ou gravação em andamento. A tela fica ligada durante a conversão. Requer um codificador de hardware e espaço livre temporário. O original é mantido até a cópia menor ser verificada.</string>
     <string name="livetv_rec_optimization_off">Desligado</string>
-    <string name="livetv_rec_optimization_progress">Convertendo para HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Convertendo para HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Cancelar conversão</string>
     <string name="livetv_rec_optimization_retry">Tentar a conversão HEVC de novo</string>
     <string name="livetv_rec_keep_forever">Manter para sempre</string>
@@ -2660,7 +2660,7 @@
     <string name="livetv_recording_skip_commercial">Pular comercial</string>
     <string name="livetv_recording_commercial_find">Encontrar comerciais</string>
     <string name="livetv_recording_commercial_cancel">Cancelar busca de comerciais</string>
-    <string name="livetv_recording_commercial_progress">Encontrando comerciais: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Encontrando comerciais: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">Aguardando o app estar aberto, carregando, frio e ocioso</string>
     <string name="livetv_recording_commercial_show_title">Mostrar «Pular comercial» (BETA)</string>
     <string name="livetv_recording_commercial_show_description">Mostra «Pular comercial» nos comerciais marcados.</string>

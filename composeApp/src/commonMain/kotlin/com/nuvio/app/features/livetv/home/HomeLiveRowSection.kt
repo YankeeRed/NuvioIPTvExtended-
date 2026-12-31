@@ -1,5 +1,8 @@
 package com.nuvio.app.features.livetv.home
 
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.features.home.ticket.ChannelTicket
+import com.nuvio.app.features.home.ticket.GameTicket
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -127,7 +130,7 @@ internal object HomeLiveRowActions {
 /** A Live TV, Sports or On Demand row on Home, by its row key ("livetv_<id>"). Draws nothing when the row is empty. */
 @Composable
 internal fun HomeLiveRowSection(rowKey: String, sectionPadding: Dp, modifier: Modifier = Modifier) {
-    val rows by HomeLiveRows.shownRows.collectAsStateWithLifecycle()
+    val rows by HomeLiveRows.dataRows.collectAsStateWithLifecycle()
     val names by HomeLiveRows.names.collectAsStateWithLifecycle()
     val empty by HomeLiveRows.emptyRowIds.collectAsStateWithLifecycle()
     val id = HomeLiveRow.idOf(rowKey) ?: return
@@ -135,7 +138,9 @@ internal fun HomeLiveRowSection(rowKey: String, sectionPadding: Dp, modifier: Mo
     if (row.id in empty) return
     var editing by remember { mutableStateOf(false) }
     val title = names[row.id].orEmpty()
-    val onEdit = { editing = true }
+    // A row the Live page adds by itself isn't in Settings, so there is nothing to change.
+    val chosen by HomeLiveRows.shownRows.collectAsStateWithLifecycle()
+    val onEdit: (() -> Unit)? = if (chosen.any { it.id == id }) ({ editing = true }) else null
     when (row.kind) {
         HomeLiveRow.KIND_CHANNELS -> ChannelsRow(row, title, sectionPadding, modifier, onEdit)
         HomeLiveRow.KIND_SPORTS -> SportsRow(row, title, sectionPadding, modifier, onEdit)
@@ -149,7 +154,7 @@ internal fun HomeLiveRowSection(rowKey: String, sectionPadding: Dp, modifier: Mo
 // ------------------------------------------------------------------ channels
 
 @Composable
-private fun ChannelsRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modifier: Modifier, onEdit: () -> Unit) {
+private fun ChannelsRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modifier: Modifier, onEdit: (() -> Unit)?) {
     val entries by HomeLiveRowsData.channelEntries.collectAsStateWithLifecycle()
     val now by HomeLiveRowsData.now.collectAsStateWithLifecycle()
     val user by LiveTvPreferences.userState.collectAsStateWithLifecycle()
@@ -170,7 +175,8 @@ private fun ChannelsRow(row: HomeLiveRow, title: String, sectionPadding: Dp, mod
         onViewAllClick = HomeLiveRowActions.openGuide,
         key = { it.channel.key },
     ) { e ->
-        ChannelCard(e, row, now, onClick = { tap(e) }, onLongClick = { held = e })
+        if (LocalTicketLook.current) ChannelTicket(e, now, onClick = { tap(e) }, onLongClick = { held = e })
+        else ChannelCard(e, row, now, onClick = { tap(e) }, onLongClick = { held = e })
     }
     held?.let { old -> list.firstOrNull { it.channel == old.channel } }?.let { e ->
         ChannelHoldSheet(
@@ -241,7 +247,7 @@ private fun ChannelCard(e: HomeChannelEntry, row: HomeLiveRow, now: Long, onClic
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChannelHoldSheet(entry: HomeChannelEntry, favorite: Boolean, onDismiss: () -> Unit, onEdit: () -> Unit) {
+private fun ChannelHoldSheet(entry: HomeChannelEntry, favorite: Boolean, onDismiss: () -> Unit, onEdit: (() -> Unit)?) {
     val settings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     val user by LiveTvPreferences.userState.collectAsStateWithLifecycle()
     val unlocked by ParentalControls.unlocked.collectAsStateWithLifecycle()
@@ -297,8 +303,10 @@ private fun ChannelHoldSheet(entry: HomeChannelEntry, favorite: Boolean, onDismi
             icon = if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
             onClick = { close { LiveTvPreferences.toggleFavorite(entry.channel.key) } },
         )
-        NuvioBottomSheetDivider()
-        NuvioBottomSheetActionRow(stringResource(Res.string.home_rows_hold_edit), icon = Icons.Filled.Edit, onClick = { close(onEdit) })
+        if (onEdit != null) {
+            NuvioBottomSheetDivider()
+            NuvioBottomSheetActionRow(stringResource(Res.string.home_rows_hold_edit), icon = Icons.Filled.Edit, onClick = { close(onEdit) })
+        }
         Spacer(Modifier.height(NuvioTokens.Space.s12))
     }
 }
@@ -306,7 +314,7 @@ private fun ChannelHoldSheet(entry: HomeChannelEntry, favorite: Boolean, onDismi
 // ------------------------------------------------------------------ sports
 
 @Composable
-private fun SportsRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modifier: Modifier, onEdit: () -> Unit) {
+private fun SportsRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modifier: Modifier, onEdit: (() -> Unit)?) {
     // Games with your channels, worked out while the row is on screen (the Sports page's own rules).
     val controller = remember {
         SportsWatchController(ProfileRepository.state.value.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId)
@@ -316,7 +324,7 @@ private fun SportsRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modif
     val fallback by HomeLiveRowsData.sportsFallback.collectAsStateWithLifecycle()
     val sportsSettings by SportsRepository.settings.collectAsStateWithLifecycle()
     val now by HomeLiveRowsData.now.collectAsStateWithLifecycle()
-    val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock
+    val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock || com.nuvio.app.core.format.phoneUses24HourClock()
     val withChannels = remember(games, row) { HomeLiveRowsData.rowGames(games, row) }
     // Nothing with a channel on now or soon: the row's live games and the next week's games instead.
     val cards: List<SportsWatchGame> = if (withChannels.isNotEmpty()) withChannels
@@ -335,7 +343,9 @@ private fun SportsRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modif
         rowContentPadding = PaddingValues(horizontal = sectionPadding),
         key = { it.event.id },
     ) { game ->
-        GameCard(
+        val open = { if (row.playsGame && game.channels.isNotEmpty()) play(game) else HomeLiveRowActions.openGame?.invoke(game.event); Unit }
+        if (LocalTicketLook.current) GameTicket(game, now, use24h, sportsSettings.hideScores, open) { held = game }
+        else GameCard(
             game = game,
             portrait = row.portrait,
             now = now,
@@ -421,7 +431,7 @@ private fun GameCard(game: SportsWatchGame, portrait: Boolean, now: Long, use24h
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GameHoldSheet(game: SportsWatchGame, onDismiss: () -> Unit, onPlay: (ChannelMatch) -> Unit, onEdit: () -> Unit) {
+private fun GameHoldSheet(game: SportsWatchGame, onDismiss: () -> Unit, onPlay: (ChannelMatch) -> Unit, onEdit: (() -> Unit)?) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     fun close(then: () -> Unit) { scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss(); then() } } }
@@ -431,7 +441,7 @@ private fun GameHoldSheet(game: SportsWatchGame, onDismiss: () -> Unit, onPlay: 
     val channels = game.channels.distinctBy { it.channel.key }
     var showStreams by remember { mutableStateOf(false) }
     val now by HomeLiveRowsData.now.collectAsStateWithLifecycle()
-    val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock
+    val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock || com.nuvio.app.core.format.phoneUses24HourClock()
     val hideScores = SportsRepository.settings.collectAsStateWithLifecycle().value.hideScores
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s10)) {
@@ -460,8 +470,10 @@ private fun GameHoldSheet(game: SportsWatchGame, onDismiss: () -> Unit, onPlay: 
                 NuvioBottomSheetActionRow(stringResource(Res.string.home_rows_hold_multiview), icon = Icons.Filled.GridView,
                     onClick = { close { multiview(channels.first().channel.key) } })
             }
-            NuvioBottomSheetDivider()
-            NuvioBottomSheetActionRow(stringResource(Res.string.home_rows_hold_edit), icon = Icons.Filled.Edit, onClick = { close(onEdit) })
+            if (onEdit != null) {
+                NuvioBottomSheetDivider()
+                NuvioBottomSheetActionRow(stringResource(Res.string.home_rows_hold_edit), icon = Icons.Filled.Edit, onClick = { close(onEdit) })
+            }
         }
         Spacer(Modifier.height(NuvioTokens.Space.s12))
     }
@@ -472,7 +484,7 @@ private fun GameHoldSheet(game: SportsWatchGame, onDismiss: () -> Unit, onPlay: 
 /** Hold on an On Demand card: its details, taking it off Home (or off Continue Watching), editing the row. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VodHoldSheet(item: VodItem, continueRow: Boolean, onDismiss: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onEdit: () -> Unit) {
+private fun VodHoldSheet(item: VodItem, continueRow: Boolean, onDismiss: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onEdit: (() -> Unit)?) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     fun close(then: () -> Unit) { scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss(); then() } } }
@@ -488,14 +500,16 @@ private fun VodHoldSheet(item: VodItem, continueRow: Boolean, onDismiss: () -> U
             icon = Icons.Filled.Delete,
             onClick = { close(onRemove) },
         )
-        NuvioBottomSheetDivider()
-        NuvioBottomSheetActionRow(stringResource(Res.string.home_rows_hold_edit), icon = Icons.Filled.Edit, onClick = { close(onEdit) })
+        if (onEdit != null) {
+            NuvioBottomSheetDivider()
+            NuvioBottomSheetActionRow(stringResource(Res.string.home_rows_hold_edit), icon = Icons.Filled.Edit, onClick = { close(onEdit) })
+        }
         Spacer(Modifier.height(NuvioTokens.Space.s12))
     }
 }
 
 @Composable
-private fun VodRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modifier: Modifier, onEdit: () -> Unit) {
+private fun VodRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modifier: Modifier, onEdit: (() -> Unit)?) {
     val all by HomeLiveRowsData.vodItems.collectAsStateWithLifecycle()
     val items = all[row.id].orEmpty()
     if (items.isEmpty()) return

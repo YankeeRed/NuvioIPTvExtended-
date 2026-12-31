@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
@@ -110,7 +111,8 @@ internal fun SportsNetworksTab(actions: SportsActions) {
             }
             groups.forEach { (sport, list) ->
                 item(key = "h_$sport") {
-                    Text(
+                    if (LocalTicketLook.current) TicketHeading(sport, Modifier.padding(top = NuvioTokens.Space.s10))
+                    else Text(
                         sport.lowercase().replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.labelLarge,
                         color = tokens.colors.textSecondary,
@@ -177,6 +179,10 @@ private fun NetworkCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    if (LocalTicketLook.current) {
+        NetworkTicket(tile, nowText, live, modifier, onClick, onLongClick)
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val found = tile.lead != null
     Row(

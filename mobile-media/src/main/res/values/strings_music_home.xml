@@ -36,4 +36,7 @@
     <string name="mhome_row_service_sub">Moods, charts and the rest of the feed</string>
     <string name="nutube_cw_title">Continue Watching</string>
     <string name="nutube_cw_left">%1$d min left</string>
+    <string name="mhome_listening">Your listening</string>
+    <string name="mhome_this_week">This week</string>
+    <string name="mhome_most_played">Most played: %1$s</string>
 </resources>

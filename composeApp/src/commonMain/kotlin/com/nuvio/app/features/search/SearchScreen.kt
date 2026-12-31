@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
@@ -29,6 +32,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
@@ -44,12 +48,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
+import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.features.addons.AddonRepository
@@ -62,15 +69,24 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
+import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.features.home.ticket.AnimeTitles
+import com.nuvio.app.features.home.ticket.HomePage
+import com.nuvio.app.features.home.ticket.HomeSorter
+import com.nuvio.app.features.home.ticket.animeIds
+import com.nuvio.app.features.home.ticket.sectionsFor
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.ui.liveTvSearchSections
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watchprogress.startedShows
+import com.nuvio.app.features.watchprogress.watchedCount
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_nav_search
@@ -87,6 +103,7 @@ import nuvio.composeapp.generated.resources.compose_search_empty_no_search_catal
 import nuvio.composeapp.generated.resources.compose_search_placeholder
 import nuvio.composeapp.generated.resources.compose_search_recent_searches
 import nuvio.composeapp.generated.resources.compose_search_remove_recent_search
+import nuvio.composeapp.generated.resources.ticket_search_none
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -139,6 +156,17 @@ fun SearchScreen(
     val everythingState = if (everything) rememberEverythingSearchState(query.trim(), uiState.sections) else null
     val liveTvSettings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    val ticket = LocalTicketLook.current
+    val scope = rememberCoroutineScope()
+    var page by rememberSaveable { mutableStateOf(HomePage.All) }
+    val learnedAnime by AnimeTitles.ids.collectAsStateWithLifecycle()
+    val sorter = remember(uiState.sections, learnedAnime) { HomeSorter(animeIds(uiState.sections, learnedAnime)) }
+    val resultPages = if (liveTvSettings.showInSidebar) HomePage.entries else HomePage.entries - HomePage.Live
+    val shownPage = page.takeIf { ticket && it in resultPages } ?: HomePage.All
+    val shownSections = remember(uiState.sections, shownPage, sorter) {
+        if (shownPage == HomePage.All) uiState.sections else sectionsFor(shownPage, uiState.sections, sorter).values.toList()
+    }
+    LaunchedEffect(query.isBlank()) { if (query.isBlank()) page = HomePage.All }
     var observedOfflineState by remember { mutableStateOf(false) }
     val discoverInFocus by remember(query, listState) {
         derivedStateOf {
@@ -252,13 +280,36 @@ fun SearchScreen(
             else -> stringResource(Res.string.compose_nav_search)
         }
 
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + nuvioPlatformExtraTopPadding
+        val asking = query.isBlank() && isSearchFocused && recentSearches.isNotEmpty()
+        val retryDiscover: () -> Unit = {
+            NetworkStatusRepository.requestRefresh(force = true)
+            if (addonsUiState.addons.firstEnabledManifestError() != null) {
+                AddonRepository.refreshAll()
+            } else {
+                SearchRepository.refreshDiscover(
+                    addons = addonsUiState.addons,
+                    forceRefresh = true,
+                )
+            }
+        }
+        // Shows you've watched something of get their count on the poster.
+        val started = remember(watchedUiState.items) { startedShows(watchedUiState.items) }
+        val howFar: @Composable (MetaPreview) -> String? = { item -> watchedCount(item.type, item.id, started, watchedUiState.watchedKeys) }
+
         NuvioScreen(
             titleAddsStatusBar = true,
+            topPadding = if (ticket) statusBar + SearchBarHeight + 6.dp else null,
             horizontalPadding = 0.dp,
             listState = listState,
             modifier = Modifier.fillMaxSize(),
         ) {
-        stickyHeader {
+        if (ticket) {
+            // The order counts: the box at the top repeats what is on place 1 (or Discover's ticket) once that has scrolled away.
+            item(key = "search_scope") { SearchScopeChips(everything = everything, onChange = { everything = it }) }
+            if (everythingState != null) item(key = "search_tabs") { Column { EverythingFilterChips(everythingState) } }
+            else if (query.isNotBlank()) item(key = "search_tabs") { SearchPageTabs(resultPages, shownPage, { page = it }) }
+        } else stickyHeader {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
@@ -319,6 +370,7 @@ fun SearchScreen(
                 onCloudFilePlay = onCloudFilePlay,
                 onDownloadPlay = onDownloadPlay,
                 onDownloadsClick = onDownloadsClick,
+                ticket = ticket,
             )
         } else if (everythingState != null) {
             item(key = "everything_hint") { EverythingHint(Modifier.padding(horizontal = homeSectionPadding)) }
@@ -330,7 +382,7 @@ fun SearchScreen(
                 )
             }
         } else if (query.isBlank()) {
-            if (isSearchFocused && recentSearches.isNotEmpty()) {
+            if (asking) {
                 item(key = "recent_searches") {
                     SearchRecentSection(
                         recentSearches = recentSearches,
@@ -347,27 +399,40 @@ fun SearchScreen(
                     onTypeSelected = SearchRepository::selectDiscoverType,
                     onCatalogSelected = SearchRepository::selectDiscoverCatalog,
                     onGenreSelected = SearchRepository::selectDiscoverGenre,
-                    onRetry = {
-                        NetworkStatusRepository.requestRefresh(force = true)
-                        if (addonsUiState.addons.firstEnabledManifestError() != null) {
-                            AddonRepository.refreshAll()
-                        } else {
-                            SearchRepository.refreshDiscover(
-                                addons = addonsUiState.addons,
-                                forceRefresh = true,
-                            )
-                        }
-                    },
+                    onRetry = retryDiscover,
                     watchedKeys = watchedUiState.watchedKeys,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     onPosterClick = onPosterClick,
                     onPosterLongClick = onPosterLongClick,
+                    ticket = ticket,
+                    badge = howFar.takeIf { ticket },
                 )
             } else {
                 val normalizedQuery = query.trim()
                 val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
-                liveTvSearchSections(normalizedQuery, liveTvSettings, beforeCatalog = true)
+                val best = if (ticket && !isWaitingForSearch && shownPage != HomePage.Live) bestMatch(normalizedQuery, shownSections) else null
+                if (best != null) item(key = "search_best") {
+                    BestMatchTicket(
+                        item = best,
+                        among = shownSections.first { section -> section.items.any { it.stableKey() == best.stableKey() } }.items,
+                        page = sorter.pageOf(best),
+                        watchedKeys = watchedUiState.watchedKeys,
+                        onClick = onPosterClick,
+                        onLongClick = onPosterLongClick,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                val nothing = @Composable {
+                    HomeEmptyStateCard(
+                        modifier = Modifier.padding(horizontal = homeSectionPadding),
+                        title = stringResource(Res.string.compose_search_empty_no_results_title),
+                        message = stringResource(Res.string.ticket_search_none),
+                    )
+                }
+                liveTvSearchSections(normalizedQuery, liveTvSettings, beforeCatalog = true, shownPage, nothing.takeIf { shownPage == HomePage.Live })
                 when {
+                    shownPage == HomePage.Live -> Unit
+
                     isWaitingForSearch -> {
                         items(2) {
                             HomeSkeletonRow(
@@ -409,9 +474,11 @@ fun SearchScreen(
                         }
                     }
 
+                    shownSections.isEmpty() && !uiState.isLoading -> item(key = "search_none") { nothing() }
+
                     else -> {
                         items(
-                            items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },
+                            items = shownSections.withDuplicateSafeLazyKeys { section -> section.key },
                             key = { section -> section.lazyKey },
                         ) { keyedSection ->
                             val section = keyedSection.value
@@ -433,8 +500,32 @@ fun SearchScreen(
                         }
                     }
                 }
-                liveTvSearchSections(normalizedQuery, liveTvSettings, beforeCatalog = false)
+                liveTvSearchSections(normalizedQuery, liveTvSettings, beforeCatalog = false, shownPage, nothing.takeIf { shownPage == HomePage.Live })
             }
+        }
+        if (ticket) {
+            val onDiscover = query.isBlank() && everythingState == null
+            // Scope, what was searched before, Discover's name, its ticket. Else: scope, switch.
+            val repeated = if (onDiscover) (if (asking) 3 else 2) else 1
+            val away by remember(listState, repeated) { derivedStateOf { listState.firstVisibleItemIndex > repeated } }
+            val scrolled by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 12 } }
+            TicketSearchBar(
+                query = query, onQuery = { query = it }, focusRequester = focusRequester, focused = isSearchFocused, onFocus = { isSearchFocused = it },
+                topPadding = statusBar, scrolled = scrolled, showPinned = away,
+                pinned = {
+                    fun <T> andUp(pick: (T) -> Unit): (T) -> Unit = { pick(it); scope.launch { listState.scrollToItem(0) } }
+                    when {
+                        everythingState != null -> EverythingKindTabs(everythingState, andUp(everythingState.onKind))
+                        onDiscover -> DiscoverTicket(
+                            discoverFilters(
+                                discoverUiState, andUp(SearchRepository::selectDiscoverType), andUp(SearchRepository::selectDiscoverCatalog), andUp(SearchRepository::selectDiscoverGenre),
+                            ),
+                            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 9.dp), thin = true,
+                        )
+                        else -> SearchPageTabs(resultPages, shownPage, andUp { page = it })
+                    }
+                },
+            )
         }
     }
 }
@@ -504,6 +595,7 @@ private fun SearchRecentSection(
     onRemoveSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalTicketLook.current) return TicketRecentSearches(recentSearches, onSearchPress, onRemoveSearch, modifier)
     Column(
         modifier = modifier
             .fillMaxWidth()

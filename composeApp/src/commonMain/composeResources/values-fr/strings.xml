@@ -2496,7 +2496,7 @@
     <string name="player_torrent_peer_info">%1$d seeders · %2$d pairs</string>
     <string name="player_torrent_buffered_status">%1$s en mémoire tampon · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d pairs · %2$d seeders · %3$d&#160;%%</string>
+    <string name="player_torrent_stats">%1$d pairs · %2$d seeders · %3$d&#160;%</string>
     <string name="player_torrent_connecting_peers">Connexion aux pairs…</string>
     <string name="player_torrent_starting_engine">Démarrage du moteur P2P…</string>
     <string name="player_torrent_fetching_metadata">Récupération des métadonnées du torrent…</string>
@@ -2730,7 +2730,7 @@
     <string name="livetv_rec_optimization">Optimisation des enregistrements</string>
     <string name="livetv_rec_optimization_description">Sur cet appareil, compresse en HEVC les nouveaux enregistrements terminés et les replays téléchargés. Une partie des détails de l'image peut être perdue. Fonctionne quand l'app est ouverte et qu'aucune vidéo ni aucun enregistrement n'est en cours. L'écran reste allumé pendant la conversion. Nécessite un encodeur matériel et de l'espace libre temporaire. L'original est conservé jusqu'à la vérification de la copie plus petite.</string>
     <string name="livetv_rec_optimization_off">Désactivé</string>
-    <string name="livetv_rec_optimization_progress">Conversion en HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">Conversion en HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">Annuler la conversion</string>
     <string name="livetv_rec_optimization_retry">Réessayer la conversion HEVC</string>
     <string name="livetv_rec_keep_forever">Garder pour toujours</string>
@@ -2770,7 +2770,7 @@
     <string name="livetv_recording_skip_commercial">Passer la publicité</string>
     <string name="livetv_recording_commercial_find">Trouver les publicités</string>
     <string name="livetv_recording_commercial_cancel">Annuler la recherche de publicités</string>
-    <string name="livetv_recording_commercial_progress">Recherche des publicités : %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">Recherche des publicités : %1$d%</string>
     <string name="livetv_recording_commercial_waiting">En attente : app ouverte, en charge, au frais et inactive</string>
     <string name="livetv_recording_commercial_show_title">Afficher « Passer la publicité » (BÊTA)</string>
     <string name="livetv_recording_commercial_show_description">Affiche « Passer la publicité » pour les publicités repérées.</string>

@@ -14,6 +14,9 @@ data class ThemeColorPalette(
     val background: Color = Color(0xFF0D0D0D),
     val backgroundElevated: Color = Color(0xFF1A1A1A),
     val backgroundCard: Color = Color(0xFF242424),
+    /** The text, when it isn't the usual near white. */
+    val text: Color? = null,
+    val textMuted: Color? = null,
 )
 
 object ThemeColors {

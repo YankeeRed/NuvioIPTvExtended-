@@ -2434,7 +2434,7 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="player_torrent_peer_info">%1$d מקורות · %2$d עמיתים</string>
     <string name="player_torrent_buffered_status">%1$s במאגר · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d עמיתים · %2$d מקורות · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d עמיתים · %2$d מקורות · %3$d%</string>
     <string name="player_torrent_connecting_peers">מתחבר לעמיתים…</string>
     <string name="player_torrent_starting_engine">מפעיל מנוע P2P…</string>
     <string name="player_torrent_fetching_metadata">מביא מטא-דאטה של הטורנט…</string>
@@ -2629,7 +2629,7 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="livetv_rec_optimization">אופטימיזציה של הקלטות</string>
     <string name="livetv_rec_optimization_description">במכשיר זה, דוחס ל־HEVC הקלטות חדשות שהסתיימו והורדות של צפייה חוזרת. ייתכן שחלק מפרטי התמונה יאבדו. פועל כשהאפליקציה פתוחה ואין וידאו או הקלטה פעילים. המסך נשאר דולק במהלך ההמרה. נדרשים מקודד חומרה ומקום פנוי זמני. המקור נשמר עד שהעותק הקטן נבדק.</string>
     <string name="livetv_rec_optimization_off">כבוי</string>
-    <string name="livetv_rec_optimization_progress">ממיר ל־HEVC · %1$d%%</string>
+    <string name="livetv_rec_optimization_progress">ממיר ל־HEVC · %1$d%</string>
     <string name="livetv_rec_optimization_cancel">ביטול ההמרה</string>
     <string name="livetv_rec_optimization_retry">ניסיון חוזר של המרת HEVC</string>
     <string name="livetv_rec_keep_forever">לשמור לתמיד</string>
@@ -2669,7 +2669,7 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="livetv_recording_skip_commercial">דילוג על פרסומת</string>
     <string name="livetv_recording_commercial_find">חיפוש פרסומות</string>
     <string name="livetv_recording_commercial_cancel">ביטול חיפוש פרסומות</string>
-    <string name="livetv_recording_commercial_progress">מחפש פרסומות: %1$d%%</string>
+    <string name="livetv_recording_commercial_progress">מחפש פרסומות: %1$d%</string>
     <string name="livetv_recording_commercial_waiting">ממתין שהאפליקציה תהיה פתוחה, בטעינה, קרירה ולא פעילה</string>
     <string name="livetv_recording_commercial_show_title">הצגת «דילוג על פרסומת» (BETA)</string>
     <string name="livetv_recording_commercial_show_description">מציג «דילוג על פרסומת» לסימוני פרסומות שמורים.</string>
