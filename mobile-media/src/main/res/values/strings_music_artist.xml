@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="music_album_artist">%1$s ›</string>
     <string name="music_artist_latest">Latest release</string>
     <string name="music_artist_popular">Popular songs</string>
     <string name="music_artist_all_songs">All songs</string>

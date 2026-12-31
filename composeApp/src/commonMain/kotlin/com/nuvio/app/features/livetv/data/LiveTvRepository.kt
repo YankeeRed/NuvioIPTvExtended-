@@ -1854,6 +1854,16 @@ internal object LiveTvRepository {
             }
         }
 
+        // For channels still without programmes after that: looser names, and stations for the big networks.
+        val byLooseName = HashMap<String, MutableList<LiveChannel>>()
+        val byNetwork = HashMap<String, MutableList<LiveChannel>>()
+        if (targets.isNotEmpty()) channels.forEach { c ->
+            if (c.key in overrides || c.sourceId in noNameMatch) return@forEach
+            val names = listOfNotNull(c.name, c.tvgName).map { plainName(it) }.distinct()
+            names.mapNotNull { GuideGuess.loose(it) }.distinct().forEach { byLooseName.getOrPut(it) { ArrayList() }.add(c) }
+            if (channelCountry(c).let { it == null || it == AMERICA }) names.firstNotNullOfOrNull { GuideGuess.network(it) }?.let { byNetwork.getOrPut(it) { ArrayList() }.add(c) }
+        }
+
         class Candidate(val score: Int, val sourceId: String, val xmltvId: String, val programs: List<EpgProgram>, val icon: String?)
         val best = HashMap<String, Candidate>()
         // Every guide's whole channel list is only kept while a picker that shows them is open:
@@ -1879,6 +1889,8 @@ internal object LiveTvRepository {
             val nameHits = HashMap<String, Collection<LiveChannel>>()
             val mergedIds = HashSet<String>()
             val mergedNames = HashSet<String>()
+            val guessHits = HashMap<String, Collection<LiveChannel>>()
+            val mergedGuesses = HashSet<String>()
             fun addHit(hits: HashMap<String, Collection<LiveChannel>>, merged: HashSet<String>, id: String, chans: Collection<LiveChannel>) {
                 val cur = hits[id]
                 when {
@@ -1895,6 +1907,26 @@ internal object LiveTvRepository {
                 val theirs = guideCountry(id)
                 (names.map { normalize(it) } + normalize(id) + idName(id)).distinct().forEach { k ->
                     if (k.isNotEmpty()) byName[k]?.filter { guideFor(src, it.sourceId) }?.let { sameCountry(it, theirs) }?.takeIf { it.isNotEmpty() }?.let { addHit(nameHits, mergedNames, id, it) }
+                }
+            }
+            /** Guide channels for the channels this guide doesn't list by id or name, and no guide before it did. */
+            fun guess(guideChannels: Collection<XmltvChannel>) {
+                val done = HashSet<String>()
+                (idHits.values + nameHits.values).forEach { list -> list.forEach { done += it.key } }
+                fun open(list: List<LiveChannel>) = list.filter { it.key !in done && (best[it.key]?.score ?: 0) < REAL_SCORE && guideFor(src, it.sourceId) }
+                val stations = HashMap<String, Pair<String, Int>>()
+                guideChannels.forEach { ch ->
+                    val theirs = guideCountry(ch.id)
+                    val names = ch.displayNames.map { plainName(it) }
+                    (names + plainName(ch.id.trim().replace(countryEnd, ""))).mapNotNull { GuideGuess.loose(it) }.distinct().forEach { k ->
+                        byLooseName[k]?.let { sameCountry(open(it), theirs) }?.takeIf { it.isNotEmpty() }?.let { addHit(guessHits, mergedGuesses, ch.id, it) }
+                    }
+                    if (byNetwork.isNotEmpty() && (theirs == null || theirs == AMERICA)) GuideGuess.station(names.ifEmpty { listOf(plainName(ch.id)) })?.let { (network, rank) ->
+                        if (network in byNetwork && rank < (stations[network]?.second ?: Int.MAX_VALUE)) stations[network] = ch.id to rank
+                    }
+                }
+                stations.forEach { (network, station) ->
+                    open(byNetwork.getValue(network)).takeIf { it.isNotEmpty() }?.let { addHit(guessHits, mergedGuesses, station.first, it) }
                 }
             }
             if (target.stalkerSource != null) {
@@ -1920,7 +1952,7 @@ internal object LiveTvRepository {
                     val direct = directById[remote.id].orEmpty()
                     val pinned = pinnedHere[remote.id].orEmpty().mapNotNull { channelsByKey[it] }
                     (direct + pinned).forEach { channel ->
-                        val score = (if (channel.key in overrides) 8 else 0) + (if (!isPlaceholderListing(list)) 2 else 0) + 1
+                        val score = (if (channel.key in overrides) 16 else 0) + (if (!isPlaceholderListing(list)) REAL_SCORE else 0) + 2
                         if (best[channel.key]?.score?.let { it >= score } != true) {
                             best[channel.key] = Candidate(score, src, remote.id, list, remote.logo)
                             used += remote.id
@@ -1957,7 +1989,8 @@ internal object LiveTvRepository {
                             if (chans.isEmpty()) null
                             else {
                                 chans.values.forEach { matchOne(it.id, it.displayNames) }
-                                (idHits.keys + nameHits.keys + pinnedHere.keys).toSet()
+                                guess(chans.values)
+                                (idHits.keys + nameHits.keys + pinnedHere.keys + guessHits.keys).toSet()
                             }
                         }
                     )
@@ -1983,7 +2016,7 @@ internal object LiveTvRepository {
                             val a = mine[key] ?: return@forEach
                             // Stored listings already carry the playlist's tvg-shift, which is added again below.
                             val shift = (channelsByKeyAll[key]?.tvgShiftMinutes ?: 0) * MINUTE
-                            val score = if (key in overrides) 9 else 3
+                            val score = if (key in overrides) 18 else 6
                             if (list.isNotEmpty() && (best[key]?.score ?: -1) < score) best[key] = Candidate(score, src, a.xmltvId, list.shiftedBy(-shift), null)
                         }
                         readFiles += src
@@ -2005,12 +2038,14 @@ internal object LiveTvRepository {
             }
             val entryCount = if (listed.isNotEmpty()) listed.size else result.programChannelIds.size
             val used = HashSet<String>()
-            fun offer(xid: String, chans: Collection<LiveChannel>, idMatch: Boolean, pinned: Boolean) {
+            fun offer(xid: String, chans: Collection<LiveChannel>, idMatch: Boolean, pinned: Boolean, guessed: Boolean = false) {
                 val list = collected[xid]?.let { cleanListings(it) } ?: return
                 if (list.isEmpty()) return
                 val real = !isPlaceholderListing(list)
-                val score = (if (pinned) 8 else 0) + (if (real) 2 else 0) + (if (idMatch) 1 else 0)
-                val icon = listed[xid]?.icon
+                if (guessed && !real) return
+                // A guess is better than a match that says nothing, and never takes the place of a match with programmes.
+                val score = if (guessed) REAL_SCORE - 1 else (if (pinned) 16 else 0) + (if (real) REAL_SCORE else 0) + (if (idMatch) 2 else 0)
+                val icon = listed[xid]?.icon.takeUnless { guessed }
                 chans.forEach { c ->
                     val cur = best[c.key]
                     if (cur == null || score > cur.score) {
@@ -2022,6 +2057,9 @@ internal object LiveTvRepository {
             pinnedHere.forEach { (xid, keys) -> offer(xid, keys.mapNotNull { k -> channels.firstOrNull { it.key == k } }, idMatch = true, pinned = true) }
             idHits.forEach { (xid, chans) -> offer(xid, chans, idMatch = true, pinned = false) }
             nameHits.forEach { (xid, chans) -> offer(xid, chans, idMatch = false, pinned = false) }
+            val before = used.size
+            guessHits.forEach { (xid, chans) -> offer(xid, chans, idMatch = false, pinned = false, guessed = true) }
+            if (used.size > before) REPORT.add("Guide \"${target.name}\": ${used.size - before} more by a looser name or as a station of a network")
             readFiles += src
             if (keepLists) sourceLists += EpgSourceChannels(
                 src, target.name, hostOf(target.url) ?: target.name,
@@ -2544,7 +2582,7 @@ internal object LiveTvRepository {
     private const val STALE_CHECK_MS = 30L * 60L * 1000L
     /** Opening Live TV doesn't check again this soon after the last automatic check. */
     private const val RECHECK_GAP_MS = 5L * 60L * 1000L
-    private const val GUIDE_VERSION = 2
+    private const val GUIDE_VERSION = 3
     /** Tried for M3U links that don't send channels to the default user agent (see [downloadM3u]). */
     private const val PLAYER_UA = "VLC/3.0.20 LibVLC/3.0.20"
     /** Answers a guide server gives a user agent it doesn't like (see downloadGuide). */
@@ -2622,6 +2660,9 @@ internal object LiveTvRepository {
             "hr", "rs", "si", "ba", "mk", "al", "ua", "lt", "lv", "ee", "in", "pk", "br", "mx", "il", "za")
             .forEach { put(it, it) }
     }
+    private const val AMERICA = "usca"
+    /** What a match with real programmes counts for. */
+    private const val REAL_SCORE = 4
     private val guideCountryRx = Regex("""\.([a-z]{2})(?:@.*)?$""", RegexOption.IGNORE_CASE)
     private val tagCountryRx = Regex("""^\s*[\[(]?([A-Za-z]{2})[\])]?\s*[|:\-]""")
 
@@ -2638,7 +2679,10 @@ internal object LiveTvRepository {
     internal fun sameCountry(list: List<LiveChannel>, area: String?): List<LiveChannel> =
         if (area == null) list else list.filter { c -> channelCountry(c).let { it == null || it == area } }
 
-    internal fun normalize(name: String): String {
+    internal fun normalize(name: String): String = plainName(name).filter { it.isLetterOrDigit() }
+
+    /** A name in small letters without its country tag, quality and symbols in front; its words are still apart. */
+    internal fun plainName(name: String): String {
         // Fancy letters read as plain ones ("ᴿᴬᵂ ⁶⁰ᶠᵖˢ" is "RAW 60fps", so it's dropped like the
         // plain words are), and emoji or symbols in front ("📺 TV: A&E") don't hide the tag.
         val plain = if (name.all { it.code < 0x80 }) name else com.nuvio.app.features.livetv.ui.ChannelNameSort.foldFancy(name)
@@ -2646,8 +2690,7 @@ internal object LiveTvRepository {
         n = n.replace(leadingSymbols, "")
         n = n.replace(prefixToken, "")
         n = n.replace(bracketed, " ")
-        n = n.replace(qualityTokens, " ")
-        return n.filter { it.isLetterOrDigit() }
+        return n.replace(qualityTokens, " ")
     }
 }
 

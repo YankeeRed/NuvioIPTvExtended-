@@ -45,6 +45,7 @@ import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.nuvio.mobilemedia.music.AccountTaste
+import com.nuvio.mobilemedia.music.ArtistActions
 import com.nuvio.mobilemedia.music.LocalTrackMenu
 import com.nuvio.mobilemedia.music.MusicDetailScreen
 import com.nuvio.mobilemedia.music.MusicDetailState
@@ -240,12 +241,16 @@ class SkinLooksTest {
 
     @Test
     fun anAlbumComesOutOfItsSleeve() {
+        var artist = ""
         page(MediaSkin.HIFI, side = 0) {
             MusicDetailScreen(MusicDetailState(open = true, browseId = "MPREa1", title = "Open Water", subtitle = "Mira Vale • 2025", type = BrowseType.ALBUM,
-                thumbnailUrl = "https://example.com/a1.jpg", songs = songs), {}, {}, {}, { _, _ -> }, {}, {})
+                thumbnailUrl = "https://example.com/a1.jpg", songs = songs.map { it.copy(artist = "Mira Vale", artistId = "UCmv") }), {}, {}, {}, { _, _ -> }, {}, {},
+                artistActions = ArtistActions(onArtist = { artist = it.artistId.orEmpty() }))
         }
         compose.onNodeWithText("Open Water").assertIsDisplayed()
         picture("hifi-album")
+        compose.onNodeWithText("Mira Vale ›").performClick()
+        assertEquals("UCmv", artist)
     }
 
     @Test

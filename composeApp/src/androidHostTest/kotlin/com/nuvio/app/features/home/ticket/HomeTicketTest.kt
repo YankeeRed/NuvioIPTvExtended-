@@ -262,7 +262,7 @@ class HomeTicketTest {
     @Test fun podcastsAndVideosGoBetweenTheShows() {
         val media = listOf(begun("old", 10, true), begun("new", 90, false), begun("middle", 40, true))
         val times = mapOf("a" to 50L, "c" to 20L)
-        assertEquals(listOf("new", "a", "b", "middle", "c", "old"), mixedByTime(listOf("a", "b", "c"), times::get, media, { it }, { it.id }))
+        assertEquals(listOf("a", "b", "new", "c", "middle", "old"), mixedByTime(listOf("a", "b", "c"), times::get, media, { it }, { it.id }))
         assertEquals(listOf("a", "b"), mixedByTime(listOf("a", "b"), times::get, emptyList(), { it }, { it.id }))
     }
 

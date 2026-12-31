@@ -78,6 +78,8 @@ internal class ArtistActions(
     val onShelf: (HomeShelf) -> Unit = {},
     val onPlayYours: () -> Unit = {},
     val onOpenYours: () -> Unit = {},
+    /** From an album to the page of who made it. */
+    val onArtist: ((Song) -> Unit)? = null,
 )
 
 private val yearText = Regex("""\b(19|20)\d{2}\b""")

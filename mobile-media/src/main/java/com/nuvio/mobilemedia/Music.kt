@@ -348,6 +348,12 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                     onShelf = vm::toggleArtistShelf,
                                     onPlayYours = { play(yours, 0) },
                                     onOpenYours = { showYours = true },
+                                    onArtist = { song ->
+                                        val id = com.nuvio.mobilemedia.music.pageIdOf(listOf(song))
+                                        val name = com.nuvio.mobilemedia.music.leadArtist(song)
+                                        if (id.isBlank()) vm.openArtistNamed(name, artistLabel, song.thumbnailUrl)
+                                        else vm.openDetail(id, name, artistLabel, song.thumbnailUrl, BrowseType.ARTIST)
+                                    },
                                 ),
                             ) }
                             openPlaylist != null -> Playlist(openPlaylist, { playlist = null }) { play(openPlaylist.songs.map { it.toSong() }, it) }

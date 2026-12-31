@@ -142,6 +142,7 @@ internal fun MusicDetailScreen(
                 onDownload = onDownload,
                 onShuffle = onShuffle,
                 onMix = onMix,
+                onArtist = artistActions.onArtist,
             )
         }
         when {
@@ -241,6 +242,7 @@ private fun MusicDetailHeader(
     onDownload: () -> Unit,
     onShuffle: () -> Unit,
     onMix: () -> Unit,
+    onArtist: ((Song) -> Unit)?,
 ) {
     val side = if (compact) 16.dp else 26.dp
     val actions: @Composable () -> Unit = {
@@ -261,14 +263,14 @@ private fun MusicDetailHeader(
         if (compact) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 14.dp)) {
             RoundBack(onBack, Modifier.padding(top = 10.dp))
             SleeveAndRecord(state.thumbnailUrl, 216.dp, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp), out = .3f, artworkPx = 1080)
-            Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 14.dp)) { DetailWords(state, TextAlign.Start, 30) }
+            Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 14.dp)) { DetailWords(state, TextAlign.Start, 30, onArtist) }
             actions()
             DownloadProblem(state)
         } else Row(Modifier.fillMaxWidth().padding(horizontal = side).padding(top = 26.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             RoundBack(onBack)
             SleeveAndRecord(state.thumbnailUrl, 220.dp, out = .3f, artworkPx = 1080)
-            Column(Modifier.weight(1f)) { DetailWords(state, TextAlign.Start, 38); Spacer(Modifier.height(20.dp)); actions(); DownloadProblem(state) }
+            Column(Modifier.weight(1f)) { DetailWords(state, TextAlign.Start, 38, onArtist); Spacer(Modifier.height(20.dp)); actions(); DownloadProblem(state) }
         }
     }
     Box(Modifier.fillMaxWidth()) {
@@ -280,7 +282,7 @@ private fun MusicDetailHeader(
             Column(Modifier.fillMaxWidth().padding(horizontal = side).padding(top = 20.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 MusicArtwork(state.thumbnailUrl, Modifier.size(224.dp).shadow(24.dp, RoundedCornerShape(18.dp)), cornerRadius = 18.dp, iconSize = 54.dp, artworkPx = 1080)
                 Spacer(Modifier.height(18.dp))
-                DetailWords(state, TextAlign.Center, 26)
+                DetailWords(state, TextAlign.Center, 26, onArtist)
                 Spacer(Modifier.height(16.dp))
                 actions()
                 DownloadProblem(state)
@@ -292,7 +294,7 @@ private fun MusicDetailHeader(
             ) {
                 MusicArtwork(state.thumbnailUrl, Modifier.size(236.dp), cornerRadius = 18.dp, iconSize = 54.dp, artworkPx = 1080)
                 Column(Modifier.weight(1f)) {
-                    DetailWords(state, TextAlign.Start, 40)
+                    DetailWords(state, TextAlign.Start, 40, onArtist)
                     Spacer(Modifier.height(22.dp))
                     actions()
                     DownloadProblem(state)
@@ -309,7 +311,7 @@ private fun DownloadProblem(state: MusicDetailState) {
 
 /** Name, maker, number of songs and what YouTube Music tells about it. */
 @Composable
-private fun DetailWords(state: MusicDetailState, align: TextAlign, size: Int) {
+private fun DetailWords(state: MusicDetailState, align: TextAlign, size: Int, onArtist: ((Song) -> Unit)?) {
     var open by remember(state.browseId) { mutableStateOf(false) }
     Text(
         state.title, color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = size.sp, lineHeight = (size + 5).sp,
@@ -326,6 +328,12 @@ private fun DetailWords(state: MusicDetailState, align: TextAlign, size: Int) {
     if (line.isNotBlank()) Text(
         line, Modifier.padding(top = 6.dp), color = MusicPalette.text.copy(alpha = 0.8f), fontSize = 15.sp, textAlign = align,
         maxLines = 2, overflow = TextOverflow.Ellipsis,
+    )
+    val maker = remember(state.type, state.songs) { if (state.type == BrowseType.ALBUM) albumArtist(state.songs) else null }
+    if (maker != null && onArtist != null) Text(
+        stringResource(R.string.music_album_artist, leadArtist(maker)),
+        Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable { onArtist(maker) }.padding(vertical = 8.dp),
+        color = MusicPalette.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = align, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
     if (state.songs.isNotEmpty()) Text(
         pluralStringResource(if (state.type == BrowseType.PODCAST) R.plurals.mpod_episodes else R.plurals.music_share_track_count, state.songs.size, state.songs.size) + if (state.continuation.isNullOrBlank()) "" else "+",

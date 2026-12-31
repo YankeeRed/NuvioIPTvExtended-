@@ -50,10 +50,14 @@ class GuideRefreshRepositoryTest {
             append("<?xml version=\"1.0\"?><tv>")
             repeat(40) { append("<channel id=\"c$it\"><display-name>Channel $it</display-name></channel>") }
             repeat(40) { append("<programme channel=\"c$it\" start=\"${fmt.format(Date(now - 60_000))}\" stop=\"${fmt.format(Date(now + 3_600_000))}\"><title>$title</title></programme>") }
+            append("<channel id=\"I7.1\"><display-name>US - ABC 7 Detroit</display-name></channel><channel id=\"I8.1\"><display-name>US - ABC Seattle</display-name></channel>")
+            listOf("I8.1", "I7.1").forEach { append("<programme channel=\"$it\" start=\"${fmt.format(Date(now - 60_000))}\" stop=\"${fmt.format(Date(now + 3_600_000))}\"><title>$title</title></programme>") }
             append("</tv>")
         }
         fun playlist(offset: Int) = buildString {
             append("#EXTM3U\n")
+            // Just the network's name: gets the listings of one of its stations.
+            if (offset == 0) append("#EXTINF:-1 group-title=\"Fixture\",ABC HD\nhttp://stream.example.invalid/abc.ts?token=$transport\n")
             repeat(20) { val id = offset + it
                 append("#EXTINF:-1 tvg-id=\"c$id\" group-title=\"Fixture\",Channel $id\n")
                 append("http://stream.example.invalid/channel-$id.ts?token=$transport\n")
@@ -90,8 +94,9 @@ class GuideRefreshRepositoryTest {
         fun stored() = EpgStore.range(now - 1, now + 1, light = false).values.flatten()
         try {
             update(GuideRefreshRequest(forceEpg = true))
-            assertEquals(40, EpgStore.autoMatches().size, LiveTvLoadReport.lines.value.joinToString("\n"))
-            assertEquals(40, stored().size)
+            assertEquals(41, EpgStore.autoMatches().size, LiveTvLoadReport.lines.value.joinToString("\n"))
+            assertEquals(1, EpgStore.autoMatches().values.count { it.xmltvId == "I7.1" })
+            assertEquals(41, stored().size)
             title = "New programme"
             secondRequested = CountDownLatch(1); releaseSecond = CountDownLatch(1)
             reportLines.value = emptyList()
@@ -101,7 +106,7 @@ class GuideRefreshRepositoryTest {
             assertTrue(stored().all { it.title == "First programme" })
             releaseSecond!!.countDown(); first.await(); second.await()
             assertEquals(1, matched())
-            assertEquals(40, stored().size)
+            assertEquals(41, stored().size)
             assertTrue(stored().all { it.title == "New programme" })
             reportLines.value = emptyList()
             transport = "new-token"

@@ -57,14 +57,14 @@ internal class ContinueMedia(
 
 /**
  * Puts [media] between [shows] by when they were last on. [timeOf] is null for a show without a known time; those stay where they are.
- * The shows keep their own order.
+ * The shows keep their own order, a show always comes first, and no more than one other thing goes between two of them.
  */
 internal fun <T, S> mixedByTime(shows: List<S>, timeOf: (S) -> Long?, media: List<ContinueMedia>, show: (S) -> T, other: (ContinueMedia) -> T): List<T> {
     val waiting = ArrayDeque(media.sortedByDescending { it.at })
     return buildList {
-        for (item in shows) {
+        shows.forEachIndexed { place, item ->
             val time = timeOf(item)
-            while (time != null && waiting.isNotEmpty() && waiting.first().at > time) add(other(waiting.removeFirst()))
+            if (place > 0 && time != null && waiting.isNotEmpty() && waiting.first().at > time) add(other(waiting.removeFirst()))
             add(show(item))
         }
         waiting.forEach { add(other(it)) }

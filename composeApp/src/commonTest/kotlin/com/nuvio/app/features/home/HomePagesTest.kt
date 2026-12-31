@@ -47,6 +47,18 @@ class HomePagesTest {
         assertTrue(sectionsFor(HomePage.Live, rows, sorter).isEmpty())
     }
 
+    @Test fun channelsOfAddonsAreLiveNotSeries() {
+        val football = row("football", "American Football - TV", title("nfl-network", "tv"), title("game:1", "events"))
+        // An add-on that calls its shows "tv" as well.
+        val shows = row("shows", "Trending - TV", title("tmdb:1399", "tv"), title("tt0944947", "tv"))
+        val all = rows + football + shows
+        assertEquals(listOf("nfl-network", "game:1"), sectionsFor(HomePage.Live, all, sorter).getValue("football").items.map { it.id })
+        assertEquals(setOf("football"), sectionsFor(HomePage.Live, all, sorter).keys)
+        assertTrue("football" !in sectionsFor(HomePage.Series, all, sorter))
+        assertEquals(2, sectionsFor(HomePage.Series, all, sorter).getValue("shows").items.size)
+        assertTrue("football" in sectionsFor(HomePage.All, all, sorter))
+    }
+
     @Test fun theBigTicketFillsUpFromThePagesRows() {
         val chosen = listOf(title("tt7", "movie", banner = "d"))
         assertEquals(chosen, featuredFor(HomePage.All, chosen, rows, sorter))

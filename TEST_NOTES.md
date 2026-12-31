@@ -26,6 +26,20 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Data usage survives updates.** The page no longer starts from zero after an update, and the days that were lost come back.
+  - After an update the app can run for a moment without its screen. What it counted then was saved over everything from before, because the saved numbers hadn't been opened yet. They are opened first now, and saving can't be cut off halfway.
+  - Your phone keeps its own count for about three months. The lost days are filled in from that, once, under "Everything else": the phone knows how much the app used, not for what.
+- **Your shows lead Continue watching on All.** A show always comes first, with at most one podcast or video between two shows. The rest of those are at the end of the row.
+  - The row was sorted by time only, so a few recent videos pushed every show out of view. It also stayed on the first podcast when the shows loaded a moment later.
+- **TV channels are under Live, not Series.** Rows of add-ons with channels and games, like American Football, are on Home › Live now (and still on All).
+  - Add-ons call channels "tv", which some others use for shows. A "tv" title with a show's own id stays under Series. The same goes for the pages of search results.
+- **More of the TV guide is filled in.** Channels called just ABC, CBS, Fox, NBC or CW, and names that differ a little from the guide's, get their programmes.
+  - Guides list a network by its stations ("ABC 7 Detroit"), so a channel called "ABC" matched nothing. It now takes one station, New York or another eastern one first. Network shows are right, local news can differ. If your channel is another city's, pick the station with Assign EPG.
+  - "Bloomberg" and "Bloomberg TV", or "C-SPAN 1" and "C-SPAN", count as the same channel when nothing fits better. HBO and HBO West don't.
+  - A channel still needs to be in one of your guides. Settings › Live TV › Guides says how many channels have no programmes, and that is where you add another guide link.
+- **Artists in the Music library all open the artist's profile.** The first page of the library shows artists and playlists; albums are under Albums.
+  - The tiles that opened a plain list of songs were albums between the artists. On an album you can now tap the artist's name to go to the profile.
+  - An artist whose page isn't found by name is now looked up through one of your songs, so fewer end at "No page found".
 - **Free-Tube keeps playing when you leave the app.** The video shrinks to a small window over your other apps, and the sound goes on with the screen off. A notification has play, next and previous.
   - Pick Small window, Sound only or Pause under When you leave the app in the Free-Tube settings. Closing the small window pauses the video. Autoplay goes on with the screen off, and only the sound is downloaded while the picture can't be seen. Shorts stop with the screen off. The phone must allow picture-in-picture for the app, else you get the sound.
 - **The app is now called Starfish Entertainment.** It has your new logo, icon and name. It installs over the app you have, so your profiles, downloads and settings stay.

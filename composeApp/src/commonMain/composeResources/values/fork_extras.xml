@@ -962,4 +962,8 @@
     <string name="compose_about_based_on">Based on Nuvio</string>
     <string name="mdb_show_on_posters">Ratings on Library posters</string>
     <string name="mdb_show_on_posters_detail">The first three ratings below, on every saved title</string>
+    <plurals name="livetv_without_guide">
+        <item quantity="one">%1$d channel has no programmes yet.</item>
+        <item quantity="other">%1$d channels have no programmes yet.</item>
+    </plurals>
 </resources>
