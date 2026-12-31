@@ -26,6 +26,11 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **One row per channel when you search.** With Group duplicate channels on, searching the guide or Live TV shows each channel once as well. Its other copies are under Backups in the player.
+  - The switch is in Settings › Live TV › Channel display. It worked on the lists but not on search results. Channels with different names, like a 24/7 channel of one show, stay apart.
+- **The language filter understands country tags.** Pick English in the guide's Channel filters and channels tagged with another country ("DE: Cartoon Network", or a group called "ES | Kids") are gone.
+  - It only read a language that was written out, so nearly every channel counted as unknown. It now looks at the country in the channel's name, its group and its guide id.
+  - A channel that says nothing about its country stays unless you turn off Include channels with unknown language. A country is a good guess, not a promise: a channel from Canada shows under English and French.
 - **Data usage survives updates.** The page no longer starts from zero after an update, and the days that were lost come back.
   - After an update the app can run for a moment without its screen. What it counted then was saved over everything from before, because the saved numbers hadn't been opened yet. They are opened first now, and saving can't be cut off halfway.
   - Your phone keeps its own count for about three months. The lost days are filled in from that, once, under "Everything else": the phone knows how much the app used, not for what.

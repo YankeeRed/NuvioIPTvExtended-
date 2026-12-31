@@ -49,6 +49,9 @@ internal data class LiveTvListState(
     fun guideRows(channels: List<LiveChannel>): List<LiveChannel> =
         guideStations?.rows(channels, backupEligible) ?: channels
 
+    /** What a search in [channels] finds, one row per station like the lists. */
+    fun searchRows(channels: List<LiveChannel>, query: String): List<LiveChannel> = guideRows(LiveTvViewState.search(channels, query))
+
     /** Real grouped station membership, not name matching or a Sports-event surrogate. */
     fun stationAlternatives(key: String): List<LiveChannel> =
         guideStations?.alternatives(key, visible, backupEligible).orEmpty()

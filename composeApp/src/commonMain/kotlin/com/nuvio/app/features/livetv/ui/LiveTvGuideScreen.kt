@@ -217,7 +217,7 @@ fun LiveTvGuideScreen(
     // Search: channels by name, or every airing of a show in the guide.
     var searchShows by rememberSaveable { mutableStateOf(false) }
     val eligibleChannels = when {
-        searching && query.isNotBlank() -> remember(playlistChannels, query) { LiveTvViewState.search(playlistChannels, query) }
+        searching && query.isNotBlank() -> remember(state, playlistChannels, query) { state.searchRows(playlistChannels, query) }
         selectedGroupId == ChannelGroup.ALL -> remember(state, playlistChannels) { state.guideRows(playlistChannels) }
         else -> selected?.channels.orEmpty()
     }
