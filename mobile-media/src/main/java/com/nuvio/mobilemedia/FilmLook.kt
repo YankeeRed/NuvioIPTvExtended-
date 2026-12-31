@@ -1,5 +1,7 @@
 package com.nuvio.mobilemedia
 
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.unit.dp

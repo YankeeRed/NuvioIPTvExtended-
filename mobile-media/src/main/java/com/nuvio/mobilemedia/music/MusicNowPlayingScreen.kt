@@ -219,6 +219,7 @@ internal fun NowPlayingContent(
     BoxWithConstraints(modifier.fillMaxSize().playerBackdrop(color)) {
         val sideways = maxWidth > maxHeight
         val tall = maxHeight >= 740.dp
+        val phoneWide = maxWidth < 600.dp
         val page = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
         if (sideways) Row(page.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             PlayerRoundButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.touch_action_close), iconSize = 30.dp, onClick = actions.close)
@@ -248,7 +249,7 @@ internal fun NowPlayingContent(
                 Box(Modifier.offset(x = 8.dp)) { MoreMenu(state, actions) { panel = NowPlayingPanel.INFO } }
             }
             // The record runs off the left edge of a phone; a wide page shows all of it.
-            if (hifi) Turntable(state, actions, Modifier.weight(1f).bleed(24.dp).fillMaxWidth().padding(vertical = 4.dp), cut = maxWidth < 600.dp)
+            if (hifi) Turntable(state, actions, Modifier.weight(1f).bleed(24.dp).fillMaxWidth().padding(vertical = 4.dp), cut = phoneWide)
             else Cover(state, actions, Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp))
             TitleRow(state, liked, actions, big = true)
             Problem(state.error)
