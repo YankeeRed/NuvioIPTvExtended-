@@ -7,6 +7,7 @@ import com.nuvio.app.features.livetv.model.GuideCoverage
 import com.nuvio.app.features.livetv.model.LiveChannel
 import com.nuvio.app.features.livetv.model.guideChannelLanguages
 import com.nuvio.app.features.livetv.model.guideCoverage
+import com.nuvio.app.features.livetv.model.likelyChannelLanguages
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import com.nuvio.app.features.livetv.model.isGuidePlaceholder
@@ -33,6 +34,25 @@ class GuideFiltersTest {
         assertEquals(setOf("fr"), guideChannelLanguages(event.copy(name = "Canal 2 (Français)")))
         assertEquals(setOf("en"), guideChannelLanguages(event.copy(name = "UFC Fight Night: English (2026-12-05 10:00:00)")))
         assertEquals(setOf("pt"), guideChannelLanguages(event.copy(name = "Feed 2", group = "Sports | Portuguese")))
+    }
+
+    @Test
+    fun countriesSayTheLikelyLanguage() {
+        fun likely(name: String, group: String = "Kids", id: String? = null) = likelyChannelLanguages(event.copy(name = name, group = group, tvgId = id))
+        listOf("DE: Cartoon Network HD", "|DE| Cartoon Network", "[DE] Cartoon Network", "DE - Cartoon Network", "Germany | Cartoon Network", "Cartoon Network (DE) FHD",
+            "Cartoon Network | DE", "Cartoon Network Germany HD", "Cartoon Network GER").forEach { assertEquals(setOf("de"), likely(it), it) }
+        assertEquals(setOf("es"), likely("Cartoon Network", "ES | Infantil"))
+        assertEquals(setOf("es"), likely("Cartoon Network", "Latino"))
+        assertEquals(setOf("pl"), likely("Cartoon Network", "Poland Kids"))
+        assertEquals(setOf("tr"), likely("Cartoon Network", id = "CartoonNetwork.tr"))
+        assertEquals(setOf("en"), likely("US: Cartoon Network FHD"))
+        // The channel's own words win from the country of its group.
+        assertEquals(setOf("es"), likely("US (ESPN+ 023) | En Español_RCD Mallorca", "US | Events"))
+        assertEquals(setOf("fr"), likely("FR: Cartoon Network", "US | Kids"))
+        assertEquals(setOf("de"), likely("DE: Bundesliga 1"))
+        listOf("Spain vs Germany", "Spain - Germany", "Roland Garros").forEach { assertEquals(emptySet(), likely(it, "French Open"), it) }
+        // Nothing to go by.
+        listOf("Cartoon Network", "24 7 Looney Tunes", "Our Cartoons HD", "No: 1 Hits", "Regular Show | in").forEach { assertEquals(emptySet(), likely(it), it) }
     }
 
     @Test

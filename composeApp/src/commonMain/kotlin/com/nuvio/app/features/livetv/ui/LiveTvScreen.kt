@@ -265,8 +265,8 @@ fun LiveTvScreen(
         if (playlistId == null) state.sections
         else state.sections.filter { it.group.sourceId == null || it.group.sourceId == playlistId }
     }
-    val searchResults by remember(state.visible, query, playlistId) {
-        derivedStateOf { LiveTvViewState.search(state.visible.filter { playlistId == null || it.sourceId == playlistId }, query) }
+    val searchResults by remember(state, query, playlistId) {
+        derivedStateOf { state.searchRows(state.visible.filter { playlistId == null || it.sourceId == playlistId }, query) }
     }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current

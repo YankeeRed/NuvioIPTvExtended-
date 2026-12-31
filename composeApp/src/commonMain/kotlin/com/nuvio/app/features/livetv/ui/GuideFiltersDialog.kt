@@ -27,7 +27,7 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.features.livetv.model.GuideCoverageFilter
 import com.nuvio.app.features.livetv.model.LiveChannel
-import com.nuvio.app.features.livetv.model.guideChannelLanguages
+import com.nuvio.app.features.livetv.model.likelyChannelLanguages
 import com.nuvio.app.features.player.languageLabelResForCode
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.livetv.model.LiveTvSettings
@@ -113,7 +113,7 @@ internal fun rememberGuideChannelLanguages(
                 val originals = rawChannels.associateBy { it.key }
                 (state.visible.asSequence() + state.sections.asSequence().flatMap { it.channels.asSequence() })
                     .distinctBy { it.key }.mapNotNull { channel ->
-                        guideChannelLanguages(originals[channel.key] ?: channel)
+                        likelyChannelLanguages(originals[channel.key] ?: channel)
                             .takeIf { it.isNotEmpty() }?.let { channel.key to it }
                     }.toMap()
             }

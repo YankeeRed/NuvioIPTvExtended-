@@ -59,6 +59,13 @@ class GuideStationCurrentAdmissionTest {
         assertEquals("https://new.example.invalid/feed.ts", host.channels().single { it.key == "feed2" }.url)
     }
 
+    @Test fun searchHasOneRowPerStationToo() {
+        val found = state.value.searchRows(display.value, "espn")
+        assertEquals(2, found.size)
+        assertTrue(found.any { it.key == "feed3" }, "The West feed is another station")
+        assertEquals(3, LiveTvListState(visible = display.value).searchRows(display.value, "espn").size)
+    }
+
     @Test fun newlyHiddenDisabledOrLockedSourcesAreDeniedBeforeDerivedListRecomposition() {
         val host = CurrentGuideStationProbeHost("feed1")
         user = user.copy(hiddenPlaylists = setOf("p2")); assertEquals(listOf("feed1"), host.channels().map { it.key })
