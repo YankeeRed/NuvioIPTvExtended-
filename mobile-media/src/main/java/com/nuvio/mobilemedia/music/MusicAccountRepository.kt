@@ -129,7 +129,7 @@ class MusicAccountRepositoryStore internal constructor(private val library: Musi
                     isVideo = it.isVideo
                 )
             },
-            playlists = saved.playlists.map { MusicAccountPlaylist(it.id, it.title, it.thumbnailUrl) }
+            playlists = saved.playlists.filterNot { it.id in VIDEO_LISTS }.map { MusicAccountPlaylist(it.id, it.title, it.thumbnailUrl) }
         )
     }.getOrNull()
 

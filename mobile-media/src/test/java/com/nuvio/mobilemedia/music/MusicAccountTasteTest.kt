@@ -50,7 +50,9 @@ class MusicAccountTasteTest {
     @Test
     fun songsYouTubeMusicDoesntKnowAreNotAskedForAgain() {
         val links = linksOf(listOf("a", "b"), listOf(Song("a", "Pain", "Three Days Grace", null, artistId = "UC1", albumId = "MPRE1", albumName = "One-X")))
-        assertEquals(mapOf("a" to SongLinks("UC1", "MPRE1", "One-X"), "b" to SongLinks()), links)
+        assertEquals(mapOf("a" to SongLinks("UC1", "MPRE1", "One-X", asked = 1), "b" to SongLinks(asked = 1)), links)
+        val types = mapOf("a" to "MUSIC_VIDEO_TYPE_OMV", "b" to "MUSIC_VIDEO_TYPE_UGC")
+        assertEquals(listOf(true, false, false), linksOf(listOf("a", "b", "c"), emptyList(), types).values.map { it.official })
     }
 
     @Test

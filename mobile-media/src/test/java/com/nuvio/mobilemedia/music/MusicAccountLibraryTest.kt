@@ -64,6 +64,11 @@ class MusicAccountLibraryTest {
         assertEquals(listOf(personal), result.playlists)
     }
 
+    @Test fun youTubesVideoListsAreNoPlaylistsOfMusic() {
+        val all = listOf("LL", "PL1", "WL", "RDMM").map { MusicAccountPlaylist(it, it, null) }
+        assertEquals(listOf("PL1", "RDMM"), readAccountLibrary({ all }, { tracks }, { null }, { null }, { false }).playlists.map { it.id })
+    }
+
     @Test fun emptyDirectResultFallsBackToAccountCardBeforeHome() {
         var homeCalls = 0
         val result = readAccountLibrary({ mixes }, { emptyList() }, { tracks }, { homeCalls++; null }, { false })

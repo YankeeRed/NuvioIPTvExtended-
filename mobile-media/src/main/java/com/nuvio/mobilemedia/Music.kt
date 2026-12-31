@@ -98,13 +98,13 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     val kept by MusicDownloads.state.collectAsState()
     val downloadedSongs = remember(kept.completed) { kept.completed.map { it.song } }
     val accountListSongs = remember(accountTaste.lists) { accountTaste.listSongs() }
-    val yourSongs = remember(accountListSongs, detail.type, detail.title, detail.browseId, likedTracks, state.accountLibrary.liked, downloadedSongs, playlists, accountTaste.links) {
+    val yourSongs = remember(accountTaste, accountListSongs, detail.type, detail.title, detail.browseId, likedTracks, state.accountLibrary.liked, downloadedSongs, playlists, accountTaste.links) {
         if (detail.type != BrowseType.ARTIST) emptyList()
-        else songsBy(
-            keptSongs(mergeLiked(likedTracks.map { it.toSong() }, state.accountLibrary.liked, downloadedSongs.mapTo(HashSet()) { it.videoId },
-                spotifyLikes(playlists).map { it.toSong() }), downloadedSongs, playlists, accountTaste.links, accountListSongs),
+        else com.nuvio.mobilemedia.music.senseOf(likedTracks.map { it.toSong() }, state.accountLibrary.liked, accountTaste, emptyList()).let { sense -> songsBy(
+            keptSongs(mergeLiked(likedTracks.map { it.toSong() }, state.accountLibrary.liked.filterNot(sense::isVideo), downloadedSongs.mapTo(HashSet()) { it.videoId },
+                spotifyLikes(playlists).map { it.toSong() }), downloadedSongs, playlists, accountTaste.links, accountListSongs.filter(sense::isSongOfList)),
             detail.title, detail.browseId,
-        )
+        ) }
     }
     val yours = remember(yourSongs) { yourSongs.map { it.song } }
     // The list of your own songs by the artist whose page is open. A newly opened page starts at its top.
