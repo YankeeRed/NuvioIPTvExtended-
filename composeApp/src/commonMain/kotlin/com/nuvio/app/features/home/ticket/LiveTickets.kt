@@ -169,7 +169,7 @@ internal fun LiveHero(pick: LivePick, pictureHeight: Dp, modifier: Modifier = Mo
     when (pick) {
         is LivePick.Game -> {
             val hideScores = SportsRepository.settings.collectAsStateWithLifecycle().value.hideScores
-            val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock
+            val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock || com.nuvio.app.core.format.phoneUses24HourClock()
             GameHero(pick.game, now, use24h, hideScores, pictureHeight, modifier)
         }
         is LivePick.Channel -> ChannelHero(pick.entry, now, pictureHeight, modifier)

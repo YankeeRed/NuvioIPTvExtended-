@@ -29,7 +29,7 @@ Keep every item on one line.
   - The shared part of the name is below it, together with what the guide says and the quality. When no channel is found, a "Find one" button opens the channel search.
 - **League tables show whole team names.** Wins, losses and ties are one number like 13-2, and "Out of the playoffs" is written out instead of a letter.
   - Division, Conference and League are now one ticket at the top. League games are grouped by day.
-- **Games without a set time say so.** They showed 12:00 AM or 05:00 before. Now they say "Time not set yet".
+- **Games without a set time say so.** They showed 12:00 AM before. Now they say "Time not set yet".
   - The sports feed marks these games. The app ignored that mark. Such a game is now listed on its day only, and it can't have a reminder until its time is known.
 - **Sports and Live TV follow your phone's 24-hour clock.** If your phone shows 21:30, these sections do too.
   - The setting for the 24-hour clock in Live TV still turns it on when your phone uses 12 hours.

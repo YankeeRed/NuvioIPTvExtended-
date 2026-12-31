@@ -324,7 +324,7 @@ private fun SportsRow(row: HomeLiveRow, title: String, sectionPadding: Dp, modif
     val fallback by HomeLiveRowsData.sportsFallback.collectAsStateWithLifecycle()
     val sportsSettings by SportsRepository.settings.collectAsStateWithLifecycle()
     val now by HomeLiveRowsData.now.collectAsStateWithLifecycle()
-    val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock
+    val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock || com.nuvio.app.core.format.phoneUses24HourClock()
     val withChannels = remember(games, row) { HomeLiveRowsData.rowGames(games, row) }
     // Nothing with a channel on now or soon: the row's live games and the next week's games instead.
     val cards: List<SportsWatchGame> = if (withChannels.isNotEmpty()) withChannels
@@ -441,7 +441,7 @@ private fun GameHoldSheet(game: SportsWatchGame, onDismiss: () -> Unit, onPlay: 
     val channels = game.channels.distinctBy { it.channel.key }
     var showStreams by remember { mutableStateOf(false) }
     val now by HomeLiveRowsData.now.collectAsStateWithLifecycle()
-    val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock
+    val use24h = LiveTvPreferences.settings.collectAsStateWithLifecycle().value.use24HourClock || com.nuvio.app.core.format.phoneUses24HourClock()
     val hideScores = SportsRepository.settings.collectAsStateWithLifecycle().value.hideScores
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s10)) {

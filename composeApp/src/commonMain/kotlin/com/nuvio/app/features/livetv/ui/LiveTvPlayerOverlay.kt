@@ -442,7 +442,7 @@ internal fun LiveTvPlayerOverlay(
                         MobileSportsMatchCenter(
                             eventId = eventId,
                             settings = sportsSettings,
-                            use24h = liveSettings.use24HourClock,
+                            use24h = liveSettings.use24HourClock || com.nuvio.app.core.format.phoneUses24HourClock(),
                             active = matchCenterOpen && enabled && matchCenterEnabled,
                             onClose = { panelOpen = false },
                         )
