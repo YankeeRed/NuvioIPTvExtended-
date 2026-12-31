@@ -325,7 +325,7 @@ internal fun HomePageBar(
             }
             if (showDate) {
                 val (month, day) = remember { CurrentDateProvider.todayIsoDate().split('-').drop(1).mapNotNull { it.toIntOrNull() }.let { it.getOrElse(0) { 1 } to it.getOrElse(1) { 1 } } }
-                TicketTitle("${localizedShortMonthName(month).uppercase()} $day", 21.sp, Modifier.padding(start = 10.dp), color = colors.accent)
+                TicketTitle("${localizedShortMonthName(month).uppercase()} $day", 21.sp, Modifier.padding(start = 10.dp))
             }
         }
         Box(Modifier.fillMaxWidth().height(3.dp).then(if (scrolled) Modifier.background(colors.accent) else Modifier))
