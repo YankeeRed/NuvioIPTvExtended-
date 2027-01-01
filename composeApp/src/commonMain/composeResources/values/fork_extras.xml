@@ -391,7 +391,7 @@
     <string name="continue_video">Video</string>
     <string name="continue_remove">Remove from Continue watching?</string>
     <string name="continue_media_setting">Free-Tube videos in Continue watching</string>
-    <string name="continue_media_setting_desc">The last two you didn't finish, after your movies and shows. When off, videos have a row of their own</string>
+    <string name="continue_media_setting_desc">The last two you didn't finish, in between your movies and shows. When off, videos have a row of their own</string>
     <string name="source_bad">Bad</string>
     <string name="source_bad_clear">Forget bad sources</string>
     <string name="source_bad_clear_desc">Takes back every source you marked as bad</string>

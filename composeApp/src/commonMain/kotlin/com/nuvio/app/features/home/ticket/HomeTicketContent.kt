@@ -83,7 +83,7 @@ internal class HomeWatching(
     val episodes: List<HomeUpcomingEpisode>,
     /** When each show was last on, by its id. */
     val times: Map<String, Long> = emptyMap(),
-    /** Podcasts and videos that go on after the shows. */
+    /** Podcasts and videos that go between the shows. */
     val media: List<ContinueMedia> = emptyList(),
 ) {
     fun with(media: List<ContinueMedia>) = if (media.isEmpty()) this else HomeWatching(continuing, upcoming, episodes, times, media)
@@ -110,7 +110,7 @@ internal const val LATEST_OF_EACH = 2
  */
 internal fun latestOfEachKind(items: List<ContinueWatchingItem>, times: Map<String, Long>, sorter: HomeSorter): List<ContinueWatchingItem> {
     val taken = HashMap<HomePage, Int>()
-    return items.sortedByDescending { times[it.parentMetaId] ?: Long.MIN_VALUE }.filter { item ->
+    return latestFirst(items) { times[it.parentMetaId] }.filter { item ->
         val kind = sorter.pageOf(item.parentMetaType, item.parentMetaId) ?: if (item.seasonNumber != null) HomePage.Series else HomePage.Movies
         val before = taken[kind] ?: 0
         taken[kind] = before + 1

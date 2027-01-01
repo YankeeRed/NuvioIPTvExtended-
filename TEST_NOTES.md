@@ -26,7 +26,7 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
-- **Continue watching shows your movies and shows again.** On Home's All page it now has the last two movies, two shows and two anime you watched, the latest first. After those come the last two podcasts and the last two Free-Tube videos you didn't finish.
+- **Continue watching shows your movies and shows again.** On Home's All page it now has the last two movies, shows, anime, podcasts and Free-Tube videos you didn't finish, all in one row with the latest first.
   - Your movies and shows were in the row before, but could be invisible while a podcast or video was in it too. Movies, Series and Anime still show everything you started.
   - To give videos a row of their own instead: Settings, Home screen, turn off Free-Tube videos in Continue watching.
 - **Show and movie pages have a new look, with more on them.** The page takes its colors from the show's own picture. Year, seasons, episodes, length and age rating sit together at the top, every rating has its own stub, and every button is always visible with its name under it.

@@ -31,6 +31,7 @@ import com.nuvio.app.core.ui.DisintegrationTrackedItem
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.features.home.ticket.ContinueMedia
 import com.nuvio.app.features.home.ticket.ContinueMediaTicket
+import com.nuvio.app.features.home.ticket.latestFirst
 import com.nuvio.app.features.home.ticket.ContinueTicket
 import com.nuvio.app.features.shuffle.ShuffleBadge
 import androidx.compose.runtime.Composable
@@ -294,8 +295,9 @@ internal fun HomeContinueWatchingSection(
     onItemClick: ((ContinueWatchingItem) -> Unit)? = null,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
-    /** Podcasts and videos after the shows, in the ticket look. */
+    /** Podcasts and videos between the shows, in the ticket look; [times] says when each show was last on, by its id. */
     media: List<ContinueMedia> = emptyList(),
+    times: Map<String, Long> = emptyMap(),
 ) {
     if (items.isEmpty() && media.isEmpty()) return
 
@@ -315,6 +317,7 @@ internal fun HomeContinueWatchingSection(
             onItemLongPress = onItemLongPress,
             disintegrationRequest = disintegrationRequest,
             media = media,
+            times = times,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -333,6 +336,7 @@ internal fun HomeContinueWatchingSection(
                 onItemLongPress = onItemLongPress,
                 disintegrationRequest = disintegrationRequest,
                 media = media,
+                times = times,
             )
         }
     }
@@ -357,6 +361,7 @@ private fun HomeContinueWatchingSectionContent(
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
     media: List<ContinueMedia>,
+    times: Map<String, Long>,
 ) {
     key(dataSourceKey) {
         val disintegration = remember {
@@ -365,8 +370,9 @@ private fun HomeContinueWatchingSectionContent(
             )
         }
         val displayEntries = disintegration.sync(dataSourceKey, items, disintegrationRequest)
-        val entries = displayEntries.map { ContinueRowEntry(it.key, it, null) } +
-            if (LocalTicketLook.current) media.map { ContinueRowEntry(it.key, null, it) } else emptyList()
+        val shows = displayEntries.map { ContinueRowEntry(it.key, it, null) }
+        val entries = if (media.isEmpty() || !LocalTicketLook.current) shows
+        else latestFirst(shows + media.map { ContinueRowEntry(it.key, null, it) }) { it.media?.at ?: it.show?.let { show -> times[show.item.parentMetaId] } }
         // These can be there before the shows are: the row stays at its start when those come in front.
         val front = entries.firstOrNull()?.key
         val before = remember { arrayOf(front) }

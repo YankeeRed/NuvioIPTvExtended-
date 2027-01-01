@@ -92,6 +92,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import com.nuvio.app.features.watchprogress.CountedEpisode
 import com.nuvio.app.features.watchprogress.EpisodesLeftRepository
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Before
@@ -299,17 +300,20 @@ class HomeTicketTest {
         assertEquals(1, removed)
     }
 
-    @Test fun theLastTwoPodcastsAndVideosComeAfterTheShows() {
+    @Test fun onlyTheLastTwoPodcastsAndVideosAreInTheRow() {
         val all = listOf(begun("v1", 1, false), begun("p1", 2, true), begun("v2", 3, false), begun("p2", 4, true), begun("v3", 5, false), begun("p3", 6, true))
         assertEquals(listOf("p3", "v3", "p2", "v2"), lastMedia(all, videos = true).map { it.id })
         assertEquals(listOf("p3", "p2"), lastMedia(all, videos = false).map { it.id })
+        // One row in the order things were last on, whatever they are.
+        val times = mapOf("movie" to 9L, "video" to 7L, "show" to 5L, "podcast" to 2L)
+        assertEquals(listOf("movie", "video", "show", "podcast", "announced"), latestFirst(listOf("show", "announced", "podcast", "movie", "video"), times::get))
     }
 
     @Test fun showsStayVisibleNextToAPodcast() {
         var items by mutableStateOf(emptyList<ContinueWatchingItem>())
         val podcast = listOf(begun("Podcast", 1, true))
         compose.setContent {
-            Look { TicketThemed(TicketPalette.Amber) { HomeContinueWatchingSection(items, ContinueWatchingSectionStyle.Card, WatchProgressSource.NUVIO_SYNC, media = podcast) } }
+            Look { TicketThemed(TicketPalette.Amber) { HomeContinueWatchingSection(items, ContinueWatchingSectionStyle.Card, WatchProgressSource.NUVIO_SYNC, media = podcast, times = mapOf("tt1" to 5L)) } }
         }
         compose.onNodeWithText("Podcast title").assertIsDisplayed()
         fun show() = ContinueWatchingItem("tt1", "movie", "tt1", "Night Harbor", "", null, resumePositionMs = 1, durationMs = 10, progressFraction = 0.1f)
@@ -318,6 +322,8 @@ class HomeTicketTest {
             items = List(1) { show() } + List(it % 2) { show().copy(parentMetaId = "tt2", videoId = "tt2", title = "Foxes") }
             settle()
             compose.onNodeWithText("Night Harbor").assertIsDisplayed()
+            val left = { name: String -> compose.onNodeWithText(name).fetchSemanticsNode().positionInRoot.x }
+            assertTrue(left("Night Harbor") < left("Podcast title"))
         }
         save("home-continue-podcast")
     }

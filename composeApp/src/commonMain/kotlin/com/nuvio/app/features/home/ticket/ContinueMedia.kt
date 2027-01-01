@@ -55,11 +55,14 @@ internal class ContinueMedia(
     val key: String get() = "media:$id"
 }
 
-/** What goes after the shows: the last two podcasts, and the last two videos when [videos] is on, the latest first. */
+/** What goes between the shows: the last two podcasts, and the last two videos when [videos] is on, the latest first. */
 internal fun lastMedia(all: List<ContinueMedia>, videos: Boolean): List<ContinueMedia> {
     val (podcasts, others) = all.sortedByDescending { it.at }.partition { it.podcast }
     return (podcasts.take(LATEST_OF_EACH) + if (videos) others.take(LATEST_OF_EACH) else emptyList()).sortedByDescending { it.at }
 }
+
+/** All kinds in one row by when they were last on. What has no time, such as an episode that is only announced, comes last. */
+internal fun <T> latestFirst(items: List<T>, timeOf: (T) -> Long?): List<T> = items.sortedByDescending { timeOf(it) ?: Long.MIN_VALUE }
 
 /** Like [ContinueTicket], for a podcast episode or a video. */
 @Composable

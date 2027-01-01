@@ -1297,6 +1297,7 @@ fun HomeScreen(
                         upcomingItems = shown.upcoming,
                         upcomingEpisodes = shown.episodes,
                         media = shown.media,
+                        times = shown.times,
                         onUpcomingClick = onUpcomingClick,
                         dataSourceKey = effectiveWatchProgressSource,
                         sectionPadding = padding,
@@ -1597,11 +1598,13 @@ private fun LazyListScope.homeContinueWatchingSections(
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
     media: List<com.nuvio.app.features.home.ticket.ContinueMedia> = emptyList(),
+    times: Map<String, Long> = emptyMap(),
 ) {
     if (preferences.isVisible && (continueWatchingItems.isNotEmpty() || media.isNotEmpty())) {
         item(key = HOME_CONTINUE_WATCHING_SECTION_KEY, contentType = "continue_watching") {
             HomeContinueWatchingSection(
                 media = media,
+                times = times,
                 items = continueWatchingItems,
                 dataSourceKey = dataSourceKey,
                 style = preferences.style,
