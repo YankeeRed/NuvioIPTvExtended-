@@ -123,9 +123,9 @@ internal fun LazyListScope.homescreenSettingsContent(
                     SettingsSwitchRow(
                         title = stringResource(Res.string.continue_media_setting),
                         description = stringResource(Res.string.continue_media_setting_desc),
-                        checked = live.mediaInContinue,
+                        checked = !live.mediaInContinue,
                         isTablet = isTablet,
-                        onCheckedChange = { on -> com.nuvio.app.features.livetv.data.LiveTvPreferences.updateSettings { it.copy(mediaInContinue = on) } },
+                        onCheckedChange = { on -> com.nuvio.app.features.livetv.data.LiveTvPreferences.updateSettings { it.copy(mediaInContinue = !on) } },
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                 }

@@ -256,36 +256,19 @@ class HomeTicketTest {
         settle(); save("home-movies-down")
     }
 
-    private fun begun(id: String, at: Long, podcast: Boolean, open: () -> Unit = {}, remove: () -> Unit = {}) =
-        ContinueMedia(id, "$id title", "$id maker", "https://example.com/$id.jpg", 20 * 60_000L, 65 * 60_000L, at, podcast, open, remove)
-
-    @Test fun podcastsAndVideosGoBetweenTheShows() {
-        val media = listOf(begun("old", 10, true), begun("new", 90, false), begun("middle", 40, true))
-        val times = mapOf("a" to 50L, "c" to 20L)
-        assertEquals(listOf("a", "b", "new", "c", "middle", "old"), mixedByTime(listOf("a", "b", "c"), times::get, media, { it }, { it.id }))
-        assertEquals(listOf("a", "b"), mixedByTime(listOf("a", "b"), times::get, emptyList(), { it }, { it.id }))
-    }
-
-    @Test fun aPodcastTicketGoesOnAndCanBeRemoved() {
-        var opened = 0
-        var removed = 0
-        compose.setContent {
-            Look {
-                TicketThemed(TicketPalette.Amber) {
-                    Column(Modifier.fillMaxSize().background(MaterialTheme.nuvio.colors.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        ContinueMediaTicket(begun("Podcast", 1, true, { opened++ }, { removed++ }))
-                        ContinueMediaTicket(begun("Video", 1, false))
-                    }
-                }
-            }
-        }
-        settle(); save("home-continue-media")
-        compose.onNodeWithText("Podcast maker").assertIsDisplayed()
-        compose.onAllNodes(hasClickAction())[0].performClick()
-        assertEquals(1, opened)
-        compose.onAllNodes(hasClickAction())[0].performTouchInput { longClick() }
-        compose.onNodeWithText("Remove").performClick()
-        assertEquals(1, removed)
+    @Test fun allShowsTheLastTwoOfEachKind() {
+        fun item(type: String, id: String, season: Int? = null) = ContinueWatchingItem(
+            parentMetaId = id, parentMetaType = type, videoId = id, title = id, subtitle = "", imageUrl = null,
+            seasonNumber = season, episodeNumber = season, episodeTitle = null, resumePositionMs = 1, durationMs = 10, progressFraction = 0.1f,
+        )
+        val items = listOf(
+            item("series", "tt1", 1), item("series", "tt2", 1), item("series", "tt3", 1), item("movie", "tt4"), item("movie", "tt5"), item("movie", "tt6"),
+            item("series", "kitsu:1", 1), item("series", "tt7", 1), item("anime", "x", 1), item("series", "tt8", 2),
+        )
+        val times = mapOf("tt1" to 10L, "tt2" to 90L, "tt3" to 50L, "tt4" to 20L, "tt5" to 80L, "tt6" to 30L, "kitsu:1" to 5L, "tt7" to 7L, "x" to 95L)
+        val picked = latestOfEachKind(items, times, HomeSorter(setOf("tt7")))
+        assertEquals(listOf("x", "tt2", "tt5", "tt3", "tt6", "tt7"), picked.map { it.parentMetaId })
+        assertEquals(listOf("tt8"), latestOfEachKind(items.takeLast(1), emptyMap(), HomeSorter(emptySet())).map { it.parentMetaId })
     }
 
     @Config(qualifiers = "w340dp-h620dp-xhdpi")

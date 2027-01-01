@@ -26,6 +26,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Continue watching shows your movies and shows again.** On Home's All page it now has the last two movies, two shows and two anime you watched, the latest first. Podcasts and YouTube videos are no longer in it.
+  - Your movies and shows were in the row before, but could be invisible while a podcast or video was in it too. Movies, Series and Anime still show everything you started.
+  - Unfinished videos can have their own row under it: Settings, Home screen, Unfinished Free-Tube videos on Home.
 - **Show and movie pages have a new look, with more on them.** The page takes its colors from the show's own picture. Year, seasons, episodes, length and age rating sit together at the top, every rating has its own stub, and every button is always visible with its name under it.
   - Series now say how far you are ("14 / 24 watched"), how many episodes and hours are left, and when the next episode comes out. Specials are not counted.
   - Episodes show how long they are. The details at the bottom are in two columns and can also show the network, who made it, when it last aired, how long all episodes take together and a link to the official website. Awards show under the story. Each of these shows only when the show's information has it.

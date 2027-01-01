@@ -83,13 +83,9 @@ internal class HomeWatching(
     val episodes: List<HomeUpcomingEpisode>,
     /** When each show was last on, by its id. */
     val times: Map<String, Long> = emptyMap(),
-    /** Podcasts and videos that go between the shows. */
-    val media: List<ContinueMedia> = emptyList(),
 ) {
-    fun with(media: List<ContinueMedia>) = if (media.isEmpty()) this else HomeWatching(continuing, upcoming, episodes, times, media)
-
     fun on(page: HomePage, sorter: HomeSorter): HomeWatching = when (page) {
-        HomePage.All -> this
+        HomePage.All -> HomeWatching(latestOfEachKind(continuing, times, sorter), upcoming, episodes, times)
         HomePage.Live -> HomeWatching(emptyList(), emptyList(), emptyList())
         else -> HomeWatching(
             continuing.filter { sorter.fits(page, it.parentMetaType, it.parentMetaId) },
@@ -99,7 +95,23 @@ internal class HomeWatching(
         )
     }
 
-    val isEmpty: Boolean get() = continuing.isEmpty() && media.isEmpty() && upcoming.isEmpty() && episodes.isEmpty()
+    val isEmpty: Boolean get() = continuing.isEmpty() && upcoming.isEmpty() && episodes.isEmpty()
+}
+
+private const val LATEST_OF_EACH = 2
+
+/**
+ * What goes on under All: the last two movies, two shows and two anime that were on, the latest first. The pages of their
+ * own have the rest. Without a time, such as an episode that is only announced, a title comes after those that have one.
+ */
+internal fun latestOfEachKind(items: List<ContinueWatchingItem>, times: Map<String, Long>, sorter: HomeSorter): List<ContinueWatchingItem> {
+    val taken = HashMap<HomePage, Int>()
+    return items.sortedByDescending { times[it.parentMetaId] ?: Long.MIN_VALUE }.filter { item ->
+        val kind = sorter.pageOf(item.parentMetaType, item.parentMetaId) ?: if (item.seasonNumber != null) HomePage.Series else HomePage.Movies
+        val before = taken[kind] ?: 0
+        taken[kind] = before + 1
+        before < LATEST_OF_EACH
+    }
 }
 
 /** Home in the ticket look: the same rows in the same order as without it, on five pages in the colors of the featured title. */
@@ -132,13 +144,11 @@ internal fun HomeTicketContent(
 ) {
     val live = LiveTvPreferences.settings.collectAsStateWithLifecycle().value
     val liveOn = live.showInSidebar
-    val mixed = live.mediaInContinue && MediaPages.unfinished != null
-    val media = if (mixed) MediaPages.unfinished?.invoke().orEmpty() else emptyList()
     val page = HomePage.current.takeIf { it != HomePage.Live || liveOn } ?: HomePage.All
     val learned by AnimeTitles.ids.collectAsStateWithLifecycle()
     val sorter = remember(ui.sections, learned) { HomeSorter(animeIds(ui.sections, learned)) }
     val shown = remember(page, ui.sections, sorter) { sectionsFor(page, ui.sections, sorter) }
-    val mine = remember(page, watching, sorter, media) { watching.on(page, sorter).let { if (page == HomePage.All) it.with(media) else it } }
+    val mine = remember(page, watching, sorter) { watching.on(page, sorter) }
     val featured = remember(page, ui.heroItems, shown, rows, sorter, heroEnabled) {
         if (!heroEnabled) emptyList() else featuredFor(page, ui.heroItems, rows.mapNotNull { shown[it.value.key] }, sorter)
     }
@@ -209,10 +219,10 @@ internal fun HomeTicketContent(
                 } else if (heroEnabled && loadingHero) {
                     item(key = "ticket_hero_place", contentType = "ticket_hero") { TicketHeroPlace(width, pictureHeight) }
                 }
-                if (page == HomePage.All && showVideos && !mixed) MediaPages.continueVideos?.let { content ->
+                watchingRows(mine, padding)
+                if (page == HomePage.All && showVideos && !live.mediaInContinue) MediaPages.continueVideos?.let { content ->
                     item(key = "home_nutube_progress", contentType = "nutube") { content() }
                 }
-                watchingRows(mine, padding)
                 if (loading) {
                     items(3, key = { "home_skeleton_$it" }, contentType = { "skeleton" }) { HomeSkeletonRow(horizontalPadding = padding) }
                     return@NuvioScreen
