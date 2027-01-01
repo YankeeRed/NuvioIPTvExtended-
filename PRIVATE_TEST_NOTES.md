@@ -23,4 +23,9 @@ Keep every item on one line.
 
 ## Other
 
+- **Starfish on your TV.** The same app now also works on Google TV boxes such as the onn 4K Pro, with the remote. Every feature is there, because it is the same app.
+  - It notices by itself that it is on a TV. Each update now has two files: "Starfish-Phone-arm64-v8a" for phones and "Starfish-TV-armeabi-v7a" for the onn box. The app's own updates pick the right one.
+- **Made for the remote.** A bright frame shows what OK will press, and all sections are in a menu on the left.
+  - In the player, left and right skip 10 seconds, and OK shows the buttons or takes "Skip intro". In Live TV, up and down change the channel. Back leaves the video, without the small window.
+- **A pointer for the rest.** Hold Back on the TV and move an arrow with the remote, for the few things made for a finger. Hold Back again to turn it off.
 
