@@ -1,49 +1,41 @@
-# Sign-in page with the remote only, then the home page and a title.
-wait 22
-key DPAD_DOWN 2
-wait 2
-key BACK
-wait 1
-key DPAD_DOWN
-wait 2
-key BACK
-wait 1
-key DPAD_DOWN
-wait 1
-shot 01-signin-button
-key DPAD_DOWN 3
-wait 1
-shot 02-continue
-key DPAD_CENTER
-wait 15
-shot 03-inside
-key DPAD_DOWN
-wait 1
-shot 04-down
+# Home and a title, with the remote.
+do tv-steps-in.txt
+shot 01-home
 key DPAD_RIGHT
 wait 1
-shot 05-right
+shot 02-right
 key DPAD_DOWN
 wait 1
-shot 06-down
+shot 03-down
 key DPAD_DOWN 2
 wait 1
-shot 07-down
+shot 04-down2
 key DPAD_RIGHT 3
 wait 1
-shot 08-right
+shot 05-right3
 key DPAD_CENTER
 wait 10
-shot 09-opened
+shot 06-title
+see
+key DPAD_DOWN 2
+wait 1
+shot 07-down2
+key DPAD_UP 2
 key DPAD_CENTER
 wait 10
-shot 10-ok
+shot 08-play
 key BACK
 wait 3
-shot 11-back
+shot 09-back
+key BACK
+wait 3
+shot 10-back
 long BACK
 wait 1
 key DPAD_RIGHT 6
 key DPAD_DOWN 4
 wait 1
-shot 12-pointer
+shot 11-pointer
+key DPAD_CENTER
+wait 3
+shot 12-pointer-ok

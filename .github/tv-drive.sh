@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts an Android TV emulator, installs the app and uses it with the remote as the steps file says.
-# Steps: key NAME [times] | long NAME | text WORDS | wait SECONDS | shot NAME | sh COMMAND. Pictures go into the log.
+# Steps: key NAME [times] | long NAME | text WORDS | wait SECONDS | shot NAME | see | tap WORDS ON SCREEN | sh COMMAND | do FILE. Pictures go into the log.
 set -u
 apk=$1
 # TV_SETUP: a name for the pictures, the Android version and how the emulator draws.
@@ -25,6 +25,8 @@ pkg=com.nuvio.livetv.mobile.debug
 python3 -m pip -q install pillow
 "$adb" logcat -c
 "$adb" shell monkey -p $pkg -c android.intent.category.LEANBACK_LAUNCHER 1 || exit 1
+look() { "$adb" shell uiautomator dump /sdcard/ui.xml < /dev/null > /dev/null 2>&1; "$adb" pull /sdcard/ui.xml ui.xml > /dev/null 2>&1; }
+run_steps() {
 while read -r what rest; do
   "$adb" get-state > /dev/null 2>&1 || { echo "THE EMULATOR IS GONE"; tail -40 emulator.log; exit 1; }
   [ -z "${what:-}" ] && continue
@@ -33,6 +35,9 @@ while read -r what rest; do
     key) set -- $rest; for _ in $(seq "${2:-1}"); do "$adb" shell input keyevent "KEYCODE_$1" < /dev/null; sleep 0.4; done ;;
     long) "$adb" shell input keyevent --longpress "KEYCODE_$rest" < /dev/null ;;
     text) "$adb" shell input text "$rest" < /dev/null ;;
+    see) look; python3 .github/tv-find.py ui.xml || true ;;
+    tap) look; if at=$(python3 .github/tv-find.py ui.xml $rest); then "$adb" shell input tap $at < /dev/null; else echo "NOT ON SCREEN: $rest"; python3 .github/tv-find.py ui.xml || true; fi ;;
+    do) run_steps ".github/$rest" ;;
     wait) sleep "$rest" ;;
     sh) "$adb" shell "$rest" < /dev/null ;;
     shot)
@@ -41,7 +46,16 @@ while read -r what rest; do
       echo "PICTURE $name-$rest.jpg"; base64 -w 1000 shot.jpg; echo "PICTURE END" ;;
   esac
   echo "did: $what $rest"
-done < "$steps"
+done < "$1"
+}
+# A channel and a film to play, served to the emulator as http://10.0.2.2:8000/.
+which ffmpeg > /dev/null || sudo apt-get -qq install -y ffmpeg > /dev/null
+mkdir -p served
+ffmpeg -v error -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=frequency=300 -t 600 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -f mpegts served/one.ts
+cp served/one.ts served/two.ts
+printf '#EXTM3U\n#EXTINF:-1 group-title="Test",Channel One\nhttp://10.0.2.2:8000/one.ts\n#EXTINF:-1 group-title="Test",Channel Two\nhttp://10.0.2.2:8000/two.ts\n' > served/tv.m3u
+(cd served && python3 -m http.server 8000 > /dev/null 2>&1 &)
+run_steps "$steps"
 "$adb" shell pidof $pkg || echo "THE APP IS GONE"
 timeout 30 "$adb" logcat -d -b crash | tail -60
 timeout 20 "$adb" emu kill || true

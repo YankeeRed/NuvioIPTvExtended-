@@ -1,0 +1,23 @@
+# In: no account, one profile.
+wait 20
+tap Continue Without Account
+wait 12
+tap Manage Profiles
+wait 2
+tap Add Profile
+wait 3
+see
+tap Profile name
+wait 2
+text Telly
+wait 1
+key BACK
+wait 1
+tap Create Profile
+wait 8
+tap Done
+wait 2
+see
+tap Telly
+wait 15
+see

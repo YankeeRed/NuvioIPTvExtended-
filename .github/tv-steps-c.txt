@@ -1,42 +1,48 @@
-# The last page in the menu (Settings), into its pages and back.
-wait 22
-sh input tap 1459 1011
-wait 15
-key DPAD_DOWN
-key DPAD_LEFT 2
-key DPAD_DOWN 14
-wait 1
-shot 01-menu-end
-key DPAD_CENTER
+# Live TV: add a playlist, play, change the channel.
+do tv-steps-in.txt
+tap Live TV
+wait 5
+shot 01-livetv
+see
+tap Add a playlist
 wait 4
-shot 02-settings
+shot 02-add
+see
+tap Add M3U playlist
+wait 4
+shot 03-m3u
+see
+tap http
+wait 1
+text http://10.0.2.2:8000/tv.m3u
+wait 1
+key BACK
+wait 1
+shot 04-typed
+see
+tap Add
+wait 10
+shot 05-added
+see
+tap Live TV
+wait 5
+shot 06-channels
+see
+tap Channel One
+wait 10
+shot 07-playing
+key DPAD_CENTER
+wait 1
+shot 08-controls
 key DPAD_RIGHT
 wait 1
-shot 03-right
-key DPAD_DOWN
-wait 1
-shot 04-down
-key DPAD_DOWN
-wait 1
-shot 05-down
-key DPAD_CENTER
+shot 09-right
+key BACK
+wait 2
+shot 10-hidden
+key DPAD_UP
+wait 8
+shot 11-channel-up
+key BACK
 wait 3
-shot 06-opened
-key DPAD_DOWN 3
-wait 1
-shot 07-down3
-key DPAD_CENTER
-wait 3
-shot 08-ok
-key DPAD_DOWN 2
-wait 1
-shot 09-down2
-key BACK
-wait 2
-shot 10-back
-key BACK
-wait 2
-shot 11-back
-key BACK
-wait 2
-shot 12-back
+shot 12-left
