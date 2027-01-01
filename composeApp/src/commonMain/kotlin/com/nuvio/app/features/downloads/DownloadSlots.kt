@@ -50,5 +50,13 @@ internal open class DownloadSlots {
 /** Movies, shows and files from the Downloads page. */
 internal object DownloadQueue : DownloadSlots()
 
+/** Why a download that goes on by itself had to ask again, by its id. Gone once its source answers. */
+internal object DownloadRetries {
+    private val _reasons = MutableStateFlow<Map<String, String>>(emptyMap())
+    val reasons: StateFlow<Map<String, String>> = _reasons.asStateFlow()
+
+    fun set(itemId: String, reason: String?) = _reasons.update { if (reason == null) it - itemId else it + (itemId to reason) }
+}
+
 /** The most the slider in Settings › Downloads goes to before No limit. */
 internal const val MAX_ACTIVE_DOWNLOADS = 10

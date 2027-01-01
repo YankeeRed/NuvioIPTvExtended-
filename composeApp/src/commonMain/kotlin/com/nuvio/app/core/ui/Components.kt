@@ -9,6 +9,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicText
@@ -231,11 +233,14 @@ fun NuvioScreenHeader(
                     )
                 }
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
+            // Without it an icon that says no color of its own is black on the dark background.
+            CompositionLocalProvider(LocalContentColor provides tokens.colors.textPrimary) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = actions,
+                )
+            }
         }
     }
 }

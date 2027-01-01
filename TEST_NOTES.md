@@ -26,6 +26,10 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Downloads start right away.** A movie or episode no longer waits at 0 B until every subtitle is saved. The video starts first and the subtitles are saved beside it, your own languages first.
+  - Add-ons can offer hundreds of subtitles for one movie. They were all fetched before the video was even asked for, which could take many minutes.
+  - Until the first data comes, the download now says what it waits for: the source's answer, or why it has to try again.
+  - The settings and folder buttons at the top of Downloads were black on black and can be seen again, as can the same kind of buttons on other pages.
 - **Data usage sorts what you use again.** Downloads, Videos, Music and Free-Tube now keep their own numbers on Settings, Data usage, instead of everything ending up in Everything else. YouTube is called Free-Tube there now.
   - What you used before this update stays in Everything else: what it was for was never kept, only the totals your phone counts itself. The sorted numbers begin with this update.
   - The cause: the page's numbers could not be saved on the phone, so they were lost every time the app closed.

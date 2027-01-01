@@ -31,8 +31,10 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -64,6 +66,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val previous = store.get(item.fileName)
         val transfer = store.begin(item)
         val existing = previous?.generation == transfer.generation
+        if (!existing) DownloadRetries.set(item.id, null)
         val background = item.smart && !appOnScreen()
         if (existing && Build.VERSION.SDK_INT >= 34) return transfer
         try {
@@ -157,8 +160,11 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val transfer = store.get(fileName)
         store.remove(fileName)
         transfer?.let(::cancelScheduled)
+        transfer?.let { DownloadRetries.set(it.item.id, null) }
+        val subtitles = subtitleJobs.remove(fileName)
         transfer?.let { DownloadsLiveStatusPlatform.removeNotification(it.item.id) }
         cleanupScope.launch {
+            subtitles?.cancelAndJoin()
             lock(fileName).withLock {
                 if (store.get(fileName) == null) {
                     if (transfer?.item?.folder != null) {
@@ -211,11 +217,12 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } else downloadHttpClient
         try {
             val destination = File(directory, fileName)
-            if (transfer.item.folder == null) DownloadSubtitles.prepare(transfer.item, destination.toURI().toString())
+            if (transfer.item.folder == null) saveSubtitles(transfer.item, destination)
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
             var lastProgressAt = 0L
             val onHeaders: (Long?, String?) -> Unit = { total, validator ->
+                DownloadRetries.set(transfer.item.id, null)
                 updateActive(transfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total)) }
             }
             val progress: (Long, Long?) -> Unit = { bytes, total ->
@@ -273,11 +280,35 @@ internal class AndroidDownloadScheduler(val context: Context) {
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
             val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
-            if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
-            else fail(transfer, error)
+            if (retry) {
+                DownloadRetries.set(transfer.item.id, error.message ?: error.javaClass.simpleName)
+                updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
+            } else fail(transfer, error)
             retry
         } finally {
             if (client !== downloadHttpClient) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
+        }
+    }
+
+    private val subtitleJobs = ConcurrentHashMap<String, Job>()
+
+    /**
+     * Beside the video, which doesn't wait for them: add-ons can offer hundreds, and a few slow ones used to keep
+     * the video from starting for minutes. They go on for a moment after a short video is done.
+     */
+    private fun saveSubtitles(item: DownloadItem, destination: File) {
+        // First, or this and the video both make the folder at the same moment and one of them fails.
+        directory.mkdirs()
+        subtitleJobs.compute(item.fileName) { _, running ->
+            running?.takeIf { it.isActive } ?: cleanupScope.launch {
+                try {
+                    DownloadSubtitles.prepare(item, destination.toURI().toString())
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The video is what was asked for.
+                }
+            }
         }
     }
 

@@ -41,7 +41,7 @@ internal suspend fun transferAndroidDownload(
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
 ): File {
     require(File(item.fileName).name == item.fileName && item.fileName.isNotBlank())
-    check(directory.isDirectory || directory.mkdirs()) { "Cannot create downloads directory" }
+    check(directory.isDirectory || directory.mkdirs() || directory.isDirectory) { "Cannot create downloads directory" }
     val partial = File(directory, "${item.fileName}.part")
     transferDownloadBytes(
         item, partial.takeIf(File::isFile)?.length() ?: 0L, validator, client,

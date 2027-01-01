@@ -42,7 +42,7 @@ class DownloadSubtitlesTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test
-    fun backgroundDownloadSavesAddonAndStreamSubtitlesBeforeVideo(): Unit = runBlocking {
+    fun backgroundDownloadSavesAddonAndStreamSubtitlesBesideTheVideo(): Unit = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val paths = Collections.synchronizedList(mutableListOf<String>())
         val playerSubtitles = SubtitleRepository.addonSubtitles.value
@@ -81,6 +81,7 @@ class DownloadSubtitlesTest {
         try {
             val transfer = scheduler.store.begin(item)
             assertFalse(scheduler.execute(transfer) { })
+            awaitSubtitles(assertNotNull(scheduler.store.get(item.fileName)?.item?.localFileUri), 2)
         } finally {
             server.shutdown()
         }
@@ -90,7 +91,7 @@ class DownloadSubtitlesTest {
         val tracks = DownloadSubtitles.localSubtitles(uri)
         assertEquals(DownloadStatus.Completed, restored.status)
         assertEquals(setOf("en", "fr"), tracks.map { it.language }.toSet())
-        assertEquals("/video", paths.last())
+        assertEquals(1, paths.count { it == "/video" })
         assertEquals(1, paths.count { it == "/english" })
         assertEquals(1, paths.count { it == "/french" })
         assertTrue(tracks.single { it.language == "en" }.name.orEmpty().contains("OpenSubtitles"))
@@ -108,6 +109,38 @@ class DownloadSubtitlesTest {
         withTimeout(5_000) {
             while (DownloadSubtitles.localSubtitles(uri).isNotEmpty()) delay(10)
         }
+    }
+
+    private suspend fun awaitSubtitles(uri: String, count: Int) = withTimeout(10_000) {
+        while (DownloadSubtitles.localSubtitles(uri).size < count) delay(10)
+    }
+
+    /** Three downloads stood at 0 B for minutes while a hundred subtitles were asked for first. */
+    @Test
+    fun theVideoDoesNotWaitForSlowSubtitles(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    if (request.path == "/video") MockResponse().setBody("video")
+                    else MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.NO_RESPONSE)
+            }
+            val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
+            val item = downloadItem(server.url("/video").toString()).copy(
+                fileName = "slow-subtitles.mkv",
+                sourceSubtitles = List(100) { StreamSubtitle(server.url("/$it.srt").toString(), "en", "$it") },
+            )
+            val transfer = scheduler.store.begin(item)
+            withTimeout(10_000) { assertFalse(scheduler.execute(transfer) { }) }
+            assertEquals(DownloadStatus.Completed, scheduler.store.get(item.fileName)?.item?.status)
+            scheduler.remove(item.fileName)
+        }
+    }
+
+    @Test
+    fun yourSubtitleLanguagesComeFirst() {
+        val all = listOf("fr", "es", "eng", "de", "en").mapIndexed { i, language -> StreamSubtitle("https://example.com/$i", language) }
+        assertEquals(listOf("eng", "en", "es", "fr", "de"), all.preferredFirst(listOf("en", "es")).map { it.language })
+        assertEquals(all, all.preferredFirst(listOf("none")))
     }
 
     @Test
@@ -133,6 +166,7 @@ class DownloadSubtitlesTest {
             assertFalse(scheduler.execute(transfer) { })
             val completed = assertNotNull(scheduler.store.get(item.fileName)).item
             assertEquals(DownloadStatus.Completed, completed.status)
+            awaitSubtitles(completed.localFileUri!!, 1)
             assertEquals(listOf("valid"), DownloadSubtitles.localSubtitles(completed.localFileUri!!).map { it.name })
         }
     }
