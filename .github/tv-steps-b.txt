@@ -1,34 +1,39 @@
-# Every page of the menu with the remote only, and a window.
+# Every page of the menu with the remote only, typing, and Settings.
 do tv-steps-in.txt
 trace DPAD_DOWN DPAD_UP DPAD_DOWN DPAD_CENTER
 wait 4
 shot 01-search
-trace DPAD_RIGHT DPAD_DOWN DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_CENTER
+trace DPAD_RIGHT DPAD_DOWN DPAD_UP
+key DPAD_CENTER
+wait 2
+shot 02-keyboard
+key DPAD_DOWN
+key DPAD_CENTER
+key BACK
+wait 2
+shot 03-typed
+trace DPAD_DOWN DPAD_LEFT DPAD_DOWN DPAD_CENTER
 wait 3
-shot 02-library
+shot 04-library
 trace DPAD_RIGHT DPAD_RIGHT DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_CENTER
 wait 3
-shot 03-sports
-trace DPAD_RIGHT DPAD_DOWN
-key BACK
-wait 3
-shot 04-back
-tap Downloads
+shot 05-sports
+trace DPAD_RIGHT DPAD_DOWN DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_CENTER
 wait 4
-shot 05-downloads
+shot 06-calendar
 trace DPAD_RIGHT DPAD_DOWN DPAD_DOWN
 key BACK
 wait 3
-tap Tidepool
+trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
 wait 4
-shot 06-tidepool
+shot 07-tidepool
 trace DPAD_DOWN DPAD_DOWN DPAD_DOWN
 key BACK
 wait 3
-tap Settings
+trace DPAD_DOWN DPAD_CENTER
 wait 3
-trace DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+trace DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_CENTER DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_CENTER
 wait 3
-shot 07-settings
-trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
-shot 08-settings-down
+shot 08-settings
+trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_LEFT
+shot 09-settings-down

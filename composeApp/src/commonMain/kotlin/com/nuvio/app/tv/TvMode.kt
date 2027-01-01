@@ -46,12 +46,17 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.painterResource
 
 /** The same app on a television: everything it has, used with a remote. */
 object TvMode {
     /** Set once when the app starts on a TV or a TV box. */
     var on by mutableStateOf(false)
+
+    /** OK was pressed on a text field: the keyboard may come up. Off again with the next arrow. */
+    var typing by mutableStateOf(false)
 
     /** The middle of what the remote is on, in the app's main window. */
     var spot: Pair<Float, Float>? by mutableStateOf(null)
@@ -70,14 +75,21 @@ internal fun Modifier.tvFocus(requester: FocusRequester?): Modifier = if (reques
 internal fun rememberTvFirstFocus(key: Any? = Unit): FocusRequester? {
     if (!TvMode.on) return null
     val requester = remember(key) { FocusRequester() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(requester) {
-        // The page may still be sliding in, or be waiting for its details.
+        lifecycle.untilInFront()
+        // The page may still be waiting for its details.
         repeat(8) {
             delay(250)
             if (runCatching { requester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
         }
     }
     return requester
+}
+
+/** Until the page has slid in and the one before it is gone; what is picked sooner can be lost again. */
+private suspend fun Lifecycle.untilInFront() {
+    withTimeoutOrNull(3_000) { currentStateFlow.first { it == Lifecycle.State.RESUMED } }
 }
 
 internal val TvRailWidth = 88.dp
@@ -111,6 +123,7 @@ private fun RememberedSpot(start: FocusRequester) {
     var y by rememberSaveable { mutableStateOf(-1f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
+        lifecycle.untilInFront()
         var back = false
         for (attempt in 1..8) {
             delay(250)

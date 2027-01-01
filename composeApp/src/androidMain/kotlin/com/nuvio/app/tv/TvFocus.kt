@@ -37,6 +37,11 @@ internal object TvFocus {
         return spots.sortedWith(compareBy({ it.node.config.contains(SemanticsActions.SetText) }, { it.at.top }, { it.at.left })).any { it.take() }
     }
 
+    /** The remote is on a text field. */
+    fun onField(root: ViewGroup): Boolean =
+        root.findFocus()?.onCheckIsTextEditor() == true ||
+            nodes(root).any { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true && node.config.contains(SemanticsActions.SetText) }
+
     /** What is at the place the remote was at before. */
     fun at(root: ViewGroup, x: Float, y: Float): Boolean =
         spots(root).filter { it.at.contains(Offset(x, y)) }.minByOrNull { it.at.width * it.at.height }?.take() == true

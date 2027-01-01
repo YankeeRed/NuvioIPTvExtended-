@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.tv.TvMode
 
 @Composable
 internal fun RootTabHost(
@@ -37,7 +38,8 @@ internal fun RootTabHost(
     val hostActive = active && parentLifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val focusManager = LocalFocusManager.current
     DisposableEffect(selectedTab, hostActive, profileId) {
-        onDispose { focusManager.clearFocus(force = true) }
+        // On a TV the remote would lose its place: the menu it was in stays, and the next page has already picked its button.
+        onDispose { if (!TvMode.on) focusManager.clearFocus(force = true) }
     }
 
     key(profileId) {

@@ -37,6 +37,8 @@ tap Live TV
 wait 5
 shot 06-channels
 see
+tap Test
+wait 2
 tap Channel One
 wait 10
 shot 07-playing

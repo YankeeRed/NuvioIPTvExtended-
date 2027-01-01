@@ -25,6 +25,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.inspector.WindowInspector
+import android.view.inputmethod.InputMethodManager
 import com.nuvio.app.R
 import java.util.WeakHashMap
 
@@ -70,16 +71,35 @@ object TvRemote {
     /** Called with every button before the page gets it. True: it was for the pointer. */
     fun onKey(activity: Activity, event: KeyEvent): Boolean = TvMode.on && onKey(activity.window.decorView as ViewGroup, event)
 
-    private fun onKey(root: ViewGroup, event: KeyEvent): Boolean =
-        pointers.getOrPut(root) { TvPointer(root) }.onKey(event) || leavesTextField(root, event)
+    private fun onKey(root: ViewGroup, event: KeyEvent): Boolean {
+        if (pointers.getOrPut(root) { TvPointer(root) }.onKey(event)) return true
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER) keyboard(root)
+            // With the keyboard up, the arrows are its own and don't get here.
+            else if (way(event) != null) TvMode.typing = false
+        }
+        return leavesTextField(root, event)
+    }
+
+    /** OK on a text field brings up the keyboard; until then the field waits, see [TvScreen]. */
+    private fun keyboard(root: ViewGroup) {
+        if (!TvFocus.onField(root)) return
+        TvMode.typing = true
+        listOf(150L, 450L).forEach { wait ->
+            root.postDelayed({
+                val field = root.findFocus()
+                if (field != null && field.onCheckIsTextEditor()) field.context.getSystemService(InputMethodManager::class.java)?.showSoftInput(field, 0)
+            }, wait)
+        }
+    }
 
     /**
      * A text field keeps the arrows for its cursor. It lets go of those of a real remote, but not of those a phone used
      * as the remote sends.
      */
     private fun leavesTextField(root: ViewGroup, event: KeyEvent): Boolean {
-        val way = way(event)?.takeIf { it == TvFocus.Way.UP || it == TvFocus.Way.DOWN } ?: return false
-        if (event.device?.isVirtual == false || root.findFocus()?.onCheckIsTextEditor() != true) return false
+        val way = way(event) ?: return false
+        if (event.device?.isVirtual == false || !TvFocus.onField(root)) return false
         return event.action == KeyEvent.ACTION_UP || TvFocus.move(root, way)
     }
 
@@ -222,6 +242,8 @@ internal class TvPointer(private val root: ViewGroup) : Choreographer.FrameCallb
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (event.repeatCount == 0) {
                 if (down) {
                     pressedAt = SystemClock.uptimeMillis()
+                    // A finger on a text field brings up the keyboard.
+                    TvMode.typing = true
                     touch(MotionEvent.ACTION_DOWN)
                 } else if (pressedAt != 0L) {
                     touch(MotionEvent.ACTION_UP)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
@@ -60,7 +61,7 @@ class TvModeTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Before fun on() { TvMode.on = true }
-    @After fun off() { TvMode.on = false }
+    @After fun off() { TvMode.on = false; TvMode.typing = false }
 
     @Test fun arrowsAndOkOnThePicture() {
         fun on(key: Key, live: Boolean = false, offered: Boolean = false) = tvPlayerAction(key, onVideo = true, live = live, offered = offered)
@@ -174,6 +175,35 @@ class TvModeTest {
         compose.runOnIdle { assertTrue(TvFocus.move(root, TvFocus.Way.DOWN)) }
         compose.runOnIdle { back.requestFocus() }
         compose.runOnIdle { assertTrue(TvFocus.at(root, 20f, 20f)); assertEquals("back", focused) }
+    }
+
+    @Test fun theKeyboardWaitsForOk() {
+        val field = FocusRequester()
+        lateinit var input: InputModeManager
+        compose.setContent {
+            input = LocalInputModeManager.current
+            TvScreen { BasicTextField("", { }, Modifier.size(200.dp, 40.dp).focusRequester(field)) }
+        }
+        val root = compose.activity.window.decorView as ViewGroup
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        compose.runOnIdle { field.requestFocus() }
+        compose.runOnIdle {
+            assertTrue(TvFocus.onField(root))
+            assertFalse(root.findFocus().onCheckIsTextEditor())
+            TvRemote.onKey(compose.activity, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+            assertTrue(TvMode.typing)
+        }
+        compose.waitUntil(5_000) { compose.runOnIdle { root.findFocus().onCheckIsTextEditor() } }
+    }
+
+    @Test fun aPageOnlyScrollsNearItsEdge() {
+        assertEquals(0f, NearTheEdge.calculateScrollDistance(500f, 100f, 1_000f))
+        assertEquals(-150f, NearTheEdge.calculateScrollDistance(50f, 100f, 1_000f))
+        assertEquals(150f, NearTheEdge.calculateScrollDistance(850f, 100f, 1_000f))
+        // Too large to keep clear of both edges: in the middle.
+        assertEquals(-50f, NearTheEdge.calculateScrollDistance(0f, 900f, 1_000f))
+        assertEquals(0f, NearTheEdge.calculateScrollDistance(-100f, 1_500f, 1_000f))
     }
 
     private fun save(name: String) {
