@@ -24,8 +24,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.Window
 import android.view.inspector.WindowInspector
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.window.DialogWindowProvider
 import com.nuvio.app.R
 import java.util.WeakHashMap
 
@@ -111,9 +113,24 @@ object TvRemote {
         else -> null
     }
 
-    /** Other windows (menus, sheets) get their keys without the page knowing, so the one holding the remote is listened to. */
+    /** A window that opens on top gets its keys without the page knowing, so they are looked at before it does. */
+    private fun first(root: ViewGroup) {
+        fun window(view: View): Window? = (view as? DialogWindowProvider)?.window
+            ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { window(group.getChildAt(it)) } }
+        val window = window(root) ?: return
+        val callback = window.callback ?: return
+        if (callback is KeysFirst) return
+        window.callback = KeysFirst(callback, root)
+        root.setTag(R.id.tv_listened, true)
+    }
+
+    private class KeysFirst(private val callback: Window.Callback, private val root: ViewGroup) : Window.Callback by callback {
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean = onKey(root, event) || callback.dispatchKeyEvent(event)
+    }
+
+    /** Small menus have no window of their own to ask, so what holds the remote in them is listened to. */
     internal fun listen(root: ViewGroup, focused: View) {
-        if (root in pages || focused === root || focused.getTag(R.id.tv_listened) != null) return
+        if (root in pages || root.getTag(R.id.tv_listened) != null || focused === root || focused.getTag(R.id.tv_listened) != null) return
         focused.setTag(R.id.tv_listened, true)
         focused.setOnKeyListener { _, _, event -> onKey(root, event) }
     }
@@ -122,6 +139,7 @@ object TvRemote {
         if (root !is ViewGroup || watched.containsKey(root)) return
         val ring = FocusRing(root)
         watched[root] = ring
+        if (root !in pages) first(root)
         root.overlay.add(ring)
         root.viewTreeObserver.addOnPreDrawListener(ring)
         // An arrow nothing on the page had a use for.

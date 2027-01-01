@@ -37,6 +37,7 @@ while read -r what rest; do
     trace) for k in $rest; do "$adb" shell input keyevent "KEYCODE_$k" < /dev/null; sleep 0.6; look; echo "$k"; python3 .github/tv-find.py ui.xml --focused; done ;;
     long) "$adb" shell input keyevent --longpress "KEYCODE_$rest" < /dev/null ;;
     text) "$adb" shell input text "$rest" < /dev/null ;;
+    spots) look; python3 .github/tv-find.py ui.xml --spots ;;
     see) look; python3 .github/tv-find.py ui.xml || true ;;
     tap)
       # Further down the page? Scroll and look again.

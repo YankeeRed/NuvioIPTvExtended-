@@ -63,6 +63,7 @@ import com.nuvio.app.features.details.components.formatOneDecimal
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.tv.TvMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -108,6 +109,7 @@ internal fun TicketHero(
     LaunchedEffect(front) { onShown(front) }
     // With a remote on it, it stays: OK must open what was looked at.
     var held by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     ScreenActivityEffect(pager.settledPage, many && !held) { active ->
         if (!active || !many || held) return@ScreenActivityEffect
         delay(NEXT_AFTER_MS)
@@ -122,7 +124,10 @@ internal fun TicketHero(
         key = { if (many) "${items[it % items.size].stableKey()}#$it" else items[0].stableKey() },
     ) { page ->
         val item = items[page % items.size]
-        TitleTicket(item, pictureHeight, inList(item), { onOpen(item) }, { onPlay(item) }, onToggleList?.let { toggle -> { toggle(item) } })
+        // The one the remote goes to comes to the middle.
+        Box(Modifier.onFocusChanged { if (TvMode.on && it.hasFocus && page != pager.targetPage) scope.launch { pager.animateScrollToPage(page) } }) {
+            TitleTicket(item, pictureHeight, inList(item), { onOpen(item) }, { onPlay(item) }, onToggleList?.let { toggle -> { toggle(item) } })
+        }
     }
 }
 

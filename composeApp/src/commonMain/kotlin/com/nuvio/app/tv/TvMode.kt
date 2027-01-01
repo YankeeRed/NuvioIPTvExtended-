@@ -112,6 +112,15 @@ internal fun TvRail(items: List<FloatingNavigationItem>, section: List<FloatingN
         section.forEachIndexed { i, item -> RailItem(item, if (i == here) Modifier.tvFocus(first) else Modifier) }
         if (section.isNotEmpty()) Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(colors.textMuted.copy(alpha = 0.4f)))
         val lit = items.indexOfFirst { it.selected }.coerceAtLeast(0)
+        // Another page opened, from the menu or not: the remote waits at its name.
+        val opened = remember { intArrayOf(-1, -1) }
+        LaunchedEffect(lit, here) {
+            val changed = opened[0] >= 0
+            opened[0] = lit; opened[1] = here
+            if (!changed) return@LaunchedEffect
+            delay(150)
+            runCatching { first.requestFocus() }
+        }
         items.forEachIndexed { i, item -> RailItem(item, if (i == lit && here < 0) Modifier.tvFocus(first) else Modifier) }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
@@ -37,9 +38,10 @@ internal fun RootTabHost(
     val parentLifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val hostActive = active && parentLifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val focusManager = LocalFocusManager.current
+    val holdsRemote = remember { booleanArrayOf(false) }
     DisposableEffect(selectedTab, hostActive, profileId) {
-        // On a TV the remote would lose its place: the menu it was in stays, and the next page has already picked its button.
-        onDispose { if (!TvMode.on) focusManager.clearFocus(force = true) }
+        // On a TV only when the remote is in the page that goes: the menu stays, and the next page has already picked its button.
+        onDispose { if (!TvMode.on || holdsRemote[0]) focusManager.clearFocus(force = true) }
     }
 
     key(profileId) {
@@ -49,7 +51,7 @@ internal fun RootTabHost(
         SideEffect { visitedTabs += selectedTab }
 
         Layout(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize().onFocusChanged { holdsRemote[0] = it.hasFocus },
             content = {
                 displayedTabs.forEach { tab ->
                     key(tab) {

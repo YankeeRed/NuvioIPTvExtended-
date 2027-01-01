@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import com.nuvio.app.features.downloads.SmartDownloads
 import com.nuvio.app.features.player.skip.creditsStartSeconds
@@ -191,6 +192,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
             .focusRequester(keyFocusRequester)
             .onFocusChanged { remoteOnVideo = it.isFocused }
+            // With the controls up the arrows go from button to button, never to the picture behind them.
+            .focusProperties { if (TvMode.on && controlsVisible && !playerControlsLocked && errorMessage == null) canFocus = false }
             .focusable()
             .playerSurfaceTapGestures(
                 layoutSize = layoutSize,

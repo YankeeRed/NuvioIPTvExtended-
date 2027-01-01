@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -25,7 +26,11 @@ internal object TvFocus {
         val spots = spots(root)
         val from = spots.firstOrNull { it.node.config.getOrNull(SemanticsProperties.Focused) == true }
         if (from == null) return first(root)
-        val others = spots.filter { it !== from && !it.at.holds(from.at) }
+        // Left leads into the menu, and only Left.
+        val edge = TvRailWidth.value * root.resources.displayMetrics.density
+        fun Spot.inMenu() = at.right <= edge && node.config.getOrNull(SemanticsProperties.Role) == Role.Tab
+        val upright = way == Way.UP || way == Way.DOWN
+        val others = spots.filter { it !== from && !it.at.holds(from.at) && !(upright && it.inMenu() != from.inMenu()) }
         val ahead = others.mapNotNull { spot -> cost(from.at, spot.at, way)?.let { it to spot } }.sortedBy { it.first }
         return ahead.any { (_, spot) -> spot.take() } || scroll(root, from.at, way)
     }
