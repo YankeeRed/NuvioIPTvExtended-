@@ -34,6 +34,7 @@ import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_remove
 import nuvio.composeapp.generated.resources.continue_podcast
 import nuvio.composeapp.generated.resources.continue_remove
+import nuvio.composeapp.generated.resources.continue_video
 import nuvio.composeapp.generated.resources.ticket_left
 import org.jetbrains.compose.resources.stringResource
 
@@ -54,13 +55,19 @@ internal class ContinueMedia(
     val key: String get() = "media:$id"
 }
 
-/** Like [ContinueTicket], for a podcast episode. */
+/** What goes after the shows: the last two podcasts, and the last two videos when [videos] is on, the latest first. */
+internal fun lastMedia(all: List<ContinueMedia>, videos: Boolean): List<ContinueMedia> {
+    val (podcasts, others) = all.sortedByDescending { it.at }.partition { it.podcast }
+    return (podcasts.take(LATEST_OF_EACH) + if (videos) others.take(LATEST_OF_EACH) else emptyList()).sortedByDescending { it.at }
+}
+
+/** Like [ContinueTicket], for a podcast episode or a video. */
 @Composable
 internal fun ContinueMediaTicket(item: ContinueMedia) {
     val colors = MaterialTheme.nuvio.colors
     var asking by remember(item.id) { mutableStateOf(false) }
     val minutes = ((item.durationMs - item.positionMs) / 60_000L).toInt().coerceAtLeast(1)
-    val kind = stringResource(Res.string.continue_podcast)
+    val kind = stringResource(if (item.podcast) Res.string.continue_podcast else Res.string.continue_video)
     Column(Modifier.width(ContinueTicketWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TicketFrame(
             width = ContinueTicketWidth, height = 124.dp, stubWidth = 86.dp, onClick = item.open, onLongClick = { asking = true },
@@ -74,9 +81,11 @@ internal fun ContinueMediaTicket(item: ContinueMedia) {
             },
         ) {
             Box(Modifier.fillMaxSize().background(colors.surface))
-            // The cover is square, so it stands whole in front of itself.
-            AsyncImage(item.picture, null, Modifier.fillMaxSize().blur(18.dp), contentScale = ContentScale.Crop, alpha = 0.6f)
-            AsyncImage(item.picture, item.title, Modifier.align(Alignment.Center).fillMaxHeight().padding(bottom = 5.dp), contentScale = ContentScale.Fit)
+            if (item.podcast) {
+                // The cover is square, so it stands whole in front of itself.
+                AsyncImage(item.picture, null, Modifier.fillMaxSize().blur(18.dp), contentScale = ContentScale.Crop, alpha = 0.6f)
+                AsyncImage(item.picture, item.title, Modifier.align(Alignment.Center).fillMaxHeight().padding(bottom = 5.dp), contentScale = ContentScale.Fit)
+            } else AsyncImage(item.picture, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (item.durationMs > 0L) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.Black.copy(alpha = 0.55f)))
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((item.positionMs.toFloat() / item.durationMs).coerceIn(0.02f, 1f)).height(5.dp).background(colors.accent))

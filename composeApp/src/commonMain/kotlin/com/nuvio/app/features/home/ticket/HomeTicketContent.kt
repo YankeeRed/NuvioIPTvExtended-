@@ -83,10 +83,10 @@ internal class HomeWatching(
     val episodes: List<HomeUpcomingEpisode>,
     /** When each show was last on, by its id. */
     val times: Map<String, Long> = emptyMap(),
-    /** Podcasts that go on after the shows. */
-    val podcasts: List<ContinueMedia> = emptyList(),
+    /** Podcasts and videos that go on after the shows. */
+    val media: List<ContinueMedia> = emptyList(),
 ) {
-    fun with(podcasts: List<ContinueMedia>) = if (podcasts.isEmpty()) this else HomeWatching(continuing, upcoming, episodes, times, podcasts)
+    fun with(media: List<ContinueMedia>) = if (media.isEmpty()) this else HomeWatching(continuing, upcoming, episodes, times, media)
 
     fun on(page: HomePage, sorter: HomeSorter): HomeWatching = when (page) {
         HomePage.All -> HomeWatching(latestOfEachKind(continuing, times, sorter), upcoming, episodes, times)
@@ -99,10 +99,10 @@ internal class HomeWatching(
         )
     }
 
-    val isEmpty: Boolean get() = continuing.isEmpty() && podcasts.isEmpty() && upcoming.isEmpty() && episodes.isEmpty()
+    val isEmpty: Boolean get() = continuing.isEmpty() && media.isEmpty() && upcoming.isEmpty() && episodes.isEmpty()
 }
 
-private const val LATEST_OF_EACH = 2
+internal const val LATEST_OF_EACH = 2
 
 /**
  * What goes on under All: the last two movies, two shows and two anime that were on, the latest first. The pages of their
@@ -148,12 +148,12 @@ internal fun HomeTicketContent(
 ) {
     val live = LiveTvPreferences.settings.collectAsStateWithLifecycle().value
     val liveOn = live.showInSidebar
-    val podcasts = MediaPages.unfinished?.invoke().orEmpty().filter { it.podcast }.take(LATEST_OF_EACH)
+    val media = lastMedia(MediaPages.unfinished?.invoke().orEmpty(), videos = live.mediaInContinue)
     val page = HomePage.current.takeIf { it != HomePage.Live || liveOn } ?: HomePage.All
     val learned by AnimeTitles.ids.collectAsStateWithLifecycle()
     val sorter = remember(ui.sections, learned) { HomeSorter(animeIds(ui.sections, learned)) }
     val shown = remember(page, ui.sections, sorter) { sectionsFor(page, ui.sections, sorter) }
-    val mine = remember(page, watching, sorter, podcasts) { watching.on(page, sorter).let { if (page == HomePage.All) it.with(podcasts) else it } }
+    val mine = remember(page, watching, sorter, media) { watching.on(page, sorter).let { if (page == HomePage.All) it.with(media) else it } }
     val featured = remember(page, ui.heroItems, shown, rows, sorter, heroEnabled) {
         if (!heroEnabled) emptyList() else featuredFor(page, ui.heroItems, rows.mapNotNull { shown[it.value.key] }, sorter)
     }

@@ -294,10 +294,10 @@ internal fun HomeContinueWatchingSection(
     onItemClick: ((ContinueWatchingItem) -> Unit)? = null,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
-    /** Podcasts after the shows, in the ticket look. */
-    podcasts: List<ContinueMedia> = emptyList(),
+    /** Podcasts and videos after the shows, in the ticket look. */
+    media: List<ContinueMedia> = emptyList(),
 ) {
-    if (items.isEmpty() && podcasts.isEmpty()) return
+    if (items.isEmpty() && media.isEmpty()) return
 
     if (sectionPadding != null && layout != null) {
         HomeContinueWatchingSectionContent(
@@ -314,7 +314,7 @@ internal fun HomeContinueWatchingSection(
             onItemClick = onItemClick,
             onItemLongPress = onItemLongPress,
             disintegrationRequest = disintegrationRequest,
-            podcasts = podcasts,
+            media = media,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -332,14 +332,14 @@ internal fun HomeContinueWatchingSection(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
                 disintegrationRequest = disintegrationRequest,
-                podcasts = podcasts,
+                media = media,
             )
         }
     }
 }
 
-/** A show or a podcast in the row. */
-private data class ContinueRowEntry(val key: String, val show: DisintegrationTrackedItem<String, ContinueWatchingItem>?, val podcast: ContinueMedia?)
+/** A show, a podcast or a video in the row. */
+private data class ContinueRowEntry(val key: String, val show: DisintegrationTrackedItem<String, ContinueWatchingItem>?, val media: ContinueMedia?)
 
 @Composable
 private fun HomeContinueWatchingSectionContent(
@@ -356,7 +356,7 @@ private fun HomeContinueWatchingSectionContent(
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
-    podcasts: List<ContinueMedia>,
+    media: List<ContinueMedia>,
 ) {
     key(dataSourceKey) {
         val disintegration = remember {
@@ -366,8 +366,8 @@ private fun HomeContinueWatchingSectionContent(
         }
         val displayEntries = disintegration.sync(dataSourceKey, items, disintegrationRequest)
         val entries = displayEntries.map { ContinueRowEntry(it.key, it, null) } +
-            if (LocalTicketLook.current) podcasts.map { ContinueRowEntry(it.key, null, it) } else emptyList()
-        // The podcasts can be there before the shows are: the row stays at its start when those come in front.
+            if (LocalTicketLook.current) media.map { ContinueRowEntry(it.key, null, it) } else emptyList()
+        // These can be there before the shows are: the row stays at its start when those come in front.
         val front = entries.firstOrNull()?.key
         val before = remember { arrayOf(front) }
         SideEffect {
@@ -390,7 +390,7 @@ private fun HomeContinueWatchingSectionContent(
             animatePlacement = true,
             state = listState,
         ) { shown ->
-            shown.podcast?.let { ContinueMediaTicket(it) }
+            shown.media?.let { ContinueMediaTicket(it) }
             shown.show?.let { entry ->
                 val item = entry.item
                 val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }

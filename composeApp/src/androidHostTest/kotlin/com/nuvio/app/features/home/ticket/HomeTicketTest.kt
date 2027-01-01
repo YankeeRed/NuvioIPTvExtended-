@@ -285,6 +285,7 @@ class HomeTicketTest {
                 TicketThemed(TicketPalette.Amber) {
                     Column(Modifier.fillMaxSize().background(MaterialTheme.nuvio.colors.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         ContinueMediaTicket(begun("Podcast", 1, true, { opened++ }, { removed++ }))
+                        ContinueMediaTicket(begun("Video", 1, false))
                     }
                 }
             }
@@ -298,11 +299,17 @@ class HomeTicketTest {
         assertEquals(1, removed)
     }
 
+    @Test fun theLastTwoPodcastsAndVideosComeAfterTheShows() {
+        val all = listOf(begun("v1", 1, false), begun("p1", 2, true), begun("v2", 3, false), begun("p2", 4, true), begun("v3", 5, false), begun("p3", 6, true))
+        assertEquals(listOf("p3", "v3", "p2", "v2"), lastMedia(all, videos = true).map { it.id })
+        assertEquals(listOf("p3", "p2"), lastMedia(all, videos = false).map { it.id })
+    }
+
     @Test fun showsStayVisibleNextToAPodcast() {
         var items by mutableStateOf(emptyList<ContinueWatchingItem>())
         val podcast = listOf(begun("Podcast", 1, true))
         compose.setContent {
-            Look { TicketThemed(TicketPalette.Amber) { HomeContinueWatchingSection(items, ContinueWatchingSectionStyle.Card, WatchProgressSource.NUVIO_SYNC, podcasts = podcast) } }
+            Look { TicketThemed(TicketPalette.Amber) { HomeContinueWatchingSection(items, ContinueWatchingSectionStyle.Card, WatchProgressSource.NUVIO_SYNC, media = podcast) } }
         }
         compose.onNodeWithText("Podcast title").assertIsDisplayed()
         fun show() = ContinueWatchingItem("tt1", "movie", "tt1", "Night Harbor", "", null, resumePositionMs = 1, durationMs = 10, progressFraction = 0.1f)
