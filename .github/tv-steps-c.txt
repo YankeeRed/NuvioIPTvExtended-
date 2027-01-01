@@ -12,7 +12,17 @@ tap Add M3U playlist
 wait 4
 shot 03-m3u
 see
-tap http
+tap Name
+wait 1
+text Test
+key BACK
+wait 1
+key DPAD_DOWN
+wait 1
+shot 03b-down-from-field
+key BACK
+wait 1
+tap Playlist URL
 wait 1
 text http://10.0.2.2:8000/tv.m3u
 wait 1
@@ -20,7 +30,7 @@ key BACK
 wait 1
 shot 04-typed
 see
-tap Add
+tap Save
 wait 10
 shot 05-added
 see

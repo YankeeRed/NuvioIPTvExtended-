@@ -1,5 +1,27 @@
 # Home and a title, with the remote.
 do tv-steps-in.txt
+tap Settings
+wait 3
+tap Media
+wait 2
+tap Content & Discovery
+wait 3
+see
+tap Addons
+wait 3
+see
+shot 00-addons
+tap URL
+wait 1
+text https://v3-cinemeta.strem.io/manifest.json
+wait 1
+key BACK
+see
+tap Install
+wait 6
+see
+tap Home
+wait 15
 shot 01-home
 key DPAD_RIGHT
 wait 1

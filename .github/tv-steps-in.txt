@@ -15,9 +15,5 @@ key BACK
 wait 1
 tap Create Profile
 wait 8
-tap Done
-wait 2
-see
-tap Telly
-wait 15
+wait 6
 see
