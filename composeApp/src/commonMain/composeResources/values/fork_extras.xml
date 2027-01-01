@@ -892,7 +892,9 @@
     <string name="ticket_files">files</string>
     <string name="ticket_ep_count">%1$d EP</string>
     <string name="ticket_free">%1$s free</string>
-    <string name="ticket_used_on_phone">used on this phone</string>
+    <string name="ticket_used_on_phone">on this phone</string>
+    <string name="download_asking_source">Waiting for the source to answer</string>
+    <string name="download_trying_again">Trying again soon: %1$s</string>
     <string name="ticket_sort_tracker">Tracker</string>
     <string name="ticket_sort_newest">Newest</string>
     <string name="ticket_sort_oldest">Oldest</string>

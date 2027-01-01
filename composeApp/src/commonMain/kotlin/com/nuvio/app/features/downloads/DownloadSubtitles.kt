@@ -1,7 +1,9 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
+import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerSubtitleCueParser
+import com.nuvio.app.features.player.languageMatchesPreference
 import com.nuvio.app.features.player.loadAddonSubtitles
 import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.coroutines.CancellationException
@@ -16,6 +18,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+/** There can be hundreds, in every language: the languages set for the player come first. */
+internal fun List<StreamSubtitle>.preferredFirst(languages: List<String>): List<StreamSubtitle> = sortedBy { subtitle ->
+    languages.indexOfFirst { languageMatchesPreference(subtitle.language, it) }.takeIf { it >= 0 } ?: languages.size
+}
 
 internal object DownloadSubtitles {
     private val json = Json { ignoreUnknownKeys = true }
@@ -34,6 +41,10 @@ internal object DownloadSubtitles {
             .filter { subtitle ->
                 (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true)) &&
                     saved.none { it.sourceUrl == subtitle.url }
+            }
+            .let { all ->
+                val settings = PlayerSettingsRepository.uiState.value
+                all.preferredFirst(listOfNotNull(settings.preferredSubtitleLanguage, settings.secondaryPreferredSubtitleLanguage))
             }
         for (batch in pending.chunked(4)) {
             val fetched = coroutineScope {

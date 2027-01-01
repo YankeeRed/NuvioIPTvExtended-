@@ -105,6 +105,7 @@ class TicketDownloadsTest {
             item {
                 ActiveDownloadsCard("Saving now", "Pause all", {}) {
                     ActiveDownloadRow(item(long, 13, "The Longest Day of the Year", DownloadStatus.Downloading, 190_000_000), 2_000_000, false, { toggled++ }, {})
+                    ActiveDownloadRow(item("Lantern", null, null, DownloadStatus.Downloading, 0).copy(totalBytes = null), null, false, {}, {})
                     ActiveDownloadRow(item("Harbour", null, null, DownloadStatus.Paused, 90_000_000), null, false, {}, {})
                     ActiveDownloadRow(item("Skyline", 3, "Roofs", DownloadStatus.Failed, 0, "The source stopped answering."), null, false, {}, {})
                 }
@@ -112,7 +113,7 @@ class TicketDownloadsTest {
             item { DownloadedPosters(entries, 3, { DownloadWatchStatus(isWatched = it.title == "Gold") }, { it !is DownloadedEntry.Movie }, { opened += it.key }, {}) }
         }
         save("downloads-tickets")
-        listOf("130.6", "43%", "12 EP", "MOVIE").forEach { compose.onNodeWithText(it, ignoreCase = true).assertExists() }
+        listOf("Waiting for the source to answer", "130.6", "43%", "12 EP", "MOVIE").forEach { compose.onNodeWithText(it, ignoreCase = true).assertExists() }
         assertEquals(2, compose.onAllNodesWithContentDescription("Locked").fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription("Pause").performClick()
         assertEquals(1, toggled)
