@@ -32,3 +32,7 @@ wait 3
 shot 05-settings
 trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_LEFT DPAD_LEFT
 shot 06-settings-down
+key BACK
+wait 2
+trace DPAD_DOWN
+shot 07-settings-back

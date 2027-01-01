@@ -58,6 +58,9 @@ object TvMode {
     /** OK was pressed on a text field: the keyboard may come up. Off again with the next arrow. */
     var typing by mutableStateOf(false)
 
+    /** An arrow up or down found nothing but the menu, which only Left leads into. */
+    var refused = false
+
     /** The middle of what the remote is on, in the app's main window. */
     var spot: Pair<Float, Float>? by mutableStateOf(null)
 
@@ -103,7 +106,13 @@ internal fun TvRail(items: List<FloatingNavigationItem>, section: List<FloatingN
     Column(
         modifier.focusProperties {
             // Into the menu means to the page that is open; up and down stay in it.
-            onEnter = { if (requestedFocusDirection == FocusDirection.Left) runCatching { first.requestFocus() } }
+            onEnter = {
+                when (requestedFocusDirection) {
+                    FocusDirection.Left -> runCatching { first.requestFocus() }
+                    // With nothing further down on the page, it doesn't go on in the menu.
+                    FocusDirection.Up, FocusDirection.Down -> { TvMode.refused = true; cancelFocusChange() }
+                }
+            }
             onExit = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() }
         }.focusGroup().width(TvRailWidth).fillMaxHeight().background(colors.surfaceCard).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 12.dp).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(2.dp),

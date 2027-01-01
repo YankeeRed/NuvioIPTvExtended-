@@ -12,7 +12,13 @@ tap Add M3U playlist
 wait 4
 shot 03-m3u
 see
-trace DPAD_DOWN DPAD_DOWN DPAD_UP
+trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_UP
+key DPAD_CENTER
+wait 2
+shot 03b-keyboard
+key BACK
+wait 1
+trace DPAD_UP DPAD_UP
 tap Name
 wait 1
 text Test

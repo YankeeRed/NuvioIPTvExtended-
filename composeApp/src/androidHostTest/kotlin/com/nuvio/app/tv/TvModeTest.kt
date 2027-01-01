@@ -7,7 +7,11 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -191,10 +195,45 @@ class TvModeTest {
         compose.runOnIdle {
             assertTrue(TvFocus.onField(root))
             assertFalse(root.findFocus().onCheckIsTextEditor())
-            TvRemote.onKey(compose.activity, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+            TvRemote.onKey(compose.activity, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)) { true }
             assertTrue(TvMode.typing)
         }
         compose.waitUntil(5_000) { compose.runOnIdle { root.findFocus().onCheckIsTextEditor() } }
+    }
+
+    @Test fun upAndDownDontJumpOverARow() {
+        val back = Rect(16f, 20f, 112f, 116f)
+        val show = Rect(32f, 234f, 607f, 354f)
+        val tab = Rect(12f, 124f, 199f, 220f)
+        assertTrue(TvFocus.between(back, tab, show, TvFocus.Way.DOWN))
+        assertTrue(TvFocus.between(show, tab, back, TvFocus.Way.UP))
+        // "See all" at the other end isn't in the way from one row to the next.
+        assertFalse(TvFocus.between(back, Rect(1_700f, 124f, 1_880f, 220f), show, TvFocus.Way.DOWN))
+        assertFalse(TvFocus.between(back, show, tab, TvFocus.Way.DOWN))
+    }
+
+    @Test fun downFromASmallButtonStopsAtTheTabs() {
+        val back = FocusRequester()
+        lateinit var input: InputModeManager
+        var focused = ""
+        fun Modifier.named(name: String) = onFocusChanged { if (it.isFocused) focused = name }.clickable { }
+        compose.setContent {
+            input = LocalInputModeManager.current
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.size(48.dp).focusRequester(back).named("back"))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) { repeat(4) { Box(Modifier.size(100.dp, 48.dp).named("tab $it")) } }
+                Box(Modifier.size(290.dp, 60.dp).named("show"))
+            }
+        }
+        val activity = compose.activity
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        compose.runOnIdle { back.requestFocus() }
+        compose.runOnIdle {
+            val down = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)
+            TvRemote.onKey(activity, down) { activity.window.decorView.dispatchKeyEvent(down) }
+        }
+        compose.runOnIdle { assertEquals("tab 0", focused) }
     }
 
     @Test fun aPageOnlyScrollsNearItsEdge() {

@@ -27,6 +27,7 @@ import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.inspector.WindowInspector
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.window.DialogWindowProvider
 import com.nuvio.app.R
 import java.util.WeakHashMap
@@ -41,6 +42,9 @@ object TvRemote {
     /** The app's own windows, as opposed to what opens on top of them. */
     private val pages: MutableSet<View> = java.util.Collections.newSetFromMap(WeakHashMap())
     private var front: ViewGroup? = null
+    /** Where OK was pressed, page after page. */
+    private val trail = ArrayDeque<Offset>()
+    private var presses = 0
 
     internal fun isFront(root: View) = root === front
 
@@ -70,8 +74,37 @@ object TvRemote {
         })
     }
 
-    /** Called with every button before the page gets it. True: it was for the pointer. */
-    fun onKey(activity: Activity, event: KeyEvent): Boolean = TvMode.on && onKey(activity.window.decorView as ViewGroup, event)
+    /** Called with every button; [page] gives it to the page. */
+    fun onKey(activity: Activity, event: KeyEvent, page: () -> Boolean): Boolean =
+        if (TvMode.on) onKey(activity.window.decorView as ViewGroup, event, page) else page()
+
+    private fun onKey(root: ViewGroup, event: KeyEvent, page: () -> Boolean): Boolean {
+        if (onKey(root, event)) return true
+        if (event.action != KeyEvent.ACTION_DOWN) return page()
+        presses++
+        val way = way(event)
+        val upright = way == TvFocus.Way.UP || way == TvFocus.Way.DOWN
+        val opens = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
+        val leaves = event.keyCode == KeyEvent.KEYCODE_BACK
+        val from = if (root.isInTouchMode || !(upright || opens || leaves)) null else TvFocus.here(root)
+        TvMode.refused = false
+        val done = page()
+        if (from == null || from.inMenu) return done
+        if (upright) {
+            if (TvMode.refused) TvFocus.move(root, way!!) else if (done) TvFocus.stopBetween(root, from, way!!)
+        } else if (root in pages && event.repeatCount == 0) {
+            if (opens) trail.addLast(from.at.center).also { if (trail.size > 20) trail.removeFirst() }
+            val known = if (leaves) trail.removeLastOrNull() else null
+            val press = presses
+            // What was pressed can be gone with its page, and the remote then ends up in the menu.
+            listOf(350L, 800L).forEach { wait ->
+                root.postDelayed({
+                    if (press == presses && root.isAttachedToWindow && !root.isInTouchMode && TvFocus.here(root)?.inMenu == true) TvFocus.intoPage(root, from.at, known)
+                }, wait)
+            }
+        }
+        return done
+    }
 
     private fun onKey(root: ViewGroup, event: KeyEvent): Boolean {
         if (pointers.getOrPut(root) { TvPointer(root) }.onKey(event)) return true
@@ -125,7 +158,7 @@ object TvRemote {
     }
 
     private class KeysFirst(private val callback: Window.Callback, private val root: ViewGroup) : Window.Callback by callback {
-        override fun dispatchKeyEvent(event: KeyEvent): Boolean = onKey(root, event) || callback.dispatchKeyEvent(event)
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean = onKey(root, event) { callback.dispatchKeyEvent(event) }
     }
 
     /** Small menus have no window of their own to ask, so what holds the remote in them is listened to. */

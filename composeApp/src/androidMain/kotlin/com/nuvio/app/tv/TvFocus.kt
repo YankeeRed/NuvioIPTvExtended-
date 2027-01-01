@@ -24,13 +24,11 @@ internal object TvFocus {
     /** True when the remote moved, or the page under it did. */
     fun move(root: ViewGroup, way: Way): Boolean {
         val spots = spots(root)
-        val from = spots.firstOrNull { it.node.config.getOrNull(SemanticsProperties.Focused) == true }
+        val from = spots.firstOrNull { it.focused }
         if (from == null) return first(root)
         // Left leads into the menu, and only Left.
-        val edge = TvRailWidth.value * root.resources.displayMetrics.density
-        fun Spot.inMenu() = at.right <= edge && node.config.getOrNull(SemanticsProperties.Role) == Role.Tab
         val upright = way == Way.UP || way == Way.DOWN
-        val others = spots.filter { it !== from && !it.at.holds(from.at) && !(upright && it.inMenu() != from.inMenu()) }
+        val others = spots.filter { it !== from && !it.at.holds(from.at) && !(upright && it.inMenu(root) != from.inMenu(root)) }
         val ahead = others.mapNotNull { spot -> cost(from.at, spot.at, way)?.let { it to spot } }.sortedBy { it.first }
         return ahead.any { (_, spot) -> spot.take() } || scroll(root, from.at, way)
     }
@@ -41,6 +39,42 @@ internal object TvFocus {
         if (spots.any { it.node.config.getOrNull(SemanticsProperties.Focused) == true }) return true
         return spots.sortedWith(compareBy({ it.node.config.contains(SemanticsActions.SetText) }, { it.at.top }, { it.at.left })).any { it.take() }
     }
+
+    /** Where the remote is, and whether that is in the menu. */
+    class Here(val at: Rect, val inMenu: Boolean)
+
+    fun here(root: ViewGroup): Here? = spots(root).firstOrNull { it.focused }?.let { Here(it.at, it.inMenu(root)) }
+
+    /**
+     * Compose measures to the middle of a whole row, so from a small button at the side it jumps over a wide row of
+     * tabs. Up or down from [from] stops at what it jumped over, as long as that is above or below where it started or ended.
+     */
+    fun stopBetween(root: ViewGroup, from: Here, way: Way) {
+        val spots = spots(root)
+        val to = spots.firstOrNull { it.focused } ?: return
+        if (to.inMenu(root) || from.inMenu) return
+        spots.filter { it !== to && !it.inMenu(root) && between(from.at, it.at, to.at, way) }
+            .sortedBy { cost(from.at, it.at, way) ?: Float.MAX_VALUE }.any { it.take() }
+    }
+
+    fun between(from: Rect, it: Rect, to: Rect, way: Way): Boolean {
+        val (upper, lower) = if (way == Way.DOWN) from to to else to to from
+        fun over(other: Rect) = it.left < other.right && it.right > other.left
+        return it.top >= upper.bottom - 1f && it.bottom <= lower.top + 1f && (over(from) || over(to))
+    }
+
+    /** The page under the remote was replaced by another: to what it was on before, or else the first thing in the same column. */
+    fun intoPage(root: ViewGroup, before: Rect, known: Offset?) {
+        if (known != null && at(root, known.x, known.y)) return
+        val spots = spots(root).filter { !it.inMenu(root) && it.at.left < before.right && it.at.right > before.left }
+        // Something about as wide as what was pressed, rather than the back arrow above it.
+        spots.sortedWith(compareBy({ it.at.width < before.width / 2 }, { it.node.config.contains(SemanticsActions.SetText) }, { it.at.top })).any { it.take() }
+    }
+
+    private val Spot.focused get() = node.config.getOrNull(SemanticsProperties.Focused) == true
+
+    private fun Spot.inMenu(root: ViewGroup) =
+        at.right <= TvRailWidth.value * root.resources.displayMetrics.density && node.config.getOrNull(SemanticsProperties.Role) == Role.Tab
 
     /** The remote is on a text field. */
     fun onField(root: ViewGroup): Boolean =
