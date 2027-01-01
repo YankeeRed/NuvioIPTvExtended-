@@ -76,11 +76,10 @@ internal data class DataUse(val since: Long = 0, val days: Map<Long, DayUse> = e
             },
         )
     }
-
-    private companion object {
-        const val MOST_DAYS = 400
-    }
 }
+
+// Not in a private companion: that is also where the saved form comes from, and nothing could be saved or read then.
+private const val MOST_DAYS = 400
 
 private fun addKinds(a: Map<DataKind, NetBytes>, b: Map<DataKind, NetBytes>) =
     (a.keys + b.keys).associateWith { (a[it] ?: NetBytes()) + (b[it] ?: NetBytes()) }

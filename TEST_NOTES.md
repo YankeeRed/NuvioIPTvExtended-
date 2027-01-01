@@ -26,6 +26,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Data usage sorts what you use again.** Downloads, Videos, Music and Free-Tube now keep their own numbers on Settings, Data usage, instead of everything ending up in Everything else. YouTube is called Free-Tube there now.
+  - What you used before this update stays in Everything else: what it was for was never kept, only the totals your phone counts itself. The sorted numbers begin with this update.
+  - The cause: the page's numbers could not be saved on the phone, so they were lost every time the app closed.
 - **Continue watching shows your movies and shows again.** On Home's All page it now has the last two movies, shows, anime, podcasts and Free-Tube videos you didn't finish, all in one row with the latest first.
   - Your movies and shows were in the row before, but could be invisible while a podcast or video was in it too. Movies, Series and Anime still show everything you started.
   - To give videos a row of their own instead: Settings, Home screen, turn off Free-Tube videos in Continue watching.

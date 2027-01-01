@@ -19,8 +19,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSpec
+import androidx.test.core.app.ApplicationProvider
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.features.livetv.data.LiveTvFiles
 import com.nuvio.app.features.settings.DataUsagePage
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,6 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /** The page drawn with made-up numbers, and what the counter takes. */
 @RunWith(RobolectricTestRunner::class)
@@ -36,6 +40,14 @@ import kotlin.test.assertEquals
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DataUsageLooksTest {
     @get:Rule val compose = createComposeRule()
+
+    /** It was only in memory: every save and every read failed, and what things were used for was gone with the next start. */
+    @Test fun whatItWasUsedForIsKeptForTheNextStart() {
+        LiveTvFiles.initialize(ApplicationProvider.getApplicationContext<Application>())
+        val bytes = mapOf(DataKind.VIDEOS to NetBytes(wifi = 700, mobile = 30), DataKind.YOUTUBE to NetBytes(mobile = 5))
+        runBlocking { DataUsage.add(bytes) }
+        assertEquals(bytes, assertNotNull(DataUsage.saved()).days.values.single { it.kinds.isNotEmpty() }.kinds)
+    }
 
     @Test fun everyKindShowsWifiAndMobile() {
         val today = 20817L
@@ -60,7 +72,7 @@ class DataUsageLooksTest {
                 }
             }
         }
-        listOf("Downloads", "Videos", "Music", "YouTube", "Everything else").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Downloads", "Videos", "Music", "Free-Tube", "Everything else").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         picture("data-usage")
         compose.onNodeWithContentDescription("Dec 30", substring = true).performClick()
         compose.onNodeWithText("Used by the app").assertDoesNotExist()
