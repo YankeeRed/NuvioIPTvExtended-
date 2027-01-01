@@ -1,6 +1,9 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.TicketTitle
 import nuvio.composeapp.generated.resources.livetv_rec_min_left
 import nuvio.composeapp.generated.resources.livetv_rec_watched
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -83,6 +86,10 @@ internal fun RecordedFolderCard(
     val tokens = MaterialTheme.nuvio
     val newest = show.episodes.maxBy { recordingAiredMs(it) }
     val count = pluralStringResource(Res.plurals.livetv_rec_episodes, show.episodes.size, show.episodes.size)
+    if (LocalTicketLook.current) return RecordingPosterTicket(
+        title = show.title, line = statusLine ?: SportsDates.dayLabel(recordingAiredMs(newest)), lineIsError = false, poster = poster, channelLogo = newest.channelLogo,
+        left = count, right = "", progress = null, watched = false, onClick = onClick, onLongClick = onLongClick, modifier = modifier,
+    )
     Column(
         modifier = modifier.fillMaxWidth().clip(tokens.shapes.card)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
@@ -147,7 +154,8 @@ internal fun RecordedShowPage(
                     Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s16), verticalAlignment = Alignment.CenterVertically) {
                         PosterBox(poster, newest.channelLogo, Modifier.width(96.dp).aspectRatio(2f / 3f))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
-                            Text(show.title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                            if (LocalTicketLook.current) TicketTitle(show.title, 31.sp, maxLines = 3)
+                            else Text(show.title, style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold)
                             Text(listOfNotNull(
                                 pluralStringResource(Res.plurals.livetv_rec_episodes, show.episodes.size, show.episodes.size),
                                 RecordingRules.durationLabel(show.episodes.sumOf { it.durationSec }).takeIf { show.episodes.sumOf { it.durationSec } > 0 },

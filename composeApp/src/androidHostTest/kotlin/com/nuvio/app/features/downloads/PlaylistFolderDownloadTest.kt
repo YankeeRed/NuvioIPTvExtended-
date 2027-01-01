@@ -42,6 +42,8 @@ class PlaylistFolderDownloadTest {
     private val video get() = javaClass.getResourceAsStream("/autosync/video_tx3g.mp4")!!.use { it.readBytes() }
 
     @Before fun mount() {
+        // The list is one for the whole test run: a page shown by an earlier test may have loaded it.
+        DownloadsRepository.clearLocalState()
         org.robolectric.Robolectric.setupContentProvider(com.nuvio.vpn.android.VpnInitializationProvider::class.java)
         provider = TestDriveProvider()
         provider.attachInfo(context, ProviderInfo().apply {

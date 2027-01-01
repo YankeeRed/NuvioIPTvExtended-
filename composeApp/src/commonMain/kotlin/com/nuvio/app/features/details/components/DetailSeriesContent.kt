@@ -18,6 +18,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Shape
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketProgress
+import com.nuvio.app.core.ui.TicketShape
+import com.nuvio.app.core.ui.TicketTitle
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -73,6 +80,7 @@ import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.posterCardClickable
+import com.nuvio.app.core.ui.tearLine
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
@@ -401,7 +409,8 @@ private fun SeriesSeasonSelector(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            if (LocalTicketLook.current) TicketTitle(stringResource(Res.string.details_seasons), 29.sp)
+            else Text(
                 text = stringResource(Res.string.details_seasons),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = sizing.seasonHeaderSize,
@@ -471,12 +480,12 @@ private fun SeasonViewModeToggle(
     val isPosters = mode == SeasonViewMode.Posters
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else 8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .border(
                 width = 1.dp,
                 color = Color.White.copy(alpha = 0.2f),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(if (LocalTicketLook.current) 4.dp else 8.dp),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -532,7 +541,8 @@ private fun SeasonTextChipScrollRow(
     ) {
         items(seasons, key = { season -> season }) { season ->
             val isSelected = season == currentSeason
-            Box(
+            if (LocalTicketLook.current) TicketChip(season.label(), isSelected, onLongClick = onLongPress?.let { handler -> { handler(season) } }) { onSelect(season) }
+            else Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(sizing.seasonChipRadius))
                     .background(
@@ -654,7 +664,7 @@ private fun SeasonPosterButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(sizing.seasonPosterHeight)
-                .clip(RoundedCornerShape(sizing.seasonPosterRadius))
+                .clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else sizing.seasonPosterRadius))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
@@ -663,7 +673,7 @@ private fun SeasonPosterButton(
                     } else {
                         Color.White.copy(alpha = 0.1f)
                     },
-                    shape = RoundedCornerShape(sizing.seasonPosterRadius),
+                    shape = RoundedCornerShape(if (LocalTicketLook.current) 4.dp else sizing.seasonPosterRadius),
                 ),
         ) {
             if (imageUrl != null) {
@@ -823,6 +833,60 @@ private fun EpisodeHorizontalCard(
     val runtimeLabel = remember(video.runtime) { video.runtime?.takeIf { it > 0 }?.let(::formatEpisodeRuntime) }
     val imageUrl = video.thumbnail ?: fallbackImage
     val visibleProgressEntry = progressEntry?.takeIf { it.durationMs > 0L && !it.isCompleted }
+    if (LocalTicketLook.current) {
+        val colors = MaterialTheme.nuvio.colors
+        val picture = metrics.cardHeight * 0.78f
+        val shape = TicketShape(corner = 4.dp, notch = 8.dp, cut = picture, horizontal = true)
+        Column(
+            Modifier.width(metrics.cardWidth).clip(shape).background(colors.surfaceCard).tearLine(shape, colors.accent.copy(alpha = 0.75f))
+                .posterCardClickable(onClick = onClick, onLongClick = onLongPress, zoomCornerRadius = 4.dp),
+        ) {
+            Box(Modifier.fillMaxWidth().height(picture)) {
+                if (imageUrl != null) AsyncImage(
+                    model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().then(if (isEpisodic && blurUnwatchedEpisodes && !isWatched) Modifier.blur(18.dp) else Modifier),
+                )
+                if (isEpisodic) Row(Modifier.align(Alignment.TopStart).padding(metrics.contentPadding), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EpisodeCodeBadge(
+                        text = video.episodeBadge(), textSize = metrics.badgeTextSize, radius = 3.dp,
+                        horizontalPadding = metrics.badgeHorizontalPadding, verticalPadding = metrics.badgeVerticalPadding, backgroundAlpha = 0.7f,
+                    )
+                    EpisodeDownloadedBadge(
+                        parentMetaId = parentMetaId, video = video, textSize = metrics.badgeTextSize, radius = 3.dp,
+                        horizontalPadding = metrics.badgeHorizontalPadding, verticalPadding = metrics.badgeVerticalPadding, showsText = true,
+                    )
+                }
+                NuvioAnimatedEpisodeWatchedBadges(
+                    isWatched = isWatched, isRewatched = video.seasonEpisodeKey()?.let { it in rewatchedEpisodes } ?: false,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(metrics.contentPadding),
+                )
+                EpisodeAvailabilityBadge(
+                    video = video,
+                    modifier = Modifier.align(if (isWatched) Alignment.BottomEnd else Alignment.TopEnd).padding(metrics.contentPadding),
+                )
+                visibleProgressEntry?.let { TicketProgress(it.progressFraction, Modifier.align(Alignment.BottomStart)) }
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    localizedEpisodeTitle(video.title, video.episode) ?: video.title, style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                // Always as many lines, so the tickets in the row are equally tall.
+                Text(
+                    video.overview.orEmpty(), style = MaterialTheme.typography.bodySmall, color = colors.textMuted,
+                    minLines = metrics.overviewMaxLines, maxLines = metrics.overviewMaxLines, overflow = TextOverflow.Ellipsis,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val small = MaterialTheme.typography.labelMedium
+                    Text(runtimeLabel.orEmpty(), style = small, color = colors.accent, maxLines = 1)
+                    ratingLabel?.let { ImdbEpisodeRatingBadge(rating = it, logoWidth = metrics.imdbLogoWidth, logoHeight = metrics.imdbLogoHeight, textSize = metrics.metaTextSize) }
+                    Spacer(Modifier.weight(1f))
+                    Text(formattedDate.orEmpty(), style = small, color = colors.accent, maxLines = 1)
+                }
+            }
+        }
+        return
+    }
     val progressBarHeight = 4.dp
     val progressBarContentSpacing = 6.dp
     val progressBarBottomSpacing = 8.dp
@@ -1040,7 +1104,7 @@ private data class EpisodeHorizontalCardMetrics(
 @Composable
 private fun rememberEpisodeHorizontalCardMetrics(maxWidthDp: Float): EpisodeHorizontalCardMetrics {
     val posterCardStyle = rememberPosterCardStyleUiState()
-    val userCornerRadius = posterCardStyle.cornerRadiusDp.dp
+    val userCornerRadius = if (LocalTicketLook.current) 4.dp else posterCardStyle.cornerRadiusDp.dp
     return remember(maxWidthDp, userCornerRadius) {
         when {
             maxWidthDp >= 1300f -> EpisodeHorizontalCardMetrics(
@@ -1233,8 +1297,12 @@ private fun EpisodeListCard(
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ) {
-    val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
-    val cardShape = RoundedCornerShape(cornerRadius)
+    val ticket = LocalTicketLook.current
+    val colors = MaterialTheme.nuvio.colors
+    val cornerRadius = if (ticket) 4.dp else rememberPosterCardStyleUiState().cornerRadiusDp.dp
+    // The picture tears off where the words begin.
+    val tear = TicketShape(corner = 4.dp, notch = 8.dp, cut = sizing.imageWidth, horizontal = false)
+    val cardShape: Shape = if (ticket) tear else RoundedCornerShape(cornerRadius)
     val ratingLabel = remember(imdbRating, episodeRatingsVisibility, isWatched) {
         imdbRating?.takeIf { it > 0.0 && episodeRatingsVisibility.showRating(isWatched) }
             ?.let(::formatEpisodeRating)
@@ -1245,11 +1313,13 @@ private fun EpisodeListCard(
             .fillMaxWidth()
             .height(sizing.cardHeight)
             .clip(cardShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = 0.1f),
-                shape = cardShape,
+            .then(
+                if (ticket) Modifier.background(colors.surfaceCard).tearLine(tear, colors.accent.copy(alpha = 0.75f))
+                else Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)).border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.1f),
+                    shape = cardShape,
+                ),
             )
             .combinedClickable(
                 enabled = onClick != null || onLongPress != null,
@@ -1367,7 +1437,8 @@ private fun EpisodeListCard(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                if (formattedDate != null || ratingLabel != null) {
+                val runtime = remember(video.runtime, ticket) { video.runtime?.takeIf { ticket && it > 0 }?.let(::formatEpisodeRuntime) }
+                if (formattedDate != null || ratingLabel != null || runtime != null) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1382,6 +1453,14 @@ private fun EpisodeListCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        runtime?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = sizing.metaTextSize, fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                maxLines = 1,
                             )
                         }
                         ratingLabel?.let { rating ->

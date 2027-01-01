@@ -32,12 +32,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.features.curio.engine.CurioDiceEra
 import com.nuvio.app.features.curio.engine.CurioDiceFilter
 import com.nuvio.app.features.curio.engine.CurioDiceLength
@@ -323,16 +326,15 @@ internal fun DiceQuestion(step: CurioDiceStep, filter: CurioDiceFilter, countOf:
                 Meter(if (index <= step.ordinal) 1f else 0f, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
             }
         }
-        Text(
-            stringResource(
-                when (step) {
-                    CurioDiceStep.Type -> Res.string.curio_dice_q_type
-                    CurioDiceStep.Mood -> Res.string.curio_dice_q_mood
-                    else -> Res.string.curio_dice_q_length
-                },
-            ),
-            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+        val question = stringResource(
+            when (step) {
+                CurioDiceStep.Type -> Res.string.curio_dice_q_type
+                CurioDiceStep.Mood -> Res.string.curio_dice_q_mood
+                else -> Res.string.curio_dice_q_length
+            },
         )
+        if (LocalTicketLook.current) TicketTitle(question, 34.sp, maxLines = 3)
+        else Text(question, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         TileGrid(options.zip(counts), columns = if (step == CurioDiceStep.Mood) 3 else 2) { (option, count), modifier ->
             ColorTile(
                 stringResource(option.label), option.icon, option.color, onClick = { onAnswer(option.filter) }, modifier = modifier,
@@ -416,7 +418,7 @@ internal fun DiceReady(
 @Composable
 private fun AnswerRow(name: StringResource, answer: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else 14.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(80.dp))
@@ -443,7 +445,7 @@ private fun Result(pick: CurioPick, onOpen: (CurioPick) -> Unit, onAgain: () -> 
             Crossfade(pick, animationSpec = tween(350)) { cover ->
                 Box(Modifier.clickable { onOpen(cover) }) { Cover(cover, Modifier.size(width = 180.dp, height = 270.dp)) }
             }
-            Text(pick.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (LocalTicketLook.current) TicketTitle(pick.title, 36.sp, maxLines = 3) else Text(pick.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(pick.facts(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Pill(pick.reason, MaterialTheme.colorScheme.primary)
             pick.overview?.takeIf { it.isNotBlank() }?.let {

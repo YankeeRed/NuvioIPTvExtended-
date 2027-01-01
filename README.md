@@ -41,7 +41,7 @@ A personal, unofficial version of [Nuvio + IPTV Mobile](https://github.com/homel
 - A weekly check for new titles.
 
 **Finding something to watch**
-- **Curio:** picks based on what you watch and how you rate it, with moods and a dice to roll. It works with fixed rules on your phone, not with an AI service.
+- **Tidepool:** picks based on what you watch and how you rate it, with moods and a dice to roll. It works with fixed rules on your phone, not with an AI service.
 - **Search all:** one search over your add-ons and, if you set them up, your own Prowlarr or Jackett.
 - **Anime:** the seasons of a show appear once in search. AniList can be connected.
 - **More Like This** without an extra account.
@@ -141,7 +141,7 @@ This app exists because of the people below. Problems with this version should n
 - [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile) by tapframe, the NuvioMedia team and contributors.
 - [Nuvio + IPTV Mobile](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile) and [Nuvio + IPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian and contributors: Live TV, Sports, Calendar, On Demand and Recordings.
 - [ghbarker](https://github.com/ghbarker): the built-in VPN, Multiview, Stalker / Ministra portals and the [original phone version](https://github.com/ghbarker/NuvioMobile-IPTV).
-- [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) and [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) by zoga2o3-ops, samde and contributors: the base of Music, the video section and Curio.
+- [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) and [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) by zoga2o3-ops, samde and contributors: the base of Music, the video section and Tidepool (called Curio there).
 - [BitChord](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh and contributors: the original Music work.
 - [Nuvio Arc](https://github.com/Ysosrs123) by Ysosrs123: ideas for sorting sources and seek pictures.
 

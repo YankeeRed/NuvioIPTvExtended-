@@ -18,9 +18,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.i18n.localizedMediaStatusLabel
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.formatRuntimeForDisplay
+import com.nuvio.app.features.details.formatRuntimeFromMinutes
 import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.ticket_detail_all_episodes
+import nuvio.composeapp.generated.resources.ticket_detail_last_aired
+import nuvio.composeapp.generated.resources.ticket_detail_made_by
+import nuvio.composeapp.generated.resources.ticket_detail_network
+import nuvio.composeapp.generated.resources.ticket_detail_website
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -35,6 +42,7 @@ fun DetailAdditionalInfoSection(
     } else {
         stringResource(Res.string.details_movie_details)
     }
+    val ticket = LocalTicketLook.current
     val rows = buildList {
         meta.status?.let {
             add(stringResource(Res.string.details_status) to localizedMediaStatusLabel(it, isSeriesLike))
@@ -42,23 +50,32 @@ fun DetailAdditionalInfoSection(
         meta.releaseInfo?.let {
             add(stringResource(Res.string.details_release_info) to formatReleaseDateForDisplay(it))
         }
-        formatRuntimeForDisplay(meta.runtime)?.let {
+        // The ticket at the top of the page has these.
+        if (!ticket) formatRuntimeForDisplay(meta.runtime)?.let {
             add(stringResource(Res.string.details_runtime) to it)
         }
-        meta.ageRating?.let { add(stringResource(Res.string.details_certification) to it) }
+        if (!ticket) meta.ageRating?.let { add(stringResource(Res.string.details_certification) to it) }
         meta.country?.let { add(stringResource(Res.string.details_origin_country) to it) }
         meta.language?.let {
             add(stringResource(Res.string.details_original_language) to it.uppercase())
         }
     }
-    if (rows.isEmpty()) return
+    val more = if (!ticket) emptyList() else buildList {
+        meta.lastAirDate?.takeIf { it.isNotBlank() }?.let { add(stringResource(Res.string.ticket_detail_last_aired) to formatReleaseDateForDisplay(it)) }
+        val minutes = meta.videos.filter { (it.season ?: 0) > 0 }.sumOf { it.runtime ?: 0 }
+        if (minutes > 0) add(stringResource(Res.string.ticket_detail_all_episodes) to formatRuntimeFromMinutes(minutes))
+        meta.networks.map { it.name }.filter { it.isNotBlank() }.take(2).takeIf { it.isNotEmpty() }?.let { add(stringResource(Res.string.ticket_detail_network) to it.joinToString(", ")) }
+        meta.productionCompanies.map { it.name }.filter { it.isNotBlank() }.take(2).takeIf { it.isNotEmpty() }?.let { add(stringResource(Res.string.ticket_detail_made_by) to it.joinToString(", ")) }
+    }
+    if (rows.isEmpty() && more.isEmpty()) return
 
     DetailSection(
         title = title,
         modifier = modifier,
         showHeader = showHeader,
     ) {
-        rows.forEachIndexed { index, (label, value) ->
+        if (ticket) TicketInfoGrid(rows + more, meta.website?.trim()?.takeIf { it.startsWith("http") }?.let { stringResource(Res.string.ticket_detail_website) to it })
+        else rows.forEachIndexed { index, (label, value) ->
             DetailInfoRow(
                 label = label,
                 value = value,

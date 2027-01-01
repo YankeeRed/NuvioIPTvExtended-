@@ -29,6 +29,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -89,6 +92,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import com.nuvio.app.features.watchprogress.CountedEpisode
 import com.nuvio.app.features.watchprogress.EpisodesLeftRepository
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Before
@@ -256,15 +260,23 @@ class HomeTicketTest {
         settle(); save("home-movies-down")
     }
 
+    @Test fun allShowsTheLastTwoOfEachKind() {
+        fun item(type: String, id: String, season: Int? = null) = ContinueWatchingItem(
+            parentMetaId = id, parentMetaType = type, videoId = id, title = id, subtitle = "", imageUrl = null,
+            seasonNumber = season, episodeNumber = season, episodeTitle = null, resumePositionMs = 1, durationMs = 10, progressFraction = 0.1f,
+        )
+        val items = listOf(
+            item("series", "tt1", 1), item("series", "tt2", 1), item("series", "tt3", 1), item("movie", "tt4"), item("movie", "tt5"), item("movie", "tt6"),
+            item("series", "kitsu:1", 1), item("series", "tt7", 1), item("anime", "x", 1), item("series", "tt8", 2),
+        )
+        val times = mapOf("tt1" to 10L, "tt2" to 90L, "tt3" to 50L, "tt4" to 20L, "tt5" to 80L, "tt6" to 30L, "kitsu:1" to 5L, "tt7" to 7L, "x" to 95L)
+        val picked = latestOfEachKind(items, times, HomeSorter(setOf("tt7")))
+        assertEquals(listOf("x", "tt2", "tt5", "tt3", "tt6", "tt7"), picked.map { it.parentMetaId })
+        assertEquals(listOf("tt8"), latestOfEachKind(items.takeLast(1), emptyMap(), HomeSorter(emptySet())).map { it.parentMetaId })
+    }
+
     private fun begun(id: String, at: Long, podcast: Boolean, open: () -> Unit = {}, remove: () -> Unit = {}) =
         ContinueMedia(id, "$id title", "$id maker", "https://example.com/$id.jpg", 20 * 60_000L, 65 * 60_000L, at, podcast, open, remove)
-
-    @Test fun podcastsAndVideosGoBetweenTheShows() {
-        val media = listOf(begun("old", 10, true), begun("new", 90, false), begun("middle", 40, true))
-        val times = mapOf("a" to 50L, "c" to 20L)
-        assertEquals(listOf("a", "b", "new", "c", "middle", "old"), mixedByTime(listOf("a", "b", "c"), times::get, media, { it }, { it.id }))
-        assertEquals(listOf("a", "b"), mixedByTime(listOf("a", "b"), times::get, emptyList(), { it }, { it.id }))
-    }
 
     @Test fun aPodcastTicketGoesOnAndCanBeRemoved() {
         var opened = 0
@@ -286,6 +298,44 @@ class HomeTicketTest {
         compose.onAllNodes(hasClickAction())[0].performTouchInput { longClick() }
         compose.onNodeWithText("Remove").performClick()
         assertEquals(1, removed)
+    }
+
+    @Test fun aSpecialIsNotACountOfEpisodesLeft() {
+        compose.setContent {
+            Look { TicketThemed(TicketPalette.Amber) { HomeContinueWatchingSection(listOf(watching(shows[1], 0, 3, "The Beach Day", 0.2f, 4)), ContinueWatchingSectionStyle.Card, WatchProgressSource.NUVIO_SYNC) } }
+        }
+        settle(); save("home-continue-special")
+        compose.onNodeWithText("Special").assertIsDisplayed()
+        compose.onNodeWithText("3M", ignoreCase = true).assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithText("Episode").fetchSemanticsNodes().size)
+    }
+
+    @Test fun onlyTheLastTwoPodcastsAndVideosAreInTheRow() {
+        val all = listOf(begun("v1", 1, false), begun("p1", 2, true), begun("v2", 3, false), begun("p2", 4, true), begun("v3", 5, false), begun("p3", 6, true))
+        assertEquals(listOf("p3", "v3", "p2", "v2"), lastMedia(all, videos = true).map { it.id })
+        assertEquals(listOf("p3", "p2"), lastMedia(all, videos = false).map { it.id })
+        // One row in the order things were last on, whatever they are.
+        val times = mapOf("movie" to 9L, "video" to 7L, "show" to 5L, "podcast" to 2L)
+        assertEquals(listOf("movie", "video", "show", "podcast", "announced"), latestFirst(listOf("show", "announced", "podcast", "movie", "video"), times::get))
+    }
+
+    @Test fun showsStayVisibleNextToAPodcast() {
+        var items by mutableStateOf(emptyList<ContinueWatchingItem>())
+        val podcast = listOf(begun("Podcast", 1, true))
+        compose.setContent {
+            Look { TicketThemed(TicketPalette.Amber) { HomeContinueWatchingSection(items, ContinueWatchingSectionStyle.Card, WatchProgressSource.NUVIO_SYNC, media = podcast, times = mapOf("tt1" to 5L)) } }
+        }
+        compose.onNodeWithText("Podcast title").assertIsDisplayed()
+        fun show() = ContinueWatchingItem("tt1", "movie", "tt1", "Night Harbor", "", null, resumePositionMs = 1, durationMs = 10, progressFraction = 0.1f)
+        // The same show again, as a new object: Home makes a new list whenever something about it changes.
+        repeat(3) {
+            items = List(1) { show() } + List(it % 2) { show().copy(parentMetaId = "tt2", videoId = "tt2", title = "Foxes") }
+            settle()
+            compose.onNodeWithText("Night Harbor").assertIsDisplayed()
+            val left = { name: String -> compose.onNodeWithText(name).fetchSemanticsNode().positionInRoot.x }
+            assertTrue(left("Night Harbor") < left("Podcast title"))
+        }
+        save("home-continue-podcast")
     }
 
     @Config(qualifiers = "w340dp-h620dp-xhdpi")

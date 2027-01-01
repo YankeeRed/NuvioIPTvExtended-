@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +49,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.HomeTicketColors
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.focusedAlignment
 import com.nuvio.app.core.ui.rememberBackdropFocusState
 import com.nuvio.app.core.ui.revealAlpha
@@ -56,6 +61,7 @@ import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.core.ui.heroStretchHeight
 import com.nuvio.app.core.ui.heroStretchZoom
 import com.nuvio.app.features.details.MetaDetails
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -83,10 +89,13 @@ fun DetailHero(
     onHeroTrailerError: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val ticket = LocalTicketLook.current
+    val pagePicture = LocalDetailPicture.current
+    val scope = rememberCoroutineScope()
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
     ) {
-        val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet)
+        val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet, ticket)
         val trailerAlpha by animateFloatAsState(
             targetValue = if (heroTrailerReady) 1f else 0f,
             animationSpec = tween(durationMillis = 300),
@@ -146,6 +155,10 @@ fun DetailHero(
                             contentScale = ContentScale.Crop,
                             onSuccess = { state ->
                                 backdropFocus.onImageLoaded(state.result.image)
+                                if (pagePicture != null) {
+                                    pagePicture.value = imageUrl
+                                    scope.launch { HomeTicketColors.learn(imageUrl, state.result.image) }
+                                }
                                 onBackdropLoaded(
                                     state.painter,
                                     loadedBackdropImageBitmap(state.result),
@@ -260,13 +273,15 @@ fun DetailHero(
                             model = logoUrl,
                             contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
                             modifier = Modifier
-                                .fillMaxWidth(if (isTablet) 0.56f else 0.6f)
+                                .fillMaxWidth(if (isTablet) 0.56f else if (ticket) 0.7f else 0.6f)
                                 .widthIn(max = contentMaxWidth)
-                                .height(if (isTablet) 72.dp else 80.dp),
+                                .height(if (isTablet) 72.dp else if (ticket) 108.dp else 80.dp),
                             alignment = Alignment.Center,
                             contentScale = ContentScale.Fit,
                             onError = { logoLoadError = true },
                         )
+                    } else if (ticket) {
+                        TicketTitle(meta.name, if (meta.name.length <= 18) 54.sp else 40.sp, maxLines = 3)
                     } else {
                         Text(
                             text = meta.name,
@@ -292,8 +307,10 @@ fun DetailHero(
     }
 }
 
-private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
-    if (!isTablet) {
+private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean, ticket: Boolean): Dp =
+    if (ticket && !isTablet) {
+        (maxWidth * 1.16f).coerceIn(360.dp, 660.dp)
+    } else if (!isTablet) {
         (maxWidth * 1.33f).coerceIn(420.dp, 760.dp)
     } else {
         (maxWidth * 0.42f).coerceIn(300.dp, 420.dp)

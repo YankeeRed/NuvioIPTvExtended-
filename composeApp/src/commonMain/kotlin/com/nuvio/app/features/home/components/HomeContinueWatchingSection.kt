@@ -27,11 +27,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshots.Snapshot
+import com.nuvio.app.core.ui.DisintegrationTrackedItem
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.features.home.ticket.ContinueMedia
 import com.nuvio.app.features.home.ticket.ContinueMediaTicket
+import com.nuvio.app.features.home.ticket.latestFirst
 import com.nuvio.app.features.home.ticket.ContinueTicket
-import com.nuvio.app.features.home.ticket.mixedByTime
 import com.nuvio.app.features.shuffle.ShuffleBadge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -341,6 +342,9 @@ internal fun HomeContinueWatchingSection(
     }
 }
 
+/** A show, a podcast or a video in the row. */
+private data class ContinueRowEntry(val key: String, val show: DisintegrationTrackedItem<String, ContinueWatchingItem>?, val media: ContinueMedia?)
+
 @Composable
 private fun HomeContinueWatchingSectionContent(
     items: List<ContinueWatchingItem>,
@@ -366,44 +370,24 @@ private fun HomeContinueWatchingSectionContent(
             )
         }
         val displayEntries = disintegration.sync(dataSourceKey, items, disintegrationRequest)
+        val shows = displayEntries.map { ContinueRowEntry(it.key, it, null) }
+        val entries = if (media.isEmpty() || !LocalTicketLook.current) shows
+        else latestFirst(shows + media.map { ContinueRowEntry(it.key, null, it) }) { it.media?.at ?: it.show?.let { show -> times[show.item.parentMetaId] } }
+        // These can be there before the shows are: the row stays at its start when those come in front.
+        val front = entries.firstOrNull()?.key
+        val before = remember { arrayOf(front) }
+        SideEffect {
+            if (before[0] != front) {
+                before[0] = front
+                Snapshot.withoutReadObservation {
+                    if (!listState.isScrollInProgress && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+                }
+            }
+        }
 
-        if (media.isNotEmpty() && LocalTicketLook.current) {
-            val mixed: List<Pair<String, Any>> = mixedByTime(displayEntries, { times[it.item.parentMetaId] }, media, { it.key to it }, { it.key to it })
-            // The podcasts are there before the shows are: the row stays at its start when those come in front.
-            val front = mixed.firstOrNull()?.first
-            val before = remember { arrayOf(front) }
-            SideEffect {
-                if (before[0] != front) {
-                    before[0] = front
-                    Snapshot.withoutReadObservation {
-                        if (!listState.isScrollInProgress && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
-                    }
-                }
-            }
-            NuvioShelfSection(
-                title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
-                entries = mixed,
-                modifier = modifier,
-                headerHorizontalPadding = sectionPadding,
-                rowContentPadding = PaddingValues(horizontal = sectionPadding),
-                itemSpacing = layout.itemGap,
-                key = { it.first },
-                animatePlacement = true,
-                state = listState,
-            ) { (key, any) ->
-                val entry = displayEntries.firstOrNull { it === any }
-                if (entry == null) (any as? ContinueMedia)?.let { ContinueMediaTicket(it) }
-                else DisintegratingContainer(disintegrating = entry.exiting, onDisintegrated = { disintegration.onDisintegrated(key) }) {
-                    val item = entry.item
-                    ContinueTicket(
-                        item, useEpisodeThumbnails, blurNextUp,
-                        if (entry.exiting) null else onItemClick?.let { { it(item) } }, if (entry.exiting) null else onItemLongPress?.let { { it(item) } },
-                    )
-                }
-            }
-        } else NuvioShelfSection(
+        NuvioShelfSection(
             title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
-            entries = displayEntries,
+            entries = entries,
             modifier = modifier,
             headerHorizontalPadding = sectionPadding,
             rowContentPadding = PaddingValues(horizontal = sectionPadding),
@@ -411,39 +395,42 @@ private fun HomeContinueWatchingSectionContent(
             key = { entry -> entry.key },
             animatePlacement = true,
             state = listState,
-        ) { entry ->
-            val item = entry.item
-            val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }
-            val onLongClick = if (entry.exiting) null else onItemLongPress?.let { { it(item) } }
-            DisintegratingContainer(
-                disintegrating = entry.exiting,
-                onDisintegrated = { disintegration.onDisintegrated(entry.key) },
-            ) {
-                if (LocalTicketLook.current) ContinueTicket(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick)
-                else when (style) {
-                    ContinueWatchingSectionStyle.Card -> ContinueWatchingCard(
-                        item = item,
-                        useEpisodeThumbnails = useEpisodeThumbnails,
-                        blurNextUp = blurNextUp,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
-                    ContinueWatchingSectionStyle.Wide -> ContinueWatchingWideCard(
-                        item = item,
-                        layout = layout,
-                        useEpisodeThumbnails = useEpisodeThumbnails,
-                        blurNextUp = blurNextUp,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
-                    ContinueWatchingSectionStyle.Poster -> ContinueWatchingPosterCard(
-                        item = item,
-                        layout = layout,
-                        useEpisodeThumbnails = useEpisodeThumbnails,
-                        blurNextUp = blurNextUp,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
+        ) { shown ->
+            shown.media?.let { ContinueMediaTicket(it) }
+            shown.show?.let { entry ->
+                val item = entry.item
+                val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }
+                val onLongClick = if (entry.exiting) null else onItemLongPress?.let { { it(item) } }
+                DisintegratingContainer(
+                    disintegrating = entry.exiting,
+                    onDisintegrated = { disintegration.onDisintegrated(entry.key) },
+                ) {
+                    if (LocalTicketLook.current) ContinueTicket(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick)
+                    else when (style) {
+                        ContinueWatchingSectionStyle.Card -> ContinueWatchingCard(
+                            item = item,
+                            useEpisodeThumbnails = useEpisodeThumbnails,
+                            blurNextUp = blurNextUp,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
+                        ContinueWatchingSectionStyle.Wide -> ContinueWatchingWideCard(
+                            item = item,
+                            layout = layout,
+                            useEpisodeThumbnails = useEpisodeThumbnails,
+                            blurNextUp = blurNextUp,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
+                        ContinueWatchingSectionStyle.Poster -> ContinueWatchingPosterCard(
+                            item = item,
+                            layout = layout,
+                            useEpisodeThumbnails = useEpisodeThumbnails,
+                            blurNextUp = blurNextUp,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
+                    }
                 }
             }
         }

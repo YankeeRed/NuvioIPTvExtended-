@@ -55,23 +55,16 @@ internal class ContinueMedia(
     val key: String get() = "media:$id"
 }
 
-/**
- * Puts [media] between [shows] by when they were last on. [timeOf] is null for a show without a known time; those stay where they are.
- * The shows keep their own order, a show always comes first, and no more than one other thing goes between two of them.
- */
-internal fun <T, S> mixedByTime(shows: List<S>, timeOf: (S) -> Long?, media: List<ContinueMedia>, show: (S) -> T, other: (ContinueMedia) -> T): List<T> {
-    val waiting = ArrayDeque(media.sortedByDescending { it.at })
-    return buildList {
-        shows.forEachIndexed { place, item ->
-            val time = timeOf(item)
-            if (place > 0 && time != null && waiting.isNotEmpty() && waiting.first().at > time) add(other(waiting.removeFirst()))
-            add(show(item))
-        }
-        waiting.forEach { add(other(it)) }
-    }
+/** What goes between the shows: the last two podcasts, and the last two videos when [videos] is on, the latest first. */
+internal fun lastMedia(all: List<ContinueMedia>, videos: Boolean): List<ContinueMedia> {
+    val (podcasts, others) = all.sortedByDescending { it.at }.partition { it.podcast }
+    return (podcasts.take(LATEST_OF_EACH) + if (videos) others.take(LATEST_OF_EACH) else emptyList()).sortedByDescending { it.at }
 }
 
-/** Like [ContinueTicket], for something to listen to or a video. */
+/** All kinds in one row by when they were last on. What has no time, such as an episode that is only announced, comes last. */
+internal fun <T> latestFirst(items: List<T>, timeOf: (T) -> Long?): List<T> = items.sortedByDescending { timeOf(it) ?: Long.MIN_VALUE }
+
+/** Like [ContinueTicket], for a podcast episode or a video. */
 @Composable
 internal fun ContinueMediaTicket(item: ContinueMedia) {
     val colors = MaterialTheme.nuvio.colors

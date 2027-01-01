@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
@@ -31,6 +30,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -361,7 +361,7 @@ internal val MenuPage.vector: ImageVector
         MenuPage.Calendar -> Icons.Filled.CalendarMonth
         MenuPage.Recordings -> Icons.Filled.FiberManualRecord
         MenuPage.Downloads -> Icons.Filled.Download
-        MenuPage.Curio -> Icons.Filled.AutoAwesome
+        MenuPage.Curio -> Icons.Filled.Waves
         MenuPage.NuTube -> Icons.Filled.OndemandVideo
         MenuPage.Music -> Icons.Filled.MusicNote
         MenuPage.Settings -> Icons.Rounded.Settings

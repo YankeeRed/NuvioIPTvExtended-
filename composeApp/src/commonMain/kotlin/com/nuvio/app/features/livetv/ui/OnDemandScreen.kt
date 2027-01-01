@@ -1,5 +1,10 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.TicketSearchField
 import kotlinx.coroutines.ensureActive
 import com.nuvio.app.features.livetv.ondemand.vodHidden
 import androidx.compose.animation.AnimatedVisibility
@@ -132,6 +137,7 @@ internal fun OnDemandScreen(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    val ticket = LocalTicketLook.current
     val version by OnDemandRepository.version.collectAsStateWithLifecycle()
     val status by OnDemandRepository.status.collectAsStateWithLifecycle()
     val hasContent by OnDemandRepository.hasContent.collectAsStateWithLifecycle()
@@ -196,7 +202,7 @@ internal fun OnDemandScreen(
             singleLineTitle = true,
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8),
             actions = {
-                IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
+                if (!ticket) IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
                     Icon(if (searching) Icons.Rounded.Close else Icons.Filled.Search, contentDescription = null, tint = tokens.colors.textPrimary)
                 }
                 IconButton(onClick = { browseOptions = true }) {
@@ -213,7 +219,13 @@ internal fun OnDemandScreen(
         val folderKinds by produceState<Set<VodKind>?>(null, folderOpen, playlistId, version, user, settings, unlocked) {
             value = folderOpen?.let { tidyFolderKinds(it, playlistId) }
         }
-        if (folderOpen == null || (folderKinds?.size ?: 0) > 1) Row(
+        val bothKinds = folderOpen == null || (folderKinds?.size ?: 0) > 1
+        if (ticket) {
+            TicketSearchField(query, { query = it }, stringResource(Res.string.livetv_vod_search_hint), focused = false, Modifier.padding(horizontal = NuvioTokens.Space.s16))
+            if (bothKinds) SlantedTabs(VodKind.entries, vodKind, { kind = it.key }, Modifier.padding(horizontal = NuvioTokens.Space.s16).padding(top = NuvioTokens.Space.s8).height(48.dp)) {
+                stringResource(if (it == VodKind.MOVIE) Res.string.livetv_vod_movies else Res.string.livetv_vod_series)
+            }
+        } else if (bothKinds) Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s6),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         ) {
@@ -227,7 +239,7 @@ internal fun OnDemandScreen(
             onSelect = PlaylistFilter::select,
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s4),
         )
-        AnimatedVisibility(visible = searching) {
+        AnimatedVisibility(visible = searching && !ticket) {
             NuvioInputField(
                 value = query,
                 onValueChange = { query = it },
@@ -246,7 +258,7 @@ internal fun OnDemandScreen(
             )
         }
         when {
-            searching && query.isNotBlank() -> VodGrid(
+            (searching || ticket) && query.isNotBlank() -> VodGrid(
                 items = results,
                 emptyText = if (searchProviders) stringResource(Res.string.livetv_no_results) else "",
                 onItem = { selected = it },
@@ -256,7 +268,9 @@ internal fun OnDemandScreen(
             )
             !hasContent -> EmptyOnDemand(status.loading)
             else -> {
+                val picks: (@Composable () -> Unit)? = if (ticket) ({ VodPicks(vodKind, hiddenOrLocked, settings.vodMergeDuplicates, version) { selected = it } }) else null
                 val providerRows: LazyListScope.() -> Unit = {
+                if (picks != null) item(key = "picks") { picks() }
                 item(key = "recent") {
                     VodRow(
                         title = stringResource(Res.string.livetv_vod_recently_added),
@@ -292,7 +306,7 @@ internal fun OnDemandScreen(
                 }
                 }
                 if (user.vodTidy) {
-                    OnDemandTidyContent(vodKind, playlistId, onItem = { selected = it },
+                    OnDemandTidyContent(vodKind, playlistId, onItem = { selected = it }, top = picks,
                         folder = tidyFolder, onFolder = { tidyFolder = it }, modifier = Modifier.fillMaxSize())
                 } else LazyColumn(
                     state = listState,
@@ -356,7 +370,8 @@ private fun VodRow(
         val artwork = if (lookupMetadata) rememberVodArtworkCard(item) else OnDemandArtworkCard(null)
         val match = artwork.match
         val watched = remember(item.uid, match, watchedState.watchedKeys) { OnDemandPlayback.isWatched(item, match) }
-        NuvioPosterCard(
+        if (LocalTicketLook.current) VodPosterTicket(item, match?.title ?: item.displayTitle, match?.poster?.takeIf { it.isNotBlank() } ?: item.icon, watched, artwork.modifier.width(120.dp)) { onItem(item) }
+        else NuvioPosterCard(
             title = match?.title ?: item.displayTitle,
             imageUrl = match?.poster?.takeIf { it.isNotBlank() } ?: item.icon,
             fallbackImageUrl = item.icon,
@@ -418,6 +433,11 @@ internal fun OnDemandSeeAllScreen(
             categories.filter { c -> playlistId != null && c.playlistId != playlistId }.map { it.uid }
     }
     var sortDialog by remember { mutableStateOf(false) }
+    fun pickSort(s: VodSort) {
+        val saved = VodSort.encode(s)
+        if (categoryUid != null) LiveTvPreferences.setVodSort(categoryUid, saved)
+        else LiveTvPreferences.updateSettings { it.copy(vodDefaultSort = saved) }
+    }
     var selected by remember { mutableStateOf<VodItem?>(null) }
     var items by remember { mutableStateOf<List<VodItem>>(emptyList()) }
     var exhausted by remember { mutableStateOf(false) }
@@ -454,12 +474,13 @@ internal fun OnDemandSeeAllScreen(
             onBack = onBack,
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s8),
             actions = {
-                IconButton(onClick = { sortDialog = true }) {
+                if (!LocalTicketLook.current) IconButton(onClick = { sortDialog = true }) {
                     Icon(Icons.Filled.Sort, contentDescription = stringResource(Res.string.livetv_vod_sort), tint = tokens.colors.textPrimary)
                 }
             },
         )
-        Text(
+        if (LocalTicketLook.current) VodSortChips(sort, category?.count) { pickSort(it) }
+        else Text(
             text = stringResource(sort.labelRes) + (category?.let { "  ·  ${it.count}" } ?: ""),
             style = MaterialTheme.typography.labelMedium,
             color = tokens.colors.textMuted,
@@ -481,9 +502,7 @@ internal fun OnDemandSeeAllScreen(
             Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
                 VodSort.entries.forEach { s ->
                     DialogOption(text = stringResource(s.labelRes), selected = s == sort, onClick = {
-                        val saved = VodSort.encode(s)
-                        if (categoryUid != null) LiveTvPreferences.setVodSort(categoryUid, saved)
-                        else LiveTvPreferences.updateSettings { it.copy(vodDefaultSort = saved) }
+                        pickSort(s)
                         sortDialog = false
                     })
                 }
@@ -549,6 +568,7 @@ private fun VodTile(item: VodItem, watchedKeys: Set<String>, onClick: () -> Unit
     val match = artwork.match
     val watched = remember(item.uid, match, watchedKeys) { OnDemandPlayback.isWatched(item, match) }
     val poster = match?.poster?.takeIf { it.isNotBlank() } ?: item.icon
+    if (LocalTicketLook.current) return VodPosterTicket(item, match?.title ?: item.displayTitle, poster, watched, artwork.modifier.fillMaxWidth(), onClick)
     Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
         Box(
             modifier = artwork.modifier

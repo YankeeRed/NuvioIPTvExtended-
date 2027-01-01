@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.Chip
@@ -52,12 +53,14 @@ import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.livetv.model.LiveTvClock
@@ -156,12 +159,13 @@ internal fun OnDemandTitleSheet(item: VodItem, actions: OnDemandActions, onDismi
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
             ) {
                 Box(
-                    modifier = Modifier.width(84.dp).height(126.dp).clip(RoundedCornerShape(NuvioTokens.Radius.md)).background(tokens.colors.surfaceCard),
+                    modifier = Modifier.width(84.dp).height(126.dp).clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else NuvioTokens.Radius.md)).background(tokens.colors.surfaceCard),
                 ) {
                     if (poster != null) AsyncImage(model = poster, contentDescription = null, modifier = Modifier.size(84.dp, 126.dp), contentScale = ContentScale.Crop)
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (LocalTicketLook.current) TicketTitle(title, 30.sp, maxLines = 3)
+                    else Text(title, style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val meta = listOfNotNull(
                         item.year?.toString(),
                         item.rating?.toDoubleOrNull()?.takeIf { it > 0 }?.let { "★ ${((it * 10).toInt() / 10.0)}" },
@@ -171,7 +175,7 @@ internal fun OnDemandTitleSheet(item: VodItem, actions: OnDemandActions, onDismi
                     ).joinToString("  ·  ")
                     if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     (info?.genre ?: item.genre)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    info?.plot?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, maxLines = 5, overflow = TextOverflow.Ellipsis) }
+                    info?.plot?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, maxLines = if (LocalTicketLook.current) 8 else 5, overflow = TextOverflow.Ellipsis) }
                 }
             }
             NuvioBottomSheetDivider()

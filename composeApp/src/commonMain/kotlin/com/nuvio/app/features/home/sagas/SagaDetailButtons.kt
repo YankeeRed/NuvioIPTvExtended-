@@ -1,12 +1,17 @@
 package com.nuvio.app.features.home.sagas
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Timeline
@@ -21,10 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import nuvio.composeapp.generated.resources.*
@@ -90,6 +99,18 @@ private fun yearIn(title: String): Int? = Regex("""\((\d{4})\)$""").find(title)?
 
 @Composable
 private fun SagaButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    if (LocalTicketLook.current) {
+        val colors = MaterialTheme.nuvio.colors
+        Row(
+            Modifier.height(48.dp).clip(RoundedCornerShape(4.dp)).border(1.5.dp, colors.accent.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, Modifier.size(20.dp), tint = colors.accent)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
     OutlinedButton(onClick = onClick) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))

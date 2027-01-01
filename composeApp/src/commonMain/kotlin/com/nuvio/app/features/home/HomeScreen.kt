@@ -1603,9 +1603,9 @@ private fun LazyListScope.homeContinueWatchingSections(
     if (preferences.isVisible && (continueWatchingItems.isNotEmpty() || media.isNotEmpty())) {
         item(key = HOME_CONTINUE_WATCHING_SECTION_KEY, contentType = "continue_watching") {
             HomeContinueWatchingSection(
-                items = continueWatchingItems,
                 media = media,
                 times = times,
+                items = continueWatchingItems,
                 dataSourceKey = dataSourceKey,
                 style = preferences.style,
                 useEpisodeThumbnails = preferences.useEpisodeThumbnails,

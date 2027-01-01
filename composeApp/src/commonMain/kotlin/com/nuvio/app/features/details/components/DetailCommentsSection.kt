@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
@@ -189,7 +190,7 @@ private fun CommentCard(
                 .width(cardWidth)
                 .height(cardHeight)
                 .clickable(onClick = onClick),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(if (LocalTicketLook.current) 4.dp else 16.dp),
             color = if (isAmoled) Color(0xFF121212) else colorScheme.surfaceVariant.copy(alpha = 0.5f),
             tonalElevation = 1.dp,
         ) {
@@ -275,7 +276,7 @@ private fun LoadingCommentCard() {
 
         Surface(
             modifier = Modifier.width(cardWidth).height(cardHeight),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(if (LocalTicketLook.current) 4.dp else 16.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Column(

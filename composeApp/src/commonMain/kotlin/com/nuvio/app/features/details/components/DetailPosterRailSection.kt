@@ -1,7 +1,11 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -13,12 +17,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
+import com.nuvio.app.core.ui.PosterTicket
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
@@ -81,7 +91,7 @@ fun DetailPosterRailSection(
                 SkeletonPoster(
                     modifier = Modifier.width(landscapePosterWidth(posterCardStyle.widthDp)),
                     aspectRatio = PosterLandscapeAspectRatio,
-                    cornerRadius = posterCardStyle.cornerRadiusDp.dp,
+                    cornerRadius = if (LocalTicketLook.current) 4.dp else posterCardStyle.cornerRadiusDp.dp,
                     showLabels = !posterCardStyle.hideLabelsEnabled,
                     showDetail = false,
                 )
@@ -90,7 +100,29 @@ fun DetailPosterRailSection(
                     localizedBackdrop.url?.let { item.copy(banner = it) } ?: item
                 }
                 val savedAs = rememberSavedAs(item, libraryTitles)
-                HomePosterCard(
+                val year = remember(item.releaseInfo) { Regex("""(?:19|20)\d{2}""").find(item.releaseInfo.orEmpty())?.value }
+                val stars = item.imdbRating?.toDoubleOrNull()?.takeIf { it > 0.0 }
+                if (LocalTicketLook.current && !landscape && item.posterShape == PosterShape.Poster && (year != null || stars != null)) Column(
+                    Modifier.width(posterCardStyle.widthDp.dp), verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    PosterTicket(
+                        left = year.orEmpty(), right = stars?.let { "★ " + formatOneDecimal(it) }.orEmpty(),
+                        onClick = onPosterClick?.let { { it(item) } },
+                        onLongClick = onPosterLongClick?.let { open -> { open(savedAs?.let { item.copy(id = it.id, type = it.type) } ?: item) } },
+                    ) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+                            AsyncImage(item.poster ?: item.rawPosterUrl, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            NuvioPosterWatchedOverlay(
+                                isWatched = WatchingState.isPosterWatched(watchedKeys = watchedKeys, item = item, fullyWatchedSeriesKeys = fullyWatchedSeriesKeys),
+                                isInLibrary = showsLibraryBadge && savedAs != null,
+                            )
+                        }
+                    }
+                    if (!posterCardStyle.hideLabelsEnabled) Text(
+                        item.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                } else HomePosterCard(
                     item = cardItem,
                     useLandscapeBackdropMode = landscape,
                     showLandscapeOverlay = false,

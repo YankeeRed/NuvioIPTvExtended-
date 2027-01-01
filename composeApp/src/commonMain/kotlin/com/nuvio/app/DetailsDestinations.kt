@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.details.components.TicketDetailsTheme
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import androidx.compose.runtime.remember
@@ -141,7 +142,7 @@ internal fun DetailsDestination(
     }
     val liveSettings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalDetailDownloadAction provides downloadAction.takeIf { liveSettings.showDownloadButton }) {
-        MetaDetailsScreen(
+        TicketDetailsTheme { MetaDetailsScreen(
             type = route.type,
             id = route.id,
             episodeFocus = route.episodeFocus,
@@ -186,7 +187,7 @@ internal fun DetailsDestination(
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = animatedVisibilityScope,
             modifier = Modifier.fillMaxSize(),
-        )
+        ) }
     }
 }
 

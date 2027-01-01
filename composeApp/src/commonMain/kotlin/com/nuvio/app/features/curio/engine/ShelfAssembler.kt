@@ -170,7 +170,7 @@ class ShelfAssembler(
     }
 
     companion object {
-        const val COLD_START_SUBTITLE = "Popular picks while Curio learns your taste"
+        const val COLD_START_SUBTITLE = "Popular picks while Tidepool learns your taste"
 
         /** A pick for one title, outside a shelf: the dice reveal uses the same shape. */
         fun pickOf(sc: ScoredCandidate, profile: TasteProfile): CurioPick = ShelfAssembler(profile).toPick(sc)

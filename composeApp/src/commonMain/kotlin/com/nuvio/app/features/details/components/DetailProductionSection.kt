@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import nuvio.composeapp.generated.resources.*
@@ -111,7 +112,7 @@ private fun ProductionChip(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else 12.dp))
             .background(color = ProductionChipBackground)
             .then(
                 if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier

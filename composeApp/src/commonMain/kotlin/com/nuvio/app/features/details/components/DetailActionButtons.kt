@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.features.livetv.calendar.CalendarBellHost
 import com.nuvio.app.features.livetv.calendar.CalendarRepository
 import androidx.compose.material.icons.filled.Add
@@ -64,6 +65,11 @@ import nuvio.composeapp.generated.resources.hero_remove_from_library
 import nuvio.composeapp.generated.resources.playback_unavailable
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.shuffle_stop
+import nuvio.composeapp.generated.resources.ticket_detail_download
+import nuvio.composeapp.generated.resources.ticket_detail_follow
+import nuvio.composeapp.generated.resources.ticket_detail_shuffle
+import nuvio.composeapp.generated.resources.ticket_detail_watched
+import nuvio.composeapp.generated.resources.ticket_my_list
 import org.jetbrains.compose.resources.stringResource
 
 /** Download for the open title (a movie's sources, or a series' episode picker); null hides it. */
@@ -77,6 +83,8 @@ data class DetailSecondaryAction(
     val isActive: Boolean = false,
     val onClick: () -> Unit = {},
     val onLongClick: (() -> Unit)? = null,
+    /** One word, for under the icon. */
+    val shortLabel: String = label,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -274,6 +282,7 @@ fun DetailActions(
     val shuffleAction = onShuffleClick?.let { onClick ->
         DetailSecondaryAction(
             label = stringResource(if (shuffleEnabled) Res.string.shuffle_stop else Res.string.random_episode_title),
+            shortLabel = stringResource(Res.string.ticket_detail_shuffle),
             icon = Icons.Default.Shuffle,
             isActive = shuffleEnabled,
             onClick = onClick,
@@ -284,18 +293,17 @@ fun DetailActions(
     val bellFollows by CalendarRepository.follows.collectAsState()
     val downloadAction = LocalDetailDownloadAction.current
     val bellOn = bellTarget?.let { t -> bellFollows.any { it.id == t.id || it.imdbId == t.id || (t.imdb != null && (it.id == t.imdb || it.imdbId == t.imdb)) } } == true
-    DetailActionButtons(
-        playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
-        playEnabled = playEnabled,
-        pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
-        secondaryActions = buildList {
-            if (!shuffleEnabled) shuffleAction?.let(::add)
+    val ticket = LocalTicketLook.current
+    val label = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable)
+    val actions = buildList {
+            if (!shuffleEnabled && !ticket) shuffleAction?.let(::add)
             add(
                 DetailSecondaryAction(
                     label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
                     icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
                     isActive = isWatched,
                     onClick = onWatchedClick,
+                    shortLabel = stringResource(Res.string.ticket_detail_watched),
                 ),
             )
             add(
@@ -305,6 +313,7 @@ fun DetailActions(
                     isActive = isSaved,
                     onClick = onSaveClick,
                     onLongClick = onSaveLongClick,
+                    shortLabel = stringResource(Res.string.ticket_my_list),
                 ),
             )
             downloadAction?.let { download ->
@@ -315,6 +324,7 @@ fun DetailActions(
                         ),
                         icon = Icons.Default.Download,
                         onClick = download.onClick,
+                        shortLabel = stringResource(Res.string.ticket_detail_download),
                     ),
                 )
             }
@@ -325,10 +335,18 @@ fun DetailActions(
                         icon = Icons.Default.Notifications,
                         isActive = bellOn,
                         onClick = { CalendarRepository.toggleBell(t.id, t.type, t.name, t.poster, t.background, t.imdb) },
+                        shortLabel = stringResource(Res.string.ticket_detail_follow),
                     ),
                 )
             }
-        },
+            if (ticket) shuffleAction?.let(::add)
+    }
+    if (ticket) TicketDetailActions(label, playEnabled, actions, onPlayClick, onPlayLongClick)
+    else DetailActionButtons(
+        playLabel = label,
+        playEnabled = playEnabled,
+        pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
+        secondaryActions = actions,
         isTablet = isTablet,
         onPlayClick = onPlayClick,
         onPlayLongClick = onPlayLongClick,

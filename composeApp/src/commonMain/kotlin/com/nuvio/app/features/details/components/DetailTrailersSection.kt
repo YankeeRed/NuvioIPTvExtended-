@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
@@ -89,7 +90,7 @@ fun DetailTrailersSection(
 
     val selectedTrailers = grouped[selectedCategory].orEmpty()
     val posterCardStyle = rememberPosterCardStyleUiState()
-    val userCornerRadius = posterCardStyle.cornerRadiusDp.dp
+    val userCornerRadius = if (LocalTicketLook.current) 4.dp else posterCardStyle.cornerRadiusDp.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -112,11 +113,11 @@ fun DetailTrailersSection(
 
                 Box {
                     Surface(
-                        shape = RoundedCornerShape(sizing.selectorRadius),
+                        shape = RoundedCornerShape(if (LocalTicketLook.current) 4.dp else sizing.selectorRadius),
                         color = backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
                         tonalElevation = 0.dp,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(sizing.selectorRadius))
+                            .clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else sizing.selectorRadius))
                             .clickable { menuExpanded = true },
                     ) {
                         Row(

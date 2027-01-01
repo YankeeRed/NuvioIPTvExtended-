@@ -45,7 +45,7 @@ internal object MediaPages {
     var options: (@Composable (videos: Boolean, profile: Int) -> Unit)? = null
     var videosAvailable = false
     var continueVideos: (@Composable () -> Unit)? = null
-    /** The podcast episodes and Free-Tube videos that were begun and not finished, for Home's Continue watching. */
+    /** The podcast episodes and Free-Tube videos that were begun and not finished, for the count on the More page. */
     var unfinished: (@Composable () -> List<com.nuvio.app.features.home.ticket.ContinueMedia>)? = null
     /**
      * The music bar shown above the menu bar on every page while a song is loaded (Android). Draws into the given

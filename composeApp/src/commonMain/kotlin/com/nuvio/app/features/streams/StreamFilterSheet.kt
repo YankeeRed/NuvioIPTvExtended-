@@ -22,7 +22,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
@@ -80,7 +84,8 @@ private fun SourceFilterSheet(streams: List<StreamItem>, onDismiss: () -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.stream_filter_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                if (LocalTicketLook.current) TicketTitle(stringResource(Res.string.stream_filter_title), 29.sp)
+                else Text(stringResource(Res.string.stream_filter_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 Text(
                     stringResource(Res.string.stream_filter_shown, shown, streams.size),
                     style = MaterialTheme.typography.bodySmall,
@@ -160,10 +165,16 @@ private fun StreamFilterChips(
     onToggle: (StreamFilterGroup, String) -> Unit,
 ) {
     val colors = MaterialTheme.nuvio.colors
+    val ticket = LocalTicketLook.current
     options.forEach { (group, values) ->
         Column {
-            Text(group.label(), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ticket) {
+                TicketTitle(group.label(), 21.sp, Modifier.padding(top = 2.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    values.forEach { value -> TicketChip(streamFilterLabel(group, value), value in picked[group].orEmpty()) { onToggle(group, value) } }
+                }
+            } else Text(group.label(), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            if (!ticket) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 values.forEach { value ->
                     FilterChip(
                         selected = value in picked[group].orEmpty(),

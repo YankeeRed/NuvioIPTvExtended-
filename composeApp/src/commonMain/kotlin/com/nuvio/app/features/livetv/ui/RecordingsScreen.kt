@@ -1,5 +1,11 @@
 package com.nuvio.app.features.livetv.ui
 
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.SlantedTabs
+import com.nuvio.app.core.ui.TicketTitle
+import com.nuvio.app.features.home.ticket.ticketMinutes
 import com.nuvio.app.features.livetv.record.NetworkLibrary
 import com.nuvio.app.features.livetv.record.NetworkUploads
 import com.nuvio.app.features.livetv.record.OfflineRecordingKey
@@ -152,6 +158,9 @@ import nuvio.composeapp.generated.resources.livetv_ui_hours_short
 import nuvio.composeapp.generated.resources.livetv_ui_minutes
 import nuvio.composeapp.generated.resources.livetv_ui_minutes_short
 import nuvio.composeapp.generated.resources.livetv_ui_none
+import nuvio.composeapp.generated.resources.ticket_rec_all_watched
+import nuvio.composeapp.generated.resources.ticket_rec_rule
+import nuvio.composeapp.generated.resources.ticket_time_left
 import org.jetbrains.compose.resources.pluralStringResource
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_delete
@@ -245,6 +254,7 @@ internal fun RecordingsScreen(
     onOpenSettings: () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
+    val ticket = LocalTicketLook.current
     RememberRecordingStorageScreen()
     val moveState by RecordingMoves.state.collectAsStateWithLifecycle()
     val recordings by remember { LiveTvRecordingScheduler.start(); LiveTvRecorder.recordings }.collectAsStateWithLifecycle()
@@ -294,6 +304,9 @@ internal fun RecordingsScreen(
         value = out
     }
     val entries = remember(recorded, showPosters) { groupRecorded(recorded) { showPosters[recordingEntryKey(it)] } }
+    var order by rememberSaveable { mutableStateOf(RecordedOrder.Newest) }
+    val seen = { r: LiveTvRecording -> spots[r.id]?.watched == true }
+    val shownEntries = if (ticket) remember(entries, order, spots) { orderRecorded(entries, order, seen) } else entries
     val recordedGridState = rememberLazyGridState()
     // A show's folder picked on a Home row card: opens on it.
     var openShowKey by rememberSaveable { mutableStateOf(RecordingsLaunch.takeShow()) }
@@ -392,10 +405,18 @@ internal fun RecordingsScreen(
                 modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16).padding(bottom = NuvioTokens.Space.s8),
                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             ) {
-                recordingNow.forEach { r -> RecordingRow(r, now, title = recordingDisplayTitle(r.title) + (r.episode?.let { "  ·  $it" } ?: ""), onClick = { play(r) }, onLongClick = { sheet = r }) }
+                recordingNow.forEach { r -> if (ticket) RecordingNowTicket(
+                    r, recordingDisplayTitle(r.title) + (r.episode?.let { "  ·  $it" } ?: ""),
+                    if (r.fromCatchup) r.durationSec else ((now - r.startedAtMs) / 1000.0).coerceAtLeast(r.durationSec), onClick = { play(r) }, onLongClick = { sheet = r },
+                ) else RecordingRow(r, now, title = recordingDisplayTitle(r.title) + (r.episode?.let { "  ·  $it" } ?: ""), onClick = { play(r) }, onLongClick = { sheet = r }) }
             }
         }
-        Row(
+        if (ticket) {
+            val counts = listOf(recorded.size, schedules.size, series.size + repeats.size)
+            SlantedTabs(listOf(TAB_RECORDED, TAB_SCHEDULED, TAB_SERIES), tab, { pickedTab = it }, Modifier.height(48.dp).padding(horizontal = NuvioTokens.Space.s16)) {
+                tabLabel(stringResource(when (it) { TAB_RECORDED -> Res.string.livetv_rec_recorded; TAB_SCHEDULED -> Res.string.livetv_rec_scheduled; else -> Res.string.livetv_rec_rules }), counts[it])
+            }
+        } else Row(
             modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         ) {
@@ -412,7 +433,13 @@ internal fun RecordingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s16),
             ) {
-                gridItems(entries, key = { it.key }) { entry ->
+                if (ticket) {
+                    item(key = "summary", span = { GridItemSpan(maxLineSpan) }) { RecordedSummary(recorded, recorded.count { !seen(it) }, order) { order = it } }
+                    if (shownEntries.isEmpty()) item(key = "all-watched", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(Res.string.ticket_rec_all_watched), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted)
+                    }
+                }
+                gridItems(shownEntries, key = { it.key }) { entry ->
                     if (entry is RecordedShow) {
                         val newest = entry.episodes.maxBy { it.programStartMs.takeIf { at -> at > 0 } ?: it.startedAtMs }
                         RecordedFolderCard(
@@ -449,6 +476,9 @@ internal fun RecordingsScreen(
                             SportsDates.dayLabel(r.programStartMs.takeIf { it > 0 } ?: r.startedAtMs),
                             minLeft ?: RecordingRules.durationLabel(r.durationSec).takeIf { r.durationSec >= 60 },
                         ).joinToString(" · "),
+                        left = spot?.takeIf { it.inProgress }?.let { stringResource(Res.string.ticket_time_left, ticketMinutes(it.minutesLeft)) }
+                            ?: r.durationSec.takeIf { it >= 60 }?.let { ticketMinutes((it / 60).toInt()) }.orEmpty(),
+                        right = r.sizeBytes.takeIf { it > 0 && spot?.inProgress != true }?.let(RecordingRules::sizeLabel).orEmpty(),
                         lineIsError = failed || source in downloads.failed || optimization?.phase == "FAILED",
                         onClick = { if (r.status == RecordingStatus.DONE || source in downloads.ready) play(r) else sheet = r },
                         onLongClick = { sheet = r },
@@ -497,6 +527,8 @@ internal fun RecordingsScreen(
                         posterTitle = r.title.takeUnless { r.matchKeyword },
                         channelName = r.channel.name,
                         channelLogo = r.channel.logo,
+                        left = stringResource(Res.string.ticket_rec_rule),
+                        right = r.keepLast.takeIf { it > 0 }?.toString().orEmpty(),
                         line = mode + keep + padBefore + padAfter,
                         lineIsError = false,
                         onClick = { sheet = r },
@@ -509,6 +541,7 @@ internal fun RecordingsScreen(
                         posterTitle = r.title,
                         channelName = r.channel.name,
                         channelLogo = r.channel.logo,
+                        left = minuteLabel(r.minuteOfDay),
                         line = daysLabelText(r.days) + " · " + minuteLabel(r.minuteOfDay),
                         lineIsError = false,
                         onClick = { sheet = r },
@@ -591,6 +624,7 @@ private fun optimizationDisplayText(state: RecordingOptimizationState): String? 
 
 @Composable
 private fun SectionTitle(text: String) {
+    if (LocalTicketLook.current) return TicketTitle(text, 27.sp, Modifier.padding(top = NuvioTokens.Space.s12, bottom = NuvioTokens.Space.s4))
     Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.nuvio.colors.textPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = NuvioTokens.Space.s12, bottom = NuvioTokens.Space.s4))
 }
 
@@ -665,6 +699,7 @@ private fun ScheduleRow(s: RecordingSchedule, onClick: () -> Unit) {
         if (s.useCatchup) stringResource(Res.string.livetv_rec_catchup_save) else null,
     ).joinToString("  ·  ")
     val poster = rememberRecordingPoster(s.title, s.channel.name)
+    if (LocalTicketLook.current) return ScheduleTicket(s, poster, onClick)
     Row(
         modifier = Modifier.fillMaxWidth().clip(tokens.shapes.card).background(tokens.colors.surface)
             .combinedClickableCompat(onClick)
@@ -859,7 +894,7 @@ private suspend fun guideListingAbout(rec: LiveTvRecording): String? {
 @Composable
 internal fun PosterBox(poster: String?, channelLogo: String?, modifier: Modifier) {
     val tokens = MaterialTheme.nuvio
-    Box(modifier = modifier.clip(RoundedCornerShape(NuvioTokens.Radius.md)).background(tokens.colors.surfaceCard), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.clip(RoundedCornerShape(if (LocalTicketLook.current) 3.dp else NuvioTokens.Radius.md)).background(tokens.colors.surfaceCard), contentAlignment = Alignment.Center) {
         when {
             poster != null -> AsyncImage(model = poster, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             !channelLogo.isNullOrBlank() -> AsyncImage(model = channelLogo, contentDescription = null, modifier = Modifier.fillMaxSize().padding(NuvioTokens.Space.s8), contentScale = ContentScale.Fit)
@@ -884,9 +919,13 @@ private fun RecordingPosterCard(
     progress: Float? = null,
     /** Watched to the end (or marked watched): a tick on the picture. */
     watched: Boolean = false,
+    /** What the ticket says below its tear line. */
+    left: String = "",
+    right: String = "",
 ) {
     val tokens = MaterialTheme.nuvio
     val poster = if (posterTitle != null) rememberRecordingPoster(posterTitle, channelName) else null
+    if (LocalTicketLook.current) return RecordingPosterTicket(title, line, lineIsError, poster, channelLogo, left, right, progress, watched, onClick, onLongClick)
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(NuvioTokens.Radius.md)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),

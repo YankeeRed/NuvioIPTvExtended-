@@ -8,9 +8,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.core.ui.TicketTitle
 
 @Composable
 fun DetailSection(
@@ -37,6 +41,7 @@ fun DetailSectionTitle(
     modifier: Modifier = Modifier,
 ) {
     val titleModifier = if (fullWidth) modifier.fillMaxWidth() else modifier
+    if (LocalTicketLook.current) return TicketTitle(title, 29.sp, titleModifier.semantics { heading() })
     BoxWithConstraints(modifier = titleModifier) {
         val titleSize = if (maxWidth >= 720.dp) 22.sp else 20.sp
         Text(
