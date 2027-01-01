@@ -78,12 +78,15 @@ internal object DataUsage {
         }
     }
 
+    /** What is kept on the phone, for the next start. */
+    internal fun saved(): DataUse? = listOf(FILE, NEW).firstNotNullOfOrNull { file ->
+        runCatching { LiveTvFiles.readSmall(LiveTvDirs.STATE, file)?.let { json.decodeFromString<DataUse>(it) } }.getOrNull()?.takeIf { it.since > 0 }
+    }
+
     private fun read() {
         if (loaded) return
         loaded = true
-        val saved = listOf(FILE, NEW).firstNotNullOfOrNull { file ->
-            runCatching { LiveTvFiles.readSmall(LiveTvDirs.STATE, file)?.let { json.decodeFromString<DataUse>(it) } }.getOrNull()?.takeIf { it.since > 0 }
-        }
+        val saved = saved()
         if (saved != null) _state.value = saved else save(DataUse(since = LiveTvClock.nowMs()))
     }
 }
