@@ -23,6 +23,3 @@ Keep every item on one line.
 
 ## Other
 
-- **Data usage sorts what you use again.** Downloads, Videos, Music and Free-Tube now keep their own numbers on Settings, Data usage, instead of everything ending up in Everything else. YouTube is called Free-Tube there now.
-  - What you used before this update stays in Everything else: what it was for was never kept, only the totals your phone counts itself. The sorted numbers begin with this update.
-  - The cause: the page's numbers could not be saved on the phone, so they were lost every time the app closed.
