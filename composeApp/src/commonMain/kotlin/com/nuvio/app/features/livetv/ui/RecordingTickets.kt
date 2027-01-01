@@ -128,7 +128,7 @@ internal fun ScheduleTicket(s: RecordingSchedule, poster: String?, onClick: () -
             width = maxWidth, height = 92.dp, stubWidth = 92.dp, stubFirst = true, stubColor = colors.accent, onClick = onClick,
             stub = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    StubNumber(formatClock(s.startMs), ticketMinutes(((s.stopMs - s.startMs) / 60_000L).toInt().coerceAtLeast(1)).lowercase(), 26.sp, colors.onAccent)
+                    StubNumber(formatClock(s.startMs), ticketMinutes(((s.stopMs - s.startMs) / 60_000L).toInt().coerceAtLeast(1)).lowercase(), 23.sp, colors.onAccent)
                 }
             },
         ) {

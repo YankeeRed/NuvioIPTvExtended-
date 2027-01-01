@@ -971,7 +971,7 @@
     <string name="ticket_detail_since">Since</string>
     <string name="ticket_detail_seasons">Seasons</string>
     <string name="ticket_detail_episodes">Episodes</string>
-    <string name="ticket_detail_each">An episode</string>
+    <string name="ticket_detail_each">Each</string>
     <string name="ticket_detail_length">Length</string>
     <string name="ticket_detail_age">Age rating</string>
     <string name="ticket_detail_language">Language</string>

@@ -125,7 +125,7 @@ internal fun ColorTile(
     ) {
         Icon(icon, contentDescription = null, tint = if (selected) MaterialTheme.colorScheme.onSurface else color, modifier = Modifier.size(22.dp))
         Text(
-            label, fontFamily = if (ticket) TicketFont else null, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+            label, fontFamily = if (ticket) TicketFont else null, style = MaterialTheme.typography.labelLarge, fontWeight = if (ticket) FontWeight.Normal else FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
             // A longer mood gets smaller letters instead of losing its end.
             maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = if (ticket) 20.sp else MaterialTheme.typography.labelLarge.fontSize, stepSize = 0.5.sp),
         )

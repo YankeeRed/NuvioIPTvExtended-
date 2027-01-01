@@ -169,6 +169,9 @@ class FourPagesTicketsTest {
                 DetailAdditionalInfoSection(series)
             }
         }
+        // The picture shows once its focus is known, which takes a moment.
+        compose.waitForIdle()
+        Thread.sleep(1_500)
         save("ticket-details")
         compose.onNodeWithText("3 / 13 watched").assertIsDisplayed()
         compose.onNodeWithText("Resume S1 E4").performClick()
@@ -284,7 +287,7 @@ class FourPagesTicketsTest {
             }
         }
         save("ticket-tidepool")
-        compose.onNode(hasContentDescription("Love")).performClick()
+        compose.onNode(hasContentDescription("Love it")).performClick()
         assertEquals(listOf(CurioRating.Loved), rated)
     }
 }
