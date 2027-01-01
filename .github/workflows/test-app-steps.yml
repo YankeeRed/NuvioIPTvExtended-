@@ -150,6 +150,7 @@ jobs:
           name: Nuvio-IPTV-Mobile-Test-${{ steps.ver.outputs.code }}
           path: |
             androidApp/build/outputs/apk/full/release/*arm64-v8a*.apk
+            androidApp/build/outputs/apk/full/release/*armeabi-v7a*.apk
             out/openvpn2-corresponding-source.tar.gz
           if-no-files-found: error
           retention-days: 7
@@ -167,7 +168,9 @@ jobs:
           ls -la "$dir"
           apk=$(ls "$dir"/*arm64-v8a*.apk 2>/dev/null | head -n 1 || true)
           [ -n "$apk" ] || apk=$(ls "$dir"/*.apk | head -n 1)
-          mkdir -p out && cp "$apk" "out/Nuvio-IPTV-Mobile-Test-$CODE.apk"
+          # The names say which chip each is for: the app's own updates pick by that. The TV box (onn 4K Pro) is a 32-bit one.
+          mkdir -p out && cp "$apk" "out/Starfish-Phone-arm64-v8a-$CODE.apk"
+          cp "$(ls "$dir"/*armeabi-v7a*.apk | head -n 1)" "out/Starfish-TV-armeabi-v7a-$CODE.apk"
           # The notes: what's typed in the box, or else PRIVATE_TEST_NOTES.md (what's changed since the last
           # test build), or else the last commit's title.
           if [ -n "$NOTES" ]; then
@@ -181,7 +184,7 @@ jobs:
             echo "PRIVATE_TEST_NOTES.md has nothing listed: using the last commit's title."
           fi
           cat out/test-notes.md
-          gh release create "mobile-test-$CODE" "out/Nuvio-IPTV-Mobile-Test-$CODE.apk" "out/openvpn2-corresponding-source.tar.gz" -R "$TEST_REPO" \
+          gh release create "mobile-test-$CODE" "out/Starfish-Phone-arm64-v8a-$CODE.apk" "out/Starfish-TV-armeabi-v7a-$CODE.apk" "out/openvpn2-corresponding-source.tar.gz" -R "$TEST_REPO" \
             --title "Mobile $NAME" --notes-file out/test-notes.md --prerelease
           echo "::notice title=Test build ready::$NAME was published on $TEST_REPO."
 

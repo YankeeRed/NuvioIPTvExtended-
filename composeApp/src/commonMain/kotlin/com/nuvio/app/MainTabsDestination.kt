@@ -59,6 +59,9 @@ import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.ThemeSettingsRepository
+import com.nuvio.app.tv.TvMode
+import com.nuvio.app.tv.TvRail
+import com.nuvio.app.tv.TvRailWidth
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import nuvio.composeapp.generated.resources.Res
@@ -103,7 +106,8 @@ internal fun MainTabsDestination(
         val useMenu = PhoneMenu.supported && !useNativeNavigation
         val mediaShowing by MediaPages.showing.collectAsStateWithLifecycle()
         val isTabletLayout = rememberTabLayout(
-            wide = useTabletFloatingTabBar || maxWidth >= 768.dp,
+            // A TV keeps the phone's pages, with the menu at the side.
+            wide = !TvMode.on && (useTabletFloatingTabBar || maxWidth >= 768.dp),
             keepNuTubeHost = useMenu && mediaShowing == MediaPages.VIDEOS,
         )
         val tabActions = remember(actions, isTabletLayout) { actions(isTabletLayout) }
@@ -117,8 +121,9 @@ internal fun MainTabsDestination(
         val navBarHazeState = rememberHazeState()
         val chosenNavBarStyle by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
         // The ticket look has one bar of its own, fixed at the bottom like the classic one.
-        val docked = LocalTicketLook.current && !isTabletLayout && !useNativeBottomTabs
-        val navBarStyleSetting = if (docked) NavBarStyle.CLASSIC else chosenNavBarStyle
+        val tv = TvMode.on
+        val docked = LocalTicketLook.current && !isTabletLayout && !useNativeBottomTabs && !tv
+        val navBarStyleSetting = if (docked || tv) NavBarStyle.CLASSIC else chosenNavBarStyle
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         val liveTvSettings by remember { LiveTvPreferences.settings }.collectAsStateWithLifecycle()
         val showLiveTvTab = liveTvSettings.showInSidebar
@@ -270,11 +275,14 @@ internal fun MainTabsDestination(
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(start = if (tv) TvRailWidth else 0.dp)
                 .alpha(if (initialHomeReady) 1f else 0f),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (docked) {
+                if (tv) {
+                    // The menu is at the side.
+                } else if (docked) {
                     val onHome = selectedTab == AppScreenTab.Home && mediaShowing == null && section.isEmpty()
                     val player = MediaPages.musicBar
                     val sectionBar = MediaPages.sectionBar
@@ -464,6 +472,21 @@ internal fun MainTabsDestination(
                     )
                 }
             }
+        }
+
+        if (tv && initialHomeReady) {
+            fun railItem(page: MenuPage) = FloatingNavigationItem(
+                selected = if (page == MenuPage.Settings) mediaShowing == null && selectedTab == AppScreenTab.Settings else pageSelected(page),
+                onClick = { if (page == MenuPage.Settings) { MediaPages.close(); onTabSelected(AppScreenTab.Settings) } else openPage(page) },
+                icon = if (page.drawable == null) page.vector else null,
+                drawable = page.drawable,
+                label = pageLabels.getValue(page),
+            )
+            TvRail(
+                items = (barPages + PhoneMenu.morePages(menuLayout, visiblePages)).distinct().sortedBy { it == MenuPage.Settings }.map(::railItem),
+                section = section.map { tab -> FloatingNavigationItem(selected = tab.selected, onClick = { pickSection(tab.id) }, icon = tab.icon, label = tab.label) },
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
         }
     }
 }

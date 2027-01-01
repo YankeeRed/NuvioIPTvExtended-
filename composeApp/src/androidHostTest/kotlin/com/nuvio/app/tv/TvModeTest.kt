@@ -1,0 +1,138 @@
+package com.nuvio.app.tv
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.view.KeyEvent
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.FloatingNavigationItem
+import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.core.ui.nuvio
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The app on a television. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class, qualifiers = "en-rUS-w960dp-h540dp-land-television-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class TvModeTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Before fun on() { TvMode.on = true }
+    @After fun off() { TvMode.on = false }
+
+    @Test fun arrowsAndOkOnThePicture() {
+        fun on(key: Key, live: Boolean = false, offered: Boolean = false) = tvPlayerAction(key, onVideo = true, live = live, offered = offered)
+        assertEquals(TvPlayerAction.SHOW_CONTROLS, on(Key.DirectionCenter))
+        assertEquals(TvPlayerAction.CONFIRM, on(Key.DirectionCenter, offered = true))
+        assertEquals(TvPlayerAction.BACK_10, on(Key.DirectionLeft))
+        assertEquals(TvPlayerAction.CHANNEL_UP, on(Key.DirectionUp, live = true))
+        assertNull(on(Key.ChannelUp))
+        assertNull(on(Key.A))
+        // On a button the arrows move, and only keep the controls from fading.
+        assertEquals(TvPlayerAction.STILL_HERE, tvPlayerAction(Key.DirectionLeft, onVideo = false, live = false, offered = true))
+        assertEquals(TvPlayerAction.TOGGLE, tvPlayerAction(Key.MediaPlayPause, onVideo = false, live = false, offered = false))
+    }
+
+    @Test fun channelsGoRoundTheList() {
+        val list = listOf("a", "b", "c")
+        assertEquals("c", neighbour(list, { it == "b" }, 1))
+        assertEquals("a", neighbour(list, { it == "c" }, 1))
+        assertEquals("c", neighbour(list, { it == "a" }, -1))
+        assertEquals("a", neighbour(list, { it == "gone" }, 1))
+        assertNull(neighbour(emptyList<String>(), { true }, 1))
+    }
+
+    @Test fun theFrameIsWhereTheRemoteIs() {
+        val second = FocusRequester()
+        var opened = ""
+        compose.setContent {
+            NuvioTheme(ticketLook = true) {
+                Row(Modifier.fillMaxSize().background(MaterialTheme.nuvio.colors.background)) {
+                    TvRail(
+                        listOf("Home" to Icons.Filled.Home, "Live TV" to Icons.Filled.LiveTv).map { (name, icon) ->
+                            FloatingNavigationItem(selected = name == "Home", onClick = { opened = name }, icon = icon, label = name)
+                        },
+                        emptyList(),
+                    )
+                    Box(Modifier.padding(40.dp).size(100.dp, 60.dp).focusRequester(second).clickable { opened = "box" }) { Text("Box") }
+                }
+            }
+        }
+        compose.onNodeWithText("Live TV").performClick()
+        assertEquals("Live TV", opened)
+        val root = compose.activity.window.decorView as ViewGroup
+        compose.runOnIdle { assertTrue(second.requestFocus()) }
+        compose.waitForIdle()
+        if (!root.isInTouchMode) {
+            val spot = compose.runOnIdle { FocusRing.focusedSpot(root) }
+            val density = root.resources.displayMetrics.density
+            assertEquals(((88 + 40) * density).toInt(), spot.left)
+            assertEquals((100 * density).toInt(), spot.width())
+        }
+        save("tv-rail")
+    }
+
+    @Test fun holdingBackTurnsThePointerOnAndOkTaps() {
+        var taps = 0
+        compose.setContent { Box(Modifier.fillMaxSize().clickable { taps++ }) }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            val pointer = TvPointer(compose.activity)
+            fun key(action: Int, code: Int, flags: Int = 0, repeat: Int = 0) = pointer.onKey(KeyEvent(0, 0, action, code, repeat, 0, 0, 0, flags))
+            assertFalse(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+            assertFalse(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+            assertTrue(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, KeyEvent.FLAG_LONG_PRESS, 1))
+            // Letting go doesn't also go back.
+            assertTrue(key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+            assertTrue(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+            assertTrue(key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+            assertFalse(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+            assertFalse(key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+        }
+        compose.waitForIdle()
+        assertEquals(1, taps)
+    }
+
+    private fun save(name: String) {
+        compose.waitForIdle()
+        val folder = System.getenv("NUVIO_TEST_SCREENSHOTS")?.takeIf { it.isNotBlank() } ?: return
+        val target = File(folder, "$name.jpg").apply { parentFile!!.mkdirs() }
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+    }
+}

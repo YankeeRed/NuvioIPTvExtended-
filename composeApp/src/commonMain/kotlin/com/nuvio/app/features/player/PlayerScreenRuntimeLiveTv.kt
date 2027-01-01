@@ -274,7 +274,10 @@ internal fun PlayerScreenRuntime.RenderLiveTvChannels() {
         }) else null,
         matchCenterEnabled = !LiveTvPlayback.isCatchup(activeSourceUrl) && !LiveTvPlayback.isRecording(activeSourceUrl) &&
             !LiveTvPlayback.isSportsClip(activeSourceUrl),
-        onPanelOpened = { controlsVisible = false },
+        onPanelOpened = {
+            controlsVisible = false
+            tvPanelsOpened++
+        },
         onSwitch = { channel, nowTitle -> switchLiveChannel(channel, nowTitle) },
         // Works for any live channel: Multiview opens with this channel in the first pane.
         onOpenMultiview = if (!isMultiviewSupported || openMultiview == null) null else {

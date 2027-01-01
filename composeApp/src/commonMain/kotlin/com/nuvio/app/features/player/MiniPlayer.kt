@@ -205,7 +205,8 @@ internal fun isPlayingForBack(snapshot: PlayerPlaybackSnapshot, shouldPlay: Bool
 
 /** Back leaves a video that is playing in the small window; a paused one is closed. */
 internal fun PlayerScreenRuntime.goesToMiniPlayerOnBack(party: Boolean): Boolean =
-    isPlayingForBack(playbackSnapshot, shouldPlay) && canMoveToMiniPlayer(party)
+    // With a remote, Back means out of the video; the small window has its own button.
+    !com.nuvio.app.tv.TvMode.on && isPlayingForBack(playbackSnapshot, shouldPlay) && canMoveToMiniPlayer(party)
 
 internal fun PlayerScreenRuntime.leavePlayer(party: Boolean) {
     flushWatchProgress()

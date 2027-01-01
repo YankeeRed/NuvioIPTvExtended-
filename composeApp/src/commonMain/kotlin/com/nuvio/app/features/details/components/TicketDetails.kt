@@ -65,6 +65,8 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
+import com.nuvio.app.tv.rememberTvFirstFocus
+import com.nuvio.app.tv.tvFocus
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.details_director
 import nuvio.composeapp.generated.resources.details_writer
@@ -115,6 +117,7 @@ internal fun TicketDetailActions(
         val ink = if (playEnabled) colors.onAccent else colors.textMuted
         Row(
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(4.dp)).background(if (playEnabled) colors.accent else colors.surfaceCard)
+                .tvFocus(rememberTvFirstFocus())
                 .combinedClickable(enabled = playEnabled, role = Role.Button, onLongClick = onPlayLongClick, onClick = onPlayClick)
                 .padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,

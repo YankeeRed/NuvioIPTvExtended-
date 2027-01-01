@@ -1,0 +1,284 @@
+package com.nuvio.app.tv
+
+import android.app.Activity
+import android.app.Application
+import android.app.UiModeManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.Choreographer
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.inspector.WindowInspector
+import com.nuvio.app.R
+import java.util.WeakHashMap
+
+/**
+ * Makes the phone's pages work from the couch. Every button can be reached with the remote already; what a TV needs on
+ * top is to show where the remote is, and a way to the few things that only know a finger.
+ */
+object TvRemote {
+    private val watched = WeakHashMap<View, FocusRing>()
+    private val pointers = WeakHashMap<Activity, TvPointer>()
+
+    fun isTv(context: Context): Boolean {
+        val mode = context.getSystemService(UiModeManager::class.java)?.currentModeType
+        return mode == Configuration.UI_MODE_TYPE_TELEVISION || context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
+
+    fun install(app: Application) {
+        if (!isTv(app)) return
+        TvMode.on = true
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) = watch(activity.window.decorView)
+            override fun onActivityDestroyed(activity: Activity) { pointers.remove(activity)?.stop() }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+        })
+    }
+
+    /** Called with every button before the page gets it. True: it was for the pointer. */
+    fun onKey(activity: Activity, event: KeyEvent): Boolean =
+        TvMode.on && pointers.getOrPut(activity) { TvPointer(activity) }.onKey(event)
+
+    private fun watch(root: View) {
+        if (root !is ViewGroup || watched.containsKey(root)) return
+        val ring = FocusRing(root)
+        watched[root] = ring
+        root.overlay.add(ring)
+        root.viewTreeObserver.addOnPreDrawListener(ring)
+        // A window or a menu opened on top: it gets a ring of its own.
+        root.viewTreeObserver.addOnWindowFocusChangeListener { listOf(0L, 120L, 400L, 1_000L).forEach { root.postDelayed(::lookForWindows, it) } }
+        root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+            override fun onViewDetachedFromWindow(view: View) { watched.remove(view) }
+        })
+    }
+
+    private fun lookForWindows() {
+        if (Build.VERSION.SDK_INT >= 29) WindowInspector.getGlobalWindowViews().forEach(::watch)
+    }
+}
+
+/** A bright frame around what OK would press, in every window of the app. */
+internal class FocusRing(private val root: ViewGroup) : Drawable(), ViewTreeObserver.OnPreDrawListener {
+    private val density = root.resources.displayMetrics.density
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFFFFC65C.toInt(); strokeWidth = 3f * density }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xB3000000.toInt(); strokeWidth = 6f * density }
+    private val spot = Rect()
+    private val frame = RectF()
+
+    override fun onPreDraw(): Boolean {
+        val now = focusedSpot(root)
+        if (now != spot) {
+            spot.set(now)
+            setBounds(0, 0, root.width, root.height)
+            invalidateSelf()
+            root.invalidate()
+        }
+        return true
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (spot.isEmpty) return
+        val inset = 3f * density
+        frame.set(spot)
+        frame.inset(-inset, -inset)
+        // At the edge of the screen the frame stays in sight.
+        frame.intersect(inset, inset, root.width - inset, root.height - inset)
+        val round = minOf(10f * density, frame.height() / 2, frame.width() / 2)
+        canvas.drawRoundRect(frame, round, round, edge)
+        canvas.drawRoundRect(frame, round, round, line)
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(filter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+
+    companion object {
+        private val NONE = Rect()
+
+        /** Where the remote is in [root], or an empty place: nowhere, or on something as large as the screen. */
+        fun focusedSpot(root: ViewGroup): Rect {
+            if (root.isInTouchMode) return NONE
+            val view = root.findFocus()?.takeIf { it !== root } ?: return NONE
+            val at = Rect()
+            view.getFocusedRect(at)
+            if (at.isEmpty || at.left == Int.MIN_VALUE) return NONE
+            runCatching { root.offsetDescendantRectToMyCoords(view, at) }.onFailure { return NONE }
+            if (!at.intersect(0, 0, root.width, root.height)) return NONE
+            if (at.width() >= root.width * 0.96f && at.height() >= root.height * 0.9f) return NONE
+            return at
+        }
+    }
+}
+
+/**
+ * A pointer moved with the arrows, for what has no button: dragging a list into another order, a slider, a drawing.
+ * Holding Back turns it on and off. OK is the finger; at the edge of the screen it scrolls.
+ */
+internal class TvPointer(private val activity: Activity) : Choreographer.FrameCallback {
+    private val root get() = activity.window.decorView as ViewGroup
+    private val arrow = PointerArrow(activity.resources.displayMetrics.density)
+    private val held = mutableSetOf<Int>()
+    private var on = false
+    private var swallowBack = false
+    private var x = 0f
+    private var y = 0f
+    private var speed = 0f
+    private var lastFrame = 0L
+    private var pressedAt = 0L
+
+    fun onKey(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (down && event.isLongPress) {
+                swallowBack = true
+                toggle()
+            }
+            if (!swallowBack) return false
+            if (!down) swallowBack = false
+            return true
+        }
+        if (!on) return false
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (down && held.add(event.keyCode) && held.size == 1) {
+                    speed = START_SPEED
+                    lastFrame = 0L
+                    Choreographer.getInstance().postFrameCallback(this)
+                } else if (!down) held.remove(event.keyCode)
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (event.repeatCount == 0) {
+                if (down) {
+                    pressedAt = SystemClock.uptimeMillis()
+                    touch(MotionEvent.ACTION_DOWN)
+                } else if (pressedAt != 0L) {
+                    touch(MotionEvent.ACTION_UP)
+                    pressedAt = 0L
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun toggle() {
+        on = !on
+        if (on) {
+            x = root.width / 2f
+            y = root.height / 2f
+            place()
+            root.overlay.add(arrow)
+            android.widget.Toast.makeText(activity, R.string.tv_pointer_on, android.widget.Toast.LENGTH_LONG).show()
+        } else stop()
+    }
+
+    fun stop() {
+        on = false
+        held.clear()
+        if (pressedAt != 0L) {
+            touch(MotionEvent.ACTION_CANCEL)
+            pressedAt = 0L
+        }
+        root.overlay.remove(arrow)
+    }
+
+    override fun doFrame(frameTimeNanos: Long) {
+        if (held.isEmpty() || !on) return
+        val seconds = if (lastFrame == 0L) 0.016f else ((frameTimeNanos - lastFrame) / 1_000_000_000f).coerceAtMost(0.05f)
+        lastFrame = frameTimeNanos
+        speed = (speed + ACCELERATION * seconds).coerceAtMost(TOP_SPEED)
+        val step = speed * seconds * activity.resources.displayMetrics.density
+        val dx = (if (KeyEvent.KEYCODE_DPAD_RIGHT in held) step else 0f) - (if (KeyEvent.KEYCODE_DPAD_LEFT in held) step else 0f)
+        val dy = (if (KeyEvent.KEYCODE_DPAD_DOWN in held) step else 0f) - (if (KeyEvent.KEYCODE_DPAD_UP in held) step else 0f)
+        val edge = 2f * activity.resources.displayMetrics.density
+        // Already at the edge: the page moves instead.
+        if (pressedAt == 0L) {
+            if (dy < 0 && y <= edge) scroll(0f, 1f)
+            if (dy > 0 && y >= root.height - edge) scroll(0f, -1f)
+            if (dx < 0 && x <= edge) scroll(-1f, 0f)
+            if (dx > 0 && x >= root.width - edge) scroll(1f, 0f)
+        }
+        x = (x + dx).coerceIn(0f, root.width.toFloat())
+        y = (y + dy).coerceIn(0f, root.height.toFloat())
+        place()
+        if (pressedAt != 0L) touch(MotionEvent.ACTION_MOVE)
+        Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    private fun place() = arrow.moveTo(x, y)
+
+    private fun touch(action: Int) {
+        val event = MotionEvent.obtain(pressedAt, SystemClock.uptimeMillis(), action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        activity.dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    private fun scroll(sideways: Float, up: Float) {
+        val now = SystemClock.uptimeMillis()
+        val finger = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
+        val at = MotionEvent.PointerCoords().apply {
+            x = this@TvPointer.x.coerceIn(1f, root.width - 1f)
+            y = this@TvPointer.y.coerceIn(1f, root.height - 1f)
+            setAxisValue(MotionEvent.AXIS_HSCROLL, sideways * SCROLL)
+            setAxisValue(MotionEvent.AXIS_VSCROLL, up * SCROLL)
+        }
+        val event = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(finger), arrayOf(at), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+        activity.dispatchGenericMotionEvent(event)
+        event.recycle()
+    }
+
+    private companion object {
+        const val START_SPEED = 90f
+        const val TOP_SPEED = 620f
+        const val ACCELERATION = 700f
+        const val SCROLL = 0.25f
+    }
+}
+
+private class PointerArrow(private val density: Float) : Drawable() {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC65C.toInt() }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF14110A.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.5f * density; strokeJoin = Paint.Join.ROUND }
+    private val shape = Path().apply {
+        moveTo(0f, 0f); lineTo(0f, 22f); lineTo(5.5f, 17f); lineTo(9.5f, 26f); lineTo(13.5f, 24f); lineTo(9.5f, 15.5f); lineTo(17f, 15.5f); close()
+    }
+
+    fun moveTo(x: Float, y: Float) {
+        setBounds(x.toInt(), y.toInt(), (x + 20 * density).toInt(), (y + 30 * density).toInt())
+        invalidateSelf()
+    }
+
+    override fun draw(canvas: Canvas) {
+        canvas.save()
+        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+        canvas.scale(density, density)
+        line.strokeWidth = 1.5f
+        canvas.drawPath(shape, fill)
+        canvas.drawPath(shape, line)
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(filter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
