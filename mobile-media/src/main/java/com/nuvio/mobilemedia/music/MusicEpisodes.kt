@@ -11,9 +11,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** How far a podcast episode was listened to or watched. */
+/** How far a podcast episode was listened to or watched. [watched]: last on as a video. */
 @Serializable
-internal data class EpisodePlace(val song: StoredSong, val positionMs: Long, val durationMs: Long, val at: Long, val done: Boolean = false) {
+internal data class EpisodePlace(val song: StoredSong, val positionMs: Long, val durationMs: Long, val at: Long, val done: Boolean = false, val watched: Boolean = false) {
     val fraction: Float get() = if (done) 1f else if (durationMs <= 0L) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     val leftMs: Long get() = (durationMs - positionMs).coerceAtLeast(0L)
 }
@@ -49,9 +49,9 @@ internal class MusicEpisodesStore(private val library: MusicRuntime) {
     fun resumeAt(id: String): Long = _places.value[id]?.takeUnless { it.done }?.let { (it.positionMs - 3_000L).coerceAtLeast(0L) } ?: 0L
 
     @Synchronized
-    fun note(song: Song, positionMs: Long, durationMs: Long, now: Long = System.currentTimeMillis()) {
+    fun note(song: Song, positionMs: Long, durationMs: Long, now: Long = System.currentTimeMillis(), watched: Boolean = false) {
         if (!song.isEpisode || library.removed) return
-        val place = placeIn(song.toStoredSong().copy(localUri = null, localPath = null), positionMs, durationMs, now) ?: return
+        val place = placeIn(song.toStoredSong().copy(localUri = null, localPath = null), positionMs, durationMs, now)?.copy(watched = watched) ?: return
         keep(_places.value + (song.videoId to place))
     }
 

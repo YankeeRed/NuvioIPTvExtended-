@@ -29,6 +29,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -269,6 +272,47 @@ class HomeTicketTest {
         val picked = latestOfEachKind(items, times, HomeSorter(setOf("tt7")))
         assertEquals(listOf("x", "tt2", "tt5", "tt3", "tt6", "tt7"), picked.map { it.parentMetaId })
         assertEquals(listOf("tt8"), latestOfEachKind(items.takeLast(1), emptyMap(), HomeSorter(emptySet())).map { it.parentMetaId })
+    }
+
+    private fun begun(id: String, at: Long, podcast: Boolean, open: () -> Unit = {}, remove: () -> Unit = {}) =
+        ContinueMedia(id, "$id title", "$id maker", "https://example.com/$id.jpg", 20 * 60_000L, 65 * 60_000L, at, podcast, open, remove)
+
+    @Test fun aPodcastTicketGoesOnAndCanBeRemoved() {
+        var opened = 0
+        var removed = 0
+        compose.setContent {
+            Look {
+                TicketThemed(TicketPalette.Amber) {
+                    Column(Modifier.fillMaxSize().background(MaterialTheme.nuvio.colors.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ContinueMediaTicket(begun("Podcast", 1, true, { opened++ }, { removed++ }))
+                    }
+                }
+            }
+        }
+        settle(); save("home-continue-media")
+        compose.onNodeWithText("Podcast maker").assertIsDisplayed()
+        compose.onAllNodes(hasClickAction())[0].performClick()
+        assertEquals(1, opened)
+        compose.onAllNodes(hasClickAction())[0].performTouchInput { longClick() }
+        compose.onNodeWithText("Remove").performClick()
+        assertEquals(1, removed)
+    }
+
+    @Test fun showsStayVisibleNextToAPodcast() {
+        var items by mutableStateOf(emptyList<ContinueWatchingItem>())
+        val podcast = listOf(begun("Podcast", 1, true))
+        compose.setContent {
+            Look { TicketThemed(TicketPalette.Amber) { HomeContinueWatchingSection(items, ContinueWatchingSectionStyle.Card, WatchProgressSource.NUVIO_SYNC, podcasts = podcast) } }
+        }
+        compose.onNodeWithText("Podcast title").assertIsDisplayed()
+        fun show() = ContinueWatchingItem("tt1", "movie", "tt1", "Night Harbor", "", null, resumePositionMs = 1, durationMs = 10, progressFraction = 0.1f)
+        // The same show again, as a new object: Home makes a new list whenever something about it changes.
+        repeat(3) {
+            items = List(1) { show() } + List(it % 2) { show().copy(parentMetaId = "tt2", videoId = "tt2", title = "Foxes") }
+            settle()
+            compose.onNodeWithText("Night Harbor").assertIsDisplayed()
+        }
+        save("home-continue-podcast")
     }
 
     @Config(qualifiers = "w340dp-h620dp-xhdpi")

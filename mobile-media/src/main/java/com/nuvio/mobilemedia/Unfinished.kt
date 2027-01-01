@@ -21,7 +21,8 @@ data class UnfinishedMedia(
 /** Reads what [profile] left unfinished, the last one first, without starting Music or Free-Tube. */
 suspend fun MobileMedia.unfinished(context: Context, profile: Int, music: Boolean, videos: Boolean): List<UnfinishedMedia> = withContext(Dispatchers.IO) {
     val app = context.applicationContext
-    val podcasts = if (!music) emptyList() else savedEpisodes(app, profile).unfinished().take(MOST).map {
+    // An episode that was watched is a video to the one who watched it, and Home has only what is listened to.
+    val podcasts = if (!music) emptyList() else savedEpisodes(app, profile).unfinished().filter { !it.watched }.take(MOST).map {
         UnfinishedMedia(it.song.videoId, it.song.title, it.song.artist.takeIf(String::isNotBlank), it.song.thumbnailUrl, it.positionMs, it.durationMs, it.at, podcast = true)
     }
     val begun = if (!videos) emptyList() else YouTubeProgress.unfinished(app, profile).take(MOST).map {

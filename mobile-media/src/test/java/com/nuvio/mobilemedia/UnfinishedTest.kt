@@ -24,7 +24,7 @@ class UnfinishedTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         fun place(id: String, at: Long, done: Boolean = false) = EpisodePlace(StoredSong(id, "Episode $id", "The Show", null, isEpisode = true), 60_000L, 3_600_000L, at, done)
         app.getSharedPreferences("nuvio_music_episodes_p7", Context.MODE_PRIVATE).edit()
-            .putString("places", Json.encodeToString(listOf(place("a", 1), place("b", 3), place("c", 2, done = true)))).commit()
+            .putString("places", Json.encodeToString(listOf(place("a", 1), place("b", 3), place("c", 2, done = true), place("d", 4).copy(watched = true)))).commit()
         val found = MobileMedia.unfinished(app, 7, music = true, videos = false)
         assertEquals(listOf("b", "a"), found.map { it.id })
         assertTrue(found.all { it.podcast && it.positionMs == 60_000L && it.maker == "The Show" })

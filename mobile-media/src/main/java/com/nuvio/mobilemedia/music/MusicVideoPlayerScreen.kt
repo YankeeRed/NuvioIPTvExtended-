@@ -271,7 +271,7 @@ internal fun MusicVideoPlayerScreen(
                     val threshold = if (duration > 0L) minOf(30_000L, duration / 2) else 30_000L
                     if (video.isEpisode && shown.videoId == video.videoId && now - notedAt >= 5_000L) {
                         notedAt = now
-                        MusicEpisodes.note(video, positionMs, duration)
+                        MusicEpisodes.note(video, positionMs, duration, watched = true)
                     }
                     if (listenRecorded) MusicPlays.heard(listenedMs)
                     if (!video.isEpisode && !listenRecorded && listenedMs >= threshold) {

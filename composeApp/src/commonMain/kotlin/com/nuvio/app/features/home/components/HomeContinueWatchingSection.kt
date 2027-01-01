@@ -25,7 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshots.Snapshot
+import com.nuvio.app.core.ui.DisintegrationTrackedItem
 import com.nuvio.app.core.ui.LocalTicketLook
+import com.nuvio.app.features.home.ticket.ContinueMedia
+import com.nuvio.app.features.home.ticket.ContinueMediaTicket
 import com.nuvio.app.features.home.ticket.ContinueTicket
 import com.nuvio.app.features.shuffle.ShuffleBadge
 import androidx.compose.runtime.Composable
@@ -289,8 +294,10 @@ internal fun HomeContinueWatchingSection(
     onItemClick: ((ContinueWatchingItem) -> Unit)? = null,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
+    /** Podcasts after the shows, in the ticket look. */
+    podcasts: List<ContinueMedia> = emptyList(),
 ) {
-    if (items.isEmpty()) return
+    if (items.isEmpty() && podcasts.isEmpty()) return
 
     if (sectionPadding != null && layout != null) {
         HomeContinueWatchingSectionContent(
@@ -307,6 +314,7 @@ internal fun HomeContinueWatchingSection(
             onItemClick = onItemClick,
             onItemLongPress = onItemLongPress,
             disintegrationRequest = disintegrationRequest,
+            podcasts = podcasts,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -324,10 +332,14 @@ internal fun HomeContinueWatchingSection(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
                 disintegrationRequest = disintegrationRequest,
+                podcasts = podcasts,
             )
         }
     }
 }
+
+/** A show or a podcast in the row. */
+private data class ContinueRowEntry(val key: String, val show: DisintegrationTrackedItem<String, ContinueWatchingItem>?, val podcast: ContinueMedia?)
 
 @Composable
 private fun HomeContinueWatchingSectionContent(
@@ -344,6 +356,7 @@ private fun HomeContinueWatchingSectionContent(
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
+    podcasts: List<ContinueMedia>,
 ) {
     key(dataSourceKey) {
         val disintegration = remember {
@@ -352,10 +365,23 @@ private fun HomeContinueWatchingSectionContent(
             )
         }
         val displayEntries = disintegration.sync(dataSourceKey, items, disintegrationRequest)
+        val entries = displayEntries.map { ContinueRowEntry(it.key, it, null) } +
+            if (LocalTicketLook.current) podcasts.map { ContinueRowEntry(it.key, null, it) } else emptyList()
+        // The podcasts can be there before the shows are: the row stays at its start when those come in front.
+        val front = entries.firstOrNull()?.key
+        val before = remember { arrayOf(front) }
+        SideEffect {
+            if (before[0] != front) {
+                before[0] = front
+                Snapshot.withoutReadObservation {
+                    if (!listState.isScrollInProgress && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+                }
+            }
+        }
 
         NuvioShelfSection(
             title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
-            entries = displayEntries,
+            entries = entries,
             modifier = modifier,
             headerHorizontalPadding = sectionPadding,
             rowContentPadding = PaddingValues(horizontal = sectionPadding),
@@ -363,39 +389,42 @@ private fun HomeContinueWatchingSectionContent(
             key = { entry -> entry.key },
             animatePlacement = true,
             state = listState,
-        ) { entry ->
-            val item = entry.item
-            val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }
-            val onLongClick = if (entry.exiting) null else onItemLongPress?.let { { it(item) } }
-            DisintegratingContainer(
-                disintegrating = entry.exiting,
-                onDisintegrated = { disintegration.onDisintegrated(entry.key) },
-            ) {
-                if (LocalTicketLook.current) ContinueTicket(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick)
-                else when (style) {
-                    ContinueWatchingSectionStyle.Card -> ContinueWatchingCard(
-                        item = item,
-                        useEpisodeThumbnails = useEpisodeThumbnails,
-                        blurNextUp = blurNextUp,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
-                    ContinueWatchingSectionStyle.Wide -> ContinueWatchingWideCard(
-                        item = item,
-                        layout = layout,
-                        useEpisodeThumbnails = useEpisodeThumbnails,
-                        blurNextUp = blurNextUp,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
-                    ContinueWatchingSectionStyle.Poster -> ContinueWatchingPosterCard(
-                        item = item,
-                        layout = layout,
-                        useEpisodeThumbnails = useEpisodeThumbnails,
-                        blurNextUp = blurNextUp,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
+        ) { shown ->
+            shown.podcast?.let { ContinueMediaTicket(it) }
+            shown.show?.let { entry ->
+                val item = entry.item
+                val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }
+                val onLongClick = if (entry.exiting) null else onItemLongPress?.let { { it(item) } }
+                DisintegratingContainer(
+                    disintegrating = entry.exiting,
+                    onDisintegrated = { disintegration.onDisintegrated(entry.key) },
+                ) {
+                    if (LocalTicketLook.current) ContinueTicket(item, useEpisodeThumbnails, blurNextUp, onClick, onLongClick)
+                    else when (style) {
+                        ContinueWatchingSectionStyle.Card -> ContinueWatchingCard(
+                            item = item,
+                            useEpisodeThumbnails = useEpisodeThumbnails,
+                            blurNextUp = blurNextUp,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
+                        ContinueWatchingSectionStyle.Wide -> ContinueWatchingWideCard(
+                            item = item,
+                            layout = layout,
+                            useEpisodeThumbnails = useEpisodeThumbnails,
+                            blurNextUp = blurNextUp,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
+                        ContinueWatchingSectionStyle.Poster -> ContinueWatchingPosterCard(
+                            item = item,
+                            layout = layout,
+                            useEpisodeThumbnails = useEpisodeThumbnails,
+                            blurNextUp = blurNextUp,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
+                    }
                 }
             }
         }
