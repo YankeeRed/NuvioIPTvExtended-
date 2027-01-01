@@ -297,6 +297,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
      * the video from starting for minutes. They go on for a moment after a short video is done.
      */
     private fun saveSubtitles(item: DownloadItem, destination: File) {
+        // First, or this and the video both make the folder at the same moment and one of them fails.
+        directory.mkdirs()
         subtitleJobs.compute(item.fileName) { _, running ->
             running?.takeIf { it.isActive } ?: cleanupScope.launch {
                 try {
