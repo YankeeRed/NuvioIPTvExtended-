@@ -63,6 +63,7 @@ import nuvio.composeapp.generated.resources.cw_premiere
 import nuvio.composeapp.generated.resources.home_continue_watching_up_next
 import nuvio.composeapp.generated.resources.library_source_cloud
 import nuvio.composeapp.generated.resources.media_movie
+import nuvio.composeapp.generated.resources.sagas_special
 import nuvio.composeapp.generated.resources.streams_episode_badge
 import nuvio.composeapp.generated.resources.ticket_ep_left
 import nuvio.composeapp.generated.resources.ticket_episode
@@ -192,8 +193,16 @@ private fun ColumnScope.ContinueStub(item: ContinueWatchingItem, minutes: Int?) 
     val left = rememberEpisodesLeft(item)
     val today = CurrentDateProvider.todayIsoDate()
     when {
+        // A special is not one of the episodes that are left, so the stub says what it is instead of a number.
+        item.seasonNumber == 0 && minutes != null -> {
+            StubLine(stringResource(Res.string.sagas_special), colors.textPrimary.copy(alpha = 0.85f))
+            Spacer(Modifier.height(5.dp))
+            StubNumber(ticketMinutes(minutes), stringResource(Res.string.ticket_left), size = if (minutes < 60) 32.sp else 24.sp, color = colors.accent)
+            return
+        }
+        item.seasonNumber == 0 -> TicketTitle(stringResource(Res.string.sagas_special), 22.sp)
         left != null -> StubNumber(left.count.toString(), stringResource(Res.string.ticket_ep_left))
-        item.episodeNumber != null -> StubNumber(item.episodeNumber.toString(), stringResource(Res.string.ticket_episode))
+        item.episodeNumber != null -> StubNumber("E${item.episodeNumber}", stringResource(Res.string.ticket_episode))
         minutes != null -> {
             StubNumber(ticketMinutes(minutes), stringResource(Res.string.ticket_left), size = if (minutes < 60) 36.sp else 26.sp, color = colors.accent)
             return

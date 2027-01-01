@@ -300,6 +300,16 @@ class HomeTicketTest {
         assertEquals(1, removed)
     }
 
+    @Test fun aSpecialIsNotACountOfEpisodesLeft() {
+        compose.setContent {
+            Look { TicketThemed(TicketPalette.Amber) { HomeContinueWatchingSection(listOf(watching(shows[1], 0, 3, "The Beach Day", 0.2f, 4)), ContinueWatchingSectionStyle.Card, WatchProgressSource.NUVIO_SYNC) } }
+        }
+        settle(); save("home-continue-special")
+        compose.onNodeWithText("Special").assertIsDisplayed()
+        compose.onNodeWithText("3M", ignoreCase = true).assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithText("Episode").fetchSemanticsNodes().size)
+    }
+
     @Test fun onlyTheLastTwoPodcastsAndVideosAreInTheRow() {
         val all = listOf(begun("v1", 1, false), begun("p1", 2, true), begun("v2", 3, false), begun("p2", 4, true), begun("v3", 5, false), begun("p3", 6, true))
         assertEquals(listOf("p3", "v3", "p2", "v2"), lastMedia(all, videos = true).map { it.id })
