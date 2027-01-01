@@ -345,4 +345,5 @@ private val PlayerToolbarButton.labelRes: StringResource
         PlayerToolbarButton.VIDEO_SETTINGS -> Res.string.player_action_video_settings
         PlayerToolbarButton.SUBMIT_INTRO -> Res.string.submit_intro_action
         PlayerToolbarButton.SLEEP_TIMER -> Res.string.sleep_timer
+        PlayerToolbarButton.DOWNLOAD_NEXT -> Res.string.download_next
     }

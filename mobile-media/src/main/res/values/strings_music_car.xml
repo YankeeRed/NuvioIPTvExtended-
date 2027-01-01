@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_car_recent">Recent</string>
+    <string name="music_car_liked">Liked songs</string>
+    <string name="music_car_playlists">Playlists</string>
+    <string name="music_car_downloaded">Downloaded</string>
+    <string name="music_car_shuffle">Shuffle all</string>
+    <string name="music_car_yours">In the app</string>
+    <string name="music_car_youtube">YouTube Music</string>
+    <string name="music_car_open">Open Music on the phone once, then try again</string>
+</resources>

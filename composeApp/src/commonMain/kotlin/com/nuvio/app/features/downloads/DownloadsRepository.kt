@@ -63,7 +63,9 @@ object DownloadsRepository {
 
     /** What the active profile sees: shared downloads minus playlists and groups it hides or has PIN-locked. */
     val shownState: StateFlow<DownloadsUiState> by lazy {
-        combine(uiState, LiveTvPreferences.rawData, LiveTvPreferences.activeProfile) { state, _, _ -> state.shownToActiveProfile() }
+        combine(uiState, LiveTvPreferences.rawData, LiveTvPreferences.activeProfile, DownloadRemovals.pending) { state, _, _, removed ->
+            state.shownToActiveProfile().let { shown -> if (removed.isEmpty()) shown else DownloadsUiState(shown.items.filterNot { it.id in removed }) }
+        }
             .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, _uiState.value.shownToActiveProfile())
     }
 
@@ -188,6 +190,7 @@ object DownloadsRepository {
         playlistSource: PlaylistDownloadSource? = null,
         vodCategory: String? = null,
         smart: Boolean = false,
+        triedSources: List<String> = emptyList(),
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -294,6 +297,7 @@ object DownloadsRepository {
             playlistSource = playlistSource,
             vodCategory = vodCategory ?: playlistSource?.categoryUid,
             smart = smart,
+            triedSources = triedSources,
         )
 
         currentItems.add(0, item)

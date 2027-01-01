@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -796,9 +797,12 @@ internal fun StreamList(
     val filters = StreamFilters.picked
     val foundGroups = uiState.filteredGroups
     val sourceGroups = remember(foundGroups, filters) { StreamFilters.applyToGroups(foundGroups, filters) }
-    val filteredGroups = remember(sourceGroups, qualityState, uiState.selectedFilter) {
-        if (qualityState.listSort != com.nuvio.app.features.streams.quality.StreamListSort.BEST_QUALITY_FIRST) sourceGroups
-        else com.nuvio.app.features.streams.quality.StreamQualityRank.sortGroups(sourceGroups, combined = uiState.selectedFilter == null, label = bestFirstLabel, settings = qualityState)
+    var showBigger by rememberSaveable { mutableStateOf(false) }
+    val smallGroups = rememberSmallEnough(sourceGroups, showBigger)
+    val tooBig = if (smallGroups === sourceGroups) 0 else sourceGroups.sumOf { it.streams.size } - smallGroups.sumOf { it.streams.size }
+    val filteredGroups = remember(smallGroups, qualityState, uiState.selectedFilter) {
+        if (qualityState.listSort != com.nuvio.app.features.streams.quality.StreamListSort.BEST_QUALITY_FIRST) smallGroups
+        else com.nuvio.app.features.streams.quality.StreamQualityRank.sortGroups(smallGroups, combined = uiState.selectedFilter == null, label = bestFirstLabel, settings = qualityState)
     }
     val hasGroups = filteredGroups.isNotEmpty()
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
@@ -897,6 +901,7 @@ internal fun StreamList(
                         )
                     }
                 }
+                if (tooBig > 0) item(key = "mobile-data-limit") { BiggerSourcesHidden(tooBig) { showBigger = true } }
                 filteredGroups.forEachIndexed { groupIndex, group ->
                     streamSection(
                         sectionKey = streamSectionRenderKey(groupIndex = groupIndex, group = group),
@@ -1282,6 +1287,29 @@ private fun LoadingStateBlock(
 }
 
 /** Sources were found, but none fits the filters. */
+/** [groups] without what is too big for mobile data, while the phone is on it. */
+@Composable
+internal fun rememberSmallEnough(groups: List<AddonStreamGroup>, showBigger: Boolean): List<AddonStreamGroup> {
+    val saved by com.nuvio.app.features.streams.quality.ConnectionQuality.limit.collectAsStateWithLifecycle()
+    val limit = remember(saved) { com.nuvio.app.features.streams.quality.ConnectionQuality.now() }
+    val known = remember(limit) { mutableMapOf<StreamItem, Boolean>() }
+    return remember(groups, limit, showBigger) { if (showBigger) groups else limit.keepInGroups(groups, known) }
+}
+
+/** Says that the limit for mobile data hides [count] sources, with a way to see them anyway. */
+@Composable
+internal fun BiggerSourcesHidden(count: Int, modifier: Modifier = Modifier, onShow: () -> Unit) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(Res.string.mobile_limit_hidden, count),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        androidx.compose.material3.TextButton(onClick = onShow) { Text(stringResource(Res.string.mobile_limit_show)) }
+    }
+}
+
 @Composable
 internal fun StreamFiltersHideAll(modifier: Modifier = Modifier) {
     Column(

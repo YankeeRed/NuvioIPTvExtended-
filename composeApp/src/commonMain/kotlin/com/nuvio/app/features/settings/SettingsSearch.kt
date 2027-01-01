@@ -297,6 +297,12 @@ internal fun settingsSearchEntries(
         title = stringResource(Res.string.backup_title),
         description = stringResource(Res.string.backup_desc),
     )
+    addPage(
+        page = SettingsPage.Health,
+        key = "health",
+        title = stringResource(Res.string.health_title),
+        description = stringResource(Res.string.health_desc),
+    )
     if (com.nuvio.app.features.datause.DataUsePlatform.available) addPage(
         page = SettingsPage.DataUsage,
         key = "data-usage",

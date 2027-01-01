@@ -51,6 +51,8 @@ import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.cloud.seasonPlace
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.library.EpisodePickDialog
+import com.nuvio.app.features.updater.StarfishNap
+import com.nuvio.app.features.updater.StarfishRunner
 import com.nuvio.app.features.watched.WatchedRepository
 import kotlinx.coroutines.CancellationException
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -133,6 +135,10 @@ fun DownloadsScreen(
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val smartSettings by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
     val speeds = rememberDownloadSpeeds(uiState.items)
+    val run = rememberDownloadRun(uiState.items)
+    val makeRoom = remember(uiState.items, smartSettings, watchProgressState, watchedState) {
+        if (smartSettings.bytesOverLimit(uiState.items) > 0L) SmartDownloads.makeRoom(smartSettings) else emptyList()
+    }
     val watchStatusOf = remember(watchProgressState, watchedState) {
         { item: DownloadItem -> item.watchStatus(watchProgressState) }
     }
@@ -223,6 +229,8 @@ fun DownloadsScreen(
                 onFilter = { filter = it },
                 speeds = speeds,
                 smart = smartSettings,
+                run = run,
+                makeRoom = makeRoom,
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
                 onOpenShow = { item ->
@@ -300,6 +308,8 @@ private fun LazyListScope.downloadsRootContent(
     onFilter: (DownloadFilter) -> Unit,
     speeds: Map<String, Long>,
     smart: SmartDownloadSettings,
+    run: DownloadRun?,
+    makeRoom: List<DownloadItem>,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
     onPlay: (DownloadItem) -> Unit,
     onOpenShow: (DownloadItem) -> Unit,
@@ -337,6 +347,14 @@ private fun LazyListScope.downloadsRootContent(
             mediaShown = source != null && media.isNotEmpty(),
         )
     }
+    if (showMovies && smart.bytesOverLimit(items) > 0L) item(key = "storage_limit") {
+        StorageLimitCard(
+            limitGb = smart.storageLimitGb,
+            usedBytes = items.sumOf { it.sizeOnDiskBytes },
+            toRemove = makeRoom,
+            onRemove = { DownloadRemovals.remove(makeRoom, keepAfterUndo = false) },
+        )
+    }
     // Filter chips only when there's more than films and shows to tell apart.
     if (source != null && media.isNotEmpty()) item(key = "filters") {
         DownloadFilterChips(
@@ -347,6 +365,8 @@ private fun LazyListScope.downloadsRootContent(
             onSelect = onFilter,
         )
     }
+
+    if (run != null && showMovies) item(key = "starfish") { StarfishRunner(progress = run.progress, done = run.done) }
 
     if (activeItems.isNotEmpty() || activeMedia.isNotEmpty()) {
         item(key = "active_card") {
@@ -571,21 +591,7 @@ private fun DownloadsEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
     ) {
-        Box(
-            modifier = Modifier
-                .padding(bottom = NuvioTokens.Space.s8)
-                .size(NuvioTokens.Space.s64)
-                .clip(tokens.shapes.avatar)
-                .background(tokens.colors.surfaceCard),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Download,
-                contentDescription = null,
-                tint = tokens.colors.textMuted,
-                modifier = Modifier.size(NuvioTokens.Icon.xl),
-            )
-        }
+        StarfishNap(Modifier.padding(bottom = NuvioTokens.Space.s8))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,

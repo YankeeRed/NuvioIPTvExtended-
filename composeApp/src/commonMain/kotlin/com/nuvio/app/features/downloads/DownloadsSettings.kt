@@ -54,6 +54,11 @@ import nuvio.composeapp.generated.resources.dlp_show_button
 import nuvio.composeapp.generated.resources.dlp_show_button_desc
 import nuvio.composeapp.generated.resources.dlp_when
 import nuvio.composeapp.generated.resources.dlp_where
+import nuvio.composeapp.generated.resources.download_help_title
+import nuvio.composeapp.generated.resources.download_limit_desc
+import nuvio.composeapp.generated.resources.download_limit_title
+import nuvio.composeapp.generated.resources.download_switch_desc
+import nuvio.composeapp.generated.resources.download_switch_title
 import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.playlist_download_choose
 import nuvio.composeapp.generated.resources.smart_downloads_background
@@ -196,6 +201,31 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
             }
         }
     }
+    item(key = "downloads_help") {
+        val smart by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
+        SettingsSection(title = stringResource(Res.string.download_help_title), isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.download_switch_title),
+                    description = stringResource(Res.string.download_switch_desc),
+                    checked = smart.switchSources,
+                    isTablet = isTablet,
+                    onCheckedChange = { on -> DownloadsRepository.updateSmartSettings { it.copy(switchSources = on) } },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DownloadChoiceRow(
+                    title = stringResource(Res.string.download_limit_title),
+                    description = stringResource(Res.string.download_limit_desc),
+                    choices = StorageLimitChoices.map { gb ->
+                        if (gb == 0) stringResource(Res.string.smart_downloads_no_limit) else stringResource(Res.string.smart_downloads_gb, gb)
+                    },
+                    selected = StorageLimitChoices.indexOf(smart.storageLimitGb),
+                    isTablet = isTablet,
+                    onPick = { index -> DownloadsRepository.updateSmartSettings { it.copy(storageLimitGb = StorageLimitChoices[index]) } },
+                )
+            }
+        }
+    }
     item(key = "downloads_button") {
         val live by LiveTvPreferences.settings.collectAsStateWithLifecycle()
         SettingsGroup(isTablet = isTablet) {
@@ -218,6 +248,8 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
         }
     }
 }
+
+private val StorageLimitChoices = listOf(0, 10, 20, 30, 40, 60, 80, 100, 150, 200)
 
 /** Remove after watching: off, what Smart downloads saved, or every download. Asks first when that removes something now. */
 @Composable

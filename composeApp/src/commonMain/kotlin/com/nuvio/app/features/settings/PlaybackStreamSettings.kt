@@ -93,6 +93,8 @@ internal fun PlaybackStreamSettings(
             }
         }
 
+        if (!isIos) MobileDataLimitSection(isTablet)
+
         SettingsSection(
             title = stringResource(Res.string.settings_playback_section_stream_auto_play),
             isTablet = isTablet,

@@ -34,6 +34,25 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Music on the car's screen (Android Auto), also while the app is closed. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <service
+            android:name=".music.CarMusicService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <!-- Its covers: the car takes no pictures from the web. Only those in a list it was given can be opened. -->
+        <provider
+            android:name=".music.CarArtProvider"
+            android:authorities="${applicationId}.carart"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
         <!-- Free-Tube: a video goes on while the app isn't on screen. -->
         <service
             android:name=".VideoPlaybackService"

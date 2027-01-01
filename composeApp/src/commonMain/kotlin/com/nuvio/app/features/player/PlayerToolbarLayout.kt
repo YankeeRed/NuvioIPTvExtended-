@@ -18,6 +18,7 @@ enum class PlayerToolbarButton(val storageId: String) {
     VIDEO_SETTINGS("video_settings"),
     SUBMIT_INTRO("submit_intro"),
     SLEEP_TIMER("sleep_timer"),
+    DOWNLOAD_NEXT("download_next"),
 }
 
 enum class PlayerToolbarPlacement(val storageCode: String) {
@@ -85,4 +86,7 @@ internal data class PlayerExtraControls(
     val onRateClick: (() -> Unit)? = null,
     val sleepTimerOn: Boolean = false,
     val onSleepTimerClick: (() -> Unit)? = null,
+    /** While the next episode is being looked up. */
+    val savingNext: Boolean = false,
+    val onDownloadNextClick: (() -> Unit)? = null,
 )

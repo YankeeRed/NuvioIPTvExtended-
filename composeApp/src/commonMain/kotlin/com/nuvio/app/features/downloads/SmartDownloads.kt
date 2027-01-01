@@ -19,6 +19,7 @@ import com.nuvio.app.features.player.PlayerStreamsRepository
 import com.nuvio.app.features.player.isAnimeContent
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.servers.ServerStreams
+import com.nuvio.app.features.streams.STREAM_FILTER_UNKNOWN
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
@@ -38,9 +39,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,8 +59,13 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.smart_downloads_removed_many
-import nuvio.composeapp.generated.resources.smart_downloads_removed_one
+import nuvio.composeapp.generated.resources.download_limit_remove_watched
+import nuvio.composeapp.generated.resources.download_limit_toast
+import nuvio.composeapp.generated.resources.download_next_looking
+import nuvio.composeapp.generated.resources.download_next_no_source
+import nuvio.composeapp.generated.resources.download_next_none
+import nuvio.composeapp.generated.resources.download_next_saved
+import nuvio.composeapp.generated.resources.download_next_started
 import org.jetbrains.compose.resources.getString
 
 /** Settings › Downloads › Smart downloads. Kept with the downloads, so per phone and not synced. */
@@ -89,6 +97,10 @@ data class SmartDownloadSettings(
     val pickOnTap: Boolean = false,
     /** Picking for a whole season and season packs leave out watched episodes. */
     val onlyUnwatched: Boolean = false,
+    /** Gives a download that gets no answer the next best source, see [DownloadRescue]. */
+    val switchSources: Boolean = true,
+    /** The most room movies and shows should take on the phone, in GB; 0 is no limit. */
+    val storageLimitGb: Int = 0,
 )
 
 internal val SmartDownloadSettings.isOn: Boolean get() = episodes > 0 || nextAtPercent > 0
@@ -186,6 +198,19 @@ internal fun smartDownloadTiers(
     return scored.groupBy({ score(it.second) }, { it.first }).entries.sortedByDescending { it.key }.map { it.value }
 }
 
+/** The choices for a source that stands in for [item], which the user picked: as big as that one, in picture and file. */
+internal fun SmartDownloadSettings.likePicked(item: DownloadItem): SmartDownloadSettings {
+    val picked = StreamItem(name = item.streamTitle, description = item.streamSubtitle, addonName = item.providerName, addonId = item.providerAddonId.orEmpty())
+    val size = smartDownloadSizeBytes(item.totalBytes, listOf(item.streamTitle, item.streamSubtitle))
+    val picture = streamFilterTags(picked)[StreamFilterGroup.RESOLUTION].orEmpty() - STREAM_FILTER_UNKNOWN
+    return copy(
+        maxGb = if (size == null) 0 else (size * 3 / 2 / GB).toInt() + 1,
+        prefer = if (picture.isEmpty()) prefer else prefer + (StreamFilterGroup.RESOLUTION.name to picture),
+        preferForAnimeOnly = preferForAnimeOnly && picture.isEmpty(),
+        onlyPreferred = false,
+    )
+}
+
 /** The next [count] unwatched episodes that are out, from (or after) [season] × [episode]. */
 internal fun smartDownloadWindow(
     videos: List<MetaVideo>,
@@ -233,6 +258,7 @@ internal object SmartDownloads {
     private const val MAX_SOURCES_TRIED = 4
     private const val SEARCH_TIMEOUT_MS = 45_000L
     private const val RETRY_AFTER_MS = 60 * 60_000L
+    private const val LIMIT_TOAST_MS = 8_000L
     private const val REMOVE_DELAY_MS = 2_000L
     private const val SPARE_BYTES = 2L * GB
 
@@ -280,12 +306,53 @@ internal object SmartDownloads {
             isNextUp = false, logo = entry.logo, poster = entry.poster, background = entry.background,
         )
         scope.launch {
-            if (nextEpisode?.isActive == true) return@launch
+            if (nextEpisode?.isActive == true || saving.value) return@launch
             nextEpisode = launch {
                 runCatching { run(listOf(show), background = false, afterWatching = true) }
                     .onFailure { if (it is CancellationException) throw it else log.w(it) { "No next episode" } }
             }
         }
+    }
+
+    private val _saving = MutableStateFlow(false)
+    /** While the next episode is being looked up for the player's Download next button. */
+    val saving: StateFlow<Boolean> = _saving.asStateFlow()
+
+    /** Downloads the episode after this one because the user asked for it, whatever Smart downloads is set to. */
+    fun saveNext(type: String, showId: String, title: String, season: Int, episode: Int) {
+        if (_saving.value) return
+        _saving.value = true
+        scope.launch {
+            try {
+                NuvioToastController.show(getString(Res.string.download_next_looking))
+                val message = try {
+                    searching.withLock { findNext(SmartShow(showId, type, title, season, episode, isNextUp = false)) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    log.w(error) { "No next episode" }
+                    getString(Res.string.download_next_no_source)
+                }
+                NuvioToastController.show(message)
+            } finally {
+                _saving.value = false
+            }
+        }
+    }
+
+    /** What to tell the user about it. */
+    private suspend fun findNext(show: SmartShow): String {
+        DownloadsRepository.ensureLoaded()
+        val meta = MetaDetailsRepository.fetch(show.type, show.id) ?: return getString(Res.string.download_next_no_source)
+        val video = smartDownloadWindow(
+            videos = meta.videos, season = show.season, episode = show.episode, includeCurrent = false, count = 1,
+            nowMs = DownloadsClock.nowEpochMs(), isWatched = { false },
+        ).firstOrNull() ?: return getString(Res.string.download_next_none)
+        val code = "S${video.season}E${video.episode}"
+        if (isSaved(show.id, video)) return getString(Res.string.download_next_saved, code)
+        val settings = DownloadsRepository.smartSettings.value
+        val started = download(show, meta, video, settings, ProfileRepository.activeProfileId, background = false, asked = true)
+        return getString(if (started) Res.string.download_next_started else Res.string.download_next_no_source, code)
     }
 
     private suspend fun run(shows: List<SmartShow>, background: Boolean, afterWatching: Boolean = false) =
@@ -331,8 +398,10 @@ internal object SmartDownloads {
         if (!networkAllowed(settings.mobileData)) return false
         val items = DownloadsRepository.uiState.value.items
         if (items.count { it.smart && it.status == DownloadStatus.Downloading } >= MAX_ACTIVE) return false
+        val next = (settings.maxGb.takeIf { it > 0 } ?: UNLIMITED_GUESS_GB) * GB
+        if (settings.storageLimitGb > 0 && items.sumOf { it.sizeOnDiskBytes } + next > settings.storageLimitGb * GB) return false
         val free = freeBytes() ?: return true
-        return free > SPARE_BYTES + (settings.maxGb.takeIf { it > 0 } ?: UNLIMITED_GUESS_GB) * GB
+        return free > SPARE_BYTES + next
     }
 
     private fun isSaved(showId: String, video: MetaVideo) = DownloadsRepository.uiState.value.items.any {
@@ -342,7 +411,40 @@ internal object SmartDownloads {
     /** What would be removed right now with [settings]. */
     fun watchedDownloads(settings: SmartDownloadSettings): List<DownloadItem> {
         val progress = WatchProgressRepository.uiState.value
-        return settings.removable(DownloadsRepository.uiState.value.items) { it.watchedAtMs(progress) }
+        return settings.removable(here()) { it.watchedAtMs(progress) }
+    }
+
+    /** What would go to get below the storage limit again. */
+    fun makeRoom(settings: SmartDownloadSettings): List<DownloadItem> {
+        val progress = WatchProgressRepository.uiState.value
+        return settings.toMakeRoom(here()) { it.watchedAtMs(progress) }
+    }
+
+    /** Without those that are on their way out. */
+    private fun here(): List<DownloadItem> {
+        val leaving = DownloadRemovals.pending.value
+        return DownloadsRepository.uiState.value.items.filterNot { it.id in leaving }
+    }
+
+    /** Says so when a download that just finished went over the storage limit. */
+    suspend fun watchStorageLimit() {
+        DownloadsRepository.ensureLoaded()
+        WatchProgressRepository.ensureLoaded()
+        WatchedRepository.ensureLoaded()
+        var before: Int? = null
+        DownloadsRepository.uiState.map { state -> state.items.count { it.status == DownloadStatus.Completed } }.distinctUntilChanged().collect { count ->
+            val more = before?.let { count > it } == true
+            before = count
+            val settings = DownloadsRepository.smartSettings.value
+            if (!more || settings.bytesOverLimit(here()) <= 0L) return@collect
+            val watched = makeRoom(settings)
+            NuvioToastController.show(
+                message = getString(Res.string.download_limit_toast, settings.storageLimitGb),
+                durationMillis = LIMIT_TOAST_MS,
+                actionLabel = if (watched.isEmpty()) null else getString(Res.string.download_limit_remove_watched, watched.size),
+                onAction = { DownloadRemovals.remove(watched, keepAfterUndo = false) },
+            )
+        }
     }
 
     /** Removes what was watched, now and whenever that changes. Only to be run while nothing plays. */
@@ -361,19 +463,9 @@ internal object SmartDownloads {
             if (!settings.removeWatched) return@collectLatest
             // The player may still be letting go of the file.
             delay(REMOVE_DELAY_MS)
-            val removed = watchedDownloads(settings).filter { DownloadsRepository.cancelDownload(it.id) }
-            if (removed.isEmpty()) return@collectLatest
-            withContext(NonCancellable) {
-                val one = removed.singleOrNull()
-                NuvioToastController.show(
-                    if (one != null) getString(Res.string.smart_downloads_removed_one, listOfNotNull(one.title, one.episodeCode()).joinToString(" "))
-                    else getString(Res.string.smart_downloads_removed_many, removed.size),
-                )
-            }
+            DownloadRemovals.remove(watchedDownloads(settings), keepAfterUndo = true)
         }
     }
-
-    private fun DownloadItem.episodeCode(): String? = if (isEpisode) "S${seasonNumber}E$episodeNumber" else null
 
     /** Every source the add-ons have for one episode, for when somebody asks for them. */
     suspend fun sourcesOf(type: String, showId: String, video: MetaVideo): List<StreamItem> =
@@ -383,7 +475,11 @@ internal object SmartDownloads {
     suspend fun bestSources(meta: MetaDetails, video: MetaVideo): List<StreamItem> {
         DownloadsRepository.ensureLoaded()
         val settings = DownloadsRepository.smartSettings.value
-        var tiers = searching.withLock { tiersFor(meta.type, meta.id, meta, video, settings) }
+        return inOrder(searching.withLock { tiersFor(meta.type, meta.id, meta, video, settings) })
+    }
+
+    private suspend fun inOrder(from: List<List<StreamItem>>): List<StreamItem> {
+        var tiers = from
         return buildList {
             while (size < MAX_SOURCES_TRIED) {
                 val stream = tiers.firstNotNullOfOrNull(::select) ?: break
@@ -393,8 +489,21 @@ internal object SmartDownloads {
         }
     }
 
-    private suspend fun tiersFor(type: String, showId: String, meta: MetaDetails, video: MetaVideo, settings: SmartDownloadSettings): List<List<StreamItem>> {
-        val streams = candidates(loadSources(type, showId, video).groups.flatMap { it.streams }, showId, settings.maxGb)
+    /**
+     * What can stand in for a download whose source doesn't answer, the best first and without those in
+     * [tried]. One the user picked gets the same picture size and about the same file size if it can.
+     */
+    suspend fun otherSources(meta: MetaDetails, video: MetaVideo, item: DownloadItem, tried: Set<String>): List<StreamItem> {
+        val saved = DownloadsRepository.smartSettings.value
+        val settings = if (item.smart) saved else saved.likePicked(item)
+        return inOrder(searching.withLock { tiersFor(item.parentMetaType, item.parentMetaId, meta, video, settings, tried) })
+    }
+
+    private suspend fun tiersFor(
+        type: String, showId: String, meta: MetaDetails, video: MetaVideo, settings: SmartDownloadSettings, without: Set<String> = emptySet(),
+    ): List<List<StreamItem>> {
+        val found = loadSources(type, showId, video).groups.flatMap { it.streams }.filterNot { it.downloadSourceKey in without }
+        val streams = candidates(found, showId, settings.maxGb)
         val preferred = if (settings.preferForAnimeOnly && !isAnimeContent(showId, meta.genres, meta.country)) emptyMap() else settings.preferredTags
         // Reading what hundreds of source names say takes a moment, so not on the screen's thread.
         return withContext(Dispatchers.Default) { smartDownloadTiers(streams, preferred, settings.onlyPreferred) }
@@ -424,12 +533,13 @@ internal object SmartDownloads {
         settings: SmartDownloadSettings,
         profile: Int,
         background: Boolean,
+        asked: Boolean = false,
     ): Boolean {
         var tiers = tiersFor(show.type, show.id, meta, video, settings)
         repeat(MAX_SOURCES_TRIED) {
             val stream = tiers.firstNotNullOfOrNull(::select) ?: return false
             tiers = tiers.map { it - stream }
-            if (!networkAllowed(settings.mobileData) || ProfileRepository.activeProfileId != profile) return false
+            if ((!asked && !networkAllowed(settings.mobileData)) || ProfileRepository.activeProfileId != profile) return false
             val playable = playable(stream, video) ?: return@repeat
             // A torrent may need the VPN, which only the open app can start.
             if (background && playable.playableDirectUrl == null) return@repeat
@@ -447,7 +557,7 @@ internal object SmartDownloads {
                 episodeTitle = video.title,
                 episodeThumbnail = video.thumbnail,
                 stream = playable,
-                smart = true,
+                smart = !asked,
             )
             log.i { "S${video.season}E${video.episode}: $result" }
             if (result == DownloadEnqueueResult.Started) return true
@@ -494,7 +604,7 @@ internal object SmartDownloads {
         )
     }
 
-    private suspend fun playable(stream: StreamItem, video: MetaVideo): StreamItem? = try {
+    suspend fun playable(stream: StreamItem, video: MetaVideo): StreamItem? = try {
         when {
             stream.needsServerPreparation -> ServerStreams.prepareDownload(stream)
             DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream) ->

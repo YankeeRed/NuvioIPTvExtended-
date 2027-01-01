@@ -14,6 +14,8 @@ import com.nuvio.app.features.settings.SettingsSwitchRow
 /** Settings › Downloads › When: Only on Wi-Fi, Keep going with the app closed (every kind of download). */
 internal fun installDownloadRows(app: Context) {
     com.nuvio.app.features.downloads.installSmartDownloadRules(app)
+    com.nuvio.app.features.streams.quality.ConnectionQuality.onMobileData = com.nuvio.app.features.datause.DataUsePlatform::onMobile
+    com.nuvio.app.features.health.HealthChecks.vpn = { com.nuvio.vpn.android.VpnHealth.check(app) }
     com.nuvio.app.features.downloads.SmartDownloadWorker.followSettings(app)
     com.nuvio.app.features.torrentsearch.TorboxReadyWorker.install(app)
     com.nuvio.app.features.home.SagaAskingWorker.install(app)

@@ -98,6 +98,17 @@ object MobileMedia {
         if (MusicRuntime.current?.profile == profile) true else startMusic(app, profile)
     }
 
+    /** Set by the app: gets its settings ready without a screen and says whose Music to open; null when Music is off. */
+    var forCar: (suspend () -> Int?)? = null
+
+    /** Android Auto connected. False when there is no Music to show. */
+    internal suspend fun startForCar(app: Context): Boolean = withContext(Dispatchers.Main) {
+        val profile = forCar?.invoke() ?: return@withContext false
+        // Never away from the profile that is on.
+        MusicRuntime.current?.let { return@withContext it.profile == profile }
+        ensureMusic(app, profile)
+    }
+
     /** Starts Music for [profile] (once), like opening the Music page. False if another start replaced it. Call under [switching]. */
     private suspend fun startMusic(app: Context, profile: Int): Boolean {
         checkProfile(app, profile, true)

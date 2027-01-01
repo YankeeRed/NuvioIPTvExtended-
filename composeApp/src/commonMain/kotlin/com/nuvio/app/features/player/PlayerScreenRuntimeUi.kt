@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.downloads.SmartDownloads
 import com.nuvio.app.features.player.skip.creditsStartSeconds
 import androidx.compose.runtime.setValue
 import com.nuvio.app.features.tracking.TrackingScrobbleCoordinator
@@ -48,6 +49,7 @@ import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
 import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -468,6 +470,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val playerBadges = rememberPlayerBadges()
     val portrait by PlayerOrientation.portrait.collectAsStateWithLifecycle()
     val (_, rating) = rememberPlayerRating()
+    val savingNext by SmartDownloads.saving.collectAsStateWithLifecycle()
+    val season = activeSeasonNumber
+    val number = activeEpisodeNumber
     val isAnime = !isLiveTv && isAnimeContent(activeVideoId, playerMeta?.genres.orEmpty(), playerMeta?.country)
     val extras = PlayerExtraControls(
         layout = playerSettingsUiState.toolbarLayout,
@@ -481,6 +486,10 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         onRateClick = if (!isLiveTv && rating.isAvailable) ({ openExtraPanel(PlayerExtraPanel.RATING) }) else null,
         sleepTimerOn = SleepTimer.choice != null,
         onSleepTimerClick = { openExtraPanel(PlayerExtraPanel.SLEEP) },
+        savingNext = savingNext,
+        onDownloadNextClick = if (isLiveTv || !parentMetaType.isSeriesTypeForContinueWatching()) null else season?.let { s ->
+            number?.let { e -> ({ SmartDownloads.saveNext(parentMetaType, parentMetaId, title, s, e) }) }
+        },
     )
     LaunchedEffect(folded) {
         if (folded) {

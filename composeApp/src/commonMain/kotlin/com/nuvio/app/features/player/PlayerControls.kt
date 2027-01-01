@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Bedtime
@@ -860,6 +861,13 @@ private fun ProgressControls(
                             label = stringResource(Res.string.sleep_timer),
                             icon = Icons.Rounded.Bedtime,
                             onClick = extras.onSleepTimerClick,
+                        )
+                    }
+                    if (extras.onDownloadNextClick != null) {
+                        PlayerActionPillButton(
+                            label = stringResource(Res.string.download_next),
+                            icon = Icons.Rounded.DownloadForOffline,
+                            onClick = extras.onDownloadNextClick,
                         )
                     }
                     if (onSwitchEngineClick != null) {
