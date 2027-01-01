@@ -65,6 +65,7 @@ import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.navigation.LocalUseNativeNavigation
+import com.nuvio.app.tv.TvMode
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -393,6 +394,7 @@ private fun PaginationLoadingFooter() {
 
 private fun folderDetailGridColumnsForWidth(screenWidth: Dp): Int =
     when {
+        TvMode.on -> 7
         screenWidth >= 1400.dp -> 7
         screenWidth >= 1200.dp -> 6
         screenWidth >= 1000.dp -> 5

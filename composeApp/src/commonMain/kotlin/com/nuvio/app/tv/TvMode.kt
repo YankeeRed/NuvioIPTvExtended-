@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +64,9 @@ object TvMode {
 
     /** The middle of what the remote is on, in the app's main window. */
     var spot: Pair<Float, Float>? by mutableStateOf(null)
+
+    /** The remote is in the menu, or nowhere. */
+    var inMenu: () -> Boolean = { false }
 
     /** Takes the remote to what is at that place. */
     var focusAt: (Float, Float) -> Boolean = { _, _ -> false }
@@ -140,12 +144,15 @@ private fun RememberedSpot(start: FocusRequester) {
     var x by rememberSaveable { mutableStateOf(-1f) }
     var y by rememberSaveable { mutableStateOf(-1f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val railWidth = with(LocalDensity.current) { TvRailWidth.toPx() }
     LaunchedEffect(lifecycle) {
         lifecycle.untilInFront()
         var back = false
         for (attempt in 1..8) {
             delay(250)
             back = if (x >= 0f) TvMode.focusAt(x, y) else runCatching { start.requestFocus() }.getOrDefault(false)
+            // What was there can still be the page that is leaving, and go with it.
+            if (back && x > railWidth) { delay(450); back = !TvMode.inMenu() }
             if (back) break
         }
         if (!back) runCatching { start.requestFocus() }
