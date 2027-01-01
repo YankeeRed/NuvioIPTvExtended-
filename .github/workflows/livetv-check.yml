@@ -202,7 +202,13 @@ jobs:
     needs: tv-app
     if: ${{ !cancelled() && inputs.tv && needs.tv-app.result != 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        setup: ["a 34 -gpu swiftshader_indirect -feature -Vulkan", "b 31 -gpu swiftshader_indirect -feature -Vulkan", "c 31 -gpu guest"]
+    env:
+      TV_SETUP: ${{ matrix.setup }}
     steps:
       - uses: actions/checkout@v4
         with:
