@@ -142,6 +142,11 @@ class NextUpEpisodeFocusTest {
             MetaDetailsRepository.load(meta.type, meta.id)
         }
 
+        // The cast is added on another thread, and the page puts the episode back in its place in the frames after that.
+        compose.waitUntil(5_000) { MetaDetailsRepository.uiState.value.meta?.cast?.isNotEmpty() == true }
+        compose.waitForIdle()
+        runCatching { compose.waitUntil(5_000) { kotlin.math.abs(initialTop - episode.fetchSemanticsNode().boundsInRoot.top) <= 1f } }
+        compose.waitForIdle()
         episode.assertIsDisplayed()
         assertEquals(initialTop, episode.fetchSemanticsNode().boundsInRoot.top, absoluteTolerance = 1f)
     }
