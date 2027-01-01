@@ -810,6 +810,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.AddonUsefulness -> addonUsefulnessContent(isTablet = false)
                 SettingsPage.Backup -> backupContent(isTablet = false)
                 SettingsPage.DataUsage -> dataUsageContent(isTablet = false)
+                SettingsPage.Health -> healthContent(isTablet = false)
                 SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
                     isTablet = false,
@@ -1261,6 +1262,7 @@ private fun TabletSettingsScreen(
                     SettingsPage.AddonUsefulness -> addonUsefulnessContent(isTablet = true)
                     SettingsPage.Backup -> backupContent(isTablet = true)
                     SettingsPage.DataUsage -> dataUsageContent(isTablet = true)
+                    SettingsPage.Health -> healthContent(isTablet = true)
                     SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                     SettingsPage.MediaServers -> mediaServersSettingsContent(
                         isTablet = true,

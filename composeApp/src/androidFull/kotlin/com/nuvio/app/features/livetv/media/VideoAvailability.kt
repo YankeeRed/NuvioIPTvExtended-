@@ -32,22 +32,35 @@ internal fun pauseOnlineMusic() = MobileMedia.pause()
 
 internal suspend fun clearLinkedMedia(app: Context, id: Int) = MobileMedia.forget(app, id)
 
+private fun linkMusic() {
+    MobileMedia.beforeMusic = MusicPlayback::pause
+    MobileMedia.report = com.nuvio.app.features.livetv.model.LiveTvLoadReport::add
+    MobileMedia.dataUsed = { use, bytes ->
+        DataUseMeter.add(
+            when (use) {
+                MediaData.MUSIC -> DataKind.MUSIC
+                MediaData.YOUTUBE -> DataKind.YOUTUBE
+                MediaData.DOWNLOAD -> DataKind.DOWNLOADS
+            },
+            bytes,
+        )
+    }
+}
+
+/** Music on the car's screen, which may ask before the app was ever opened. */
+internal fun installCarMusic(app: Context) {
+    MobileMedia.forCar = {
+        com.nuvio.app.AppStorages.initializeForBackground(app)
+        val profiles = com.nuvio.app.features.profiles.ProfileRepository
+        if (profiles.state.value.profiles.isEmpty()) profiles.loadCachedProfiles()
+        linkMusic()
+        profiles.activeProfileId.takeIf { LiveTvPreferences.currentSettings().musicEnabled }
+    }
+}
+
 @Composable
 internal fun LinkedLifecycle(app: Context, profile: Int, enabled: Boolean, background: Boolean) {
-    SideEffect {
-        MobileMedia.beforeMusic = MusicPlayback::pause
-        MobileMedia.report = com.nuvio.app.features.livetv.model.LiveTvLoadReport::add
-        MobileMedia.dataUsed = { use, bytes ->
-            DataUseMeter.add(
-                when (use) {
-                    MediaData.MUSIC -> DataKind.MUSIC
-                    MediaData.YOUTUBE -> DataKind.YOUTUBE
-                    MediaData.DOWNLOAD -> DataKind.DOWNLOADS
-                },
-                bytes,
-            )
-        }
-    }
+    SideEffect { linkMusic() }
     LaunchedEffect(app, profile, enabled) { MobileMedia.checkProfile(app, profile, enabled) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
         if (!background) pauseOnlineMusic()

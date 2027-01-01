@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.features.downloads.DownloadChoiceRow
+import com.nuvio.app.features.streams.quality.ConnectionQuality
 import com.nuvio.app.features.streams.quality.LowQualityGroups
 import com.nuvio.app.features.streams.quality.QualityRules
 import com.nuvio.app.features.streams.quality.QualitySettings
@@ -182,5 +184,33 @@ private fun QualityRulesSheet(isTablet: Boolean, onDismiss: () -> Unit) {
             onDismiss = { dialog = null },
         )
         null -> Unit
+    }
+}
+
+/** The biggest picture and file to use while the phone is on mobile data. */
+@Composable
+internal fun MobileDataLimitSection(isTablet: Boolean) {
+    val limit by ConnectionQuality.limit.collectAsStateWithLifecycle()
+    val none = stringResource(Res.string.smart_downloads_no_limit)
+    SettingsSection(title = stringResource(Res.string.mobile_limit_title), isTablet = isTablet) {
+        SettingsGroup(isTablet = isTablet) {
+            DownloadChoiceRow(
+                title = stringResource(Res.string.mobile_limit_height),
+                description = stringResource(Res.string.mobile_limit_desc),
+                choices = ConnectionQuality.HEIGHTS.map { if (it == 0) none else "${it}p" },
+                selected = ConnectionQuality.HEIGHTS.indexOf(limit.height),
+                isTablet = isTablet,
+                onPick = { ConnectionQuality.set(limit.copy(height = ConnectionQuality.HEIGHTS[it])) },
+            )
+            SettingsGroupDivider(isTablet = isTablet)
+            DownloadChoiceRow(
+                title = stringResource(Res.string.mobile_limit_size),
+                description = stringResource(Res.string.mobile_limit_size_desc),
+                choices = ConnectionQuality.SIZES_GB.map { if (it == 0) none else "$it GB" },
+                selected = ConnectionQuality.SIZES_GB.indexOf(limit.sizeGb),
+                isTablet = isTablet,
+                onPick = { ConnectionQuality.set(limit.copy(sizeGb = ConnectionQuality.SIZES_GB[it])) },
+            )
+        }
     }
 }

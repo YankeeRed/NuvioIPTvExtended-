@@ -83,6 +83,7 @@ internal fun SettingsPage.ticketPages(): List<Pair<SettingsPage, StringResource>
     )
     SettingsPage.GroupPhone -> listOfNotNull(
         SettingsPage.Notifications to Res.string.compose_settings_root_notifications_description,
+        SettingsPage.Health to Res.string.health_desc,
         (SettingsPage.Backup to Res.string.backup_desc).takeIf { com.nuvio.app.features.backup.BackupLock.available },
         (SettingsPage.DataUsage to Res.string.data_use_desc).takeIf { DataUsePlatform.available },
         SettingsPage.Advanced to Res.string.compose_settings_root_advanced_description,

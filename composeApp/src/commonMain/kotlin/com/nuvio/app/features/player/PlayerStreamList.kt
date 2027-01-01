@@ -64,7 +64,10 @@ internal fun PlayerStreamList(
     }.collectAsStateWithLifecycle()
     val found = streamsUiState.allStreams
     val filters = StreamFilters.picked
-    val streams = remember(found, filters) { StreamFilters.apply(found, filters) }
+    val passing = remember(found, filters) { StreamFilters.apply(found, filters) }
+    var showBigger by remember { mutableStateOf(false) }
+    val mobileLimit = remember { com.nuvio.app.features.streams.quality.ConnectionQuality.now() }
+    val streams = remember(passing, showBigger) { if (showBigger) passing else mobileLimit.keep(passing) }
     val visibleGroups = streamsUiState.filteredGroups
     val listState = rememberLazyListState()
     var userScrolledList by remember { mutableStateOf(false) }
@@ -123,7 +126,7 @@ internal fun PlayerStreamList(
             LaunchedEffect(currentStreamIndex) {
                 if (currentStreamIndex < 0 || scrolledToCurrent || userScrolledList) return@LaunchedEffect
                 scrolledToCurrent = true
-                listState.scrollToItem(currentStreamIndex)
+                listState.scrollToItem(currentStreamIndex + if (streams.size < passing.size) 1 else 0)
             }
             val formatStreamSize = rememberStreamSizeLabelFormat()
             val markBad = rememberBadSourceMark()
@@ -134,6 +137,9 @@ internal fun PlayerStreamList(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = contentPadding,
             ) {
+                if (streams.size < passing.size) item(key = "mobile-data-limit") {
+                    com.nuvio.app.features.streams.BiggerSourcesHidden(passing.size - streams.size) { showBigger = true }
+                }
                 itemsIndexed(
                     items = streams,
                     key = { index, _ -> streamKeys[index] },

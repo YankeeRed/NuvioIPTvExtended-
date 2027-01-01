@@ -164,6 +164,13 @@ internal fun LazyListScope.settingsRootContent(
                                 onPageClick = onPageClick,
                             )
                         }
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsPageRow(
+                            page = SettingsPage.Health,
+                            description = Res.string.health_desc,
+                            isTablet = isTablet,
+                            onPageClick = onPageClick,
+                        )
                         if (DataUsePlatform.available) {
                             SettingsGroupDivider(isTablet = isTablet)
                             SettingsPageRow(

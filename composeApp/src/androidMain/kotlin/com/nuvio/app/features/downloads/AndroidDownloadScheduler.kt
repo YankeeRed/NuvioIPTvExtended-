@@ -67,7 +67,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val transfer = store.begin(item)
         val existing = previous?.generation == transfer.generation
         if (!existing) DownloadRetries.set(item.id, null)
-        val background = item.smart && !appOnScreen()
+        // Both start by themselves, which Android only takes as ordinary work once the app is off the screen.
+        val background = (item.smart || item.triedSources.isNotEmpty()) && !appOnScreen()
         if (existing && Build.VERSION.SDK_INT >= 34) return transfer
         try {
             if (Build.VERSION.SDK_INT >= 34) {

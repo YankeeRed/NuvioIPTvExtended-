@@ -43,6 +43,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // counted then was saved over everything from before.
         com.nuvio.app.features.livetv.data.LiveTvFiles.initialize(this)
         com.nuvio.app.features.datause.DataUsePlatform.initialize(this)
+        com.nuvio.app.features.livetv.media.installCarMusic(this)
     }
 
     override fun attachBaseContext(base: Context) {

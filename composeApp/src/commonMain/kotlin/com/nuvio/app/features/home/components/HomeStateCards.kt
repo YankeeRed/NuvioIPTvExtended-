@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.features.updater.StarfishNap
 
 @Composable
 fun HomeEmptyStateCard(
@@ -19,6 +20,8 @@ fun HomeEmptyStateCard(
     onActionClick: (() -> Unit)? = null,
 ) {
     NuvioSurfaceCard(modifier = modifier) {
+        StarfishNap()
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,

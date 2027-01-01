@@ -55,6 +55,7 @@ import nuvio.composeapp.generated.resources.details_actions_menu_label
 import nuvio.composeapp.generated.resources.dlp_paused
 import nuvio.composeapp.generated.resources.dlp_waiting
 import nuvio.composeapp.generated.resources.download_asking_source
+import nuvio.composeapp.generated.resources.download_switching
 import nuvio.composeapp.generated.resources.download_trying_again
 import nuvio.composeapp.generated.resources.downloads_locked
 import nuvio.composeapp.generated.resources.downloads_speed
@@ -83,6 +84,7 @@ internal fun ActiveDownloadRow(
     val line by DownloadQueue.line.collectAsState()
     val waiting = item.status == DownloadStatus.Downloading && line.isWaiting(item.id)
     val retries by DownloadRetries.reasons.collectAsState()
+    val looking by DownloadRescue.looking.collectAsState()
     if (LocalTicketLook.current) {
         val failed = item.status == DownloadStatus.Failed
         val going = item.status == DownloadStatus.Downloading
@@ -92,6 +94,7 @@ internal fun ActiveDownloadRow(
             else if (item.id in queuedTorrents) stringResource(Res.string.downloads_torrent_waiting) else torrentStatusText(torrentStats[item.id])
         // Nothing came yet: say what it waits for instead of 0 B.
         val starting = when {
+            item.id in looking -> stringResource(Res.string.download_switching)
             !going || waiting || torrent != null -> null
             retries[item.id] != null -> stringResource(Res.string.download_trying_again, retries.getValue(item.id))
             item.downloadedBytes == 0L && total == null -> stringResource(Res.string.download_asking_source)
@@ -101,7 +104,7 @@ internal fun ActiveDownloadRow(
             item = item,
             title = if (inShowPage) item.episodeDisplayTitle() else item.title,
             about = if (inShowPage) null else item.episodeLabel(),
-            lines = if (failed) listOf(item.errorMessage ?: stringResource(Res.string.downloads_status_failed)) else listOfNotNull(
+            lines = if (failed && item.id in looking) listOf(stringResource(Res.string.download_switching)) else if (failed) listOf(item.errorMessage ?: stringResource(Res.string.downloads_status_failed)) else listOfNotNull(
                 if (starting != null && item.downloadedBytes == 0L) null else listOfNotNull(
                     formatBytes(item.downloadedBytes) + total?.let { " / " + formatBytes(it) }.orEmpty(),
                     speed?.let { stringResource(Res.string.downloads_speed, formatBytes(it)) },

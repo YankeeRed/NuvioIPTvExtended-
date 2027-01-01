@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DataUsage
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -169,6 +170,11 @@ internal enum class SettingsPage(
     ),
     Backup(
         titleRes = Res.string.backup_title,
+        category = SettingsCategory.System,
+        parentPage = Root,
+    ),
+    Health(
+        titleRes = Res.string.health_title,
         category = SettingsCategory.System,
         parentPage = Root,
     ),
@@ -344,6 +350,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Notifications -> Icons.Rounded.Notifications
         SettingsPage.Backup -> Icons.Rounded.CloudUpload
         SettingsPage.DataUsage -> Icons.Rounded.DataUsage
+        SettingsPage.Health -> Icons.Rounded.MonitorHeart
         SettingsPage.ContinueWatching -> Icons.Default.History
         SettingsPage.PosterCustomization -> Icons.Default.RoundedCorner
         SettingsPage.ContentDiscovery -> Icons.Default.Explore

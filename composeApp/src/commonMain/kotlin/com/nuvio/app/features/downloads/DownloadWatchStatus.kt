@@ -67,6 +67,10 @@ internal fun DownloadItem.watchedAtMs(progressState: WatchProgressUiState): Long
 /** Keeps Remove after watching going on every page, except while a video is open or in the floating player. */
 @Composable
 internal fun RemoveWatchedDownloads(videoOpen: Boolean) {
+    LaunchedEffect(Unit) {
+        DownloadRescue.start()
+        SmartDownloads.watchStorageLimit()
+    }
     val idle = !videoOpen && MiniPlayer.session == null && MiniPlayer.expanding == null
     LaunchedEffect(idle) { if (idle) SmartDownloads.removeWatchedDownloads() }
 }

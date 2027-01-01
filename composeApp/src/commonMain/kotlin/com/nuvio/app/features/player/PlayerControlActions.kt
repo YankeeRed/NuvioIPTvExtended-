@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.HighQuality
@@ -426,6 +427,14 @@ internal fun playerControlActions(
                 stringResource(Res.string.sleep_timer), it,
                 icon = Icons.Rounded.Bedtime,
                 active = extras.sleepTimerOn,
+            )
+        },
+        extras.onDownloadNextClick?.let {
+            PlayerControlAction(
+                PlayerToolbarButton.DOWNLOAD_NEXT,
+                stringResource(Res.string.download_next), it,
+                icon = Icons.Rounded.DownloadForOffline,
+                active = extras.savingNext,
             )
         },
     )

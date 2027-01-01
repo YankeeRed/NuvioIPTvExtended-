@@ -547,12 +547,23 @@ fun NuvioToastHost(
                 tonalElevation = tokens.elevation.raised,
                 shadowElevation = tokens.elevation.overlay,
             ) {
-                Text(
-                    text = currentToast.message,
-                    modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.textPrimary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = currentToast.message,
+                        modifier = Modifier.weight(1f, fill = false)
+                            .padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.colors.textPrimary,
+                    )
+                    currentToast.actionLabel?.let { label ->
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                NuvioToastController.dismiss(currentToast.id)
+                                currentToast.onAction()
+                            },
+                        ) { Text(label, color = tokens.colors.accent) }
+                    }
+                }
             }
         }
     }
@@ -562,6 +573,8 @@ data class NuvioToastMessage(
     val id: Long,
     val message: String,
     val durationMillis: Long,
+    val actionLabel: String? = null,
+    val onAction: () -> Unit = {},
 )
 
 object NuvioToastController {
@@ -572,12 +585,17 @@ object NuvioToastController {
     fun show(
         message: String,
         durationMillis: Long = 2500L,
+        /** A button in the toast, "Undo" for example. */
+        actionLabel: String? = null,
+        onAction: () -> Unit = {},
     ) {
         nextToastId += 1L
         _currentToast.value = NuvioToastMessage(
             id = nextToastId,
             message = message,
             durationMillis = durationMillis,
+            actionLabel = actionLabel,
+            onAction = onAction,
         )
     }
 

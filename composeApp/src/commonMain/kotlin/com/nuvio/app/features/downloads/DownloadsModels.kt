@@ -67,6 +67,8 @@ data class DownloadItem(
     val vodCategory: String? = null,
     /** Saved by Smart downloads, which may also remove it once watched. */
     val smart: Boolean = false,
+    /** The sources before this one that gave no answer, see [DownloadRescue]. */
+    val triedSources: List<String> = emptyList(),
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null

@@ -1,12 +1,18 @@
 package com.nuvio.app.features.updater
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,9 +33,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
@@ -116,6 +128,38 @@ internal fun StarfishRoad(along: () -> Float, step: () -> Int, fallen: () -> Flo
             dstSize = IntSize((CellWidth * scale).roundToInt(), (CellHeight * scale).roundToInt()),
             filterQuality = FilterQuality.Medium,
         )
+    }
+}
+
+/** The starfish asleep on its belly, for a page with nothing on it. */
+@Composable
+internal fun StarfishNap(modifier: Modifier = Modifier) {
+    val frames = imageResource(Res.drawable.starfish_runner)
+    val sleep = rememberInfiniteTransition(label = "nap")
+    val breath by sleep.animateFloat(0f, 1f, infiniteRepeatable(tween(1_900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    val text = rememberTextMeasurer()
+    val ink = MaterialTheme.nuvio.colors.textSecondary
+    val letters = remember(text) { listOf(11, 15, 19).map { text.measure("z", TextStyle(fontSize = it.sp, fontWeight = FontWeight.Bold)) } }
+    Canvas(modifier.size(width = 132.dp, height = 74.dp)) {
+        val dp = density
+        val ground = size.height - 6f * dp
+        val scale = dp / CellScale
+        val cell = RunFrames + FallFrames + LyingFrames - 1
+        drawOval(Color.Black.copy(alpha = 0.3f), Offset(14f * dp, ground - 2f * dp), Size(84f * dp, 6f * dp))
+        // Breathing in lifts its back a little.
+        scale(scaleX = 1f, scaleY = 1f + 0.045f * breath, pivot = Offset(size.width / 2, ground)) {
+            drawImage(
+                frames,
+                srcOffset = IntOffset(cell % CellColumns * CellWidth, cell / CellColumns * CellHeight),
+                srcSize = IntSize(CellWidth, CellHeight),
+                dstOffset = IntOffset((8f * dp).roundToInt(), (ground + 1.3f * dp - CellGround * scale).roundToInt()),
+                dstSize = IntSize((CellWidth * scale).roundToInt(), (CellHeight * scale).roundToInt()),
+                filterQuality = FilterQuality.Medium,
+            )
+        }
+        letters.forEachIndexed { i, letter ->
+            drawText(letter, ink.copy(alpha = 0.85f - 0.18f * i), Offset((96f + 10f * i) * dp, (30f - 13f * i - 3f * breath) * dp))
+        }
     }
 }
 

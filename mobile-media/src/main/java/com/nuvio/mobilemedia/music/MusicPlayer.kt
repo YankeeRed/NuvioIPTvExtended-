@@ -1491,7 +1491,33 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     }
 
     /** Hardware Next/Previous keys. The session's own Next and Previous go through [MusicSessionPlayer]. */
+    /** The car's screen talks to the player through this. */
+    internal fun sessionToken(): android.media.session.MediaSession.Token? = session?.platformToken
+
     private val mediaSessionCallback = object : MediaSession.Callback {
+        /**
+         * A line tapped on the car's screen, or something said to the Assistant. The queue is Music's own, which looks the
+         * song up and starts it, so the session itself is given nothing to play.
+         */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val asked = mediaItems.firstOrNull()
+            val app = appContext
+            if (asked != null && app != null && (controller.isTrusted || CarMusicService.mayLook(app, controller.packageName, controller.uid))) scope.launch {
+                val queue = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val tree = CarMusicService.tree(app)
+                        if (asked.mediaId.isNotBlank()) tree.tapped(asked.mediaId) else tree.spoken(asked.requestMetadata.searchQuery)
+                    }
+                }.getOrNull() ?: return@launch
+                if (_state.value.shuffle != queue.shuffle) setShuffle(queue.shuffle)
+                playQueue(queue.songs, queue.start)
+            }
+            return Futures.immediateFailedFuture(UnsupportedOperationException("Music plays its own queue"))
+        }
+
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo) = withRatings(session, controller)
 
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
