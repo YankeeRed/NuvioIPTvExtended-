@@ -11,9 +11,12 @@ yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null |
 export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$sdk/avdmanager" create avd -n tv -k "$image" -d tv_1080p --force || exit 1
 printf 'hw.keyboard=yes\nhw.dPad=yes\nhw.ramSize=3072\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/tv.avd/config.ini"
-"$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 4 > emulator.log 2>&1 &
 adb=$ANDROID_HOME/platform-tools/adb
-timeout 420 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
+# The TV only lets in a key it got while starting, so the key has to be there first.
+mkdir -p "$HOME/.android"; [ -f "$HOME/.android/adbkey" ] || "$adb" keygen "$HOME/.android/adbkey"
+"$adb" start-server
+"$ANDROID_HOME/emulator/emulator" -avd tv -skip-adb-auth -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 4 > emulator.log 2>&1 &
+timeout 240 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { "$adb" devices; tail -40 emulator.log; exit 1; }
 "$adb" install -r -g "$apk" || exit 1
 pkg=com.nuvio.livetv.mobile.debug
 "$adb" logcat -c
