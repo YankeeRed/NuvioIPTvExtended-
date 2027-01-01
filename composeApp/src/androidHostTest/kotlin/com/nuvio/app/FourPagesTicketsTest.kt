@@ -21,9 +21,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.ColorImage
@@ -56,6 +58,7 @@ import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
 import com.nuvio.app.features.details.components.DetailHero
 import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.TicketDetailOverview
+import com.nuvio.app.features.details.components.detailYears
 import com.nuvio.app.features.details.components.seriesProgress
 import com.nuvio.app.features.livetv.ondemand.VodItem
 import com.nuvio.app.features.livetv.ondemand.VodKind
@@ -190,6 +193,28 @@ class FourPagesTicketsTest {
         save("ticket-episodes")
         compose.onNodeWithText("Episode name 2").performClick()
         assertEquals(2, opened?.episode)
+    }
+
+    @Test fun aSeriesThatIsOverSaysFromWhenToWhen() {
+        assertEquals("2012–18", detailYears(series.copy(releaseInfo = "2012-2018")))
+        assertEquals("2012–18", detailYears(series.copy(releaseInfo = "2012-01-06", lastAirDate = "2018-07-03", status = "Ended")))
+        assertEquals("2021", detailYears(series.copy(lastAirDate = "2022-02-05")))
+        assertEquals("1998–2003", detailYears(series.copy(releaseInfo = "1998–2003")))
+        assertNull(detailYears(series.copy(releaseInfo = null)))
+    }
+
+    @Test fun seasonPostersAndWideEpisodeCardsAreStillThere() {
+        var held: Int? = null
+        show(20f) {
+            Column(Modifier.padding(16.dp)) {
+                DetailSeriesContent(series.copy(seasonPosters = mapOf(1 to "https://example.com/s1.jpg", 2 to "https://example.com/s2.jpg")), watchedKeys = watched(3), onSeasonLongPress = { held = it })
+            }
+        }
+        save("ticket-seasons")
+        compose.onNodeWithText("Posters").performClick()
+        save("ticket-seasons-text")
+        compose.onNodeWithText("Season 2").assertIsDisplayed().performTouchInput { longClick() }
+        assertEquals(2, held)
     }
 
     // ---- Recordings ----

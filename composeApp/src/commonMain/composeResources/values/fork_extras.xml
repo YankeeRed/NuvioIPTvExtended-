@@ -968,6 +968,7 @@
     </plurals>
     <string name="ticket_time_left">%1$s left</string>
     <string name="ticket_detail_year">Year</string>
+    <string name="ticket_detail_years">Years</string>
     <string name="ticket_detail_since">Since</string>
     <string name="ticket_detail_seasons">Seasons</string>
     <string name="ticket_detail_episodes">Episodes</string>

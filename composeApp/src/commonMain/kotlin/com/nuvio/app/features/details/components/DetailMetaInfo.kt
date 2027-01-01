@@ -272,7 +272,8 @@ internal fun RatingsRow(
 @Composable
 internal fun TicketRatings(meta: MetaDetails, showOverall: Boolean, isMdbListActive: Boolean, order: List<String>, horizontalScrollPadding: Dp) {
     val shown = remember(meta, showOverall, isMdbListActive, order) {
-        val ratings = if (isMdbListActive) meta.externalRatings
+        // IMDb from the show's own information until the others are there, or when there are none.
+        val ratings = if (isMdbListActive && meta.externalRatings.isNotEmpty()) meta.externalRatings
             else listOfNotNull(meta.imdbRating?.toDoubleOrNull()?.takeIf { showOverall && it > 0.0 }?.let { MetaExternalRating(PROVIDER_IMDB, it) })
         orderRatingsForDisplay(ratings = ratings, order = order, maxItems = Int.MAX_VALUE).mapNotNull { rating -> ratingVisualsBySource[rating.source]?.let { it to rating } }
     }

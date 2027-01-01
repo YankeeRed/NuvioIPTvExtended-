@@ -113,11 +113,11 @@ fun DetailTrailersSection(
 
                 Box {
                     Surface(
-                        shape = RoundedCornerShape(sizing.selectorRadius),
+                        shape = RoundedCornerShape(if (LocalTicketLook.current) 4.dp else sizing.selectorRadius),
                         color = backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
                         tonalElevation = 0.dp,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(sizing.selectorRadius))
+                            .clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else sizing.selectorRadius))
                             .clickable { menuExpanded = true },
                     ) {
                         Row(

@@ -30,6 +30,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -78,6 +80,7 @@ import nuvio.composeapp.generated.resources.ticket_detail_to_go
 import nuvio.composeapp.generated.resources.ticket_detail_to_go_time
 import nuvio.composeapp.generated.resources.ticket_detail_watched_of
 import nuvio.composeapp.generated.resources.ticket_detail_year
+import nuvio.composeapp.generated.resources.ticket_detail_years
 import nuvio.composeapp.generated.resources.ticket_watched_all
 import org.jetbrains.compose.resources.stringResource
 
@@ -106,6 +109,8 @@ internal fun TicketDetailActions(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.nuvio.colors
+    val haptics = LocalHapticFeedback.current
+    fun felt(act: () -> Unit): () -> Unit = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); act() }
     Column(modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val ink = if (playEnabled) colors.onAccent else colors.textMuted
         Row(
@@ -121,7 +126,7 @@ internal fun TicketDetailActions(
             actions.forEach { action ->
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
-                        .combinedClickable(role = Role.Button, onLongClick = action.onLongClick, onClick = action.onClick)
+                        .combinedClickable(role = Role.Button, onLongClick = action.onLongClick, onClick = felt(action.onClick))
                         .semantics { contentDescription = action.label; selected = action.isActive }
                         .padding(horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -158,17 +163,30 @@ internal fun seriesProgress(meta: MetaDetails, watchedKeys: Set<String>, progres
     )
 }
 
+/** "2012–18" for a series that is over, otherwise the year it began or came out. */
+internal fun detailYears(meta: MetaDetails): String? {
+    val years = Regex("""(?:19|20)\d{2}""").findAll(meta.releaseInfo.orEmpty()).map { it.value }.toList()
+    val first = years.firstOrNull() ?: return null
+    val over = meta.status?.trim()?.lowercase() in setOf("ended", "canceled", "cancelled")
+    val last = years.last().takeIf { it > first } ?: meta.lastAirDate?.take(4)?.takeIf { over && it.length == 4 && it.all(Char::isDigit) && it > first }
+    return if (last == null) first else if (last.take(2) == first.take(2)) "$first–${last.takeLast(2)}" else "$first–$last"
+}
+
 @Composable
 private fun detailFacts(meta: MetaDetails): List<TicketFact> {
     val episodes = remember(meta.videos) { meta.numberedEpisodes }
-    val year = remember(meta.releaseInfo) { Regex("""\d{4}""").find(meta.releaseInfo.orEmpty())?.value }
+    val years = remember(meta.releaseInfo, meta.lastAirDate, meta.status) { detailYears(meta) }
     val minutes = parseRuntimeMinutes(meta.runtime)?.takeIf { it > 0 }
+    val length = minutes?.let { ticketMinutes(it) } ?: meta.runtime?.trim()?.takeIf { it.isNotEmpty() && minutes == null && parseRuntimeMinutes(it) == null }
     val series = episodes.isNotEmpty()
     return listOfNotNull(
-        year?.let { TicketFact(it, stringResource(if (series) Res.string.ticket_detail_since else Res.string.ticket_detail_year)) },
+        years?.let {
+            val about = if ('–' in it) Res.string.ticket_detail_years else if (series) Res.string.ticket_detail_since else Res.string.ticket_detail_year
+            TicketFact(it, stringResource(about))
+        },
         if (series) TicketFact(episodes.distinctBy { it.season }.size.toString(), stringResource(Res.string.ticket_detail_seasons)) else null,
         if (series) TicketFact(episodes.size.toString(), stringResource(Res.string.ticket_detail_episodes)) else null,
-        minutes?.let { TicketFact(ticketMinutes(it), stringResource(if (series) Res.string.ticket_detail_each else Res.string.ticket_detail_length)) },
+        length?.let { TicketFact(it, stringResource(if (series) Res.string.ticket_detail_each else Res.string.ticket_detail_length)) },
         meta.ageRating?.trim()?.takeIf { it.isNotEmpty() }?.let { TicketFact(it, stringResource(Res.string.ticket_detail_age)) },
         meta.language?.trim()?.takeIf { !series && it.isNotEmpty() && it.length <= 3 }?.let { TicketFact(it.uppercase(), stringResource(Res.string.ticket_detail_language)) },
     )
