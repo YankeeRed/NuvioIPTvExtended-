@@ -23,6 +23,8 @@ Keep every item on one line.
 
 ## Other
 
+- **The episode you tapped stays in place.** Opening a show from Continue Watching now scrolls all the way to that episode, also when the rest of the page loads later.
+  - The page could stop a little too low when what comes below the episode wasn't there yet.
 - **Starfish on your TV.** The same app now also works on Google TV boxes such as the onn 4K Pro, with the remote. Every feature is there, because it is the same app.
   - It notices by itself that it is on a TV. Each update now has two files: "Starfish-Phone-arm64-v8a" for phones and "Starfish-TV-armeabi-v7a" for the onn box. The app's own updates pick the right one.
 - **Made for the remote.** A bright frame shows what OK will press, and all sections are in a menu on the left.

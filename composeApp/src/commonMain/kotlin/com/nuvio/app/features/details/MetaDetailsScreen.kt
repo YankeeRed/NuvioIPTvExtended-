@@ -2139,8 +2139,9 @@ private fun rememberEpisodeFocusScroll(
         didFocus = true
         var positionedOffset = focusedOffset()
         // Section insertions and remeasurement can move the target before the user starts browsing.
-        snapshotFlow { focusedOffset() }.collect { offset ->
-            if (keepInView && offset != positionedOffset) {
+        // So can a page that was too short to scroll that far at first, and has grown below the episode since.
+        snapshotFlow { focusedOffset() to (listState.canScrollForward && (focusedOffset() ?: headerInset) > headerInset) }.collect { (offset, canGetCloser) ->
+            if (keepInView && (offset != positionedOffset || canGetCloser)) {
                 if (listState.isScrollInProgress) {
                     keepInView = false
                 } else {
