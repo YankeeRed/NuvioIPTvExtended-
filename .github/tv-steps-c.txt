@@ -12,11 +12,13 @@ tap Add M3U playlist
 wait 4
 shot 03-m3u
 see
+trace DPAD_DOWN DPAD_DOWN DPAD_UP
 tap Name
 wait 1
 text Test
 key BACK
 wait 1
+trace DPAD_DOWN DPAD_DOWN
 tap Playlist URL
 wait 1
 text http://10.0.2.2:8000/tv.m3u
@@ -29,6 +31,8 @@ tap Save
 wait 10
 shot 05-added
 see
+tap Home
+wait 2
 tap Live TV
 wait 5
 shot 06-channels

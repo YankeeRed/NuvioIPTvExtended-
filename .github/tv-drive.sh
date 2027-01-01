@@ -33,8 +33,7 @@ while read -r what rest; do
   case $what in
     \#*) continue ;;
     key) set -- $rest; for _ in $(seq "${2:-1}"); do "$adb" shell input keyevent "KEYCODE_$1" < /dev/null; sleep 0.4; done ;;
-    # Like key, but from the emulator's own keyboard instead of a made-up one, and says where the remote is after each.
-    press) for k in $rest; do "$adb" emu event send "EV_KEY:$k:1" < /dev/null > /dev/null; "$adb" emu event send "EV_KEY:$k:0" < /dev/null > /dev/null; sleep 0.6; look; echo "$k"; python3 .github/tv-find.py ui.xml --focused; done ;;
+    # Like key, and says where the remote is after each.
     trace) for k in $rest; do "$adb" shell input keyevent "KEYCODE_$k" < /dev/null; sleep 0.6; look; echo "$k"; python3 .github/tv-find.py ui.xml --focused; done ;;
     long) "$adb" shell input keyevent --longpress "KEYCODE_$rest" < /dev/null ;;
     text) "$adb" shell input text "$rest" < /dev/null ;;

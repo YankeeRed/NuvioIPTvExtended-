@@ -1,28 +1,34 @@
-# The side menu and the sign-in of a window, press by press.
+# Every page of the menu with the remote only, and a window.
 do tv-steps-in.txt
-trace DPAD_DOWN DPAD_DOWN DPAD_UP DPAD_UP DPAD_UP DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_LEFT DPAD_DOWN
-press KEY_DOWN KEY_DOWN KEY_RIGHT KEY_LEFT
-shot 01-menu
-tap Library
+trace DPAD_DOWN DPAD_UP DPAD_DOWN DPAD_CENTER
 wait 4
+shot 01-search
+trace DPAD_RIGHT DPAD_DOWN DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_CENTER
+wait 3
 shot 02-library
-trace DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_LEFT DPAD_LEFT
-tap Calendar
+trace DPAD_RIGHT DPAD_RIGHT DPAD_LEFT DPAD_LEFT DPAD_DOWN DPAD_DOWN DPAD_CENTER
+wait 3
+shot 03-sports
+trace DPAD_RIGHT DPAD_DOWN
+key BACK
+wait 3
+shot 04-back
+tap Downloads
 wait 4
-shot 03-calendar
+shot 05-downloads
+trace DPAD_RIGHT DPAD_DOWN DPAD_DOWN
+key BACK
+wait 3
 tap Tidepool
 wait 4
-shot 04-tidepool
-tap Search
-wait 4
-shot 05-search
-trace DPAD_RIGHT DPAD_DOWN DPAD_DOWN
-tap Live TV
-wait 3
-tap Add a playlist
-wait 3
-tap Add M3U playlist
-wait 3
-press KEY_DOWN KEY_DOWN KEY_DOWN
-shot 06-window
+shot 06-tidepool
 trace DPAD_DOWN DPAD_DOWN DPAD_DOWN
+key BACK
+wait 3
+tap Settings
+wait 3
+trace DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_CENTER
+wait 3
+shot 07-settings
+trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+shot 08-settings-down

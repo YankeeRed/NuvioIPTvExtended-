@@ -1,15 +1,19 @@
-# A title's page, and the rows of Home, press by press.
+# The rows of Home, a title's page, and back, press by press.
 do tv-steps-in.txt
 do tv-steps-addon.txt
-trace DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+trace DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_DOWN
 shot 01-rows
-trace DPAD_RIGHT DPAD_RIGHT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_UP DPAD_UP
-shot 02-up
-key DPAD_RIGHT
 key DPAD_CENTER
-wait 10
-shot 03-title
-trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_DOWN DPAD_DOWN
-shot 04-title-down
-press KEY_DOWN KEY_DOWN KEY_UP KEY_RIGHT
-shot 05-title-press
+wait 9
+shot 02-title
+trace DPAD_DOWN DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_DOWN
+shot 03-title-down
+trace DPAD_UP DPAD_UP DPAD_UP DPAD_UP
+shot 04-title-up
+key BACK
+wait 5
+shot 05-back-in-place
+trace DPAD_UP DPAD_UP DPAD_UP DPAD_UP
+shot 06-hero
+trace DPAD_DOWN DPAD_LEFT DPAD_LEFT DPAD_LEFT
+shot 07-menu
