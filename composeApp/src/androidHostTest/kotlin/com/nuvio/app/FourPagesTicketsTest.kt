@@ -4,6 +4,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -56,10 +58,12 @@ import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.components.DetailActions
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
 import com.nuvio.app.features.details.components.DetailHero
+import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.TicketDetailOverview
 import com.nuvio.app.features.details.components.detailYears
 import com.nuvio.app.features.details.components.seriesProgress
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.livetv.ondemand.VodItem
 import com.nuvio.app.features.livetv.ondemand.VodKind
 import com.nuvio.app.features.livetv.ondemand.VodSort
@@ -81,6 +85,18 @@ import com.nuvio.app.features.livetv.ui.bestDescribed
 import com.nuvio.app.features.livetv.ui.dailySeed
 import com.nuvio.app.features.livetv.ui.orderRecorded
 import com.nuvio.app.features.livetv.ui.vodRating
+import com.nuvio.app.features.streams.AddonStreamGroup
+import com.nuvio.app.features.streams.ProviderFilterRow
+import com.nuvio.app.features.streams.ResumeBanner
+import com.nuvio.app.features.streams.SourceStub
+import com.nuvio.app.features.streams.StreamDebridCacheState
+import com.nuvio.app.features.streams.StreamDebridCacheStatus
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamList
+import com.nuvio.app.features.streams.StreamsUiState
+import com.nuvio.app.features.streams.TicketStreamsHeader
+import com.nuvio.app.features.streams.playsInstantly
+import com.nuvio.app.features.streams.sourceStub
 import com.nuvio.app.features.watched.watchedItemKey
 import org.jetbrains.compose.resources.stringResource
 import org.junit.After
@@ -215,6 +231,71 @@ class FourPagesTicketsTest {
         save("ticket-seasons-text")
         compose.onNodeWithText("Season 2").assertIsDisplayed().performTouchInput { longClick() }
         assertEquals(2, held)
+    }
+
+    // ---- Sources ----
+
+    private fun source(name: String, description: String, cached: Boolean = false, addon: String = "AIOStreams") =
+        StreamItem(name = name, description = description, url = "https://example.com/${name.hashCode()}/${description.hashCode()}", addonName = addon, addonId = "addon:$addon",
+            debridCacheStatus = if (cached) StreamDebridCacheStatus("torbox", "TorBox", StreamDebridCacheState.CACHED) else null)
+
+    private val sources = listOf(
+        source("1080p | The Long Way Home", "The.Long.Way.Home.S01E04.1080p.BluRay.x265.10bit.Dual-Audio.FLAC\n💾 1.4 GB", cached = true),
+        source("2160p | The Long Way Home", "The.Long.Way.Home.S01E04.2160p.WEB-DL.HEVC.HDR.AAC\n💾 3.8 GB", cached = true),
+        source("The Long Way Home", "The.Long.Way.Home.S01.720p.WEBRip.x264\n820 MB"),
+        source("Watch it here", "No details"),
+    )
+
+    @Test fun aSourceSaysWhatItIsOnItsStub() {
+        assertEquals(SourceStub("1080p", "BluRay", 1_503_238_553L), sourceStub(sources[0]))
+        assertEquals("4K", sourceStub(sources[1]).quality)
+        assertEquals("720p", sourceStub(sources[2]).quality)
+        assertEquals(true, sourceStub(sources[3]).isEmpty)
+        assertEquals(true, sourceStub(sources[0].copy(isNotice = true)).isEmpty)
+        assertEquals(listOf(true, true, false, false), sources.map { it.playsInstantly() })
+        assertEquals(true, source("[TB+] Torrentio", "1080p").playsInstantly())
+        assertEquals(false, source("[TB download] Torrentio", "1080p").playsInstantly())
+        assertEquals(false, source("⏳ TorBox", "1080p").playsInstantly())
+    }
+
+    @Test fun sourcesAreTicketsWithTheBestOneMarked() {
+        var picked: StreamItem? = null
+        var held: StreamItem? = null
+        show(54f) {
+            Box {
+                TicketStreamsHeader(1, 4, "What It Takes to Come Home", "The Long Way Home", null, "April 10, 2021 · 23m")
+            }
+            ResumeBanner(positionMs = 462_000L, durationMs = 1_380_000L, modifier = Modifier.padding(horizontal = 16.dp))
+            val groups = listOf(AddonStreamGroup("AIOStreams", "addon:AIOStreams", sources), AddonStreamGroup("Torrentio", "addon:Torrentio", listOf(source("Other", "1080p WEB-DL 2 GB", addon = "Torrentio"))))
+            ProviderFilterRow(groups, null, {}, {})
+            StreamList(
+                StreamsUiState(groups = groups), debridEnabled = true, appendInstantServiceToDefaultName = true, onStreamSelected = { stream, _, _ -> picked = stream },
+                onStreamLongPress = { held = it }, resumePositionMs = null, resumeProgressFraction = null, modifier = Modifier.height(1000.dp),
+            )
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Best match").fetchSemanticsNodes().isNotEmpty() }
+        save("ticket-sources")
+        compose.onNodeWithText("15m left").assertIsDisplayed()
+        compose.onNodeWithText("4 sources · 2 instant").assertIsDisplayed()
+        compose.onNodeWithText("1 source").assertIsDisplayed()
+        compose.onNodeWithText("Watch it here").performClick()
+        assertEquals("Watch it here", picked?.name)
+        compose.onNodeWithText("1080p | The Long Way Home").performTouchInput { longClick() }
+        assertEquals(sources[0], held)
+    }
+
+    @Test fun moreLikeThisHasTheYearAndRatingOnTheStub() {
+        var opened: MetaPreview? = null
+        show(54f) {
+            DetailPosterRailSection(
+                "More like this", (1..3).map { MetaPreview("tt10$it", "series", "Another Show $it", poster = "https://example.com/p$it.jpg", releaseInfo = "201$it-2020", imdbRating = "8.$it") },
+                watchedKeys = emptySet(), headerHorizontalPadding = 16.dp, onPosterClick = { opened = it },
+            )
+        }
+        save("ticket-more-like-this")
+        compose.onNodeWithText("2011").assertIsDisplayed()
+        compose.onNodeWithText("★ 8.1").performClick()
+        assertEquals("tt101", opened?.id)
     }
 
     // ---- Recordings ----

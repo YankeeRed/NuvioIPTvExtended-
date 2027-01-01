@@ -27,6 +27,9 @@ Keep every item on one line.
   - Series now say how far you are ("14 / 24 watched"), how many episodes and hours are left, and when the next episode comes out. Specials are not counted.
   - Episodes show how long they are. The details at the bottom are in two columns and can also show the network, who made it, when it last aired, how long all episodes take together and a link to the official website. Awards show under the story. Each of these shows only when the show's information has it.
   - Tablets in landscape keep their own picture layout at the top. With the ticket look off, the page looks as before.
+- **The sources page has the new look too.** When you pick an episode or movie, each source is a ticket with its quality, release type and size on the stub. The page keeps the color of the show you came from.
+  - Best match marks the source your quality rules put first, once every add-on has answered. Instant marks sources that are already in your debrid account. Each add-on says how many sources it found and how many of them are instant.
+  - Resume shows how far you are and how much is left. Filters, badges, add-on logos, bad sources and the menu when you hold a source work as before.
 - **Curio is now called Tidepool.** It is the same page with the same picks and ratings. In its new look the whole page takes on the color of the mood you choose, and the top picks are big tickets.
   - Nothing was moved or reset. Backups made before this update still work.
 - **On Demand has today's tickets and a Surprise me button.** Six picks a day come from your own playlists, with the story and rating where your provider sends them. Surprise me opens one title at random.

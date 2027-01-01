@@ -273,9 +273,9 @@ fun DetailHero(
                             model = logoUrl,
                             contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
                             modifier = Modifier
-                                .fillMaxWidth(if (isTablet) 0.56f else 0.6f)
+                                .fillMaxWidth(if (isTablet) 0.56f else if (ticket) 0.7f else 0.6f)
                                 .widthIn(max = contentMaxWidth)
-                                .height(if (isTablet) 72.dp else 80.dp),
+                                .height(if (isTablet) 72.dp else if (ticket) 108.dp else 80.dp),
                             alignment = Alignment.Center,
                             contentScale = ContentScale.Fit,
                             onError = { logoLoadError = true },
@@ -309,8 +309,7 @@ fun DetailHero(
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean, ticket: Boolean): Dp =
     if (ticket && !isTablet) {
-        // Leaves room on the first screen for the facts below it.
-        (maxWidth * 0.98f).coerceIn(320.dp, 560.dp)
+        (maxWidth * 1.16f).coerceIn(360.dp, 660.dp)
     } else if (!isTablet) {
         (maxWidth * 1.33f).coerceIn(420.dp, 760.dp)
     } else {

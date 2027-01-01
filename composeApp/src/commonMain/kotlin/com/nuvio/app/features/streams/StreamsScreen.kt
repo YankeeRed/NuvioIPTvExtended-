@@ -63,12 +63,15 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.ArtworkBackdrop
+import com.nuvio.app.core.ui.HomeTicketColors
 import com.nuvio.app.core.ui.LocalOnBackdrop
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.featherArtwork
@@ -338,7 +341,7 @@ fun StreamsScreen(
         }
     }
 
-    BoxWithConstraints(
+    TicketStreamsTheme(listOf(background, poster, heroArtwork)) { BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
@@ -368,6 +371,8 @@ fun StreamsScreen(
             )
         } else {
             MobileStreamsLayout(
+                facts = if (LocalTicketLook.current) rememberSourceFacts(parentMetaType, parentMetaId, seasonNumber, episodeNumber) else null,
+                durationMs = episodeProgress?.durationMs?.takeIf { it > 0L },
                 isEpisode = isEpisode,
                 backgroundMode = streamDisplaySettings.backgroundMode,
                 title = title,
@@ -455,11 +460,12 @@ fun StreamsScreen(
                 )
             },
         )
-    }
+    } }
 }
 
 @Composable
 internal fun DownloadSourceHeading() {
+    if (LocalTicketLook.current) return TicketTitle(stringResource(Res.string.streams_download_choose_source), 25.sp, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
     Text(
         text = stringResource(Res.string.streams_download_choose_source),
         style = MaterialTheme.typography.titleMedium,
@@ -489,7 +495,10 @@ private fun MobileStreamsLayout(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     downloadMode: Boolean = false,
+    facts: String? = null,
+    durationMs: Long? = null,
 ) {
+    val ticket = LocalTicketLook.current
     val cinematic = backgroundMode == StreamBackgroundMode.Cinematic && heroArtwork != null
     Box(modifier = modifier.fillMaxSize()) {
         if (cinematic) {
@@ -498,7 +507,15 @@ private fun MobileStreamsLayout(
 
         CompositionLocalProvider(LocalOnBackdrop provides cinematic) {
             Column(modifier = Modifier.fillMaxSize()) {
-                if (isEpisode && seasonNumber != null && episodeNumber != null) {
+                if (ticket) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        EpisodeHeaderArtwork(heroArtwork, cinematic = cinematic, blurred = blurEpisodeThumbnail, modifier = Modifier.matchParentSize())
+                        TicketStreamsHeader(
+                            season = seasonNumber, episode = episodeNumber, show = title, logo = logo, facts = facts,
+                            name = (episodeTitle ?: title).let { localizedEpisodeTitle(it, episodeNumber) ?: it },
+                        )
+                    }
+                } else if (isEpisode && seasonNumber != null && episodeNumber != null) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         EpisodeHeaderArtwork(
                             imageUrl = heroArtwork,
@@ -523,7 +540,8 @@ private fun MobileStreamsLayout(
                     ResumeBanner(
                         positionMs = resumePositionMs,
                         progressFraction = resumeProgressFraction,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        durationMs = durationMs,
+                        modifier = Modifier.padding(horizontal = if (ticket) 16.dp else 12.dp, vertical = 4.dp),
                     )
                 }
                 if (downloadMode) DownloadSourceHeading()
@@ -573,6 +591,7 @@ internal fun ResumeBanner(
     positionMs: Long?,
     progressFraction: Float? = null,
     modifier: Modifier = Modifier,
+    durationMs: Long? = null,
 ) {
     val resumeText = when {
         progressFraction != null && progressFraction > 0f -> stringResource(
@@ -586,6 +605,11 @@ internal fun ResumeBanner(
         else -> null
     } ?: return
 
+    if (LocalTicketLook.current) {
+        val done = progressFraction?.takeIf { it > 0f } ?: if (positionMs != null && durationMs != null) positionMs.toFloat() / durationMs else null
+        val left = if (done == null || durationMs == null) null else ((1f - done.coerceIn(0f, 1f)) * durationMs / 60_000f).roundToInt().coerceAtLeast(1)
+        return TicketResume(resumeText, done, left, modifier)
+    }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -657,11 +681,14 @@ private fun EpisodeHeaderArtwork(
     blurred: Boolean,
     modifier: Modifier,
 ) {
+    val ticket = LocalTicketLook.current
+    val scope = rememberCoroutineScope()
     if (cinematic && blurred) return
     Box(modifier = if (cinematic) modifier.featherArtwork() else modifier) {
         if (imageUrl != null) {
             AsyncImage(
                 model = imageUrl,
+                onSuccess = { state -> if (ticket) scope.launch { HomeTicketColors.learn(imageUrl, state.result.image) } },
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
@@ -782,6 +809,8 @@ internal fun StreamList(
     val findingStreamsText = stringResource(Res.string.streams_finding_streams)
     val checkingMoreAddonsText = stringResource(Res.string.streams_checking_more_addons)
     val formatStreamSize = rememberStreamSizeLabelFormat()
+    val ticket = LocalTicketLook.current
+    val best = if (ticket) rememberBestSource(filteredGroups, uiState.isAnyLoading || anyLoading, qualityState) else null
     val sharedStream = LocalSharedStream.current.takeUnless { downloadMode }
     val streamBadgeSettings by remember {
         StreamBadgeSettingsRepository.ensureLoaded()
@@ -809,8 +838,8 @@ internal fun StreamList(
         state = listState,
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(
-            horizontal = 12.dp,
-            vertical = 12.dp,
+            horizontal = if (ticket) 16.dp else 12.dp,
+            vertical = if (ticket) 4.dp else 12.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
@@ -822,7 +851,8 @@ internal fun StreamList(
                         isLoading = false,
                         fetchingText = fetchingText,
                     )
-                    StreamCard(
+                    if (ticket) TicketStreamCard(shared.stream, outlined = true, showAddonLogo = streamBadgeSettings.showAddonLogo, badgePlacement = streamBadgeSettings.badgePlacement, onClick = { onStreamSelected(shared.stream, resumePositionMs, resumeProgressFraction) })
+                    else StreamCard(
                         stream = shared.stream,
                         enabled = true,
                         appendInstantServiceToDefaultName = false,
@@ -885,6 +915,7 @@ internal fun StreamList(
                         resumePositionMs = resumePositionMs,
                         resumeProgressFraction = resumeProgressFraction,
                         downloadMode = downloadMode,
+                        best = best,
                     )
                 }
                 if (anyLoading) {
@@ -918,6 +949,7 @@ private fun LazyListScope.streamSection(
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
     downloadMode: Boolean,
+    best: StreamItem?,
 ) {
     if (group.streams.isEmpty() && !group.isLoading) return
 
@@ -927,6 +959,7 @@ private fun LazyListScope.streamSection(
                 addonName = group.addonName,
                 isLoading = group.isLoading,
                 fetchingText = fetchingText,
+                streams = group.streams,
             )
         }
     }
@@ -963,6 +996,8 @@ private fun LazyListScope.streamSection(
                     !(debridEnabled && stream.isAddonDebridCandidate)
             StreamCard(
                 stream = stream,
+                ticket = LocalTicketLook.current,
+                best = best != null && stream == best,
                 enabled = isSelectable || isUnsupportedTorrentStream,
                 appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                 showFileSizeBadges = showFileSizeBadges,
@@ -1024,7 +1059,11 @@ private fun StreamSectionHeader(
     isLoading: Boolean,
     fetchingText: String,
     modifier: Modifier = Modifier,
+    streams: List<StreamItem> = emptyList(),
 ) {
+    if (LocalTicketLook.current) return TicketSourcesHeading(addonName, streams, modifier) {
+        if (isLoading) Text(fetchingText, Modifier.shimmer(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1096,7 +1135,8 @@ private fun StreamActionsSheet(
                 .fillMaxWidth()
                 .padding(bottom = nuvioSafeBottomPadding(16.dp)),
         ) {
-            Column(
+            if (LocalTicketLook.current) TicketStreamCard(stream, Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp), outlined = true)
+            else Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp),

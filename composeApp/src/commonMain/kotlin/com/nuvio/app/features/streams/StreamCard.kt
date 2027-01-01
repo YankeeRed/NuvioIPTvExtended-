@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.features.debrid.DebridProviders
@@ -85,7 +86,10 @@ internal fun StreamCard(
     isCurrent: Boolean = false,
     currentLabel: String? = null,
     outlined: Boolean = false,
+    ticket: Boolean = false,
+    best: Boolean = false,
 ) {
+    if (ticket) return TicketStreamCard(stream, modifier, enabled, best, outlined, showAddonLogo, badgePlacement, onClick, onLongClick)
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val marks by BadSources.marked.collectAsStateWithLifecycle()
     val bad = remember(stream, marks) { BadSources.isBad(stream) }
@@ -232,7 +236,7 @@ internal fun StreamCardSkeleton(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(if (LocalTicketLook.current) 4.dp else 12.dp))
             .background(Color.White.copy(alpha = 0.05f))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),

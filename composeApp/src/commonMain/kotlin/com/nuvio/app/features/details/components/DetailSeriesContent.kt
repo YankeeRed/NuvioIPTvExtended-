@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.Shape
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.TicketChip
+import com.nuvio.app.core.ui.TicketProgress
 import com.nuvio.app.core.ui.TicketShape
 import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.nuvio
@@ -832,6 +833,60 @@ private fun EpisodeHorizontalCard(
     val runtimeLabel = remember(video.runtime) { video.runtime?.takeIf { it > 0 }?.let(::formatEpisodeRuntime) }
     val imageUrl = video.thumbnail ?: fallbackImage
     val visibleProgressEntry = progressEntry?.takeIf { it.durationMs > 0L && !it.isCompleted }
+    if (LocalTicketLook.current) {
+        val colors = MaterialTheme.nuvio.colors
+        val picture = metrics.cardHeight * 0.78f
+        val shape = TicketShape(corner = 4.dp, notch = 8.dp, cut = picture, horizontal = true)
+        Column(
+            Modifier.width(metrics.cardWidth).clip(shape).background(colors.surfaceCard).tearLine(shape, colors.accent.copy(alpha = 0.75f))
+                .posterCardClickable(onClick = onClick, onLongClick = onLongPress, zoomCornerRadius = 4.dp),
+        ) {
+            Box(Modifier.fillMaxWidth().height(picture)) {
+                if (imageUrl != null) AsyncImage(
+                    model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().then(if (isEpisodic && blurUnwatchedEpisodes && !isWatched) Modifier.blur(18.dp) else Modifier),
+                )
+                if (isEpisodic) Row(Modifier.align(Alignment.TopStart).padding(metrics.contentPadding), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EpisodeCodeBadge(
+                        text = video.episodeBadge(), textSize = metrics.badgeTextSize, radius = 3.dp,
+                        horizontalPadding = metrics.badgeHorizontalPadding, verticalPadding = metrics.badgeVerticalPadding, backgroundAlpha = 0.7f,
+                    )
+                    EpisodeDownloadedBadge(
+                        parentMetaId = parentMetaId, video = video, textSize = metrics.badgeTextSize, radius = 3.dp,
+                        horizontalPadding = metrics.badgeHorizontalPadding, verticalPadding = metrics.badgeVerticalPadding, showsText = true,
+                    )
+                }
+                NuvioAnimatedEpisodeWatchedBadges(
+                    isWatched = isWatched, isRewatched = video.seasonEpisodeKey()?.let { it in rewatchedEpisodes } ?: false,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(metrics.contentPadding),
+                )
+                EpisodeAvailabilityBadge(
+                    video = video,
+                    modifier = Modifier.align(if (isWatched) Alignment.BottomEnd else Alignment.TopEnd).padding(metrics.contentPadding),
+                )
+                visibleProgressEntry?.let { TicketProgress(it.progressFraction, Modifier.align(Alignment.BottomStart)) }
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    localizedEpisodeTitle(video.title, video.episode) ?: video.title, style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                // Always as many lines, so the tickets in the row are equally tall.
+                Text(
+                    video.overview.orEmpty(), style = MaterialTheme.typography.bodySmall, color = colors.textMuted,
+                    minLines = metrics.overviewMaxLines, maxLines = metrics.overviewMaxLines, overflow = TextOverflow.Ellipsis,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val small = MaterialTheme.typography.labelMedium
+                    Text(runtimeLabel.orEmpty(), style = small, color = colors.accent, maxLines = 1)
+                    ratingLabel?.let { ImdbEpisodeRatingBadge(rating = it, logoWidth = metrics.imdbLogoWidth, logoHeight = metrics.imdbLogoHeight, textSize = metrics.metaTextSize) }
+                    Spacer(Modifier.weight(1f))
+                    Text(formattedDate.orEmpty(), style = small, color = colors.accent, maxLines = 1)
+                }
+            }
+        }
+        return
+    }
     val progressBarHeight = 4.dp
     val progressBarContentSpacing = 6.dp
     val progressBarBottomSpacing = 8.dp

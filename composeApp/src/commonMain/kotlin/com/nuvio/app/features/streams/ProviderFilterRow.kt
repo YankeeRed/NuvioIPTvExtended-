@@ -43,7 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.backdropControlColor
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.ticketChip
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_tab_all
 import nuvio.composeapp.generated.resources.stream_filter_button
@@ -60,7 +63,7 @@ internal fun ProviderFilterRow(
     onRefresh: (() -> Unit)? = null,
     isRefreshing: Boolean = groups.any { it.isLoading },
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = if (LocalTicketLook.current) 16.dp else 12.dp, vertical = 8.dp),
     spacing: Dp = 8.dp,
     refreshChip: @Composable (Boolean, () -> Unit) -> Unit = { isLoading, onClick ->
         RefreshChip(isLoading = isLoading, onClick = onClick)
@@ -171,6 +174,18 @@ private fun FilterChip(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    if (LocalTicketLook.current) {
+        val colors = MaterialTheme.nuvio.colors
+        val ink = if (isSelected) colors.accent else colors.textMuted
+        Row(
+            Modifier.height(38.dp).ticketChip(isSelected, outlined = true).clickable(onClick = onClick).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (icon != null) Icon(icon, contentDescription, Modifier.size(19.dp).then(iconModifier), tint = ink)
+            if (label != null) Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
+        }
+        return
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(

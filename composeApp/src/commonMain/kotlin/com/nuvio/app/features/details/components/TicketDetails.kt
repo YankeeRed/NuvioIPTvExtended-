@@ -212,11 +212,11 @@ internal fun TicketDetailOverview(
         if (rating.isAvailable) DetailRating(media = media, title = meta.name, state = rating)
         remember(meta, watchedKeys, progressByVideoId) { seriesProgress(meta, watchedKeys, progressByVideoId, CurrentDateProvider.todayIsoDate()) }
             ?.takeIf { it.out > 0 || it.next != null }?.let { ProgressTicket(it) }
+        if (meta.director.isNotEmpty()) MetaLabelValueRow(stringResource(Res.string.details_director), meta.director.joinToString(", "))
+        if (meta.writer.isNotEmpty()) MetaLabelValueRow(stringResource(Res.string.details_writer), meta.writer.joinToString(", "))
         meta.description?.takeIf { it.isNotBlank() }?.let {
             ExpandableDescription(text = it, collapsedMaxLines = 4, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp))
         }
-        if (meta.director.isNotEmpty()) MetaLabelValueRow(stringResource(Res.string.details_director), meta.director.joinToString(", "))
-        if (meta.writer.isNotEmpty()) MetaLabelValueRow(stringResource(Res.string.details_writer), meta.writer.joinToString(", "))
         meta.awards?.trim()?.takeIf { it.isNotEmpty() && !it.equals("N/A", ignoreCase = true) }?.let {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.EmojiEvents, null, Modifier.size(20.dp), tint = colors.accent)

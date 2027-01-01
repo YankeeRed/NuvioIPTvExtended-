@@ -966,6 +966,11 @@
         <item quantity="one">%1$d channel has no programmes yet.</item>
         <item quantity="other">%1$d channels have no programmes yet.</item>
     </plurals>
+    <string name="ticket_source_best">Best match</string>
+    <string name="ticket_source_instant">Instant</string>
+    <string name="ticket_sources_one">1 source</string>
+    <string name="ticket_sources_many">%1$d sources</string>
+    <string name="ticket_sources_instant">%1$d instant</string>
     <string name="ticket_time_left">%1$s left</string>
     <string name="ticket_detail_year">Year</string>
     <string name="ticket_detail_years">Years</string>
