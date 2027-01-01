@@ -36,7 +36,14 @@ while read -r what rest; do
     long) "$adb" shell input keyevent --longpress "KEYCODE_$rest" < /dev/null ;;
     text) "$adb" shell input text "$rest" < /dev/null ;;
     see) look; python3 .github/tv-find.py ui.xml || true ;;
-    tap) look; if at=$(python3 .github/tv-find.py ui.xml $rest); then "$adb" shell input tap $at < /dev/null; else echo "NOT ON SCREEN: $rest"; python3 .github/tv-find.py ui.xml || true; fi ;;
+    tap)
+      # Further down the page? Scroll and look again.
+      for try in 1 2 3 4 5; do
+        look
+        if at=$(python3 .github/tv-find.py ui.xml $rest); then "$adb" shell input tap $at < /dev/null; break; fi
+        [ $try = 5 ] && { echo "NOT ON SCREEN: $rest"; python3 .github/tv-find.py ui.xml || true; break; }
+        "$adb" shell input swipe 1100 850 1100 350 400 < /dev/null; sleep 1
+      done ;;
     do) run_steps ".github/$rest" ;;
     wait) sleep "$rest" ;;
     sh) "$adb" shell "$rest" < /dev/null ;;

@@ -119,7 +119,7 @@ class TvModeTest {
         compose.setContent { Box(Modifier.fillMaxSize().clickable { taps++ }) }
         compose.waitForIdle()
         compose.runOnIdle {
-            val pointer = TvPointer(compose.activity)
+            val pointer = TvPointer(compose.activity.window.decorView as ViewGroup)
             fun key(action: Int, code: Int, flags: Int = 0, repeat: Int = 0) = pointer.onKey(KeyEvent(0, 0, action, code, repeat, 0, 0, 0, flags))
             assertFalse(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
             assertFalse(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))

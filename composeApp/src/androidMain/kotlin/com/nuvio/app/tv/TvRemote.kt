@@ -34,7 +34,7 @@ import java.util.WeakHashMap
  */
 object TvRemote {
     private val watched = WeakHashMap<View, FocusRing>()
-    private val pointers = WeakHashMap<Activity, TvPointer>()
+    private val pointers = WeakHashMap<View, TvPointer>()
 
     fun isTv(context: Context): Boolean {
         val mode = context.getSystemService(UiModeManager::class.java)?.currentModeType
@@ -46,7 +46,7 @@ object TvRemote {
         TvMode.on = true
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) = watch(activity.window.decorView)
-            override fun onActivityDestroyed(activity: Activity) { pointers.remove(activity)?.stop() }
+            override fun onActivityDestroyed(activity: Activity) { pointers.remove(activity.window.decorView)?.stop() }
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityPaused(activity: Activity) = Unit
@@ -56,8 +56,35 @@ object TvRemote {
     }
 
     /** Called with every button before the page gets it. True: it was for the pointer. */
-    fun onKey(activity: Activity, event: KeyEvent): Boolean =
-        TvMode.on && pointers.getOrPut(activity) { TvPointer(activity) }.onKey(event)
+    fun onKey(activity: Activity, event: KeyEvent): Boolean = TvMode.on && onKey(activity.window.decorView as ViewGroup, event)
+
+    private fun onKey(root: ViewGroup, event: KeyEvent): Boolean =
+        pointers.getOrPut(root) { TvPointer(root) }.onKey(event) || leavesTextField(root, event)
+
+    /**
+     * A text field keeps the arrows for its cursor. It lets go of those of a real remote, but not of those a phone used
+     * as the remote sends, so for these up and down become "previous" and "next".
+     */
+    private fun leavesTextField(root: ViewGroup, event: KeyEvent): Boolean {
+        val up = event.keyCode == KeyEvent.KEYCODE_DPAD_UP
+        if (!up && event.keyCode != KeyEvent.KEYCODE_DPAD_DOWN || event.device?.isVirtual == false) return false
+        val field = root.findFocus()?.takeIf { it.onCheckIsTextEditor() } ?: return false
+        val shift = if (up) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        return field.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_TAB, event.repeatCount, shift))
+    }
+
+    /** Other windows (menus, sheets) get their keys without the page knowing, so the one holding the remote is listened to. */
+    internal fun listen(root: ViewGroup, focused: View) {
+        if (root.context.activityWindow() === root || focused === root || focused.getTag(R.id.tv_listened) != null) return
+        focused.setTag(R.id.tv_listened, true)
+        focused.setOnKeyListener { _, _, event -> onKey(root, event) }
+    }
+
+    private tailrec fun Context.activityWindow(): View? = when (this) {
+        is Activity -> window.decorView
+        is android.content.ContextWrapper -> baseContext.activityWindow()
+        else -> null
+    }
 
     private fun watch(root: View) {
         if (root !is ViewGroup || watched.containsKey(root)) return
@@ -69,7 +96,10 @@ object TvRemote {
         root.viewTreeObserver.addOnWindowFocusChangeListener { listOf(0L, 120L, 400L, 1_000L).forEach { root.postDelayed(::lookForWindows, it) } }
         root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) = Unit
-            override fun onViewDetachedFromWindow(view: View) { watched.remove(view) }
+            override fun onViewDetachedFromWindow(view: View) {
+                watched.remove(view)
+                if (root.context !is Activity) pointers.remove(view)?.stop()
+            }
         })
     }
 
@@ -87,6 +117,7 @@ internal class FocusRing(private val root: ViewGroup) : Drawable(), ViewTreeObse
     private val frame = RectF()
 
     override fun onPreDraw(): Boolean {
+        root.findFocus()?.let { TvRemote.listen(root, it) }
         val now = focusedSpot(root)
         if (now != spot) {
             spot.set(now)
@@ -135,9 +166,9 @@ internal class FocusRing(private val root: ViewGroup) : Drawable(), ViewTreeObse
  * A pointer moved with the arrows, for what has no button: dragging a list into another order, a slider, a drawing.
  * Holding Back turns it on and off. OK is the finger; at the edge of the screen it scrolls.
  */
-internal class TvPointer(private val activity: Activity) : Choreographer.FrameCallback {
-    private val root get() = activity.window.decorView as ViewGroup
-    private val arrow = PointerArrow(activity.resources.displayMetrics.density)
+internal class TvPointer(private val root: ViewGroup) : Choreographer.FrameCallback {
+    private val density = root.resources.displayMetrics.density
+    private val arrow = PointerArrow(density)
     private val held = mutableSetOf<Int>()
     private var on = false
     private var swallowBack = false
@@ -162,6 +193,8 @@ internal class TvPointer(private val activity: Activity) : Choreographer.FrameCa
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (down && held.add(event.keyCode) && held.size == 1) {
+                    // A short press is over before the next frame, so it moves a little at once.
+                    move(NUDGE * density)
                     speed = START_SPEED
                     lastFrame = 0L
                     Choreographer.getInstance().postFrameCallback(this)
@@ -188,7 +221,7 @@ internal class TvPointer(private val activity: Activity) : Choreographer.FrameCa
             y = root.height / 2f
             place()
             root.overlay.add(arrow)
-            android.widget.Toast.makeText(activity, R.string.tv_pointer_on, android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(root.context, R.string.tv_pointer_on, android.widget.Toast.LENGTH_LONG).show()
         } else stop()
     }
 
@@ -207,10 +240,14 @@ internal class TvPointer(private val activity: Activity) : Choreographer.FrameCa
         val seconds = if (lastFrame == 0L) 0.016f else ((frameTimeNanos - lastFrame) / 1_000_000_000f).coerceAtMost(0.05f)
         lastFrame = frameTimeNanos
         speed = (speed + ACCELERATION * seconds).coerceAtMost(TOP_SPEED)
-        val step = speed * seconds * activity.resources.displayMetrics.density
+        move(speed * seconds * density)
+        Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    private fun move(step: Float) {
         val dx = (if (KeyEvent.KEYCODE_DPAD_RIGHT in held) step else 0f) - (if (KeyEvent.KEYCODE_DPAD_LEFT in held) step else 0f)
         val dy = (if (KeyEvent.KEYCODE_DPAD_DOWN in held) step else 0f) - (if (KeyEvent.KEYCODE_DPAD_UP in held) step else 0f)
-        val edge = 2f * activity.resources.displayMetrics.density
+        val edge = 2f * density
         // Already at the edge: the page moves instead.
         if (pressedAt == 0L) {
             if (dy < 0 && y <= edge) scroll(0f, 1f)
@@ -222,7 +259,6 @@ internal class TvPointer(private val activity: Activity) : Choreographer.FrameCa
         y = (y + dy).coerceIn(0f, root.height.toFloat())
         place()
         if (pressedAt != 0L) touch(MotionEvent.ACTION_MOVE)
-        Choreographer.getInstance().postFrameCallback(this)
     }
 
     private fun place() = arrow.moveTo(x, y)
@@ -230,7 +266,7 @@ internal class TvPointer(private val activity: Activity) : Choreographer.FrameCa
     private fun touch(action: Int) {
         val event = MotionEvent.obtain(pressedAt, SystemClock.uptimeMillis(), action, x, y, 0)
         event.source = InputDevice.SOURCE_TOUCHSCREEN
-        activity.dispatchTouchEvent(event)
+        root.dispatchTouchEvent(event)
         event.recycle()
     }
 
@@ -244,11 +280,12 @@ internal class TvPointer(private val activity: Activity) : Choreographer.FrameCa
             setAxisValue(MotionEvent.AXIS_VSCROLL, up * SCROLL)
         }
         val event = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(finger), arrayOf(at), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
-        activity.dispatchGenericMotionEvent(event)
+        root.dispatchGenericMotionEvent(event)
         event.recycle()
     }
 
     private companion object {
+        const val NUDGE = 10f
         const val START_SPEED = 90f
         const val TOP_SPEED = 620f
         const val ACCELERATION = 700f
