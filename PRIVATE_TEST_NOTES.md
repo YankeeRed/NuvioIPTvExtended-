@@ -23,7 +23,3 @@ Keep every item on one line.
 
 ## Other
 
-- **Downloads start right away.** A movie or episode no longer waits at 0 B until every subtitle is saved. The video starts first and the subtitles are saved beside it, your own languages first.
-  - Add-ons can offer hundreds of subtitles for one movie. They were all fetched before the video was even asked for, which could take many minutes.
-  - Until the first data comes, the download now says what it waits for: the source's answer, or why it has to try again.
-  - The settings and folder buttons at the top of Downloads were black on black and can be seen again, as can the same kind of buttons on other pages.
