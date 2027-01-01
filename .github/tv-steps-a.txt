@@ -1,0 +1,49 @@
+# Sign-in page with the remote only, then the home page and a title.
+wait 22
+key DPAD_DOWN 2
+wait 2
+key BACK
+wait 1
+key DPAD_DOWN
+wait 2
+key BACK
+wait 1
+key DPAD_DOWN
+wait 1
+shot 01-signin-button
+key DPAD_DOWN 3
+wait 1
+shot 02-continue
+key DPAD_CENTER
+wait 15
+shot 03-inside
+key DPAD_DOWN
+wait 1
+shot 04-down
+key DPAD_RIGHT
+wait 1
+shot 05-right
+key DPAD_DOWN
+wait 1
+shot 06-down
+key DPAD_DOWN 2
+wait 1
+shot 07-down
+key DPAD_RIGHT 3
+wait 1
+shot 08-right
+key DPAD_CENTER
+wait 10
+shot 09-opened
+key DPAD_CENTER
+wait 10
+shot 10-ok
+key BACK
+wait 3
+shot 11-back
+long BACK
+wait 1
+key DPAD_RIGHT 6
+key DPAD_DOWN 4
+wait 1
+shot 12-pointer

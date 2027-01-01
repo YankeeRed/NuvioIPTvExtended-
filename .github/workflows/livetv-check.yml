@@ -19,7 +19,7 @@ on:
         default: false
         type: boolean
       tv:
-        description: "Instead of the tests: use the app on an Android TV emulator with the steps in .github/tv-steps.txt"
+        description: "Instead of the tests: use the app on an Android TV emulator with the steps in .github/tv-steps-*.txt"
         required: false
         default: false
         type: boolean
@@ -221,4 +221,4 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Use the app with a remote
-        run: bash .github/tv-drive.sh app.apk .github/tv-steps.txt
+        run: bash .github/tv-drive.sh app.apk

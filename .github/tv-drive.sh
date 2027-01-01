@@ -2,9 +2,10 @@
 # Starts an Android TV emulator, installs the app and uses it with the remote as the steps file says.
 # Steps: key NAME [times] | long NAME | text WORDS | wait SECONDS | shot NAME | sh COMMAND. Pictures go into the log.
 set -u
-apk=$1; steps=$2
+apk=$1
 # TV_SETUP: a name for the pictures, the Android version and how the emulator draws.
 read -r name api gpu <<< "${TV_SETUP:-a 34 -gpu swiftshader_indirect}"
+steps=.github/tv-steps-$name.txt
 image="system-images;android-$api;android-tv;x86"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
