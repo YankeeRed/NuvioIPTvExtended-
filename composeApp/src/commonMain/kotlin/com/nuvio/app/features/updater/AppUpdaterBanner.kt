@@ -1,7 +1,6 @@
 package com.nuvio.app.features.updater
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -48,14 +47,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogSurface
-import com.nuvio.app.core.ui.themePalette
-import com.nuvio.app.core.ui.accentBrush
-import com.nuvio.app.core.ui.appTheme
 import com.nuvio.app.core.ui.nuvio
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
@@ -156,7 +151,7 @@ fun AppUpdaterHost(
 }
 
 @Composable
-private fun AppUpdateBanner(
+internal fun AppUpdateBanner(
     state: AppUpdaterUiState,
     update: AppUpdate,
     onDownload: () -> Unit,
@@ -165,22 +160,14 @@ private fun AppUpdateBanner(
     onDismiss: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val targetProgress = when {
-        state.isDownloading -> state.downloadProgress ?: 0f
-        state.isDebugTest && !state.isUpdateAvailable -> 1f
-        else -> 0f
-    }.coerceIn(0f, 1f)
-    val progress by animateFloatAsState(
-        targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 180),
-        label = "updateBannerProgress",
-    )
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val isWhiteTheme = MaterialTheme.appTheme == AppTheme.WHITE
-    val progressBrush = MaterialTheme.themePalette.accentBrush()
-    val progressAlpha = if (isWhiteTheme) 0.18f else 1f
     val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
     val debugTestComplete = state.isDebugTest && !state.isDownloading && !state.isUpdateAvailable
+    // The starfish runs while this bar sees the download, and stays where it fell until the bar goes.
+    var ran by rememberSaveable(update.tag) { mutableStateOf(false) }
+    LaunchedEffect(state.isDownloading) { if (state.isDownloading) ran = true }
+    val downloaded = !state.isDownloading && (state.downloadedApkPath != null || debugTestComplete)
+    val running = state.isDownloading || (ran && downloaded)
     val subtitle = when {
         state.errorMessage != null -> state.errorMessage
         state.isDownloading && state.downloadProgress != null -> stringResource(
@@ -202,13 +189,6 @@ private fun AppUpdateBanner(
             .fillMaxWidth()
             .drawBehind {
                 drawRect(containerColor)
-                if (progress > 0f) {
-                    drawRect(
-                        brush = progressBrush,
-                        alpha = progressAlpha,
-                        size = Size(width = size.width * progress, height = size.height),
-                    )
-                }
                 drawRect(
                     color = dividerColor,
                     topLeft = Offset(0f, size.height - 1.dp.toPx()),
@@ -217,6 +197,8 @@ private fun AppUpdateBanner(
             }
             .windowInsetsPadding(WindowInsets.statusBars),
     ) {
+        // Above the line along the bottom edge.
+        Column(Modifier.padding(bottom = 1.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -225,12 +207,14 @@ private fun AppUpdateBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                imageVector = if (debugTestComplete) Icons.Rounded.CheckCircle else Icons.Rounded.CloudDownload,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(24.dp),
-            )
+            if (!running) {
+                Icon(
+                    imageVector = if (debugTestComplete) Icons.Rounded.CheckCircle else Icons.Rounded.CloudDownload,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -247,12 +231,7 @@ private fun AppUpdateBanner(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = when {
-                        state.errorMessage != null -> MaterialTheme.colorScheme.error
-                        state.isDownloading && isWhiteTheme -> MaterialTheme.colorScheme.onSurface
-                        state.isDownloading -> MaterialTheme.colorScheme.onPrimary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = if (state.errorMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                 )
             }
@@ -300,6 +279,10 @@ private fun AppUpdateBanner(
                     )
                 }
             }
+        }
+        AnimatedVisibility(visible = running, enter = expandVertically(tween(300)) + fadeIn(tween(180)), exit = shrinkVertically(tween(240)) + fadeOut(tween(150))) {
+            StarfishRunner(progress = state.downloadProgress ?: 0f, done = downloaded)
+        }
         }
     }
 }

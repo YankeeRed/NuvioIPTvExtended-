@@ -23,3 +23,7 @@ Keep every item on one line.
 
 ## Other
 
+- **Your starfish runs while an update downloads.** It runs along a little road at the top of the app, and where it is shows how far the download is. When the download is done it trips and falls flat on its face.
+  - The install window now waits about two seconds, so it doesn't cover the fall. Tapping Install opens it right away.
+  - With the phone's animations switched off, the starfish only moves along, without running.
+

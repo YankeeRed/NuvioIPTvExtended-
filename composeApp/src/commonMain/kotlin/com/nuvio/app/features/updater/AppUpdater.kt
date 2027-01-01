@@ -59,6 +59,7 @@ class AppUpdaterController internal constructor(
     private var autoCheckStarted = false
     private var updateCheckJob: Job? = null
     private var downloadJob: Job? = null
+    private var installsAsked = 0
 
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -243,7 +244,10 @@ class AppUpdaterController internal constructor(
                         errorMessage = null,
                     )
                 }
-                installDownloadedUpdate()
+                // The install window covers the app, so the starfish gets to fall first. Tapping Install doesn't wait.
+                val asked = installsAsked
+                delay(StarfishFallMillis)
+                if (installsAsked == asked && _uiState.value.showDialog) installDownloadedUpdate()
             }.onFailure { error ->
                 _uiState.update { state ->
                     state.copy(
@@ -260,6 +264,7 @@ class AppUpdaterController internal constructor(
 
     fun installDownloadedUpdate() {
         val apkPath = _uiState.value.downloadedApkPath ?: return
+        installsAsked++
         if (!AppUpdaterPlatform.canRequestPackageInstalls()) {
             _uiState.update { state -> state.copy(showUnknownSourcesDialog = true, showDialog = true) }
             return
@@ -302,7 +307,7 @@ class AppUpdaterController internal constructor(
                     A local preview of the new update experience.
 
                     - The banner pushes the app content down.
-                    - Download progress fills the banner with the primary accent.
+                    - The starfish runs along while it downloads, and falls at the end.
                     - Release notes live behind the info button.
                 """.trimIndent(),
                 releaseUrl = null,
