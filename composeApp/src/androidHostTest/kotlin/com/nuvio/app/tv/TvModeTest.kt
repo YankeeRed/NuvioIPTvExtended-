@@ -21,13 +21,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.nuvio
@@ -80,7 +84,9 @@ class TvModeTest {
     @Test fun theFrameIsWhereTheRemoteIs() {
         val second = FocusRequester()
         var opened = ""
+        lateinit var input: InputModeManager
         compose.setContent {
+            input = LocalInputModeManager.current
             NuvioTheme(ticketLook = true) {
                 Row(Modifier.fillMaxSize().background(MaterialTheme.nuvio.colors.background)) {
                     TvRail(
@@ -93,18 +99,19 @@ class TvModeTest {
                 }
             }
         }
-        compose.onNodeWithText("Live TV").performClick()
-        assertEquals("Live TV", opened)
         val root = compose.activity.window.decorView as ViewGroup
+        // As with a remote: a finger leaves no button focused.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
         compose.runOnIdle { assertTrue(second.requestFocus()) }
         compose.waitForIdle()
-        if (!root.isInTouchMode) {
-            val spot = compose.runOnIdle { FocusRing.focusedSpot(root) }
-            val density = root.resources.displayMetrics.density
-            assertEquals(((88 + 40) * density).toInt(), spot.left)
-            assertEquals((100 * density).toInt(), spot.width())
-        }
+        val spot = compose.runOnIdle { FocusRing.focusedSpot(root) }
+        val density = root.resources.displayMetrics.density
+        assertEquals(((88 + 40) * density).toInt(), spot.left)
+        assertEquals((100 * density).toInt(), spot.width())
         save("tv-rail")
+        compose.onNodeWithText("Live TV").performClick()
+        assertEquals("Live TV", opened)
     }
 
     @Test fun holdingBackTurnsThePointerOnAndOkTaps() {
