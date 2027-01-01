@@ -89,7 +89,8 @@ object TvRemote {
         val leaves = event.keyCode == KeyEvent.KEYCODE_BACK
         val from = if (root.isInTouchMode || !(upright || opens || leaves)) null else TvFocus.here(root)
         TvMode.refused = false
-        val done = page()
+        TvMode.onPage = upright && from?.inMenu == false
+        val done = try { page() } finally { TvMode.onPage = false }
         if (from == null || from.inMenu) return done
         if (upright) {
             if (TvMode.refused) TvFocus.move(root, way!!) else if (done) TvFocus.stopBetween(root, from, way!!)

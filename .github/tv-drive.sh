@@ -25,7 +25,14 @@ pkg=com.nuvio.livetv.mobile.debug
 python3 -m pip -q install pillow
 "$adb" logcat -c
 "$adb" shell monkey -p $pkg -c android.intent.category.LEANBACK_LAUNCHER 1 || exit 1
-look() { "$adb" shell uiautomator dump /sdcard/ui.xml < /dev/null > /dev/null 2>&1; "$adb" pull /sdcard/ui.xml ui.xml > /dev/null 2>&1; }
+# The tool that reads the screen fails now and then; what it read before would be misleading.
+look() {
+  for _ in 1 2 3; do
+    rm -f ui.xml; "$adb" shell 'rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml' < /dev/null > /dev/null 2>&1
+    "$adb" pull /sdcard/ui.xml ui.xml > /dev/null 2>&1 && return
+  done
+  echo '<none/>' > ui.xml; echo "COULD NOT READ THE SCREEN"
+}
 run_steps() {
 while read -r what rest; do
   "$adb" get-state > /dev/null 2>&1 || { echo "THE EMULATOR IS GONE"; tail -40 emulator.log; exit 1; }

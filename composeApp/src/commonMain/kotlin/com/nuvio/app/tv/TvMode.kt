@@ -62,6 +62,9 @@ object TvMode {
     /** An arrow up or down found nothing but the menu, which only Left leads into. */
     var refused = false
 
+    /** An arrow up or down is being pressed with the remote on something of the page. */
+    var onPage = false
+
     /** The middle of what the remote is on, in the app's main window. */
     var spot: Pair<Float, Float>? by mutableStateOf(null)
 
@@ -114,7 +117,9 @@ internal fun TvRail(items: List<FloatingNavigationItem>, section: List<FloatingN
                 when (requestedFocusDirection) {
                     FocusDirection.Left -> runCatching { first.requestFocus() }
                     // With nothing further down on the page, it doesn't go on in the menu.
-                    FocusDirection.Up, FocusDirection.Down -> { TvMode.refused = true; cancelFocusChange() }
+                    // With nothing picked at all, this is where the remote starts.
+                    FocusDirection.Up, FocusDirection.Down ->
+                        if (TvMode.onPage) { TvMode.refused = true; cancelFocusChange() } else runCatching { first.requestFocus() }
                 }
             }
             onExit = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() }

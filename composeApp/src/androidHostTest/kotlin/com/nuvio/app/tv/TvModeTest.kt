@@ -201,6 +201,37 @@ class TvModeTest {
         compose.waitUntil(5_000) { compose.runOnIdle { root.findFocus().onCheckIsTextEditor() } }
     }
 
+    @Test fun theMenuIsForLeftOnlyUnlessNothingIsPicked() {
+        val box = FocusRequester()
+        lateinit var input: InputModeManager
+        var focused = ""
+        compose.setContent {
+            input = LocalInputModeManager.current
+            NuvioTheme(ticketLook = true) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.onFocusChanged { if (it.hasFocus) focused = "menu" }) {
+                        TvRail(listOf("Home", "Library").map { FloatingNavigationItem(selected = it == "Library", onClick = { }, icon = Icons.Filled.Home, label = it) }, emptyList())
+                    }
+                    Box(Modifier.size(100.dp, 60.dp).focusRequester(box).onFocusChanged { if (it.isFocused) focused = "box" }.clickable { })
+                }
+            }
+        }
+        val activity = compose.activity
+        fun press(code: Int) = compose.runOnIdle {
+            val key = KeyEvent(KeyEvent.ACTION_DOWN, code)
+            TvRemote.onKey(activity, key) { activity.window.decorView.dispatchKeyEvent(key) }
+            Unit
+        }
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.runOnIdle { box.requestFocus() }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.runOnIdle { assertEquals("box", focused) }
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        compose.runOnIdle { assertEquals("menu", focused) }
+    }
+
     @Test fun upAndDownDontJumpOverARow() {
         val back = Rect(16f, 20f, 112f, 116f)
         val show = Rect(32f, 234f, 607f, 354f)
