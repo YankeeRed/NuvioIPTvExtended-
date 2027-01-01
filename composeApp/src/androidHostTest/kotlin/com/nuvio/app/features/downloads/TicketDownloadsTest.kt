@@ -115,7 +115,7 @@ class TicketDownloadsTest {
         save("downloads-tickets")
         listOf("Waiting for the source to answer", "130.6", "43%", "12 EP", "MOVIE").forEach { compose.onNodeWithText(it, ignoreCase = true).assertExists() }
         assertEquals(2, compose.onAllNodesWithContentDescription("Locked").fetchSemanticsNodes().size)
-        compose.onNodeWithContentDescription("Pause").performClick()
+        compose.onAllNodesWithContentDescription("Pause")[0].performClick()
         assertEquals(1, toggled)
         compose.onNodeWithText("12 EP").performClick()
         assertEquals(1, opened.size)
