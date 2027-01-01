@@ -34,7 +34,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: livetv-check-${{ inputs.tv && 'tv-' || '' }}${{ inputs.branch || github.ref }}
+  group: livetv-check-${{ inputs.tv && format('tv{0}-', inputs.tv_apk_run) || '' }}${{ inputs.branch || github.ref }}
   cancel-in-progress: true
 
 jobs:
