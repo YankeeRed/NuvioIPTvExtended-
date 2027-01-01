@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts an Android TV emulator, installs the app and uses it with the remote as the steps file says.
 # Steps: key NAME [times] | long NAME | text WORDS | wait SECONDS | shot NAME | sh COMMAND. Pictures go into the log.
-set -uo pipefail
+set -u
 apk=$1; steps=$2
 image="system-images;android-34;android-tv;x86"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
