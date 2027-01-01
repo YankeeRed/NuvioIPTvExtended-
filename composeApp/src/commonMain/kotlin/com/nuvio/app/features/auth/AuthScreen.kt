@@ -581,8 +581,9 @@ private fun AuthLargeLayout(
         ) {
             Column(
                 modifier = Modifier
+                    .verticalScroll(rememberScrollState())
                     .fillMaxWidth()
-                    .padding(horizontal = formHorizontalPadding),
+                    .padding(horizontal = formHorizontalPadding, vertical = 16.dp),
             ) {
                 AuthHeading(
                     isSignUp = isSignUp,
@@ -1101,11 +1102,12 @@ internal fun AuthSecondaryButton(
     enabled: Boolean,
     height: Dp,
     scale: Float,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(height),
         enabled = enabled,
