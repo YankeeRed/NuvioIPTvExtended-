@@ -1,63 +1,15 @@
-# Home and a title, with the remote.
+# A title's page, and the rows of Home, press by press.
 do tv-steps-in.txt
-tap Settings
-wait 3
-tap Media
-wait 2
-tap Content & Discovery
-wait 3
-see
-tap Addons
-wait 3
-see
-shot 00-addons
-tap URL
-wait 1
-text https://v3-cinemeta.strem.io/manifest.json
-wait 1
-key BACK
-see
-tap Install
-wait 6
-see
-tap Home
-wait 15
-shot 01-home
+do tv-steps-addon.txt
+trace DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+shot 01-rows
+trace DPAD_RIGHT DPAD_RIGHT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_UP DPAD_UP
+shot 02-up
 key DPAD_RIGHT
-wait 1
-shot 02-right
-key DPAD_DOWN
-wait 1
-shot 03-down
-key DPAD_DOWN 2
-wait 1
-shot 04-down2
-key DPAD_RIGHT 3
-wait 1
-shot 05-right3
 key DPAD_CENTER
 wait 10
-shot 06-title
-see
-key DPAD_DOWN 2
-wait 1
-shot 07-down2
-key DPAD_UP 2
-key DPAD_CENTER
-wait 10
-shot 08-play
-key BACK
-wait 3
-shot 09-back
-key BACK
-wait 3
-shot 10-back
-long BACK
-wait 1
-key DPAD_RIGHT 6
-key DPAD_DOWN 4
-wait 1
-shot 11-pointer
-key DPAD_CENTER
-wait 3
-shot 12-pointer-ok
+shot 03-title
+trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_DOWN DPAD_DOWN
+shot 04-title-down
+press KEY_DOWN KEY_DOWN KEY_UP KEY_RIGHT
+shot 05-title-press
