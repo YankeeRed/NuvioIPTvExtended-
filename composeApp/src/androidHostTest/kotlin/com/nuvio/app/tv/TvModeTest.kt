@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
@@ -20,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -133,6 +136,44 @@ class TvModeTest {
         }
         compose.waitForIdle()
         assertEquals(1, taps)
+    }
+
+    @Test fun theNearestWayOnIsTaken() {
+        fun cost(to: Rect, way: TvFocus.Way) = TvFocus.cost(Rect(10f, 5f, 40f, 45f), to, way)
+        // From the back arrow of a header to the buttons of the page below it, however far aside.
+        val play = cost(Rect(220f, 400f, 740f, 456f), TvFocus.Way.DOWN)!!
+        val more = cost(Rect(220f, 466f, 350f, 530f), TvFocus.Way.DOWN)!!
+        assertTrue(play < more)
+        assertNull(cost(Rect(220f, 400f, 740f, 456f), TvFocus.Way.UP))
+        // Beside it isn't below it.
+        assertNull(cost(Rect(100f, 8f, 140f, 50f), TvFocus.Way.DOWN))
+        assertTrue(cost(Rect(100f, 8f, 140f, 50f), TvFocus.Way.RIGHT)!! < 100f)
+    }
+
+    @Test fun fromAFloatingHeaderIntoThePage() {
+        val back = FocusRequester()
+        lateinit var input: InputModeManager
+        var focused = ""
+        compose.setContent {
+            input = LocalInputModeManager.current
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    item { Box(Modifier.padding(top = 200.dp).size(200.dp, 60.dp).onFocusChanged { if (it.isFocused) focused = "play" }.clickable { }) }
+                    item { Box(Modifier.size(200.dp, 2_000.dp)) }
+                }
+                Box(Modifier.size(40.dp).focusRequester(back).onFocusChanged { if (it.isFocused) focused = "back" }.clickable { })
+            }
+        }
+        val root = compose.activity.window.decorView as ViewGroup
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        compose.runOnIdle { back.requestFocus() }
+        compose.runOnIdle { assertEquals("back", focused); assertTrue(TvFocus.move(root, TvFocus.Way.DOWN)) }
+        compose.runOnIdle { assertEquals("play", focused) }
+        // Nothing more to go to, but there is more to read.
+        compose.runOnIdle { assertTrue(TvFocus.move(root, TvFocus.Way.DOWN)) }
+        compose.runOnIdle { back.requestFocus() }
+        compose.runOnIdle { assertTrue(TvFocus.at(root, 20f, 20f)); assertEquals("back", focused) }
     }
 
     private fun save(name: String) {

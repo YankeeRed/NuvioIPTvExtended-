@@ -35,6 +35,11 @@ import java.util.WeakHashMap
 object TvRemote {
     private val watched = WeakHashMap<View, FocusRing>()
     private val pointers = WeakHashMap<View, TvPointer>()
+    /** The app's own windows, as opposed to what opens on top of them. */
+    private val pages: MutableSet<View> = java.util.Collections.newSetFromMap(WeakHashMap())
+    private var front: ViewGroup? = null
+
+    internal fun isFront(root: View) = root === front
 
     fun isTv(context: Context): Boolean {
         val mode = context.getSystemService(UiModeManager::class.java)?.currentModeType
@@ -44,11 +49,18 @@ object TvRemote {
     fun install(app: Application) {
         if (!isTv(app)) return
         TvMode.on = true
+        TvMode.focusAt = { x, y -> front?.let { TvFocus.at(it, x, y) } == true }
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityResumed(activity: Activity) = watch(activity.window.decorView)
-            override fun onActivityDestroyed(activity: Activity) { pointers.remove(activity.window.decorView)?.stop() }
+            override fun onActivityResumed(activity: Activity) {
+                front = activity.window.decorView as ViewGroup
+                watch(activity.window.decorView)
+            }
+            override fun onActivityDestroyed(activity: Activity) {
+                if (front === activity.window.decorView) front = null
+                pointers.remove(activity.window.decorView)?.stop()
+            }
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
-            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityStarted(activity: Activity) { pages.add(activity.window.decorView) }
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
@@ -63,27 +75,27 @@ object TvRemote {
 
     /**
      * A text field keeps the arrows for its cursor. It lets go of those of a real remote, but not of those a phone used
-     * as the remote sends, so for these up and down become "previous" and "next".
+     * as the remote sends.
      */
     private fun leavesTextField(root: ViewGroup, event: KeyEvent): Boolean {
-        val up = event.keyCode == KeyEvent.KEYCODE_DPAD_UP
-        if (!up && event.keyCode != KeyEvent.KEYCODE_DPAD_DOWN || event.device?.isVirtual == false) return false
-        val field = root.findFocus()?.takeIf { it.onCheckIsTextEditor() } ?: return false
-        val shift = if (up) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
-        return field.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_TAB, event.repeatCount, shift))
+        val way = way(event)?.takeIf { it == TvFocus.Way.UP || it == TvFocus.Way.DOWN } ?: return false
+        if (event.device?.isVirtual == false || root.findFocus()?.onCheckIsTextEditor() != true) return false
+        return event.action == KeyEvent.ACTION_UP || TvFocus.move(root, way)
+    }
+
+    private fun way(event: KeyEvent): TvFocus.Way? = when (event.keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP -> TvFocus.Way.UP
+        KeyEvent.KEYCODE_DPAD_DOWN -> TvFocus.Way.DOWN
+        KeyEvent.KEYCODE_DPAD_LEFT -> TvFocus.Way.LEFT
+        KeyEvent.KEYCODE_DPAD_RIGHT -> TvFocus.Way.RIGHT
+        else -> null
     }
 
     /** Other windows (menus, sheets) get their keys without the page knowing, so the one holding the remote is listened to. */
     internal fun listen(root: ViewGroup, focused: View) {
-        if (root.context.activityWindow() === root || focused === root || focused.getTag(R.id.tv_listened) != null) return
+        if (root in pages || focused === root || focused.getTag(R.id.tv_listened) != null) return
         focused.setTag(R.id.tv_listened, true)
         focused.setOnKeyListener { _, _, event -> onKey(root, event) }
-    }
-
-    private tailrec fun Context.activityWindow(): View? = when (this) {
-        is Activity -> window.decorView
-        is android.content.ContextWrapper -> baseContext.activityWindow()
-        else -> null
     }
 
     private fun watch(root: View) {
@@ -92,13 +104,19 @@ object TvRemote {
         watched[root] = ring
         root.overlay.add(ring)
         root.viewTreeObserver.addOnPreDrawListener(ring)
+        // An arrow nothing on the page had a use for.
+        if (Build.VERSION.SDK_INT >= 28) root.addOnUnhandledKeyEventListener { _, event ->
+            event.action == KeyEvent.ACTION_DOWN && way(event)?.let { TvFocus.move(root, it) } == true
+        }
+        // A window opened with the remote starts on its first button.
+        if (root !in pages) listOf(250L, 700L).forEach { root.postDelayed({ if (root.isAttachedToWindow && !root.isInTouchMode) TvFocus.first(root) }, it) }
         // A window or a menu opened on top: it gets a ring of its own.
         root.viewTreeObserver.addOnWindowFocusChangeListener { listOf(0L, 120L, 400L, 1_000L).forEach { root.postDelayed(::lookForWindows, it) } }
         root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) = Unit
             override fun onViewDetachedFromWindow(view: View) {
                 watched.remove(view)
-                if (root.context !is Activity) pointers.remove(view)?.stop()
+                if (root !in pages) pointers.remove(view)?.stop()
             }
         })
     }
@@ -121,6 +139,7 @@ internal class FocusRing(private val root: ViewGroup) : Drawable(), ViewTreeObse
         val now = focusedSpot(root)
         if (now != spot) {
             spot.set(now)
+            if (!now.isEmpty && TvRemote.isFront(root)) TvMode.spot = now.exactCenterX() to now.exactCenterY()
             setBounds(0, 0, root.width, root.height)
             invalidateSelf()
             root.invalidate()

@@ -1,5 +1,6 @@
 package com.nuvio.app.tv
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,18 +24,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.delay
@@ -44,6 +52,12 @@ import org.jetbrains.compose.resources.painterResource
 object TvMode {
     /** Set once when the app starts on a TV or a TV box. */
     var on by mutableStateOf(false)
+
+    /** The middle of what the remote is on, in the app's main window. */
+    var spot: Pair<Float, Float>? by mutableStateOf(null)
+
+    /** Takes the remote to what is at that place. */
+    var focusAt: (Float, Float) -> Boolean = { _, _ -> false }
 }
 
 /** The player's Play button, which the remote lands on when the controls come up. */
@@ -72,15 +86,42 @@ internal val TvRailWidth = 88.dp
 @Composable
 internal fun TvRail(items: List<FloatingNavigationItem>, section: List<FloatingNavigationItem>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.nuvio.colors
-    val first = rememberTvFirstFocus()
+    val first = remember { FocusRequester() }
+    RememberedSpot(first)
     Column(
-        modifier.width(TvRailWidth).fillMaxHeight().background(colors.surfaceCard).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 12.dp).selectableGroup(),
+        modifier.focusProperties {
+            // Into the menu means to the page that is open; up and down stay in it.
+            onEnter = { if (requestedFocusDirection == FocusDirection.Left) runCatching { first.requestFocus() } }
+            onExit = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() }
+        }.focusGroup().width(TvRailWidth).fillMaxHeight().background(colors.surfaceCard).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 12.dp).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        section.forEach { RailItem(it) }
+        val here = section.indexOfFirst { it.selected }
+        section.forEachIndexed { i, item -> RailItem(item, if (i == here) Modifier.tvFocus(first) else Modifier) }
         if (section.isNotEmpty()) Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(colors.textMuted.copy(alpha = 0.4f)))
         val lit = items.indexOfFirst { it.selected }.coerceAtLeast(0)
-        items.forEachIndexed { i, item -> RailItem(item, if (i == lit && section.isEmpty()) Modifier.tvFocus(first) else Modifier) }
+        items.forEachIndexed { i, item -> RailItem(item, if (i == lit && here < 0) Modifier.tvFocus(first) else Modifier) }
+    }
+}
+
+/** Back from a title, the remote returns to where it was; the first time it starts in the menu. */
+@Composable
+private fun RememberedSpot(start: FocusRequester) {
+    var x by rememberSaveable { mutableStateOf(-1f) }
+    var y by rememberSaveable { mutableStateOf(-1f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        var back = false
+        for (attempt in 1..8) {
+            delay(250)
+            back = if (x >= 0f) TvMode.focusAt(x, y) else runCatching { start.requestFocus() }.getOrDefault(false)
+            if (back) break
+        }
+        if (!back) runCatching { start.requestFocus() }
+        // Only while this page is in front: what opens on top of it has places of its own.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow { TvMode.spot }.collect { spot -> if (spot != null) { x = spot.first; y = spot.second } }
+        }
     }
 }
 
