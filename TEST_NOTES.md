@@ -26,6 +26,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 
 ## Other
 
+- **Your starfish runs while an update downloads.** It runs along a little road at the top of the app, and where it is shows how far the download is. When the download is done it trips and falls flat on its face.
+  - The install window now waits about two seconds, so it doesn't cover the fall. Tapping Install opens it right away.
+  - With the phone's animations switched off, the starfish only moves along, without running.
 - **Downloads start right away.** A movie or episode no longer waits at 0 B until every subtitle is saved. The video starts first and the subtitles are saved beside it, your own languages first.
   - Add-ons can offer hundreds of subtitles for one movie. They were all fetched before the video was even asked for, which could take many minutes.
   - Until the first data comes, the download now says what it waits for: the source's answer, or why it has to try again.
