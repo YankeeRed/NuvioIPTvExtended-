@@ -29,6 +29,8 @@ internal fun formatReleaseDate(
     includeYear: Boolean,
     localeTag: String = Locale.current.toLanguageTag(),
 ): String {
+    // Most posters only have a year.
+    if (raw.length == 4) return raw
     val date = parseEpisodeReleaseLocalDate(raw) ?: return raw
     return formatCalendarDate(date, localeTag, includeYear)
 }

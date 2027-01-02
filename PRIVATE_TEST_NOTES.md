@@ -22,6 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Smoother on TV boxes and smaller phones.** Moving around with the remote reacts faster, rows scroll lighter, and the newer pages open quicker after an update. Nothing was removed.
+  - Every press of an arrow measured everything on the page several times; now it only looks up what the remote is on. On a TV box, and on a phone with less than 4 GB of memory, pictures appear at once instead of fading in and the out-of-focus pictures behind tickets are a tiny copy instead of a live blur. Phones with more memory look the same as before. The list Android prepares in advance after installing now has the new Home, details, Live TV, Library, Music and TV pages.
 - **Every title is in your library once.** A show or movie you added from different places, such as an anime list, AIOStreams and Nuvio, is now one entry with one watch history. What you watched under either of them counts, it is once in Continue Watching, and removing it removes it everywhere.
   - Titles are the same when they share an IMDb or TMDB id, or have the same name, kind and first year. The public anime list links Kitsu, MyAnimeList, AniList and AniDB entries to their show. Later seasons and second halves that an anime list keeps as titles of their own stay separate, because their episode numbers start over.
   - Nothing is deleted: both entries stay stored and are only shown as one. To see them apart again, turn off Settings › Tracking › One entry per title. Applies to the library and history kept by Nuvio, not to lists kept by Trakt, Simkl or MDBList.
