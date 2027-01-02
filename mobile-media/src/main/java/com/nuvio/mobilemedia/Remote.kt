@@ -58,6 +58,8 @@ internal fun Modifier.tvSeek(positionMs: Long, durationMs: Long, onLook: (Float?
     LaunchedEffect(goal) {
         val to = goal ?: return@LaunchedEffect
         delay(500)
+        // Pressed once more in this very moment: that one counts.
+        if (goal != to) return@LaunchedEffect
         seek(to)
         look(null)
         goal = null
