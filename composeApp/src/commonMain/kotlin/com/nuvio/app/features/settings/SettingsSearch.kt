@@ -303,6 +303,12 @@ internal fun settingsSearchEntries(
         title = stringResource(Res.string.health_title),
         description = stringResource(Res.string.health_desc),
     )
+    if (com.nuvio.app.tv.link.TvLinkNet.available) addPage(
+        page = SettingsPage.TvLink,
+        key = "phone-and-tv",
+        title = stringResource(Res.string.tvlink_title),
+        description = stringResource(Res.string.tvlink_desc),
+    )
     if (com.nuvio.app.features.datause.DataUsePlatform.available) addPage(
         page = SettingsPage.DataUsage,
         key = "data-usage",

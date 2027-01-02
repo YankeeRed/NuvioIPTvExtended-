@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.TrackingRatingState
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.tvlink_play
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
@@ -67,6 +69,7 @@ fun EpisodeWatchedActionSheet(
     onToggleSeasonWatched: () -> Unit,
     showPlayManually: Boolean = false,
     onPlayManually: (() -> Unit)? = null,
+    onPlayOnTv: (() -> Unit)? = null,
     ratingMedia: TrackingMediaReference? = null,
     isEpisodeRewatched: Boolean = false,
     hasActiveRewatch: Boolean = false,
@@ -190,6 +193,16 @@ fun EpisodeWatchedActionSheet(
                                     }
                                 } else {
                                     null
+                                },
+                            )
+                        }
+                        if (onPlayOnTv != null) {
+                            NuvioBottomSheetActionRow(
+                                icon = Icons.Rounded.Tv,
+                                title = stringResource(Res.string.tvlink_play),
+                                onClick = {
+                                    onPlayOnTv()
+                                    dismiss()
                                 },
                             )
                         }

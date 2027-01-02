@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.nuvio.app.core.ui.LocalTicketLook
@@ -70,10 +71,17 @@ import nuvio.composeapp.generated.resources.ticket_detail_follow
 import nuvio.composeapp.generated.resources.ticket_detail_shuffle
 import nuvio.composeapp.generated.resources.ticket_detail_watched
 import nuvio.composeapp.generated.resources.ticket_my_list
+import nuvio.composeapp.generated.resources.tvlink_play
+import nuvio.composeapp.generated.resources.tvlink_short
 import org.jetbrains.compose.resources.stringResource
 
 /** Download for the open title (a movie's sources, or a series' episode picker); null hides it. */
 class DetailDownloadAction(val isSeries: Boolean, val onClick: () -> Unit)
+
+/** Play on TV, for the title the page shows. */
+internal class DetailTvAction { var play: () -> Unit = {} }
+
+internal val LocalDetailTvAction = staticCompositionLocalOf<DetailTvAction?> { null }
 
 val LocalDetailDownloadAction = staticCompositionLocalOf<DetailDownloadAction?> { null }
 
@@ -292,6 +300,7 @@ fun DetailActions(
     val bellTarget by CalendarBellHost.target.collectAsState()
     val bellFollows by CalendarRepository.follows.collectAsState()
     val downloadAction = LocalDetailDownloadAction.current
+    val tvAction = LocalDetailTvAction.current.takeIf { playEnabled }
     val bellOn = bellTarget?.let { t -> bellFollows.any { it.id == t.id || it.imdbId == t.id || (t.imdb != null && (it.id == t.imdb || it.imdbId == t.imdb)) } } == true
     val ticket = LocalTicketLook.current
     val label = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable)
@@ -325,6 +334,16 @@ fun DetailActions(
                         icon = Icons.Default.Download,
                         onClick = download.onClick,
                         shortLabel = stringResource(Res.string.ticket_detail_download),
+                    ),
+                )
+            }
+            tvAction?.let { tv ->
+                add(
+                    DetailSecondaryAction(
+                        label = stringResource(Res.string.tvlink_play),
+                        icon = Icons.Rounded.Tv,
+                        onClick = { tv.play() },
+                        shortLabel = stringResource(Res.string.tvlink_short),
                     ),
                 )
             }

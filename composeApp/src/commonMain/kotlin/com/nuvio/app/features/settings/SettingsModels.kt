@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.ui.graphics.vector.ImageVector
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -175,6 +176,11 @@ internal enum class SettingsPage(
     ),
     Health(
         titleRes = Res.string.health_title,
+        category = SettingsCategory.System,
+        parentPage = Root,
+    ),
+    TvLink(
+        titleRes = Res.string.tvlink_title,
         category = SettingsCategory.System,
         parentPage = Root,
     ),
@@ -350,6 +356,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Notifications -> Icons.Rounded.Notifications
         SettingsPage.Backup -> Icons.Rounded.CloudUpload
         SettingsPage.DataUsage -> Icons.Rounded.DataUsage
+        SettingsPage.TvLink -> Icons.Rounded.Tv
         SettingsPage.Health -> Icons.Rounded.MonitorHeart
         SettingsPage.ContinueWatching -> Icons.Default.History
         SettingsPage.PosterCustomization -> Icons.Default.RoundedCorner

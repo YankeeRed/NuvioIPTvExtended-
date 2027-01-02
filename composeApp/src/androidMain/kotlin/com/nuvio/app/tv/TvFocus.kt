@@ -11,6 +11,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import com.nuvio.app.tv.link.Field
 
 /**
  * Takes the remote to the nearest thing in a direction when the pages can't: Compose doesn't get from a header that
@@ -80,6 +82,21 @@ internal object TvFocus {
     fun onField(root: ViewGroup): Boolean =
         root.findFocus()?.onCheckIsTextEditor() == true ||
             nodes(root).any { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true && node.config.contains(SemanticsActions.SetText) }
+
+    /** The text field the remote is on, with what it holds. What a password field holds stays on the TV. */
+    fun field(root: ViewGroup): Field? = typed(root)?.let { node ->
+        val secret = node.config.contains(SemanticsProperties.Password)
+        Field(if (secret) "" else node.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty(), secret)
+    }
+
+    fun type(root: ViewGroup, text: String, done: Boolean) {
+        val node = typed(root) ?: return
+        node.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString(text))
+        if (done) node.config.getOrNull(SemanticsActions.OnImeAction)?.action?.invoke()
+    }
+
+    private fun typed(root: ViewGroup): SemanticsNode? = nodes(root)
+        .firstOrNull { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true && node.config.contains(SemanticsActions.SetText) }?.first
 
     /** What is at the place the remote was at before. */
     fun at(root: ViewGroup, x: Float, y: Float): Boolean =

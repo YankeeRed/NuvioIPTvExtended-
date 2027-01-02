@@ -56,6 +56,7 @@ import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
 import com.nuvio.app.isIos
 import com.nuvio.app.tv.LocalTvPlayFocus
 import com.nuvio.app.tv.TvMode
+import com.nuvio.app.tv.link.TvLinkNet
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -164,6 +165,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val panelFocus = remember { FocusRequester() }
     var remoteOnVideo by remember { mutableStateOf(false) }
     if (playFocus != null) TvPlayerFocus(keyFocusRequester, playFocus, panelFocus)
+    if (TvMode.on) TvLinkPlayerLink()
     val skipOffered = rememberTvSkipOffered()
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
@@ -495,6 +497,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         portrait = portrait,
         onRotateClick = if (canRotatePlayer()) PlayerOrientation::toggle else null,
         casting = playbackSnapshot.castDeviceName != null,
+        onTvClick = if (TvLinkNet.available && !TvMode.on) ({ playOnTv() }) else null,
         onCastClick = if (playbackSnapshot.castAvailable) ({ playerController?.showCastDialog() }) else null,
         onCustomizeClick = { openExtraPanel(PlayerExtraPanel.BUTTONS) },
         onQualityClick = if (isIos || isLiveTv) null else ({ openExtraPanel(PlayerExtraPanel.QUALITY) }),

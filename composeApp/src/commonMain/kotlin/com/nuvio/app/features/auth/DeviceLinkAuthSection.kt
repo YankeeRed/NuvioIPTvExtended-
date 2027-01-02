@@ -62,8 +62,6 @@ internal fun DeviceLinkAuthSection(
                 enabled = enabled,
                 height = height,
                 scale = scale,
-                // The code and a phone are the easy way in with a remote.
-                modifier = Modifier.tvFocus(rememberTvFirstFocus()),
                 onClick = onStart,
             )
         }

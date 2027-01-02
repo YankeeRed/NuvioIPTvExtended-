@@ -49,12 +49,15 @@ internal fun PlayerScreenRuntime.rememberTvSkipOffered(): Boolean {
 internal fun PlayerScreenRuntime.skipActiveInterval() {
     val action = activeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs) ?: return
     val durationMs = playbackSnapshot.durationMs
-    val requestedMs = if (durationMs > 0L) action.targetMs.coerceAtMost(durationMs - 1) else action.targetMs
-    val seekMs = (if (isPartyControlLocked) ownSeekTarget(requestedMs) else requestedMs) ?: return
+    if (jumpTo(if (durationMs > 0L) action.targetMs.coerceAtMost(durationMs - 1) else action.targetMs)) skipIntervalDismissed = true
+}
+
+internal fun PlayerScreenRuntime.jumpTo(requestedMs: Long): Boolean {
+    val seekMs = (if (isPartyControlLocked) ownSeekTarget(requestedMs) else requestedMs) ?: return false
     playerController?.seekTo(seekMs)
     scheduleProgressSyncAfterSeek()
     publishPartyPlayback(positionMs = seekMs)
-    skipIntervalDismissed = true
+    return true
 }
 
 internal fun PlayerScreenRuntime.onTvKey(event: KeyEvent, onVideo: Boolean, skipOffered: Boolean, ready: Boolean): Boolean {

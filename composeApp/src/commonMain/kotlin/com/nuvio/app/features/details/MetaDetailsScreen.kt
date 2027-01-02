@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Refresh
 
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.nuvio.app.ContentPlayAction
 import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.core.ui.LocalTicketLook
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
@@ -107,7 +108,10 @@ import com.nuvio.app.core.ui.TrackingListPickerDialog
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberHeroStretchState
+import com.nuvio.app.features.details.components.LocalDetailTvAction
 import com.nuvio.app.features.details.components.TicketDetailOverview
+import com.nuvio.app.tv.link.canPlayOnTv
+import com.nuvio.app.tv.link.playTitleOnTv
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.details.components.DetailActions
@@ -883,11 +887,11 @@ fun MetaDetailsScreen(
                         else -> playText
                     }
                 }
-                val onPrimaryPlayClick: () -> Unit = {
+                fun playPrimary(play: ContentPlayAction?) {
                     when {
                         shufflePoolEmpty -> showShuffle = true
                         (meta.type == "series" || hasEpisodes) && seriesAction != null -> {
-                            onPlay?.invoke(
+                            play?.invoke(
                                 meta.type,
                                 seriesStreamVideoId ?: seriesAction.videoId,
                                 meta.id,
@@ -906,7 +910,7 @@ fun MetaDetailsScreen(
                         }
 
                         else -> {
-                            onPlay?.invoke(
+                            play?.invoke(
                                 meta.type,
                                 meta.id,
                                 meta.id,
@@ -925,6 +929,8 @@ fun MetaDetailsScreen(
                         }
                     }
                 }
+                val onPrimaryPlayClick: () -> Unit = { playPrimary(onPlay) }
+                LocalDetailTvAction.current?.play = { playPrimary(playTitleOnTv) }
                 val manualPlayHandler = onPlayManually
                 val showManualPlayOption = manualPlayHandler != null && StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettingsUiState)
                 val onPrimaryPlayLongClick: (() -> Unit)? = manualPlayHandler
@@ -972,7 +978,7 @@ fun MetaDetailsScreen(
                             }
                         }
                     }
-                val onEpisodePlayClick: (MetaVideo) -> Unit = { video ->
+                fun playEpisode(video: MetaVideo, play: ContentPlayAction?) {
                     val season = video.season
                     val episode = video.episode
                     val playbackVideoId = buildPlaybackVideoId(
@@ -989,7 +995,7 @@ fun MetaDetailsScreen(
                         episodeNumber = episode,
                     )
                         ?.takeUnless { it.isCompleted }
-                    onPlay?.invoke(
+                    play?.invoke(
                         meta.type,
                         streamVideoId,
                         meta.id,
@@ -1006,6 +1012,7 @@ fun MetaDetailsScreen(
                         savedProgress?.lastPositionMs,
                     )
                 }
+                val onEpisodePlayClick: (MetaVideo) -> Unit = { playEpisode(it, onPlay) }
                 val onEpisodeManualPlayClick: (MetaVideo) -> Unit = { video ->
                     val season = video.season
                     val episode = video.episode
@@ -1559,6 +1566,7 @@ fun MetaDetailsScreen(
                                 onPlayManually = {
                                     onEpisodeManualPlayClick(selectedEpisode)
                                 },
+                                onPlayOnTv = if (canPlayOnTv && playbackAvailability.canStream(meta.type, selectedEpisode.id)) ({ playEpisode(selectedEpisode, playTitleOnTv) }) else null,
                                 ratingMedia = remember(meta, selectedEpisode) { meta.ratingReference(selectedEpisode) },
                                 isEpisodeRewatched = selectedEpisodeRewatches.isRewatched(selectedEpisode),
                                 hasActiveRewatch = selectedEpisodeRewatches.isNotEmpty(),

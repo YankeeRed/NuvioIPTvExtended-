@@ -24,9 +24,8 @@ private enum class SubtitleCarryOverOutcome {
 internal fun PlayerScreenRuntime.rememberCurrentTrackPreferenceForEngineSwitch(
     targetEngine: AndroidPlaybackEngine,
 ) {
-    val audio = captureCurrentAudioSelectionForEngineSwitch()
-    val subtitle = captureCurrentSubtitleSelectionForEngineSwitch()
-    if (audio == null && subtitle == null) {
+    val preference = currentTrackPreference()
+    if (preference == null) {
         pendingEngineSwitchTrackPreference = null
         return
     }
@@ -34,21 +33,32 @@ internal fun PlayerScreenRuntime.rememberCurrentTrackPreferenceForEngineSwitch(
         sourceIdentity = activePlaybackIdentity,
         capturedController = playerController,
         targetEngine = targetEngine,
-        preference = PersistedPlayerTrackPreference(
-            subtitleType = subtitle?.type,
-            subtitleLanguage = subtitle?.language,
-            subtitleName = subtitle?.name,
-            subtitleTrackId = subtitle?.trackId,
-            subtitleIsForced = subtitle?.isForced,
-            addonSubtitleId = subtitle?.addonId,
-            addonSubtitleUrl = subtitle?.addonUrl,
-            addonSubtitleAddonName = subtitle?.addonName,
-            audioLanguage = audio?.language,
-            audioName = audio?.label,
-            audioTrackId = audio?.id,
-        ),
-        hasAudioSelection = audio != null,
-        hasSubtitleSelection = subtitle != null,
+        preference = preference,
+        hasAudioSelection = preference.hasAudio,
+        hasSubtitleSelection = preference.subtitleType != null,
+    )
+}
+
+internal val PersistedPlayerTrackPreference.hasAudio: Boolean
+    get() = audioLanguage != null || audioName != null || audioTrackId != null
+
+/** The audio and subtitles on now. Null when the player doesn't know them. */
+internal fun PlayerScreenRuntime.currentTrackPreference(): PersistedPlayerTrackPreference? {
+    val audio = captureCurrentAudioSelectionForEngineSwitch()
+    val subtitle = captureCurrentSubtitleSelectionForEngineSwitch()
+    if (audio == null && subtitle == null) return null
+    return PersistedPlayerTrackPreference(
+        subtitleType = subtitle?.type,
+        subtitleLanguage = subtitle?.language,
+        subtitleName = subtitle?.name,
+        subtitleTrackId = subtitle?.trackId,
+        subtitleIsForced = subtitle?.isForced,
+        addonSubtitleId = subtitle?.addonId,
+        addonSubtitleUrl = subtitle?.addonUrl,
+        addonSubtitleAddonName = subtitle?.addonName,
+        audioLanguage = audio?.language,
+        audioName = audio?.label,
+        audioTrackId = audio?.id,
     )
 }
 

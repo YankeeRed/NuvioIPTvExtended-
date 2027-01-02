@@ -56,6 +56,7 @@ object TvRemote {
     fun install(app: Application) {
         if (!isTv(app)) return
         TvMode.on = true
+        com.nuvio.app.tv.link.TvLinkHost.hands = TvHands(app) { front }
         TvMode.inMenu = { front?.let { root -> TvFocus.here(root).let { it == null || it.inMenu } } == true }
         TvMode.focusAt = { x, y -> front?.let { TvFocus.at(it, x, y) } == true }
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
