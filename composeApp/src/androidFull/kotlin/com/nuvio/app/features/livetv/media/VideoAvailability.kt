@@ -214,6 +214,12 @@ internal fun installMediaOptions(app: Context) {
         override suspend fun save(profileId: Int) = MobileMedia.backUp(app, profileId)
         override suspend fun restore(profileId: Int, text: String) = MobileMedia.restore(app, profileId, text)
     }
+    com.nuvio.app.features.backup.BackupLinks.signIns = object : com.nuvio.app.features.backup.SignInStore {
+        override val ids get() = MobileMedia.signIns
+        override suspend fun read(profileId: Int, id: String) = MobileMedia.signIn(app, profileId, id)
+        override suspend fun write(profileId: Int, id: String, text: String) = MobileMedia.restoreSignIn(app, profileId, id, text)
+        override suspend fun written(profileId: Int) = MobileMedia.startAnew(app, profileId)
+    }
     com.nuvio.app.features.livetv.ui.MediaPages.options = { videos, profile -> MobileMedia.Options(profile, videos) }
     NuTubeDownloads.links = ::playerDownloadLinks
     MobileMedia.askGemini = { com.nuvio.app.features.home.sagas.SagaAi.write(it) }

@@ -172,6 +172,13 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onPageClick = onPageClick,
                         )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsPageRow(
+                            page = SettingsPage.Setup,
+                            description = Res.string.setup_desc,
+                            isTablet = isTablet,
+                            onPageClick = onPageClick,
+                        )
                         if (TvLinkNet.available) {
                             SettingsGroupDivider(isTablet = isTablet)
                             SettingsPageRow(

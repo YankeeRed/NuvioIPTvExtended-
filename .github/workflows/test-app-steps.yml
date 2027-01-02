@@ -80,6 +80,8 @@ jobs:
           imdb_ratings_api_base_url: ${{ secrets.IMDB_RATINGS_API_BASE_URL }}
           imdb_tapframe_api_base_url: ${{ secrets.IMDB_TAPFRAME_API_BASE_URL }}
           introdb_api_url: ${{ secrets.INTRODB_API_URL }}
+          home_server_url: ${{ secrets.HOME_SERVER_URL }}
+          home_server_code: ${{ secrets.HOME_SERVER_CODE }}
 
       - name: Signing
         env:
@@ -185,7 +187,7 @@ jobs:
           fi
           cat out/test-notes.md
           gh release create "mobile-test-$CODE" "out/Starfish-Phone-arm64-v8a-$CODE.apk" "out/Starfish-TV-armeabi-v7a-$CODE.apk" "out/openvpn2-corresponding-source.tar.gz" -R "$TEST_REPO" \
-            --title "Mobile $NAME" --notes-file out/test-notes.md --prerelease
+            --title "Mobile $NAME (phone + TV)" --notes-file out/test-notes.md --prerelease
           echo "::notice title=Test build ready::$NAME was published on $TEST_REPO."
 
       # Takes the lines this build used out of PRIVATE_TEST_NOTES.md on the branch it was built from, so

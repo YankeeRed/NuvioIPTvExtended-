@@ -67,6 +67,15 @@ class MdbListAuthStore(
     fun authorize(tokens: MdbListTokens, scope: MdbListAuthScope): Boolean =
         mutate(scope, advanceGeneration = true) { MdbListStoredAuth(tokens = tokens) }
 
+    /** The finished sign-in, for a backup. */
+    internal fun kept(): MdbListStoredAuth? = synchronized(lock) { stored.takeIf { it.tokens != null }?.copy(session = null, deviceCode = null) }
+
+    /** One from a backup. False when somebody is signed in here. */
+    internal fun restore(auth: MdbListStoredAuth): Boolean = synchronized(lock) {
+        if (stored.tokens != null || auth.tokens == null) return@synchronized false
+        mutate(currentScope, advanceGeneration = true) { auth.copy(session = null, deviceCode = null) }
+    }
+
     fun refreshTokens(tokens: MdbListTokens, expected: MdbListAuthorization): Boolean = synchronized(lock) {
         if (stored.tokens?.accessToken != expected.tokens.accessToken) return@synchronized false
         mutate(expected.scope) { it.copy(tokens = tokens) }

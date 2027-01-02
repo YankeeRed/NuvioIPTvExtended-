@@ -81,6 +81,20 @@ object MobileMedia {
     suspend fun restore(context: Context, profile: Int, text: String): Boolean =
         withContext(Dispatchers.IO) { com.nuvio.mobilemedia.music.MusicBackups.restore(context.applicationContext, profile, text) }
 
+    /** Names of the sign-ins [signIn] knows. */
+    val signIns: Set<String> get() = com.nuvio.mobilemedia.music.SignInStores.ids
+
+    /** The sign-in [id] of a profile, for a backup that is locked with a password. Null when nobody is signed in. */
+    suspend fun signIn(context: Context, profile: Int, id: String): String? =
+        withContext(Dispatchers.IO) { com.nuvio.mobilemedia.music.SignInStores.read(context.applicationContext, profile, id) }
+
+    /** Puts back what [signIn] gave. False when somebody is signed in there already. */
+    suspend fun restoreSignIn(context: Context, profile: Int, id: String, text: String): Boolean =
+        withContext(Dispatchers.IO) { com.nuvio.mobilemedia.music.SignInStores.write(context.applicationContext, profile, id, text) }
+
+    /** Music reads its sign-ins when it starts, so after [restoreSignIn] it starts anew the next time it is opened. */
+    suspend fun startAnew(context: Context, profile: Int) = withContext(Dispatchers.Main.immediate) { if (music?.id == profile) closeMusic(context) }
+
     suspend fun forget(context: Context, profile: Int) {
         withContext(Dispatchers.Main.immediate) {
             if (music?.id == profile) closeMusic(context)

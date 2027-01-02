@@ -5,6 +5,7 @@ import com.nuvio.app.features.backup.backupContent
 import com.nuvio.app.features.livetv.ui.musicSettingsContent
 import com.nuvio.app.features.livetv.ui.nuTubeSettingsContent
 import com.nuvio.app.features.livetv.ui.sports.sportsSettingsContent
+import com.nuvio.app.features.setup.setupContent
 import com.nuvio.app.phoneMenuSettingsContent
 import com.nuvio.app.core.build.AppFeaturePolicy
 
@@ -813,6 +814,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.DataUsage -> dataUsageContent(isTablet = false)
                 SettingsPage.Health -> healthContent(isTablet = false)
                 SettingsPage.TvLink -> tvLinkContent(isTablet = false)
+                SettingsPage.Setup -> setupContent(isTablet = false, onOpen = onPageChange)
                 SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
                     isTablet = false,
@@ -1268,6 +1270,7 @@ private fun TabletSettingsScreen(
                     SettingsPage.DataUsage -> dataUsageContent(isTablet = true)
                     SettingsPage.Health -> healthContent(isTablet = true)
                     SettingsPage.TvLink -> tvLinkContent(isTablet = true)
+                    SettingsPage.Setup -> setupContent(isTablet = true, onOpen = ::openInlinePage)
                     SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                     SettingsPage.MediaServers -> mediaServersSettingsContent(
                         isTablet = true,

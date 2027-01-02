@@ -770,7 +770,7 @@
     <string name="backup_now">Back up now</string>
     <string name="backup_automatic">Back up automatically</string>
     <string name="backup_automatic_text">About once a day while you use the app, when something changed</string>
-    <string name="backup_secrets">Include API keys, Live TV and VPN</string>
+    <string name="backup_secrets">Include sign-ins, API keys, Live TV and VPN</string>
     <string name="backup_secrets_text">They are locked with a password you choose</string>
     <string name="backup_secrets_on">On, locked with your password. Turn this off and on to choose another one.</string>
     <string name="backup_copies">On your server</string>
@@ -782,7 +782,7 @@
     <string name="backup_file_open">Restore from a file</string>
     <string name="backup_file_open_text">Adds what is missing here and deletes nothing</string>
     <string name="backup_note_inside">Saved for this profile: sagas, watch history and stats, Tidepool ratings, music likes, playlists and listening. Also this phone&apos;s download rules, source filters, torrent sites and cloud name fixes.</string>
-    <string name="backup_note_not">Not saved: downloaded files, and sign-ins such as YouTube. Your library, add-ons and player settings are already kept by your server.</string>
+    <string name="backup_note_not">Sign-ins (YouTube, Spotify, Trakt and the others) and keys are only saved with a password. Not saved: downloaded files, and the sign-in to your own server. Your library, add-ons and player settings are already kept by your server.</string>
     <string name="backup_note_computer">If the computer your server runs on breaks, the copies on it are lost too. Save to a file now and then, or back up the server itself.</string>
     <string name="backup_kind_sagas">sagas</string>
     <string name="backup_kind_history">watch history and stats</string>
@@ -791,6 +791,7 @@
     <string name="backup_kind_downloads">download rules</string>
     <string name="backup_kind_sources">source filters and sites</string>
     <string name="backup_kind_keys">API keys</string>
+    <string name="backup_kind_sign_ins">sign-ins</string>
     <string name="backup_kind_live_tv">Live TV setup</string>
     <string name="backup_kind_vpn">VPN profiles</string>
     <string name="backup_failed">The backup did not reach your server. Check that it is running, then try again.</string>
@@ -802,7 +803,7 @@
     <string name="backup_password">Password</string>
     <string name="backup_password_again">Password again</string>
     <string name="backup_password_new">Choose a backup password</string>
-    <string name="backup_password_new_text">You need it to get your keys, Live TV and VPN back on another phone. Nobody can look it up for you, so write it down. At least 6 characters.</string>
+    <string name="backup_password_new_text">You need it to get your sign-ins, keys, Live TV and VPN back on another phone. Nobody can look it up for you, so write it down. At least 6 characters.</string>
     <string name="backup_password_use">Use password</string>
     <string name="backup_password_failed">The password could not be changed.</string>
     <string name="backup_password_wrong">That password does not open this backup.</string>
@@ -1151,4 +1152,65 @@
     <string name="tvlink_phone_on">Connected now</string>
     <string name="tvlink_phone_off">Not connected</string>
     <string name="tvlink_page_note">Both have to be on the same Wi-Fi with Starfish open. What they say to each other is encrypted. Videos saved on the phone don&apos;t play on the TV.</string>
+    <string name="backup_no_sign_ins">No sign-ins came back: they are only in a backup that was saved and opened with a password.</string>
+    <string name="backup_signed_in">Signed in again: %1$s. If one of them stops working, sign in once more in Settings, Set up the app.</string>
+    <string name="backup_sign_in_kept">Already signed in here, so left as they are: %1$s.</string>
+    <string name="backup_sign_in_failed">These sign-ins could not be brought back: %1$s. Sign in again in Settings, Set up the app.</string>
+
+    <string name="first_title">Welcome to Starfish</string>
+    <string name="first_text">How do you want to start?</string>
+    <string name="first_restore">Restore my backup</string>
+    <string name="first_restore_text">Sign in to your server or pick a backup file, and get your setup back.</string>
+    <string name="first_new">I&apos;m new here</string>
+    <string name="first_new_text">Connect your server, add-ons, TorBox, trackers, YouTube, Spotify and Live TV one by one.</string>
+    <string name="first_copy">Copy from my phone</string>
+    <string name="first_copy_text">Starfish on your phone signs this TV in and sends its keys and sign-ins over.</string>
+    <string name="first_no_backup">No backup on your server</string>
+    <string name="first_no_backup_text">Do you have a backup file? Otherwise you can set things up by hand, and restore later in Settings, Backup.</string>
+    <string name="first_no_backup_file">Pick a file</string>
+    <string name="first_no_backup_skip">Set up by hand</string>
+
+    <string name="home_code_button">Enter my server code</string>
+    <string name="home_code_title">Your server code</string>
+    <string name="home_code_text">This app already knows its server. Type the code once to open it, then sign in with your account.</string>
+    <string name="home_code">Code</string>
+    <string name="home_code_open">Open</string>
+    <string name="home_code_without">Without a code</string>
+    <string name="home_code_wrong">That isn&apos;t the code. Capitals, spaces and dashes don&apos;t matter.</string>
+    <string name="home_code_unreachable">The code is right, but the server doesn&apos;t answer. Check the connection and try again.</string>
+
+    <string name="setup_title">Set up the app</string>
+    <string name="setup_desc">Everything you can connect, and what already is</string>
+    <string name="setup_count">%1$d of %2$d connected</string>
+    <string name="setup_note">Nothing here is a must. What you connect stays connected when you close or update the app.</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_connected">Connected</string>
+    <string name="setup_connected_to">Connected: %1$s</string>
+    <string name="setup_server">Your account</string>
+    <string name="setup_server_text">Keeps your library and settings the same on every device</string>
+    <string name="setup_addons">Add-ons</string>
+    <string name="setup_addons_text">Where films and shows come from</string>
+    <string name="setup_cloud">TorBox and others</string>
+    <string name="setup_cloud_text">The key of your cloud service</string>
+    <string name="setup_gemini">Gemini key</string>
+    <string name="setup_gemini_text">Free, for making and ordering sagas</string>
+    <string name="setup_tracking">Tracking</string>
+    <string name="setup_tracking_text">Trakt, Simkl, AniList or MDBList</string>
+    <string name="setup_youtube">YouTube in Free-Tube</string>
+    <string name="setup_youtube_text">Your subscriptions and playlists</string>
+    <string name="setup_music">Music accounts</string>
+    <string name="setup_music_text">YouTube Music, Spotify, Last.fm and your own servers</string>
+    <string name="setup_live_tv">Live TV</string>
+    <string name="setup_live_tv_text">A playlist or a login from your provider</string>
+    <string name="setup_backup">Backup with a password</string>
+    <string name="setup_backup_text">Saves all of this, sign-ins included, for a new phone or TV</string>
+
+    <string name="tvlink_copy_title">Copy keys and sign-ins</string>
+    <string name="tvlink_copy_text">Sends this phone&apos;s setup over, sign-ins included. It only adds what is missing there.</string>
+    <string name="tvlink_copy_button">Copy them</string>
+    <string name="tvlink_copy_sending">Sending. Keep this page open.</string>
+    <string name="tvlink_copy_done">Sent. They go in as soon as a profile is open there.</string>
+    <string name="tvlink_copy_nothing">There is nothing on this phone to copy yet.</string>
+    <string name="tvlink_copy_failed">That didn&apos;t work. Try again.</string>
+    <string name="tvlink_copied_title">Copied from your phone</string>
 </resources>

@@ -6,6 +6,8 @@ import com.nuvio.app.core.auth.DeviceLinkAuthRepository
 import com.nuvio.app.core.auth.DeviceLinkAuthState
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.features.auth.ServerConnectionController
+import com.nuvio.app.features.setup.FirstStart
+import com.nuvio.app.features.setup.FirstStep
 import com.nuvio.app.tv.TvMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -154,6 +156,7 @@ internal object TvLinkHost {
                         delay(500)
                     }
                 }
+                val pieces = TvLinkCopies.Pieces()
                 while (true) when (val message = session.receive() ?: break) {
                     is TvLinkMessage.Forget -> { forget(id); break }
                     is TvLinkMessage.Play -> launch { session.send(TvLinkMessage.Started(message.id, wish(TvLinkWish(message.video, null)))) }
@@ -161,6 +164,7 @@ internal object TvLinkHost {
                     is TvLinkMessage.Key -> withContext(Dispatchers.Main) { hands?.press(message.key) }
                     is TvLinkMessage.Text -> withContext(Dispatchers.Main) { hands?.type(message.text, message.done) }
                     is TvLinkMessage.Seek -> TvLinkPlayer.seek(message.positionMs)
+                    is TvLinkMessage.Copy -> pieces.add(message)?.let { session.send(TvLinkMessage.Copied(it)) }
                     is TvLinkMessage.Server -> launch { session.send(TvLinkMessage.SignIn(signInCode(message.address))) }
                     else -> Unit
                 }
@@ -180,6 +184,7 @@ internal object TvLinkHost {
         TvLinkMessage.Status(
             tv = TvLinkNet.deviceName, isTv = TvMode.on, signedIn = AuthRepository.state.value is AuthState.Authenticated,
             canPlay = _wishes.subscriptionCount.value > 0, playing = TvLinkPlayer.now.value, field = hands?.field(),
+            fresh = FirstStart.step.value == FirstStep.COPY,
         )
     }
 

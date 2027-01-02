@@ -462,7 +462,7 @@ private fun Asking(onCancel: () -> Unit) {
 }
 
 @Composable
-private fun KeyCard(hasKey: Boolean, onDone: () -> Unit) {
+internal fun KeyCard(hasKey: Boolean, onDone: () -> Unit) {
     val links = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var entered by remember { mutableStateOf("") }

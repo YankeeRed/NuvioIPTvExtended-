@@ -77,11 +77,26 @@ internal fun kindName(kind: BackupKind): StringResource = when (kind) {
     BackupKind.DOWNLOADS -> Res.string.backup_kind_downloads
     BackupKind.SOURCES -> Res.string.backup_kind_sources
     BackupKind.KEYS -> Res.string.backup_kind_keys
+    BackupKind.SIGN_INS -> Res.string.backup_kind_sign_ins
     BackupKind.LIVE_TV -> Res.string.backup_kind_live_tv
     BackupKind.VPN -> Res.string.backup_kind_vpn
 }
 
 private suspend fun names(kinds: List<BackupKind>): String = kinds.map { getString(kindName(it)) }.joinToString(", ")
+
+/** What came back, in words. */
+internal suspend fun restoredText(done: BackupRestored.Done): String {
+    val signIns = signInsPart.last.value.takeIf { BackupKind.SIGN_INS in done.added || BackupKind.SIGN_INS in done.same }
+    return listOfNotNull(
+        done.added.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_added, names(it)) },
+        done.same.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_same, names(it)) },
+        done.failed.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_part_failed, names(it)) },
+        signIns?.back?.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_signed_in, it.joinToString(", ")) },
+        signIns?.kept?.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_sign_in_kept, it.joinToString(", ")) },
+        signIns?.failed?.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_sign_in_failed, it.joinToString(", ")) },
+        if (BackupKind.VPN in done.added) getString(Res.string.backup_vpn_off) else null,
+    ).joinToString("\n\n")
+}
 
 /** Settings › Backup. */
 internal fun LazyListScope.backupContent(isTablet: Boolean) {
@@ -366,10 +381,9 @@ internal fun RestoreDialog(profileId: Int, from: RestoreFrom, onDismiss: () -> U
                 when (val done = PhoneBackups.restore(profileId, chosen, password.takeIf { needsPassword }, withLocked)) {
                     BackupRestored.WrongPassword -> problem = getString(Res.string.backup_password_wrong)
                     is BackupRestored.Done -> result = listOfNotNull(
-                        done.added.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_added, names(it)) },
-                        done.same.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_same, names(it)) },
-                        done.failed.takeIf { it.isNotEmpty() }?.let { getString(Res.string.backup_part_failed, names(it)) },
-                        if (BackupKind.VPN in done.added) getString(Res.string.backup_vpn_off) else null,
+                        restoredText(done),
+                        // Saved without a password, or opened without it.
+                        if (!withLocked || BackupKind.SIGN_INS.id !in chosen.parts) getString(Res.string.backup_no_sign_ins) else null,
                     ).joinToString("\n\n")
                 }
             } catch (error: Exception) {

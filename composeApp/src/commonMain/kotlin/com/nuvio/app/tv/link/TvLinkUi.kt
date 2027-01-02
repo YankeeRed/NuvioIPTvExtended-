@@ -143,6 +143,7 @@ internal interface TvLinkPhoneActions {
     fun seek(positionMs: Long)
     fun type(text: String, done: Boolean)
     fun signTvIn()
+    fun copySetup()
 
     object Real : TvLinkPhoneActions {
         override fun hide() = TvLinkPhone.hide()
@@ -154,6 +155,7 @@ internal interface TvLinkPhoneActions {
         override fun seek(positionMs: Long) = TvLinkPhone.seek(positionMs)
         override fun type(text: String, done: Boolean) = TvLinkPhone.type(text, done)
         override fun signTvIn() = TvLinkPhone.signTvIn()
+        override fun copySetup() = TvLinkPhone.copySetup()
     }
 }
 
@@ -336,6 +338,9 @@ private fun Remote(state: TvLinkPhoneState, actions: TvLinkPhoneActions) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (status != null && !status.signedIn) SignInCard(state.signIn, actions)
+        // A new one wants it first; on one in use it waits at the bottom.
+        val copyFirst = status?.signedIn == true && (status.fresh || !status.isTv)
+        if (copyFirst) CopyCard(state.copy, actions)
         if (status?.isTv == false) return@Column
         status?.field?.let { Keyboard(it, actions) }
         status?.playing?.let { NowOnTv(it, actions) }
@@ -346,6 +351,7 @@ private fun Remote(state: TvLinkPhoneState, actions: TvLinkPhoneActions) {
             RoundKey(Icons.AutoMirrored.Rounded.VolumeOff, stringResource(Res.string.tvlink_mute), 58, filled = true) { actions.press(TvKey.MUTE) }
             RoundKey(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(Res.string.tvlink_louder), 58, filled = true) { actions.press(TvKey.LOUDER) }
         }
+        if (status?.signedIn == true && !copyFirst) CopyCard(state.copy, actions)
     }
 }
 
@@ -375,6 +381,29 @@ private fun SignInCard(step: TvSignIn?, actions: TvLinkPhoneActions) = Card {
     when (step) {
         TvSignIn.ASKING, TvSignIn.DONE -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
         else -> Button(onClick = actions::signTvIn) { Text(stringResource(if (here) Res.string.tvlink_signin_button else Res.string.tvlink_signin_server)) }
+    }
+}
+
+@Composable
+private fun CopyCard(copy: TvCopy?, actions: TvLinkPhoneActions) = Card {
+    val colors = MaterialTheme.nuvio.colors
+    Text(stringResource(Res.string.tvlink_copy_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+    Text(
+        stringResource(
+            when (copy) {
+                TvCopy.SENDING -> Res.string.tvlink_copy_sending
+                TvCopy.DONE -> Res.string.tvlink_copy_done
+                TvCopy.NOTHING -> Res.string.tvlink_copy_nothing
+                TvCopy.FAILED -> Res.string.tvlink_copy_failed
+                null -> Res.string.tvlink_copy_text
+            },
+        ),
+        style = MaterialTheme.typography.bodyMedium, color = colors.textMuted,
+    )
+    when (copy) {
+        TvCopy.SENDING -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+        TvCopy.DONE -> Unit
+        else -> Button(onClick = actions::copySetup) { Text(stringResource(Res.string.tvlink_copy_button)) }
     }
 }
 

@@ -47,6 +47,14 @@ inputs:
   introdb_api_url:
     required: false
     default: ""
+  home_server_url:
+    description: "Address of your own Nuvio server, built into the app locked with the code (secret HOME_SERVER_URL)"
+    required: false
+    default: ""
+  home_server_code:
+    description: "The code that opens it on a new device, at least 12 letters (secret HOME_SERVER_CODE)"
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -67,6 +75,8 @@ runs:
         IMDB_RATINGS_API_BASE_URL: ${{ inputs.imdb_ratings_api_base_url }}
         IMDB_TAPFRAME_API_BASE_URL: ${{ inputs.imdb_tapframe_api_base_url }}
         INTRODB_API_URL: ${{ inputs.introdb_api_url }}
+        HOME_SERVER_URL: ${{ inputs.home_server_url }}
+        HOME_SERVER_CODE: ${{ inputs.home_server_code }}
       run: |
         : > local.properties
         add() { if [ -n "$2" ]; then echo "$1=$2" >> local.properties; fi; }
@@ -84,4 +94,6 @@ runs:
         add IMDB_RATINGS_API_BASE_URL "$IMDB_RATINGS_API_BASE_URL"
         add IMDB_TAPFRAME_API_BASE_URL "$IMDB_TAPFRAME_API_BASE_URL"
         add INTRODB_API_URL "${INTRODB_API_URL:-https://api.introdb.app/}"
+        add HOME_SERVER_URL "${HOME_SERVER_URL%/}"
+        add HOME_SERVER_CODE "$HOME_SERVER_CODE"
         echo "Keys set:"; cut -d= -f1 local.properties

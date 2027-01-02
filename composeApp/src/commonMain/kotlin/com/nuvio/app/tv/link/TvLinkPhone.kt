@@ -2,6 +2,8 @@ package com.nuvio.app.tv.link
 
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.features.backup.PhoneBackups
+import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.CancellationException
@@ -28,6 +30,8 @@ internal class TvLinkPlan(val name: String, val video: (() -> TvVideo?)? = null,
 
 internal enum class TvLinkTrouble { UNREACHABLE, WRONG_CODE, FORGOTTEN, NOT_READY, NOT_STARTED }
 
+internal enum class TvCopy { SENDING, DONE, NOTHING, FAILED }
+
 internal enum class TvSignIn { ASKING, DONE, BY_HAND }
 
 internal data class TvLinkPhoneState(
@@ -41,6 +45,7 @@ internal data class TvLinkPhoneState(
     val sending: String? = null,
     val trouble: TvLinkTrouble? = null,
     val signIn: TvSignIn? = null,
+    val copy: TvCopy? = null,
 )
 
 /** The phone's side: finds the TV, hands videos over and is its remote. */
@@ -119,7 +124,7 @@ internal object TvLinkPhone {
         line?.cancel()
         session?.close()
         session = null
-        _state.update { it.copy(tv = null, status = null, connecting = false, signIn = null) }
+        _state.update { it.copy(tv = null, status = null, connecting = false, signIn = null, copy = null) }
     }
 
     fun press(key: TvKey) = tell(TvLinkMessage.Key(key))
@@ -148,6 +153,26 @@ internal object TvLinkPhone {
         tell(TvLinkMessage.Server(server.discoveryUrl.takeIf { server.isCustom }))
     }
 
+    /** Sends this phone's setup along, with the keys and sign-ins. It only adds what isn't there yet. */
+    fun copySetup() {
+        val to = session ?: return
+        if (_state.value.copy == TvCopy.SENDING) return
+        _state.update { it.copy(copy = TvCopy.SENDING) }
+        scope.launch {
+            val packed = try {
+                PhoneBackups.copyText(ProfileRepository.activeProfileId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update { it.copy(copy = TvCopy.FAILED) }
+                return@launch
+            }
+            if (packed == null) { _state.update { it.copy(copy = TvCopy.NOTHING) }; return@launch }
+            // In their order, so not by tell().
+            runCatching { TvLinkCopies.pieces(packed).forEach { to.send(it) } }.onFailure { if (it is CancellationException) throw it else to.close() }
+        }
+    }
+
     private fun tell(message: TvLinkMessage) {
         val to = session ?: return
         scope.launch { runCatching { to.send(message) }.onFailure { if (it is CancellationException) throw it else to.close() } }
@@ -157,7 +182,7 @@ internal object TvLinkPhone {
         line?.cancel()
         session?.close()
         session = null
-        _state.update { it.copy(connecting = true, trouble = null, tv = null, status = null, signIn = null) }
+        _state.update { it.copy(connecting = true, trouble = null, tv = null, status = null, signIn = null, copy = null) }
         line = scope.launch {
             val (session, status) = try {
                 reach()
@@ -187,6 +212,7 @@ internal object TvLinkPhone {
                     }
                     is TvLinkMessage.Started -> started(message)
                     is TvLinkMessage.SignIn -> approve(message.code)
+                    is TvLinkMessage.Copied -> _state.update { it.copy(copy = if (message.ok) TvCopy.DONE else TvCopy.FAILED) }
                     is TvLinkMessage.Forget -> { forgotten = true; drop(session.bond.otherId); break }
                     else -> Unit
                 }
@@ -199,7 +225,7 @@ internal object TvLinkPhone {
                 session.close()
                 if (this@TvLinkPhone.session === session) {
                     this@TvLinkPhone.session = null
-                    _state.update { it.copy(tv = null, status = null, signIn = null, trouble = when { !it.open -> null; forgotten -> TvLinkTrouble.FORGOTTEN; else -> TvLinkTrouble.UNREACHABLE }) }
+                    _state.update { it.copy(tv = null, status = null, signIn = null, copy = null, trouble = when { !it.open -> null; forgotten -> TvLinkTrouble.FORGOTTEN; else -> TvLinkTrouble.UNREACHABLE }) }
                 }
             }
         }

@@ -208,6 +208,7 @@ class TvLinkTest {
         override fun seek(positionMs: Long) { done += "seek" }
         override fun type(text: String, done: Boolean) { this.done += "type $text $done" }
         override fun signTvIn() { done += "sign in" }
+        override fun copySetup() { done += "copy" }
     }
 
     @Test fun fromTheListToTheRemote() {

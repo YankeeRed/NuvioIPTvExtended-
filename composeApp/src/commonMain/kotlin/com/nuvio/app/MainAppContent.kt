@@ -2927,6 +2927,16 @@ internal fun MainAppContent(
                 activeProfileId = activeProfileIndex,
             )
 
+            if (ownsAppRuntime) com.nuvio.app.features.setup.FirstStartHost(
+                activeProfileId = activeProfileIndex,
+                canAsk = initialHomeReady && !profileSwitchLoading && visiblePlayerEntries == 0 &&
+                    currentRoute !is PlayerRoute && currentRoute !is StreamRoute,
+                openPage = { page ->
+                    requestedSettingsPageName = page.name
+                    activateTab(AppScreenTab.Settings)
+                },
+            )
+
             if (ownsAppRuntime) com.nuvio.app.features.backup.PhoneBackupHost(
                 activeProfileId = activeProfileIndex,
                 canAsk = initialHomeReady && !profileSwitchLoading && visiblePlayerEntries == 0 &&
