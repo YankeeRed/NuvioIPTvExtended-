@@ -1213,4 +1213,6 @@
     <string name="tvlink_copy_nothing">There is nothing on this phone to copy yet.</string>
     <string name="tvlink_copy_failed">That didn&apos;t work. Try again.</string>
     <string name="tvlink_copied_title">Copied from your phone</string>
+    <string name="downloads_folder_inside">These downloads are kept inside the app. Pick a folder under the gear to open it here</string>
+    <string name="downloads_folder_partly">Downloads from add-ons are kept inside the app, so they aren&apos;t in this folder</string>
 </resources>

@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **The folder button on Downloads works.** It opens the folder you picked. If you picked none, it says where your downloads are.
+  - It used to open the app's own private folder, which no file manager can show. Downloads from add-ons and debrid still stay inside the app, and it tells you so.
+- **A long folder name no longer squeezes the text beside it.** In Settings › Downloads it now goes on over two lines.
 - **Your playback settings stay.** Auto play, your preferred languages and the other player settings no longer go back to what they were after an update or a restart.
   - At every start the app took the server's copy, even when yours was newer and had never got there. Now only what changed on another device comes in, and what you changed is sent. A device that never had a setting no longer removes it for the others, and losing the sign-in no longer clears them.
 - **The remote's frame is checked on every page.** Panels over a Live TV channel and the menu over a poster now keep the remote inside until you close them, and the empty space around the player's panels is no longer a stop.

@@ -76,6 +76,20 @@ class DownloadLooksTest {
         }
     }
 
+    @Test fun aLongFolderNameLeavesRoomForTheText() {
+        val name = "Internal shared storage / .downloads"
+        page {
+            com.nuvio.app.features.settings.SettingsNavigationRow(
+                title = "Movies & TV", description = "On Demand downloads save here; add-ons and debrid stay in the app", isTablet = false,
+                trailingContent = { DownloadSettingValue(name) }, onClick = {},
+            )
+        }
+        val text = compose.onNodeWithText("On Demand", substring = true, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val value = compose.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        kotlin.test.assertTrue(text.width > value.width, "$text beside $value")
+        kotlin.test.assertTrue(text.right <= value.left)
+    }
+
     @Test fun downloadsArePostersThatOpen() {
         fun show(name: String, count: Int, downloading: Int = 0) = DownloadedEntry.Show((1..count).map { item(name, it) }, downloading)
         val entries = listOf(show("Stuck in a Game Where Nobody Knows the Rules", 12), show("Skyline", 10, 2), DownloadedEntry.Movie(item("The Long Way", null)), show("Gold", 8), show("Harbour", 3))
