@@ -1,18 +1,10 @@
-# How much work moving around is: Home, a title's page, Settings. First as just installed, then the way Android prepares
-# the app with its list of what matters, then with everything prepared. Compare with another version in the same way.
+# How heavy the app is right after it is opened: as just installed, and prepared by Android. tv-steps-pages.txt has the
+# work of moving around once it is warm ("do tv-steps-pages.txt", after "compile speed-profile" or "compile speed").
 do tv-steps-in.txt
 do tv-steps-addon.txt
-wait 15
-sh dumpsys package dexopt | grep -A4 nuvio
-do tv-steps-pages.txt
-compile speed-profile
-wait 20
-shot again
-tap Home
-wait 5
-do tv-steps-pages.txt
-compile speed
-wait 20
-tap Home
-wait 5
-do tv-steps-pages.txt
+wait 10
+cold verify
+shot cold
+cold speed-profile
+cold verify
+cold speed-profile

@@ -73,6 +73,14 @@ while read -r what rest; do
       for round in 1 2 3 4 5 6; do
         "$adb" shell "p=\$(pidof $pkg); a=\$(cut -d' ' -f14,15 /proc/\$p/task/\$p/stat); for k in $there $back; do input keyevent \$k; sleep 0.3; done; sleep 1; b=\$(cut -d' ' -f14,15 /proc/\$p/task/\$p/stat); set -- \$a \$b; echo WORKED $part \$((\$3+\$4-\$1-\$2))" < /dev/null
       done ;;
+    # cold HOW: as if opened for the first time today, three times over: how long it takes to open, and the work of the
+    # start and of the first walk down Home, in hundredths of a second over all of the app's threads and its main one.
+    cold) "$adb" shell cmd package compile -m $rest -f $pkg < /dev/null > /dev/null
+      at=$("$adb" shell cmd package resolve-activity --brief -c android.intent.category.LEANBACK_LAUNCHER $pkg < /dev/null | tail -n 1 | tr -d '\r')
+      for round in 1 2 3; do
+        "$adb" shell "am force-stop $pkg; sleep 3; am start -W -n $at | grep -E 'TotalTime|Error'; sleep 9; p=\$(pidof $pkg); w() { cut -d' ' -f14,15 \$1 | tr ' ' '+'; }; m=/proc/\$p/task/\$p/stat; a=/proc/\$p/stat; s=\$((\$(w \$a))); n=\$((\$(w \$m))); input keyevent KEYCODE_DPAD_RIGHT; for k in 1 2 3 4 5 6 7 8; do input keyevent KEYCODE_DPAD_DOWN; sleep 0.3; done; sleep 1; echo COLD $rest start all \$s main \$n first walk all \$((\$(w \$a)-s)) main \$((\$(w \$m)-n))" < /dev/null
+        "$adb" shell dumpsys gfxinfo $pkg < /dev/null | grep -E "Total frames|Janky frames:|50th perc|90th perc|99th perc" | grep -v gpu | head -n 5 | paste -sd' '
+      done ;;
     # compile HOW: lets Android prepare the app, as it does by itself some night after an install, and starts it again.
     compile) "$adb" shell cmd package compile -m $rest -f $pkg < /dev/null; "$adb" shell am force-stop $pkg < /dev/null
       "$adb" shell dumpsys package dexopt < /dev/null | grep -A4 "\[$pkg\]"
