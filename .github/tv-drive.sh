@@ -22,8 +22,20 @@ adb=$ANDROID_HOME/platform-tools/adb
 mkdir -p "$HOME/.android"; [ -f "$HOME/.android/adbkey" ] || "$adb" keygen "$HOME/.android/adbkey"
 "$adb" start-server
 "$ANDROID_HOME/emulator/emulator" -avd tv -skip-adb-auth -no-window -no-audio -no-boot-anim -no-snapshot $gpu -cores 4 > emulator.log 2>&1 &
-timeout 480 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { "$adb" devices; tail -40 emulator.log; exit 1; }
-"$adb" install -r -g "$apk" || exit 1
+# Newer versions drop the connection now and then, and it has to be made again.
+alive() {
+  for _ in 1 2 3 4 5 6; do
+    [ "$(timeout 20 "$adb" get-state 2> /dev/null)" = device ] && return 0
+    "$adb" reconnect offline > /dev/null 2>&1; sleep 5
+    [ "$(timeout 20 "$adb" get-state 2> /dev/null)" = device ] && return 0
+    "$adb" kill-server; "$adb" start-server > /dev/null 2>&1; sleep 10
+  done
+  return 1
+}
+booted() { [ "$(timeout 20 "$adb" shell getprop sys.boot_completed < /dev/null 2> /dev/null | tr -d '\r')" = 1 ]; }
+for _ in $(seq 60); do booted && sleep 10 && booted && break; alive; sleep 5; done
+booted || { "$adb" devices; tail -40 emulator.log; exit 1; }
+"$adb" install -r -g "$apk" || { alive; sleep 15; "$adb" install -r -g "$apk"; } || exit 1
 pkg=$("$adb" shell pm list packages com.nuvio | head -n 1 | tr -d '\r' | cut -d: -f2)
 python3 -m pip -q install pillow
 "$adb" logcat -c
@@ -38,7 +50,7 @@ look() {
 }
 run_steps() {
 while read -r what rest; do
-  "$adb" get-state > /dev/null 2>&1 || { echo "THE EMULATOR IS GONE"; tail -40 emulator.log; exit 1; }
+  alive || { echo "THE EMULATOR IS GONE"; tail -40 emulator.log; exit 1; }
   [ -z "${what:-}" ] && continue
   case $what in
     \#*) continue ;;
