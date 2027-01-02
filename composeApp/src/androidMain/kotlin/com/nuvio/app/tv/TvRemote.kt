@@ -81,6 +81,8 @@ object TvRemote {
         if (TvMode.on) onKey(activity.window.decorView as ViewGroup, event, page) else page()
 
     private fun onKey(root: ViewGroup, event: KeyEvent, page: () -> Boolean): Boolean {
+        // The frame moves when something is drawn, and not every button looks different with the remote on it.
+        if (event.action == KeyEvent.ACTION_DOWN) listOf(0L, 60L, 250L, 700L).forEach { root.postDelayed({ root.invalidate() }, it) }
         if (onKey(root, event)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return page()
         presses++

@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **The orange frame follows the remote on the "Who's watching" page.** On the TV the frame stayed on the first profile while you were already on another one.
+  - The frame was only redrawn when the page itself changed. Now every press of the remote moves it, on all pages.
 - **No more code that can't work on the sign-in page.** With your own server, the page offered a code for nuvio.tv/link. That website only knows Nuvio's own accounts, so it always said the code was invalid. Use Set up with my phone instead.
   - With your own server the nuvio.tv button and the link sign-in are gone; with Nuvio's own server they stay as they were.
 - **Play on TV.** A TV button in the player, on movie, show and anime pages, in the menu of an episode and in the menu of a Live TV channel starts the video in Starfish on your TV. From the player it goes on at the same second with the same source, sound and subtitles, and the phone stops.
