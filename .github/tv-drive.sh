@@ -6,6 +6,9 @@ apk=$1
 # TV_SETUP: a name for the pictures, the Android version and how the emulator draws.
 read -r name api gpu <<< "${TV_SETUP:-a 34 -gpu swiftshader_indirect}"
 steps=.github/tv-steps-$name.txt
+[ -n "${TV_ONLY:-}" ] && [ "$TV_ONLY" != "$name" ] && exit 0
+# Only looks at how smooth it is, which takes its own run.
+[ "$name" = f ] && [ "${TV_ONLY:-}" != f ] && exit 0
 image="system-images;android-$api;android-tv;x86"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
@@ -54,6 +57,16 @@ while read -r what rest; do
         [ $try = 5 ] && { echo "NOT ON SCREEN: $rest"; python3 .github/tv-find.py ui.xml || true; break; }
         "$adb" shell input swipe 1100 850 1100 350 400 < /dev/null; sleep 1
       done ;;
+    # prof NAME KEYS: how smooth the keys go, and what the main thread does meanwhile.
+    prof) set -- $rest; part=$1; shift
+      "$adb" shell dumpsys gfxinfo $pkg reset < /dev/null > /dev/null
+      "$adb" shell "input keyevent $(printf 'KEYCODE_%s ' "$@")" < /dev/null; sleep 2
+      echo "SMOOTH $part"; "$adb" shell dumpsys gfxinfo $pkg < /dev/null | grep -E "Total frames|Janky frames|percentile|Number Slow UI|Number Missed" | sort -u
+      back=""; for k in "$@"; do case $k in DPAD_DOWN) k=DPAD_UP ;; DPAD_UP) k=DPAD_DOWN ;; DPAD_LEFT) k=DPAD_RIGHT ;; DPAD_RIGHT) k=DPAD_LEFT ;; esac; back="KEYCODE_$k $back"; done
+      "$adb" shell "am profile start --sampling 1000 $pkg /data/local/tmp/p.trace" < /dev/null
+      "$adb" shell "input keyevent $back" < /dev/null; sleep 2
+      "$adb" shell "am profile stop $pkg" < /dev/null; sleep 4
+      "$adb" pull /data/local/tmp/p.trace p.trace > /dev/null 2>&1; echo "WORK $part"; python3 .github/tv-profile.py p.trace ;;
     roam) ADB="$adb" python3 .github/tv-roam.py $rest < /dev/null ;;
     do) run_steps ".github/$rest" ;;
     wait) sleep "$rest" ;;

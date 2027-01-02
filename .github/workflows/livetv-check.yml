@@ -29,6 +29,10 @@ on:
         default: ""
         type: string
 
+      tv_only:
+        description: "With tv: only this steps file, such as f"
+        type: string
+        default: ""
       only:
         description: "Only these tests, for a quick look, such as com.nuvio.app.tv.*"
         required: false
@@ -222,9 +226,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        setup: ["a 31 -gpu swiftshader_indirect -feature -Vulkan", "b 31 -gpu swiftshader_indirect -feature -Vulkan", "c 31 -gpu guest", "d 31 -gpu swiftshader_indirect -feature -Vulkan", "e 31 -gpu swiftshader_indirect -feature -Vulkan"]
+        setup: ["a 31 -gpu swiftshader_indirect -feature -Vulkan", "b 31 -gpu swiftshader_indirect -feature -Vulkan", "c 31 -gpu guest", "d 31 -gpu swiftshader_indirect -feature -Vulkan", "e 31 -gpu swiftshader_indirect -feature -Vulkan", "f 31 -gpu swiftshader_indirect -feature -Vulkan"]
     env:
       TV_SETUP: ${{ matrix.setup }}
+      TV_ONLY: ${{ inputs.tv_only }}
     steps:
       - uses: actions/checkout@v4
         with:
