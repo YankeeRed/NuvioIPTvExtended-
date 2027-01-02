@@ -1,0 +1,61 @@
+# What a finger drags or holds, done with the remote, and pages the other walks leave out.
+do tv-steps-in.txt
+do tv-steps-addon.txt
+tap Settings
+wait 3
+tap Look
+wait 2
+see
+tap Home Layout
+wait 3
+shot 01-home-layout
+carry eorder
+shot 02-home-layout-moved
+key BACK
+wait 2
+tap Look
+wait 2
+tap Menu & Features
+wait 3
+carry eorder
+shot 03-menu-moved
+key BACK
+wait 2
+tap Look
+wait 2
+tap Detail Page
+wait 3
+carry eorder
+shot 04-detail-moved
+key BACK
+wait 2
+tap Look
+wait 2
+tap Poster Card Style
+wait 3
+shot 05-posters
+roam posters 18
+key BACK 2
+wait 2
+# A title held with OK, and its stars.
+tap Home
+wait 4
+key DPAD_RIGHT 2
+key DPAD_DOWN 3
+long DPAD_CENTER
+wait 3
+shot 06-held
+see
+key BACK
+wait 2
+key DPAD_CENTER
+wait 9
+spots
+trace DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
+tap Rate
+wait 3
+shot 07-stars
+trace DPAD_DOWN DPAD_RIGHT DPAD_RIGHT
+shot 08-stars-moved
+key BACK 3
+wait 2

@@ -60,6 +60,19 @@ while read -r what rest; do
     trace) for k in $rest; do "$adb" shell input keyevent "KEYCODE_$k" < /dev/null; sleep 0.6; look; echo "$k"; python3 .github/tv-find.py ui.xml --focused; done ;;
     long) "$adb" shell input keyevent --longpress "KEYCODE_$rest" < /dev/null ;;
     text) "$adb" shell input text "$rest" < /dev/null ;;
+    # carry WORDS: walks with the arrows onto a list's handle, moves the row two down and puts it down.
+    carry) found=""
+      for round in $(seq 14); do
+        for k in DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; do
+          "$adb" shell input keyevent "KEYCODE_$k" < /dev/null; sleep 0.4; look
+          python3 .github/tv-find.py ui.xml --focused | grep -qi "$rest" && { found=1; break 2; }
+        done
+      done
+      if [ -z "$found" ]; then echo "NOT ON SCREEN: a handle the remote gets to ($rest)"; else
+        echo "CARRY before"; python3 .github/tv-find.py ui.xml
+        for k in DPAD_CENTER DPAD_DOWN DPAD_DOWN DPAD_CENTER; do "$adb" shell input keyevent "KEYCODE_$k" < /dev/null; sleep 0.9; done
+        sleep 1; look; echo "CARRY after"; python3 .github/tv-find.py ui.xml; python3 .github/tv-find.py ui.xml --focused
+      fi ;;
     spots) look; python3 .github/tv-find.py ui.xml --spots ;;
     see) look; python3 .github/tv-find.py ui.xml || true ;;
     tap)
