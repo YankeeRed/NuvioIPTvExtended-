@@ -25,6 +25,7 @@ internal object SignInStores {
         "music_keys" to Secure("nuvio_music_clients", listOf("lastfm", "drive"), listOf("lastfm", "lastfm_secret", "drive", "drive_secret")),
         "webdav" to Secure("nuvio_music_webdav", listOf("url"), listOf("url", "user", "password")),
         "navidrome" to Secure("nuvio_music_navidrome", listOf("token"), listOf("url", "user", "token", "salt")),
+        "internet_archive" to Secure(InternetArchiveStore.STORE, listOf("sig"), listOf("name", "item", "user", "sig")),
         "google_drive" to Secure("nuvio_music_drive", listOf("refresh_token"), listOf("refresh_token", "email", "folder_id")),
     )
 

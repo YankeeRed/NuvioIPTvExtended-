@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="march_entry">Free concerts and releases, many in FLAC</string>
+    <string name="march_about">Concerts that bands let people share, and music labels give away. Free, no account needed.</string>
+    <string name="march_search">Band, place or year</string>
+    <string name="march_search_band">Place or year</string>
+    <string name="march_sign_in">Sign in</string>
+    <string name="march_favorites">Your favorites</string>
+    <string name="march_quality">Sound</string>
+    <string name="march_auto">Automatic</string>
+    <string name="march_lossless">Always FLAC</string>
+    <string name="march_small">Always MP3</string>
+    <string name="march_auto_how">FLAC on Wi-Fi, MP3 on mobile data. FLAC needs about five times as much data.</string>
+    <string name="march_popular">Popular concerts this week</string>
+    <string name="march_bands">Bands</string>
+    <string name="march_releases">Free releases</string>
+    <plurals name="march_shows">
+        <item quantity="one">%1$d recording</item>
+        <item quantity="other">%1$d recordings</item>
+    </plurals>
+    <string name="march_most_played">Most played</string>
+    <string name="march_newest">Newest</string>
+    <string name="march_nothing">Nothing found. Only bands that allow it are here, so many well-known ones are missing.</string>
+    <string name="march_no_favorites">No favorites yet. Touch the heart on a concert to add it.</string>
+    <string name="march_no_songs">There is nothing in here the app can play.</string>
+    <string name="march_offline">The Internet Archive didn\'t answer.</string>
+    <string name="march_favorite">Add to your favorites</string>
+    <string name="march_unfavorite">Remove from your favorites</string>
+    <string name="march_not_taken">The Internet Archive didn\'t save that. Signing in again may help.</string>
+    <string name="march_need_account">Sign in to keep favorites.</string>
+    <string name="march_signed_in">Signed in as %1$s</string>
+    <string name="march_sign_in_how">For your favorites. Use the email and password of your account at archive.org. The password is not kept in the app.</string>
+    <string name="march_email">Email</string>
+    <string name="march_password">Password</string>
+    <string name="march_join">Create a free account</string>
+    <string name="march_no_account">There is no account with this email.</string>
+    <string name="march_wrong_password">That password is not right.</string>
+    <string name="march_refused">The Internet Archive refused the sign-in. Accounts made with Google need a password of their own first, set at archive.org.</string>
+    <string name="march_versions">Versions and quality</string>
+    <string name="march_youtube_how">This song on YouTube Music</string>
+    <string name="march_looking">Looking on the Internet Archive…</string>
+    <string name="march_none">The Internet Archive has no recording of this song.</string>
+    <string name="march_playing">Playing now</string>
+    <string name="march_sound_details">Sound details</string>
+</resources>

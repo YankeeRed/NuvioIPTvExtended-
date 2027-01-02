@@ -43,9 +43,9 @@ internal fun SavedMusicLibrary.plus(saved: SavedMusicLibrary) = SavedMusicLibrar
     shows = (shows + saved.shows).distinctBy { it.browseId },
 )
 
-/** Songs that are files on the phone the backup came from can't be played anywhere else. */
+/** Songs that are files on the phone the backup came from can't be played anywhere else; those of the Internet Archive can. */
 internal fun SavedMusicLibrary.withoutLocalFiles(): SavedMusicLibrary {
-    fun List<StoredSong>.online() = filter { it.toSong().isYouTubeTrack() }.map { it.copy(localPath = null) }
+    fun List<StoredSong>.online() = filter { it.toSong().run { isYouTubeTrack() || fromArchive() } }.map { it.copy(localPath = null) }
     return copy(liked = liked.online(), disliked = disliked.online(), recents = recents.online(), playlists = playlists.map { it.copy(songs = it.songs.online()) })
 }
 

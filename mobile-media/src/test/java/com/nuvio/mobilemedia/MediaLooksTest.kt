@@ -481,6 +481,73 @@ class MediaLooksTest {
         picture("spotify-lists")
     }
 
+    private fun concert(id: String, band: String, place: String, date: String) =
+        com.nuvio.mobilemedia.music.ArchiveShow(id, "$band Live at $place on $date", band, date, "https://example.com/$id.jpg")
+    private fun archiveSong(key: String, title: String, seconds: Int, vararg forms: com.nuvio.mobilemedia.music.ArchiveFormat) =
+        com.nuvio.mobilemedia.music.ArchiveTrack(key, title, seconds, forms.map { com.nuvio.mobilemedia.music.ArchiveFile("$key.${it.name}", it, if (it.lossless) 870 else 192, 1_000) })
+
+    @Test
+    fun internetArchivePages() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        val shows = listOf(concert("c1", "Neon Harbour", "Barton Hall", "1977-05-08"), concert("c2", "Mara Vale", "The Saint", "2017-08-29"), concert("c3", "Paper Lanterns", "Red Rocks", "2023-05-12"))
+        val bands = listOf("Neon Harbour", "Mara Vale").map { com.nuvio.mobilemedia.music.ArchiveShow(it, it, "", "", "https://example.com/$it.jpg", "collection", 420) }
+        fun list(shows: List<com.nuvio.mobilemedia.music.ArchiveShow>) = com.nuvio.mobilemedia.music.ArchiveList(shows, loading = false)
+        val flac = com.nuvio.mobilemedia.music.ArchiveFormat.FLAC
+        val mp3 = com.nuvio.mobilemedia.music.ArchiveFormat.MP3
+        val album = com.nuvio.mobilemedia.music.ArchiveAlbum(shows[0], listOf(archiveSong("t01", "Glass Garden", 329, flac, mp3), archiveSong("t02", "Lantern Road", 419, flac, mp3)))
+        val songs = album.tracks.map { com.nuvio.mobilemedia.music.ArchiveRead.song(album.show, it, it.pick(true)) }
+        var searched = ""
+        var opened = ""
+        var played = -1
+        var page by mutableStateOf(0)
+        show { MusicTheme {
+            when (page) {
+                0 -> com.nuvio.mobilemedia.music.ArchiveStartContent(com.nuvio.mobilemedia.music.ArchiveStart(list(shows), list(bands), com.nuvio.mobilemedia.music.ArchiveList(loading = false, failed = true)),
+                    com.nuvio.mobilemedia.music.ArchiveAccount("Harbour fan", "harbour_fan", "a", "b"), com.nuvio.mobilemedia.music.ArchiveQuality.AUTO, null,
+                    com.nuvio.mobilemedia.music.ArchiveActions(search = { searched = it }, open = { opened = it.id }))
+                1 -> com.nuvio.mobilemedia.music.ArchiveListContent(list(shows), "", bands[0], false, com.nuvio.mobilemedia.music.ArchiveActions(open = { opened = it.id }))
+                2 -> com.nuvio.mobilemedia.music.ArchiveShowContent(shows[0], Result.success(album), songs, songs[1].videoId, true, true, com.nuvio.mobilemedia.music.ArchiveActions(play = { _, index -> played = index }))
+                else -> com.nuvio.mobilemedia.music.ArchiveSignInContent(com.nuvio.mobilemedia.music.ArchiveAccount(), false, com.nuvio.mobilemedia.music.ArchiveSignIn.WRONG_PASSWORD, {}, {}) { _, _ -> }
+            }
+        } }
+        compose.onNodeWithText("Harbour fan").assertIsDisplayed()
+        picture("archive-start")
+        compose.onNodeWithText("Barton Hall", substring = true).performClick()
+        assertEquals("c1", opened)
+        page = 1
+        compose.onNodeWithText("420 recordings").assertIsDisplayed()
+        picture("archive-band")
+        compose.onNodeWithText("The Saint").performClick()
+        assertEquals("c2", opened)
+        page = 2
+        compose.onNodeWithText("FLAC · MP3").assertIsDisplayed()
+        picture("archive-concert")
+        compose.onNodeWithText("Lantern Road").performClick()
+        assertEquals(1, played)
+        page = 3
+        compose.onNodeWithText("That password is not right.").assertIsDisplayed()
+        picture("archive-sign-in")
+    }
+
+    @Test
+    fun aSongCanBePlayedFromYouTubeOrTheArchive() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        val flac = com.nuvio.mobilemedia.music.ArchiveFormat.FLAC
+        val mp3 = com.nuvio.mobilemedia.music.ArchiveFormat.MP3
+        val first = com.nuvio.mobilemedia.music.ArchiveVersion(concert("c1", "Neon Harbour", "Barton Hall", "1977-05-08"), archiveSong("t01", "Glass Garden", 329, flac, mp3))
+        val second = com.nuvio.mobilemedia.music.ArchiveVersion(concert("c2", "Neon Harbour", "The Saint", "2017-08-29"), archiveSong("t05", "Glass Garden", 301, mp3))
+        val studio = Song("abcdefghijk", "Glass Garden", "Neon Harbour", null, "3:20")
+        var youtube: com.nuvio.mobilemedia.music.MusicAudioQuality? = null
+        var archive = ""
+        show { MusicTheme { com.nuvio.mobilemedia.music.SongVersionsContent(studio, com.nuvio.mobilemedia.music.SongVersions(studio, recordings = listOf(first, second), current = studio.videoId, loading = false),
+            {}, {}, { youtube = it }) { version, file -> archive = version.show.id + file.format } } }
+        picture("song-versions")
+        compose.onNodeWithText("Low").performClick()
+        assertEquals(com.nuvio.mobilemedia.music.MusicAudioQuality.LOW, youtube)
+        compose.onNodeWithText("FLAC · 870 kbps").performClick()
+        assertEquals("c1FLAC", archive)
+    }
+
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
     fun nowPlayingSideways() {

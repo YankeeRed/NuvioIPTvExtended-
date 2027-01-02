@@ -22,5 +22,10 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Internet Archive in Music.** Play free live concerts and releases, many of them in FLAC. Open it from Explore, or from Search.
+  - Only the collections where bands and labels allow it are searched, so many well-known bands are missing. Automatic plays FLAC on Wi-Fi and MP3 on mobile data; Always FLAC and Always MP3 are there too. Songs from it can go in playlists and the queue, but can't be downloaded yet.
+  - No account is needed. Signed in you have your favorites: the password is sent to the Internet Archive once and not kept, and the sign-in is in your password-locked backup.
+- **Choose the version and quality of a song.** In the player, touch the quality under the song (or the menu, then Versions and quality) to play it from YouTube or a live recording on the Internet Archive, and to pick FLAC, MP3 or YouTube's High, Medium or Low.
+  - YouTube's level counts for every song, a form from the Internet Archive for that recording until the app is closed. Internet Archive recordings are live, so they differ from the album version.
 
 

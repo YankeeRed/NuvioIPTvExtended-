@@ -52,6 +52,7 @@ private fun signInName(id: String): String = when (id) {
     "webdav" -> "WebDAV"
     "navidrome" -> "Navidrome"
     "google_drive" -> "Google Drive"
+    "internet_archive" -> "Internet Archive"
     "media_sources" -> "Music servers"
     else -> id
 }
