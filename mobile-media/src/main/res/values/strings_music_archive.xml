@@ -6,10 +6,13 @@
     <string name="march_search_band">Place or year</string>
     <string name="march_sign_in">Sign in</string>
     <string name="march_favorites">Your favorites</string>
-    <string name="march_quality">Sound</string>
+    <string name="march_quality">FLAC and MP3</string>
     <string name="march_auto">Automatic</string>
     <string name="march_lossless">Always FLAC</string>
     <string name="march_small">Always MP3</string>
+    <string name="march_best_how">Automatic plays your own FLAC copy from Navidrome in place of YouTube, and FLAC from Jamendo and the Internet Archive, when you are on Wi-Fi. Always FLAC does so on mobile data too, which needs about five times as much data.</string>
+    <string name="march_own_how">Your own copy of this song</string>
+    <string name="march_own_file">Play this copy</string>
     <string name="march_auto_how">FLAC on Wi-Fi, MP3 on mobile data. FLAC needs about five times as much data.</string>
     <string name="march_popular">Popular concerts this week</string>
     <string name="march_bands">Bands</string>

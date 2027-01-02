@@ -85,6 +85,7 @@ internal fun MusicExploreScreen(
     onOpenRelease: (MusicRelease) -> Unit = {},
     onOpenArtist: (MusicRelatedArtist) -> Unit = {},
     onOpenArchive: (() -> Unit)? = null,
+    onOpenJamendo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val selected = state.selected
@@ -107,6 +108,7 @@ internal fun MusicExploreScreen(
                 onOpenRelease = onOpenRelease,
                 onOpenArtist = onOpenArtist,
                 onOpenArchive = onOpenArchive,
+                onOpenJamendo = onOpenJamendo,
                 modifier = modifier
             )
         }
@@ -132,6 +134,7 @@ private fun MoodList(
     onOpenRelease: (MusicRelease) -> Unit,
     onOpenArtist: (MusicRelatedArtist) -> Unit,
     onOpenArchive: (() -> Unit)?,
+    onOpenJamendo: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val firstMoodFocus = remember { FocusRequester() }
@@ -144,7 +147,12 @@ private fun MoodList(
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        if (onOpenArchive != null) item(key = "archive") { ArchiveEntry(Modifier.padding(horizontal = 16.dp), onOpenArchive) }
+        if (onOpenArchive != null) item(key = "archive") {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                FreeEntry("Internet Archive", stringResource(R.string.march_entry), ArchiveRead.cover("etree"), onOpenArchive)
+                FreeEntry("Jamendo", stringResource(R.string.mjam_entry), null, onOpenJamendo)
+            }
+        }
         curation.discoverWeekly?.let { weekly ->
             item(key = "curated-discover-weekly") {
                 val title = stringResource(R.string.touch_music_discover_weekly)

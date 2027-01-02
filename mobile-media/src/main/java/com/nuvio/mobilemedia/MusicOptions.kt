@@ -47,6 +47,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
     LaunchedEffect(app) {
         settings.init(app)
         registry.init(app)
+        withContext(Dispatchers.IO) { library.internetArchive.init(app) }
         MusicLosslessOutput.init(app)
         MusicLosslessOutput.refresh()
         scrobbler.init(app)
@@ -100,6 +101,10 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
         OptionPanel {
         Text(s(R.string.mopt_streaming_quality))
         Strip { MusicAudioQuality.entries.forEach { Choice(s(it.labelRes), it == audio) { player.setAudioQuality(it) } } }
+        val best by library.internetArchive.quality.collectAsState()
+        Text(s(R.string.march_quality))
+        Strip { ArchiveQuality.entries.forEach { Choice(s(it.label()), it == best) { library.internetArchive.setQuality(it) } } }
+        Text(s(R.string.march_best_how), style = MaterialTheme.typography.bodySmall)
         Toggle(s(R.string.mopt_songs_not_videos), songsOnly, settings::setSongsNotVideos)
         Toggle(s(R.string.mopt_autoplay), autoplay, player::setAutoplay)
         Toggle(s(R.string.mopt_skip_silence), silence, player::setSkipSilence)
@@ -147,6 +152,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
         if (busy) LinearProgressIndicator()
         if (error) Text(s(R.string.mopt_connect_failed))
         }
+        OptionGroup("Jamendo") { MusicTheme { JamendoKey() } }
         OptionGroup("Last.fm") {
         val clients = library.integrations
         val keys by clients.lastFm.collectAsState()

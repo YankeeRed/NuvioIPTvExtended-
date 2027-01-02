@@ -189,7 +189,7 @@ internal fun ArchiveStartContent(start: ArchiveStart, account: ArchiveAccount, q
     }
 }
 
-private fun ArchiveQuality.label() = when (this) {
+internal fun ArchiveQuality.label() = when (this) {
     ArchiveQuality.AUTO -> R.string.march_auto
     ArchiveQuality.LOSSLESS -> R.string.march_lossless
     ArchiveQuality.SMALL -> R.string.march_small
@@ -309,7 +309,7 @@ private fun Failed(retry: () -> Unit) = Row(Modifier.padding(horizontal = 16.dp)
 }
 
 @Composable
-private fun Words(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = MusicPalette.textSecondary, fontSize = 13.5.sp, lineHeight = 18.sp)
+internal fun Words(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = MusicPalette.textSecondary, fontSize = 13.5.sp, lineHeight = 18.sp)
 
 @Composable
 private fun ArchiveSignInSheet(account: ArchiveAccount, close: () -> Unit) {
@@ -360,12 +360,12 @@ internal fun ArchiveSignInContent(account: ArchiveAccount, busy: Boolean, proble
 
 /** The way in from Explore. */
 @Composable
-internal fun ArchiveEntry(modifier: Modifier = Modifier, open: () -> Unit) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = open).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        MusicArtwork(ArchiveRead.cover("etree"), Modifier.size(54.dp), cornerRadius = 10.dp, iconSize = 22.dp, artworkPx = 200)
+internal fun FreeEntry(name: String, about: String, cover: String?, open: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = open).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        MusicArtwork(cover, Modifier.size(54.dp), cornerRadius = 10.dp, iconSize = 22.dp, artworkPx = 200)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text("Internet Archive", color = MusicPalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Words(stringResource(R.string.march_entry))
+            Text(name, color = MusicPalette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Words(about)
         }
     }
 }
@@ -373,6 +373,8 @@ internal fun ArchiveEntry(modifier: Modifier = Modifier, open: () -> Unit) {
 /** What else the song playing can be played as. */
 internal data class SongVersions(
     val youtube: Song? = null, val quality: MusicAudioQuality = MusicAudioQuality.HIGH, val recordings: List<ArchiveVersion> = emptyList(),
+    /** The copy on one's own server, and whether it is what plays. */
+    val own: OwnCopy? = null, val ownNow: Boolean = false, val jamendo: Song? = null,
     val current: String = "", val format: ArchiveFormat? = null, val loading: Boolean = true, val failed: Boolean = false,
 )
 
@@ -382,6 +384,7 @@ internal fun SongVersionsSheet(state: MusicPlayerStore.State, onSound: () -> Uni
     val app = LocalContext.current.applicationContext
     val quality by MusicSettings.audioQuality.collectAsState()
     val fromArchive = song.fromArchive()
+    val fromServer = song.videoId.startsWith("navidrome:")
     val title = remember(song.videoId) { if (fromArchive) song.title else titleWithoutArtist(song.title, tidyArtist(song.artist)) }
     val artist = remember(song.videoId) { tidyArtist(song.artist).let { MusicFilters.splitArtistNames(it).firstOrNull() ?: it } }
     var tries by remember { mutableIntStateOf(0) }
@@ -389,12 +392,23 @@ internal fun SongVersionsSheet(state: MusicPlayerStore.State, onSound: () -> Uni
         value = SongVersions()
         withContext(Dispatchers.IO) { runCatching { InternetArchive.init(app) } }
         launch {
-            val other = if (!fromArchive) song.takeIf { it.localUri == null } else tried {
+            val other = if (!fromArchive && !fromServer && !song.fromJamendo()) song.takeIf { it.localUri == null } else tried {
                 withContext(Dispatchers.IO) { YtMusicRepository.search("$title $artist", SearchFilter.SONGS) }.getOrNull().orEmpty().firstNotNullOfOrNull { row ->
                     (row as? SearchResult.Track)?.song?.takeIf { ArchiveRead.plain(it.title) == ArchiveRead.plain(title) && sameArtist(it.artist, artist) }
                 }
             }
             value = value.copy(youtube = other)
+        }
+        launch {
+            val own = tried {
+                if (fromServer) withContext(Dispatchers.IO) { MusicNavidrome.search(OwnCopies.searchWords(song)) }.getOrNull()?.firstOrNull { it.song.videoId == song.videoId } ?: OwnCopy(song, "", 0)
+                else if (song.isFree()) null else OwnSongs.find(song)
+            }
+            if (own != null) value = value.copy(own = own)
+        }
+        launch {
+            val same = if (song.fromJamendo()) song else if (fromArchive) null else tried { JamendoMusic.same(song) }
+            if (same != null) value = value.copy(jamendo = same)
         }
         // The concert playing comes first, whatever else there is.
         val own = if (fromArchive) tried { InternetArchive.album(ArchiveRead.showOf(song.videoId)).let { album ->
@@ -405,10 +419,22 @@ internal fun SongVersionsSheet(state: MusicPlayerStore.State, onSound: () -> Uni
         value = value.copy(recordings = listOfNotNull(own) + others.orEmpty().filter { it.show.id != own?.show?.id }, loading = false, failed = others == null)
     }
     LocalSheet(onDismiss) {
-        SongVersionsContent(song, found.copy(quality = quality, current = song.videoId, format = archiveFormat(state)), onSound, { tries++ },
+        SongVersionsContent(song, found.copy(quality = quality, current = song.videoId, ownNow = fromServer || state.playbackSource == "Navidrome", format = archiveFormat(state)), onSound, { tries++ },
             youtube = { level ->
                 MusicPlayer.setAudioQuality(level)
-                found.youtube?.takeIf { it.videoId != song.videoId }?.let { MusicPlayer.switchVersion(it) }
+                val wanted = found.youtube
+                if (wanted != null && wanted.videoId == song.videoId) { if (state.playbackSource == "Navidrome") MusicPlayer.pickOwn(false) }
+                else if (wanted != null) {
+                    OwnSongs.pick(wanted, false)
+                    MusicPlayer.switchVersion(wanted, if (fromServer || song.fromJamendo()) MusicPlayer.state.value.positionMs else 0L)
+                }
+            },
+            own = { if (!fromServer && state.playbackSource != "Navidrome") MusicPlayer.pickOwn(true) },
+            jamendo = { format ->
+                found.jamendo?.let {
+                    JamendoMusic.pick(it, format)
+                    MusicPlayer.switchVersion(it, MusicPlayer.state.value.positionMs)
+                }
             },
             archive = { version, file ->
                 val next = ArchiveRead.song(version.show, version.track, file)
@@ -434,15 +460,23 @@ internal fun archiveFormat(state: MusicPlayerStore.State): ArchiveFormat? {
 
 @Composable
 internal fun SongVersionsContent(
-    song: Song, versions: SongVersions, sound: () -> Unit, retry: () -> Unit, youtube: (MusicAudioQuality) -> Unit, archive: (ArchiveVersion, ArchiveFile) -> Unit,
+    song: Song, versions: SongVersions, sound: () -> Unit, retry: () -> Unit, youtube: (MusicAudioQuality) -> Unit,
+    own: () -> Unit = {}, jamendo: (ArchiveFormat) -> Unit = {}, archive: (ArchiveVersion, ArchiveFile) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Text(stringResource(R.string.march_versions), color = MusicPalette.text, fontFamily = MusicDisplay, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Words("${song.title} · ${tidyArtist(song.artist)}", Modifier.padding(bottom = 10.dp))
-        if (versions.youtube != null) Version("YouTube", stringResource(R.string.march_youtube_how), versions.youtube.videoId == versions.current) {
+        if (versions.own != null) Version("Navidrome", stringResource(R.string.march_own_how), versions.ownNow) {
+            Choice(versions.own.label.ifBlank { stringResource(R.string.march_own_file) }, versions.ownNow, own)
+        }
+        val youtubeNow = !versions.ownNow && versions.youtube?.videoId == versions.current
+        if (versions.youtube != null) Version("YouTube", stringResource(R.string.march_youtube_how), youtubeNow) {
             MusicAudioQuality.entries.reversed().forEach { level ->
-                Choice(stringResource(level.labelRes), versions.youtube.videoId == versions.current && level == versions.quality) { youtube(level) }
+                Choice(stringResource(level.labelRes), youtubeNow && level == versions.quality) { youtube(level) }
             }
+        }
+        if (versions.jamendo != null) Version("Jamendo", stringResource(R.string.mjam_how), versions.jamendo.videoId == versions.current) {
+            jamendoFormats.forEach { Choice(it.label, versions.jamendo.videoId == versions.current && it == versions.format) { jamendo(it) } }
         }
         if (versions.recordings.isNotEmpty()) Text("Internet Archive", Modifier.padding(top = 14.dp), color = MusicPalette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         versions.recordings.forEach { version ->

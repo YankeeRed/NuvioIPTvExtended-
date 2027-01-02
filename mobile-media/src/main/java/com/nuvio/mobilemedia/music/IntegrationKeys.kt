@@ -24,12 +24,22 @@ internal class IntegrationKeys(private val owner: MusicRuntime) {
     private val google = MutableStateFlow(Client("", ""))
     val lastFm = last.asStateFlow()
     val drive = google.asStateFlow()
+    private val jamendoId = MutableStateFlow("")
+    /** Jamendo only asks for an ID, without a secret. */
+    val jamendo = jamendoId.asStateFlow()
 
     fun load(app: Context) {
         store = owner.musicSecurePreferences.open(app, "nuvio_music_clients")
         fun read(type: String) = Client(store.getString(type, "").orEmpty(), store.getString(type + "_secret", "").orEmpty())
         last.value = read("lastfm")
         google.value = read("drive")
+        jamendoId.value = store.getString("jamendo", "").orEmpty()
+    }
+
+    fun storeJamendo(id: String) {
+        if (owner.removed || MusicRuntime.current !== owner) return
+        store.edit().putString("jamendo", id.trim()).apply()
+        jamendoId.value = id.trim()
     }
 
     fun store(drive: Boolean, id: String, secret: String) {

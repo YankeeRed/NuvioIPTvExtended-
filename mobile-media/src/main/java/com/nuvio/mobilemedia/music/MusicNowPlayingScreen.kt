@@ -189,7 +189,7 @@ internal fun MusicNowPlayingScreen(
             share = {
                 song?.let {
                     val link = it.videoId.takeIf { id -> id.matches(Regex("[A-Za-z0-9_-]{11}")) }?.let { id -> "\nhttps://music.youtube.com/watch?v=$id" }
-                        ?: if (it.fromArchive()) "\nhttps://archive.org/details/${ArchiveRead.showOf(it.videoId)}" else null
+                        ?: if (it.fromArchive()) "\nhttps://archive.org/details/${ArchiveRead.showOf(it.videoId)}" else if (it.fromJamendo()) "\nhttps://www.jamendo.com/track/${it.videoId.removePrefix(JAMENDO_ID)}" else null
                     com.nuvio.mobilemedia.sharePlainText(context, shareLabel, listOf(it.title, tidyArtist(it.artist)).filter(String::isNotBlank).joinToString(" — ") + link.orEmpty())
                 }
             },
@@ -517,7 +517,7 @@ private fun NowInfoPanel(song: Song?, state: MusicPlayerStore.State, isLiked: Bo
         stringResource(R.string.touch_music_ui_album) to (song?.albumName ?: stringResource(R.string.touch_music_ui_single)),
         stringResource(R.string.touch_music_ui_artist) to (song?.artist ?: stringResource(R.string.touch_music_ui_unknown_artist)),
         stringResource(R.string.touch_music_ui_duration) to duration.ifBlank { "—" },
-        stringResource(R.string.touch_stream_info_source) to if (song?.fromArchive() == true) "Internet Archive" else if (song?.localUri != null) stringResource(R.string.touch_live_tv_ui_this_device) else stringResource(R.string.touch_music_ui_streaming),
+        stringResource(R.string.touch_stream_info_source) to if (song?.fromArchive() == true) "Internet Archive" else if (song?.fromJamendo() == true) "Jamendo" else if (song?.localUri != null) stringResource(R.string.touch_live_tv_ui_this_device) else stringResource(R.string.touch_music_ui_streaming),
         stringResource(R.string.touch_music_ui_format) to if (song?.isVideo == true) stringResource(R.string.touch_music_ui_video_upload) else stringResource(R.string.touch_music_ui_catalogue_track),
         stringResource(R.string.touch_profile_insights_stat_library) to if (isLiked) stringResource(R.string.touch_youtube_ui_liked) else stringResource(R.string.touch_music_ui_not_liked)
     )

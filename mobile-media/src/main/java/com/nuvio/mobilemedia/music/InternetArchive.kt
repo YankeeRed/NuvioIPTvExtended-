@@ -289,6 +289,11 @@ class InternetArchiveStore internal constructor(private val library: MusicRuntim
             .onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList()) else emptyList()
         return bands + find("$ITEMS AND $query", "downloads desc", PAGE, page)
     }
+    /** The few most played ones for the one search of Music. */
+    internal suspend fun few(words: String): List<ArchiveShow> {
+        val query = ArchiveRead.searchFor(words).ifBlank { return emptyList() }
+        return find("$ITEMS AND $query", "downloads desc", 5, 1)
+    }
     internal suspend fun of(band: ArchiveShow, words: String, newest: Boolean, page: Int): List<ArchiveShow> {
         val query = ArchiveRead.searchFor(words)
         return find("collection:${band.id} AND NOT mediatype:collection" + if (query.isBlank()) "" else " AND $query", if (newest) "date desc" else "downloads desc", PAGE, page)
@@ -382,4 +387,14 @@ class InternetArchiveStore internal constructor(private val library: MusicRuntim
         const val PAGE = 40
         fun refused(answer: String) = answer.isBlank() || "type=\"error\"" in answer || Regex("\"success\"\\s*:\\s*false").containsMatchIn(answer) || "must be logged in" in answer
     }
+}
+
+/** A concert or release as a row of Music's search. */
+internal fun archiveRow(show: ArchiveShow) = com.music.bitchord.data.model.SearchResult.Browse(com.music.bitchord.data.model.BrowseItem(
+    "$ARCHIVE_ID${show.id}", ArchiveRead.place(show), listOf("Internet Archive", show.by, show.date).filter { it.isNotBlank() }.joinToString(" · "), show.cover,
+    com.music.bitchord.data.model.BrowseType.ALBUM))
+
+internal fun archiveShow(row: com.music.bitchord.data.model.BrowseItem): ArchiveShow? = row.browseId.takeIf { it.startsWith(ARCHIVE_ID) }?.let {
+    val about = row.subtitle.split(" · ")
+    ArchiveShow(it.removePrefix(ARCHIVE_ID), row.title, about.getOrNull(1).orEmpty(), about.getOrNull(2).orEmpty(), row.thumbnailUrl.orEmpty())
 }

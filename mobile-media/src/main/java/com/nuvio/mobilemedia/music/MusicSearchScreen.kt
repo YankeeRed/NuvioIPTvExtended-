@@ -81,6 +81,7 @@ internal fun MusicSearchScreen(
     onBrowseClick: (BrowseItem) -> Unit,
     onLoadMore: () -> Unit,
     onOpenArchive: (() -> Unit)? = null,
+    onOpenJamendo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -228,6 +229,7 @@ internal fun MusicSearchScreen(
                 )
             }
             if (onOpenArchive != null) MusicPill(label = "Internet Archive", selected = false, compact = true, onClick = onOpenArchive)
+            if (onOpenArchive != null) MusicPill(label = "Jamendo", selected = false, compact = true, onClick = onOpenJamendo)
         }
 
         if (state.suggestions.isNotEmpty() && state.query.isNotBlank()) {

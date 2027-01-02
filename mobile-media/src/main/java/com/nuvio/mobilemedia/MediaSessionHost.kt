@@ -297,6 +297,7 @@ object MobileMedia {
             "Drive" -> "Google Drive"
             "Import" -> stringResource(R.string.mimp_title)
             "Archive" -> "Internet Archive"
+            "Jamendo" -> "Jamendo"
             else -> null
         }
         if (ui.watching && online) {
