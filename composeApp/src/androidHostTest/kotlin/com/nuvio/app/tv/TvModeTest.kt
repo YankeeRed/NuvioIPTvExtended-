@@ -240,6 +240,7 @@ class TvModeTest {
         val shown = mutableStateOf(true)
         var returned: Pair<Float, Float>? = null
         TvMode.focusAt = { x, y -> returned = x to y; true }
+        TvMode.spot = 900f to 300f
         compose.setContent {
             val pages = rememberSaveableStateHolder()
             NuvioTheme(ticketLook = true) {
@@ -249,10 +250,11 @@ class TvModeTest {
             }
         }
         compose.mainClock.advanceTimeBy(4_000)
-        compose.runOnIdle { TvMode.spot = 900f to 300f }
+        compose.runOnIdle { assertTrue(TvMode.settled) }
         compose.runOnIdle { TvRemote.onKey(compose.activity, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)) { true } }
         // The page that opens takes the remote while this one is still there.
         compose.runOnIdle { TvMode.spot = 72f to 77f }
+        compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle { shown.value = false }
         compose.runOnIdle { shown.value = true }
         compose.mainClock.advanceTimeBy(4_000)
