@@ -84,6 +84,14 @@ internal object AniListAccounts {
         return Answer(values["access_token"].orEmpty(), values["expires_in"]?.toLongOrNull()?.coerceAtLeast(0) ?: (365L * 86_400))
     }
 
+    /** An account from a backup. False when somebody is signed in here, or the sign-in ran out. */
+    fun restore(profileId: Int, account: AniListAccount): Boolean {
+        if (load(profileId) != null || account.token.isEmpty() || account.expiresAtMs <= LiveTvClock.nowMs()) return false
+        store(profileId, account)
+        AniListProgress.signedIn(profileId)
+        return true
+    }
+
     fun setName(profileId: Int, token: String, name: String) {
         val account = _accounts.value[profileId]?.takeIf { it.token == token } ?: return
         store(profileId, account.copy(name = name))

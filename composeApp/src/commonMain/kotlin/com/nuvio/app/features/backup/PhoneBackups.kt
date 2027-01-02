@@ -202,25 +202,43 @@ internal open class PhoneBackupKeeper(
                     json.decodeFromString<Map<String, String>>(opened)
                 }.orEmpty()
                 _state.update { it.copy(hasPassword = key() != null) }
-                val added = mutableListOf<BackupKind>()
-                val same = mutableListOf<BackupKind>()
-                val failed = mutableListOf<BackupKind>()
-                val known = parts()
-                BackupKind.entries.forEach { kind ->
-                    val text = (if (kind.locked) locked else texts)[kind.id] ?: return@forEach
-                    check(activeProfile() == profileId) { "Another profile was opened" }
-                    try {
-                        val part = known[kind]
-                        if (part != null) (if (part.restore(profileId, text)) added else same).add(kind)
-                    } catch (error: Exception) {
-                        if (error is CancellationException) throw error
-                        log.w { "Could not restore ${kind.id}: ${error::class.simpleName}" }
-                        failed += kind
-                    }
-                }
-                BackupRestored.Done(added, same, failed)
+                add(profileId) { kind -> (if (kind.locked) locked else texts)[kind.id] }
             }
         }
+
+    private suspend fun add(profileId: Int, text: (BackupKind) -> String?): BackupRestored.Done {
+        val added = mutableListOf<BackupKind>()
+        val same = mutableListOf<BackupKind>()
+        val failed = mutableListOf<BackupKind>()
+        val known = parts()
+        BackupKind.entries.forEach { kind ->
+            val saved = text(kind) ?: return@forEach
+            check(activeProfile() == profileId) { "Another profile was opened" }
+            try {
+                val part = known[kind]
+                if (part != null) (if (part.restore(profileId, saved)) added else same).add(kind)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                log.w { "Could not restore ${kind.id}: ${error::class.simpleName}" }
+                failed += kind
+            }
+        }
+        return BackupRestored.Done(added, same, failed)
+    }
+
+    /** All of it, keys and sign-ins too, for another device of the user. Only for a line that is encrypted itself. */
+    suspend fun copyText(profileId: Int): String? = withContext(Dispatchers.Default) {
+        val all = collect(profileId, withLocked = true)
+        if (all.isEmpty) null else BackupLock.pack(json.encodeToString(all.open + all.locked))
+    }
+
+    /** Adds what [copyText] gave on the other device. */
+    suspend fun restoreCopy(profileId: Int, packed: String): BackupRestored.Done = withContext(Dispatchers.Default) {
+        working.withLock {
+            val texts = BackupLock.unpack(packed)?.let { json.decodeFromString<Map<String, String>>(it) } ?: error("Not readable")
+            add(profileId) { texts[it.id] }
+        }
+    }
 
     private val nextCheck = mutableMapOf<Int, Long>()
 

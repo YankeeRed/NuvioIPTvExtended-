@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 package com.nuvio.mobilemedia.music
 
+import android.content.SharedPreferences
+import android.content.Context
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.BrowseItem
 import com.music.bitchord.data.model.SearchFilter
@@ -115,12 +117,13 @@ internal fun podcastFor(show: SpotifyList, found: List<BrowseItem>): BrowseItem?
         ?: found.firstOrNull { val other = plain(it.title); maker.isNotEmpty() && plain(it.subtitle).contains(maker) && name.isNotEmpty() && (other.startsWith(name) || name.startsWith(other)) && other.isNotEmpty() }
 }
 
-/** The key a sign-in gave, as Spotify's web player sends it. It is only held while the app runs. */
+/** The key a sign-in gave, as Spotify's web player sends it. It is only held while the app runs and lasts about an hour. */
 internal class SpotifyKey(val access: String, val client: String? = null, val version: String? = null)
 
 /**
  * Reads Spotify the way its web player does: public links as a visitor, and the person's own library after they signed
- * in on Spotify's page. Nothing about the sign-in is written down. Only names are read, one page after the other.
+ * in on Spotify's page. That sign-in is kept encrypted, so it is still there after the app was closed. Only names are
+ * read, one page after the other.
  */
 internal class SpotifyWebStore(private val library: MusicRuntime) {
     private class Refused(val code: Int) : IOException("Spotify answered $code")
@@ -132,27 +135,51 @@ internal class SpotifyWebStore(private val library: MusicRuntime) {
     val state: StateFlow<SpotifyState> = _state.asStateFlow()
     @Volatile private var own: SpotifyKey? = null
     @Volatile private var hashes = HASHES
+    private var store: SharedPreferences? = null
+
+    @Synchronized
+    fun init(context: Context) {
+        if (store != null) return
+        store = library.musicSecurePreferences.open(context.applicationContext, STORE)
+        if (kept() != null) _state.update { it.copy(signedIn = true) }
+    }
+
+    /** What Spotify left in the browser when somebody signed in: enough for a new key, without typing anything. */
+    fun kept(): String? = store?.getString(COOKIES, null)?.takeIf { it.isNotBlank() }
+
+    private fun keep(cookies: String?) {
+        store?.edit()?.run { if (cookies == null) remove(COOKIES) else putString(COOKIES, cookies) }?.apply()
+    }
+
+    private fun key(): SpotifyKey = own ?: kept()?.let(::askKey)?.also { own = it } ?: throw Refused(401)
 
     /** The key of the account signed in with [cookies], when Spotify's public page gives one. */
-    fun keyFrom(cookies: String): SpotifyKey? = runCatching {
-        SpotifyWebAnswers.key(html("https://open.spotify.com/embed/playlist/$ANY_LIST", cookies))?.takeIf { !it.second }?.let { SpotifyKey(it.first) }
-    }.getOrNull()
+    fun keyFrom(cookies: String): SpotifyKey? = runCatching { askKey(cookies) }.getOrNull()
 
-    fun signedIn(key: SpotifyKey) {
+    /** Null when Spotify takes nobody for signed in; no connection is another matter. */
+    private fun askKey(cookies: String): SpotifyKey? =
+        SpotifyWebAnswers.key(html("https://open.spotify.com/embed/playlist/$ANY_LIST", cookies))?.takeIf { !it.second }?.let { SpotifyKey(it.first) }
+
+    fun signedIn(key: SpotifyKey, cookies: String?) {
         own = key
+        keep(cookies)
         _state.value = SpotifyState(signedIn = true)
         loadLists()
     }
+
+    /** Spotify no longer takes what was kept. */
+    fun forgetKept() = keep(null)
 
     fun signInFailed() = _state.update { it.copy(problem = SpotifyProblem.SIGN_IN) }
 
     fun signOut() {
         own = null
+        keep(null)
         _state.value = SpotifyState()
     }
 
     fun loadLists() = work {
-        val key = own ?: throw Refused(401)
+        val key = key()
         val lists = listOf("Playlists", "Podcasts & Shows").flatMap { kind ->
             val all = mutableListOf<SpotifyList>()
             var at = 0
@@ -175,7 +202,7 @@ internal class SpotifyWebStore(private val library: MusicRuntime) {
 
     /** Brings over [chosen]: songs through the import, podcasts by following them in YouTube Music. */
     fun import(chosen: List<SpotifyList>) = work {
-        val key = own ?: throw Refused(401)
+        val key = key()
         val missed = mutableListOf<String>()
         for (list in chosen) {
             try {
@@ -192,7 +219,7 @@ internal class SpotifyWebStore(private val library: MusicRuntime) {
     fun importLinks(text: String) = work {
         val links = (SpotifyLinks.read(text) + SpotifyLinks.short(text).flatMap { SpotifyLinks.read(followed(it)) }).distinct()
         if (links.isEmpty()) throw Missing()
-        val key = own ?: SpotifyWebAnswers.key(html("https://open.spotify.com/embed/${links.first().kind}/${links.first().id}"))?.let { SpotifyKey(it.first) } ?: throw Missing()
+        val key = own ?: kept()?.let(::keyFrom)?.also { own = it } ?: SpotifyWebAnswers.key(html("https://open.spotify.com/embed/${links.first().kind}/${links.first().id}"))?.let { SpotifyKey(it.first) } ?: throw Missing()
         for (link in links) when (link.kind) {
             "playlist" -> library.musicImport.add(listOf(playlist(key, link.id)))
             "album" -> library.musicImport.add(listOf(album(key, link.id)))
@@ -256,15 +283,23 @@ internal class SpotifyWebStore(private val library: MusicRuntime) {
         _state.update { it.copy(busy = true, problem = null, missed = emptyList()) }
         scope.launch {
             val problem = try {
-                run()
+                val had = own
+                try {
+                    run()
+                } catch (old: Refused) {
+                    // The key was an old one: what was kept gives a new one.
+                    if (old.code != 401 || had == null || kept() == null) throw old
+                    own = null
+                    run()
+                }
                 null
             } catch (stopped: kotlinx.coroutines.CancellationException) {
                 throw stopped
             } catch (_: Missing) {
                 SpotifyProblem.NOT_FOUND
             } catch (refused: Refused) {
-                // The key lasts about an hour: sign in again.
-                if (refused.code == 401 && own != null) { own = null; _state.value = SpotifyState(busy = true); SpotifyProblem.SIGN_IN } else SpotifyProblem.REFUSED
+                // Nothing gives a new key: sign in again. What was kept is tried once more by the sign-in page.
+                if (refused.code == 401 && (own != null || kept() != null)) { own = null; _state.value = SpotifyState(busy = true); SpotifyProblem.SIGN_IN } else SpotifyProblem.REFUSED
             } catch (_: Exception) {
                 SpotifyProblem.OFFLINE
             }
@@ -319,6 +354,8 @@ internal class SpotifyWebStore(private val library: MusicRuntime) {
 
     companion object {
         const val AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+        const val STORE = "nuvio_music_spotify_web"
+        const val COOKIES = "cookies"
         /** Today's Top Hits, a public list of Spotify's own. */
         private const val ANY_LIST = "37i9dQZF1DXcBWIGoYBM5M"
         private const val EVERY_MS = 300L

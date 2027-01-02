@@ -46,7 +46,7 @@ import com.nuvio.app.features.watched.WatchedRepository
 internal object LocalAccountDataCleaner {
     /**
      * Removes the account's data from this device. With [keepSetup], what no server has a copy of stays: sagas, the
-     * Gemini key, torrent sites, AniList, Curio, the watch history and the rows of Home.
+     * Gemini key, torrent sites, AniList, Curio, the watch history, the rows of Home and how videos play.
      */
     fun wipe(keepSetup: Boolean = false) {
         ensureTrackingProvidersRegistered()
@@ -54,6 +54,7 @@ internal object LocalAccountDataCleaner {
         SyncManager.cancelAccountSync()
         WatchProgressSourceCoordinator.clearLocalState()
         ProfileSettingsSync.clearAccountState()
+        com.nuvio.app.core.sync.AgreedSettings.forget(if (keepSetup) setOf(com.nuvio.app.core.sync.PROFILE_PLAYER_SETTINGS_FEATURE) else emptySet())
         ContinueWatchingEnrichmentCache.clearLocalState()
         WatchProgressRepository.clearLocalState()
         com.nuvio.app.features.watchstats.WatchStatsRepository.clearAccountData()

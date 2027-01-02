@@ -51,6 +51,8 @@ internal object BackupLinks {
     var music: BackupPart? = null
     /** Wi-Fi only, how many at once and going on with the app closed. */
     var downloadRules: BackupPart? = null
+    /** YouTube, Spotify and the others of Free-Tube and Music. */
+    var signIns: SignInStore? = null
 }
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -64,6 +66,7 @@ internal fun phoneBackupParts(): Map<BackupKind, BackupPart> = buildMap {
     put(BackupKind.DOWNLOADS, DownloadsPart)
     put(BackupKind.SOURCES, SourcesPart)
     put(BackupKind.KEYS, KeysPart)
+    put(BackupKind.SIGN_INS, signInsPart)
     put(BackupKind.LIVE_TV, LiveTvPart)
     put(BackupKind.VPN, VpnPart)
 }

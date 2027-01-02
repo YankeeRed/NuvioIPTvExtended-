@@ -20,7 +20,11 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.zip.GZIPOutputStream
 import java.util.Properties
 
 // Fails the build when one language defines the same text name in two files (e.g. Nuvio's strings.xml
@@ -57,7 +61,34 @@ abstract class CheckDuplicateStringsTask : DefaultTask() {
     }
 }
 
+/**
+ * Locks the address of the home server with its code, the way the app's BackupLock opens it (PBKDF2, AES-GCM, gzip).
+ * Only the locked text goes into the app. Blank without both, or with a code that is too easy to guess.
+ */
+fun lockHomeServer(address: String, code: String): String {
+    val plain = code.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
+    if (address.isBlank() || plain.isEmpty()) return ""
+    if (plain.length < 12) {
+        println("::warning::HOME_SERVER_CODE is shorter than 12 letters, so the home server was left out of this build.")
+        return ""
+    }
+    val random = SecureRandom()
+    val salt = ByteArray(16).also(random::nextBytes)
+    val iv = ByteArray(12).also(random::nextBytes)
+    val key = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        .generateSecret(javax.crypto.spec.PBEKeySpec(plain.toCharArray(), salt, 210_000, 256)).encoded
+    val zipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(address.toByteArray()) } }.toByteArray()
+    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+    cipher.updateAAD("nuvio-phone-backup".toByteArray())
+    val base64 = Base64.getEncoder()
+    return base64.encodeToString(salt) + "|" + base64.encodeToString(iv + cipher.doFinal(zipped))
+}
+
 abstract class GenerateRuntimeConfigsTask : DefaultTask() {
+    @get:Input
+    abstract val homeServer: Property<String>
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -117,6 +148,16 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |    const val URL = "${supabaseUrl.get()}"
                 |    const val ANON_KEY = "${supabaseAnonKey.get()}"
                 |    const val FALLBACK_URL = "${supabaseFallbackUrl.get()}"
+                |}
+                """.trimMargin()
+            )
+            resolve("HomeServerConfig.kt").writeText(
+                """
+                |package com.nuvio.app.core.network
+                |
+                |/** The home server, locked with its code; blank when this build has none. */
+                |object HomeServerConfig {
+                |    const val LOCKED = "${homeServer.get()}"
                 |}
                 """.trimMargin()
             )
@@ -412,6 +453,7 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     appVersionName.set(releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
     supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL"))
+    homeServer.set(lockHomeServer(runtimeConfigValue("HOME_SERVER_URL"), runtimeConfigValue("HOME_SERVER_CODE")))
     supabaseAnonKey.set(runtimeConfigValue("NUVIO_SUPABASE_ANON_KEY"))
     supabaseFallbackUrl.set(runtimeConfigValue("NUVIO_SUPABASE_FALLBACK_URL"))
     sentryDsn.set(runtimeConfigValue("SENTRY_DSN"))

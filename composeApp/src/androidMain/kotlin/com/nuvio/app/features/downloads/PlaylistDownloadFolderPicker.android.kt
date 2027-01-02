@@ -36,6 +36,12 @@ private class LocalDownloadTree : ActivityResultContracts.OpenDocumentTree() {
         super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
 }
 
+/** The folder [profileId] picked for downloads. */
+internal fun pickedDownloadFolder(context: Context, profileId: Int): DownloadFolder? {
+    val prefs = context.getSharedPreferences("playlist_download_folders", Context.MODE_PRIVATE)
+    return prefs.getString("uri_$profileId", null)?.let { uri -> prefs.getString("label_$profileId", null)?.let { DownloadFolder(uri, it) } }
+}
+
 @Composable
 internal actual fun rememberPlaylistDownloadFolderPicker(
     profileId: Int,
@@ -44,9 +50,7 @@ internal actual fun rememberPlaylistDownloadFolderPicker(
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("playlist_download_folders", Context.MODE_PRIVATE) }
     var folder by remember(profileId) {
-        mutableStateOf(prefs.getString("uri_$profileId", null)?.let { uri ->
-            prefs.getString("label_$profileId", null)?.let { DownloadFolder(uri, it) }
-        })
+        mutableStateOf(pickedDownloadFolder(context, profileId))
     }
     val callback by rememberUpdatedState(onResult)
     val scope = rememberCoroutineScope()

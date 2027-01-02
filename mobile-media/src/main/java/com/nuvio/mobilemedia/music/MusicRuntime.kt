@@ -67,7 +67,7 @@ internal class MusicRuntime(val profile: Int, val account: AccountScope) {
         integrations.load(app)
         for (store in listOf("nuvio_music_queue", "nuvio_music_library", "nuvio_music_addons_secure",
                 "nuvio_music_lastfm_secure", "nuvio_music_webdav", "nuvio_music_navidrome",
-                "nuvio_music_drive", "nuvio_music_spotify")) {
+                "nuvio_music_drive", "nuvio_music_spotify", SpotifyWebStore.STORE)) {
             musicSecurePreferences.open(app, store)
         }
     }

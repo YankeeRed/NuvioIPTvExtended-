@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -127,40 +128,27 @@ internal actual object DownloadsPlatformDownloader {
         }.getOrDefault(false)
     }
 
-    actual fun openDownloadsDirectory(): Boolean {
-        val context = appContext ?: return false
-        val downloadsDir = File(context.filesDir, "downloads").apply { mkdirs() }
-        val uri = runCatching {
-            FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                downloadsDir,
-            )
-        }.getOrNull() ?: return false
+    /** Opens the folder picked for downloads. Without one they are inside the app, where no file manager gets. */
+    actual fun openDownloadsDirectory(): OpenedFolder {
+        val context = appContext ?: return OpenedFolder.NO_FILE_MANAGER
+        val picked = pickedDownloadFolder(context, ProfileRepository.activeProfileId) ?: return OpenedFolder.INSIDE_APP
+        val opened = folderIntents(Uri.parse(picked.treeUri)).any { intent -> runCatching { context.startActivity(intent) }.isSuccess }
+        return if (opened) OpenedFolder.OPENED else OpenedFolder.NO_FILE_MANAGER
+    }
 
-        val intents = listOf(
-            Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "resource/folder")
-            },
-            Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "vnd.android.document/directory")
-            },
-            Intent(Intent.ACTION_VIEW).apply {
-                data = uri
-            },
-        )
-
-        return intents.any { intent ->
-            intent.addCategory(Intent.CATEGORY_DEFAULT)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            intent.addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-
-            runCatching {
-                context.startActivity(intent)
-                true
-            }.getOrDefault(false)
-        }
+    private fun folderIntents(tree: Uri): List<Intent> {
+        val id = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return emptyList()
+        val directory = DocumentsContract.Document.MIME_TYPE_DIR
+        // The phone's own Files app may look anywhere. Any other file manager needs to be let in, which only works for the picked tree.
+        val own = Intent(Intent.ACTION_VIEW).setDataAndType(DocumentsContract.buildDocumentUri(tree.authority, id), directory)
+        val other = Intent(Intent.ACTION_VIEW).setDataAndType(DocumentsContract.buildDocumentUriUsingTree(tree, id), directory)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return listOf(
+            Intent(own).setPackage("com.google.android.documentsui"),
+            Intent(own).setPackage("com.android.documentsui"),
+            other,
+            own,
+        ).onEach { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
     }
 }
 

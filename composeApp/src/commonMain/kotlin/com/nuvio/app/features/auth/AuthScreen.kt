@@ -811,6 +811,8 @@ private fun AuthForm(
 
         Spacer(modifier = Modifier.height(metrics.secondaryTop))
 
+        com.nuvio.app.features.setup.HomeServerButton(enabled = !isLoading, height = metrics.secondaryHeight, scale = scale)
+
         if (!isSignUp && TvLinkNet.available) {
             AuthSecondaryButton(
                 text = stringResource(if (TvMode.on) Res.string.tvlink_setup_tv else Res.string.tvlink_setup_phone),

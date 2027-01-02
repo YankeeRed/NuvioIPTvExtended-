@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.tv.tvNoStop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -41,6 +42,7 @@ internal fun PlayerOverlayScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvNoStop()
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,

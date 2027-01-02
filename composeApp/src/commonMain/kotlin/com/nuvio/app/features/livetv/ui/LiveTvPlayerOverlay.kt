@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv.ui
 
+import com.nuvio.app.tv.tvInFront
+import com.nuvio.app.tv.tvNoStop
 import androidx.compose.foundation.layout.widthIn
 import com.nuvio.app.features.livetv.sports.GameState
 import com.nuvio.app.features.livetv.sports.MatchReason
@@ -405,7 +407,7 @@ internal fun LiveTvPlayerOverlay(
         if (panelOpen) {
             // Tapping outside the panel closes it.
             Box(
-                modifier = Modifier.fillMaxSize().clickable(
+                modifier = Modifier.fillMaxSize().tvNoStop().clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { panelOpen = false },
@@ -429,10 +431,12 @@ internal fun LiveTvPlayerOverlay(
             else RoundedCornerShape(topStart = NuvioTokens.Radius.xl, topEnd = NuvioTokens.Radius.xl)
             Column(
                 modifier = Modifier
+                    .tvInFront()
                     .width(panelWidth)
                     .height(maxHeight - panelTop)
                     .clip(shape)
                     .background(tokens.colors.background.copy(alpha = 0.95f))
+                    .tvNoStop()
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .safeDrawingPadding()
                     .padding(top = NuvioTokens.Space.s8),

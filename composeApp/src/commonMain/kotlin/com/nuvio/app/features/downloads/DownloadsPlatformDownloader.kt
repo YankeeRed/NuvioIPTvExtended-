@@ -55,8 +55,11 @@ internal expect object DownloadsPlatformDownloader {
 
     fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String?
 
-    fun openDownloadsDirectory(): Boolean
+    fun openDownloadsDirectory(): OpenedFolder
 
     /** Opens a downloaded file in another app; false when none can. */
     fun openFile(localFileUri: String): Boolean
 }
+
+/** What came of the folder button: [INSIDE_APP] when no folder was picked, as no file manager can look inside the app. */
+internal enum class OpenedFolder { OPENED, INSIDE_APP, NO_FILE_MANAGER }

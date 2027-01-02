@@ -39,6 +39,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.auth.AuthScreen
+import com.nuvio.app.features.backup.BackupLock
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.RememberedStartup
@@ -49,7 +50,13 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.features.settings.ThemeSettingsRepository
+import com.nuvio.app.features.setup.FirstStart
+import com.nuvio.app.features.setup.FirstStartPage
+import com.nuvio.app.features.setup.FirstStep
 import com.nuvio.app.navigation.AppRoute
+import com.nuvio.app.tv.TvMode
+import com.nuvio.app.tv.link.TvLinkHost
+import com.nuvio.app.tv.link.TvLinkNet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -489,7 +496,14 @@ internal fun AppGate(
                     )
                 }
                 AppGateScreen.Auth.name -> {
-                    AuthScreen(
+                    val firstStep by FirstStart.step.collectAsStateWithLifecycle()
+                    if ((firstStep ?: remember { FirstStart.load() }) == FirstStep.WELCOME && BackupLock.available) FirstStartPage(
+                        fromPhone = TvMode.on && TvLinkNet.available,
+                        modifier = Modifier.padding(LocalVerticalBarPadding.current),
+                    ) { step ->
+                        FirstStart.go(step)
+                        if (step == FirstStep.COPY) TvLinkHost.showCode()
+                    } else AuthScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(MaterialTheme.nuvio.colors.background)

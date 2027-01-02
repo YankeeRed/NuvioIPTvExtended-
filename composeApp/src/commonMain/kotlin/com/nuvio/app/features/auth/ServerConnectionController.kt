@@ -1,5 +1,6 @@
 package com.nuvio.app.features.auth
 
+import com.nuvio.app.features.setup.HomeServer
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.network.ServerConfiguration
@@ -34,6 +35,9 @@ data class ServerConnectionUiState(
     val statusCode: Int? = null,
     val switchFailure: ServerSwitchFailure? = null,
 )
+
+/** What came of typing the code of the built-in server. */
+internal enum class HomeServerAnswer { OPENED, WRONG_CODE, UNREACHABLE }
 
 object ServerConnectionController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -75,6 +79,15 @@ object ServerConnectionController {
     fun connectDiscovered() {
         val server = _state.value.discoveredServer ?: return
         switchServer { ServerConfigurationRepository.saveCustom(server) }
+    }
+
+    /** Goes to the server of this build, when [code] is the one that opens it. Nothing to review: it came with the app. */
+    internal suspend fun openHome(code: String): HomeServerAnswer {
+        val address = HomeServer.address(code) ?: return HomeServerAnswer.WRONG_CODE
+        if (_state.value.isDiscovering || _state.value.isSwitching) return HomeServerAnswer.UNREACHABLE
+        val server = ServerDiscoveryService.discover(address).getOrNull() ?: return HomeServerAnswer.UNREACHABLE
+        switchServer { ServerConfigurationRepository.saveCustom(server) }
+        return HomeServerAnswer.OPENED
     }
 
     fun useOfficial() {

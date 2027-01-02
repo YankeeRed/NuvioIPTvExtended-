@@ -41,8 +41,8 @@ import com.nuvio.mobilemedia.R
 import kotlin.concurrent.thread
 
 /**
- * Spotify's own sign-in page. Once it is done, the key for reading playlists goes to the open profile and Spotify is
- * forgotten here again. What is typed goes to Spotify only; the app doesn't see it.
+ * Spotify's own sign-in page. Once it is done, the sign-in goes to the open profile, encrypted, and this page forgets
+ * it again. Was somebody signed in before, that is tried first, without typing anything. What is typed goes to Spotify only; the app doesn't see it.
  */
 class SpotifyLoginActivity : ComponentActivity() {
     private val main = Handler(Looper.getMainLooper())
@@ -50,11 +50,20 @@ class SpotifyLoginActivity : ComponentActivity() {
     /** Signed in; now getting the key. */
     private var reading by mutableStateOf(false)
     @Volatile private var ended = false
+    /** What Spotify left once somebody was signed in. */
+    @Volatile private var login: String? = null
+    /** Trying the sign-in of last time. */
+    private var again = false
     private var web: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         forget()
+        runCatching { library.spotifyWeb.run { init(applicationContext); kept() } }.getOrNull()?.let { cookies ->
+            again = true
+            val jar = CookieManager.getInstance()
+            cookies.split(';').map { it.trim() }.filter { it.isNotEmpty() }.forEach { jar.setCookie("https://open.spotify.com", "$it; Domain=.spotify.com; Path=/; Secure") }
+        }
         setContent {
             MaterialTheme(darkColorScheme()) {
                 Surface(Modifier.fillMaxSize(), color = MusicPalette.background) {
@@ -102,7 +111,7 @@ class SpotifyLoginActivity : ComponentActivity() {
                 return null
             }
         }
-        view.loadUrl("https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F")
+        view.loadUrl(SIGN_IN)
     }
 
     /** Spotify leaves this cookie once somebody is signed in. */
@@ -111,10 +120,11 @@ class SpotifyLoginActivity : ComponentActivity() {
         val cookies = CookieManager.getInstance().getCookie("https://open.spotify.com") ?: return
         if (cookies.split(';').none { it.trim().startsWith("sp_dc=") }) return
         reading = true
-        main.postDelayed({ end(null) }, 45_000L)
+        main.postDelayed(giveUp, 45_000L)
         thread {
-            val login = cookies.split(';').map { it.trim() }.filter { it.startsWith("sp_dc=") || it.startsWith("sp_key=") }.joinToString("; ")
-            val key = runCatching { library.spotifyWeb.keyFrom(login) }.getOrNull()
+            val signedIn = cookies.split(';').map { it.trim() }.filter { it.startsWith("sp_dc=") || it.startsWith("sp_key=") }.joinToString("; ")
+            login = signedIn
+            val key = runCatching { library.spotifyWeb.keyFrom(signedIn) }.getOrNull()
             if (key != null) end(key)
             else main.post {
                 // Otherwise the web player itself fetches the key; a phone's browser would only be sent to the app.
@@ -123,12 +133,24 @@ class SpotifyLoginActivity : ComponentActivity() {
         }
     }
 
+    private val giveUp = Runnable { end(null) }
+
     private fun end(key: SpotifyKey?) {
         main.post {
             if (ended) return@post
+            if (key == null && again) {
+                // Spotify no longer knows that sign-in: a new one then.
+                again = false
+                main.removeCallbacks(giveUp)
+                runCatching { library.spotifyWeb.forgetKept() }
+                forget()
+                reading = false
+                web?.loadUrl(SIGN_IN)
+                return@post
+            }
             ended = true
             // The profile may have been closed in between.
-            runCatching { if (key != null) library.spotifyWeb.signedIn(key) else library.spotifyWeb.signInFailed() }
+            runCatching { if (key != null) library.spotifyWeb.signedIn(key, login) else library.spotifyWeb.signInFailed() }
             finish()
         }
     }
@@ -154,5 +176,9 @@ class SpotifyLoginActivity : ComponentActivity() {
         web = null
         forget()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val SIGN_IN = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
     }
 }

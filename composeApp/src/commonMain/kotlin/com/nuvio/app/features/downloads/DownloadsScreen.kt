@@ -78,6 +78,8 @@ import nuvio.composeapp.generated.resources.downloads_unlock_show
 import nuvio.composeapp.generated.resources.downloads_show_locked
 import nuvio.composeapp.generated.resources.downloads_show_unlocked
 import nuvio.composeapp.generated.resources.downloads_open_directory
+import nuvio.composeapp.generated.resources.downloads_folder_inside
+import nuvio.composeapp.generated.resources.downloads_folder_partly
 import nuvio.composeapp.generated.resources.downloads_open_directory_failed
 import nuvio.composeapp.generated.resources.downloads_pause_all
 import nuvio.composeapp.generated.resources.downloads_resume_all
@@ -142,7 +144,9 @@ fun DownloadsScreen(
     val watchStatusOf = remember(watchProgressState, watchedState) {
         { item: DownloadItem -> item.watchStatus(watchProgressState) }
     }
-    val openDownloadsDirectoryFailedText = stringResource(Res.string.downloads_open_directory_failed)
+    val noFileManagerText = stringResource(Res.string.downloads_open_directory_failed)
+    val folderInsideAppText = stringResource(Res.string.downloads_folder_inside)
+    val folderPartlyText = stringResource(Res.string.downloads_folder_partly)
     val onOpenActions: (DownloadItem) -> Unit = { actionsItemId = it.id }
 
     // An OVA saved as an episode the season doesn't have gets its own number.
@@ -204,8 +208,10 @@ fun DownloadsScreen(
                     }
                     IconButton(
                         onClick = {
-                            if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {
-                                NuvioToastController.show(openDownloadsDirectoryFailedText)
+                            when (DownloadsPlatformDownloader.openDownloadsDirectory()) {
+                                OpenedFolder.OPENED -> if (uiState.items.any { it.status == DownloadStatus.Completed && it.folder == null }) NuvioToastController.show(folderPartlyText)
+                                OpenedFolder.INSIDE_APP -> NuvioToastController.show(folderInsideAppText)
+                                OpenedFolder.NO_FILE_MANAGER -> NuvioToastController.show(noFileManagerText)
                             }
                         },
                     ) {

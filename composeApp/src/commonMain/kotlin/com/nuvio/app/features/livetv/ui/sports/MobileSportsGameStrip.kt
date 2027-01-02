@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv.ui.sports
 
+import com.nuvio.app.tv.tvNoStop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -162,6 +163,7 @@ internal fun MobileSportsGameStrip(
                 .clip(tokens.shapes.card)
                 .background(tokens.colors.background.copy(alpha = 0.97f))
                 .border(tokens.borders.thin, tokens.colors.borderDefault, tokens.shapes.card)
+                .tvNoStop()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         ) {
             Row(

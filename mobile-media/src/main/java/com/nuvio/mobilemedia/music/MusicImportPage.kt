@@ -77,9 +77,10 @@ internal fun MusicImportPage(onOpen: ((String) -> Unit)?) {
     val noBrowser = stringResource(R.string.mimp_no_browser)
     val added = stringResource(R.string.mimp_added)
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { MusicImport.init(context); runCatching { spotify.init(context) } }
+        withContext(Dispatchers.IO) { MusicImport.init(context); runCatching { spotify.init(context); spotifyWeb.init(context) } }
         MusicImport.resume()
         if (spotify.state.value.signedIn && spotify.state.value.lists == null) spotify.loadLists()
+        if (spotifyWeb.state.value.signedIn && spotifyWeb.state.value.lists == null) spotifyWeb.loadLists()
     }
     fun take(lists: List<ImportList>) {
         note = if (lists.isEmpty()) nothing else added.format(lists.size, lists.sumOf { it.tracks.size })

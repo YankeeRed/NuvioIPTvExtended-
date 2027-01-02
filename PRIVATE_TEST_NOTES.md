@@ -22,5 +22,22 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **The folder button on Downloads works.** It opens the folder you picked. If you picked none, it says where your downloads are.
+  - It used to open the app's own private folder, which no file manager can show. Downloads from add-ons and debrid still stay inside the app, and it tells you so.
+- **A long folder name no longer squeezes the text beside it.** In Settings › Downloads it now goes on over two lines.
+- **Your playback settings stay.** Auto play, your preferred languages and the other player settings no longer go back to what they were after an update or a restart.
+  - At every start the app took the server's copy, even when yours was newer and had never got there. Now only what changed on another device comes in, and what you changed is sent. A device that never had a setting no longer removes it for the others, and losing the sign-in no longer clears them.
+- **The remote's frame is checked on every page.** Panels over a Live TV channel and the menu over a poster now keep the remote inside until you close them, and the empty space around the player's panels is no longer a stop.
+  - An automatic test wanders through the pages with the remote and compares the frame with what the remote is really on.
+- **A first page for new installs.** Starfish now starts with a choice: "Restore my backup", "I'm new here", and on a TV also "Copy from my phone". Devices you already use don't get it.
+  - After it comes Settings › System › Set up the app: account, add-ons, TorBox, Gemini, tracking, YouTube, music accounts, Live TV and backup, each with a check mark once it is connected. You can open that page any time. Restore takes the newest backup on your server, or a file.
+- **Your sign-ins are in the backup.** YouTube, YouTube Music, Spotify, Trakt, Simkl, AniList, MDBList, Last.fm, Google Drive and your own music servers come back with a restore. Only with a backup password: turn on "Include sign-ins, API keys, Live TV and VPN" in Settings › System › Backup.
+  - Restoring never replaces an account that is already signed in on that device, and it lists which ones came back. A service can still ask you to sign in again, and some may sign the old device out. The sign-in to your own server is not saved.
+- **Copy your setup from the phone to the TV.** On the phone, open Phone and TV, connect, and tap "Copy them" to send your keys and sign-ins over. They go in once a profile is open on the TV.
+  - It goes straight from phone to TV over the encrypted link and only adds what is missing there.
+- **Spotify stays signed in.** You no longer have to sign in to Spotify again after closing the app.
+  - The sign-in is kept encrypted on the device and gets a new key by itself. Signing out deletes it.
+- **Your server can be built into the app.** When it is, a new device only asks for a code instead of the address.
+  - The address is locked inside the app with that code, and the build takes both from the repository secrets HOME_SERVER_URL and HOME_SERVER_CODE (at least 12 letters). Without them the button isn't there.
 
 

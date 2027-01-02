@@ -67,15 +67,19 @@ class LocalAccountDataCleanerTest {
         val library = context.getSharedPreferences("nuvio_library", Context.MODE_PRIVATE)
         val picks = context.filesDir.resolve("curio/picks_1.json").apply { parentFile!!.mkdirs(); writeText("{}") }
         home.edit().putString("rows", "mine").commit()
+        val player = context.getSharedPreferences("nuvio_player_settings", Context.MODE_PRIVATE)
+        player.edit().putString("preferred_audio_language_1", "en").commit()
         library.edit().putString("list", "account").commit()
 
         PlatformLocalAccountDataCleaner.wipe(keepSetup = true)
         assertEquals("mine", home.getString("rows", null))
+        assertEquals("en", player.getString("preferred_audio_language_1", null))
         assertTrue(picks.exists())
         assertFalse(library.contains("list"))
 
         PlatformLocalAccountDataCleaner.wipe()
         assertFalse(home.contains("rows"))
+        assertFalse(player.contains("preferred_audio_language_1"))
         assertFalse(picks.exists())
     }
 

@@ -13,6 +13,7 @@ internal enum class BackupKind(val id: String, val locked: Boolean = false, /** 
     DOWNLOADS("downloads"),
     SOURCES("sources"),
     KEYS("keys", locked = true),
+    SIGN_INS("sign_ins", locked = true),
     LIVE_TV("live_tv", locked = true),
     VPN("vpn", locked = true),
     ;

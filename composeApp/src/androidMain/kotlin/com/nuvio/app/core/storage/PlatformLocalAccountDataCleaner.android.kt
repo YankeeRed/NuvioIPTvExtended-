@@ -44,7 +44,7 @@ internal actual object PlatformLocalAccountDataCleaner {
     )
 
     /** Only on this device, at least in part: no server could bring it back. */
-    private val setupNames = setOf("nuvio_home_catalog_settings", "nuvio_curio")
+    private val setupNames = setOf("nuvio_home_catalog_settings", "nuvio_curio", "nuvio_player_settings")
 
     private var appContext: Context? = null
 

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.MonitorHeart
@@ -176,6 +177,11 @@ internal enum class SettingsPage(
     ),
     Health(
         titleRes = Res.string.health_title,
+        category = SettingsCategory.System,
+        parentPage = Root,
+    ),
+    Setup(
+        titleRes = Res.string.setup_title,
         category = SettingsCategory.System,
         parentPage = Root,
     ),
@@ -331,7 +337,9 @@ internal enum class SettingsPage(
 internal val SettingsPage.opensInlineOnTablet: Boolean
     get() = parentPage != null
 
-internal fun SettingsPage.previousPage(): SettingsPage? = parentPage
+/** Opened from "Set up the app", Back goes there again. */
+internal fun SettingsPage.previousPage(): SettingsPage? =
+    if (this != SettingsPage.Setup && com.nuvio.app.features.setup.SetupTrip.page == this) SettingsPage.Setup else parentPage
 
 internal fun settingsCategoryForName(name: String): SettingsCategory = when (name) {
     "Account" -> SettingsCategory.You
@@ -357,6 +365,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Backup -> Icons.Rounded.CloudUpload
         SettingsPage.DataUsage -> Icons.Rounded.DataUsage
         SettingsPage.TvLink -> Icons.Rounded.Tv
+        SettingsPage.Setup -> Icons.Rounded.Checklist
         SettingsPage.Health -> Icons.Rounded.MonitorHeart
         SettingsPage.ContinueWatching -> Icons.Default.History
         SettingsPage.PosterCustomization -> Icons.Default.RoundedCorner

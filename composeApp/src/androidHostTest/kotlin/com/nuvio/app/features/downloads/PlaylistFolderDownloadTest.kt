@@ -56,6 +56,21 @@ class PlaylistFolderDownloadTest {
         ShadowContentResolver.registerProviderInternal(AUTHORITY, provider)
     }
 
+    @Test fun theFolderButtonOpensThePickedFolder() {
+        DownloadsPlatformDownloader.initialize(context)
+        val prefs = context.getSharedPreferences("playlist_download_folders", android.content.Context.MODE_PRIVATE)
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        prefs.edit().clear().commit()
+        assertEquals(OpenedFolder.INSIDE_APP, DownloadsPlatformDownloader.openDownloadsDirectory())
+
+        prefs.edit().putString("uri_$profile", folder.treeUri).putString("label_$profile", folder.label).commit()
+        assertEquals(OpenedFolder.OPENED, DownloadsPlatformDownloader.openDownloadsDirectory())
+        val opened = org.robolectric.Shadows.shadowOf(context).nextStartedActivity
+        assertEquals(Document.MIME_TYPE_DIR, opened.type)
+        assertEquals(ROOT, DocumentsContract.getDocumentId(opened.data!!))
+        prefs.edit().clear().commit()
+    }
+
     @Test fun documentOperationsWork() {
         val docs = AndroidDownloadDocuments(context.contentResolver, folder)
         val partial = docs.createPartial("source.mp4")

@@ -28,6 +28,8 @@ internal sealed interface TvLinkMessage {
         val playing: Playing? = null,
         /** The text box the remote is on, with what it holds. */
         val field: Field? = null,
+        /** Just installed, and waiting for a phone to copy from. */
+        val fresh: Boolean = false,
     ) : TvLinkMessage
 
     @Serializable @SerialName("key")
@@ -57,6 +59,15 @@ internal sealed interface TvLinkMessage {
     /** The TV's sign-in code, for the phone to say yes to. */
     @Serializable @SerialName("sign-in")
     data class SignIn(val code: String?) : TvLinkMessage
+
+    /** A piece of the phone's setup, keys and sign-ins included. */
+    @Serializable @SerialName("copy")
+    data class Copy(val at: Int, val of: Int, val text: String) : TvLinkMessage {
+        override fun toString(): String = "Copy(<redacted>)"
+    }
+
+    @Serializable @SerialName("copied")
+    data class Copied(val ok: Boolean) : TvLinkMessage
 
     /** Nothing, now and then: the phone is still there. */
     @Serializable @SerialName("here")

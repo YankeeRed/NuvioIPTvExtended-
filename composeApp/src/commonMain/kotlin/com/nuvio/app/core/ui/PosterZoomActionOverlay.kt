@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.tv.tvInFront
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -234,6 +235,7 @@ fun NuvioPosterZoomActionOverlay(
 
     BoxWithConstraints(
         modifier = modifier
+            .tvInFront()
             .fillMaxSize()
             .onGloballyPositioned { coordinates -> rootOrigin = coordinates.positionInRoot() }
             .pointerInput(Unit) {

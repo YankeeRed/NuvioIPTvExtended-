@@ -1,5 +1,8 @@
 # In: no account, one profile.
 wait 20
+shot s0-first-page
+tap new here
+wait 3
 shot s1-sign-in
 tap Set up with my phone
 wait 2
@@ -23,3 +26,7 @@ tap Create Profile
 wait 8
 wait 6
 see
+shot s3-set-up
+trace DPAD_DOWN DPAD_DOWN
+tap Home
+wait 3

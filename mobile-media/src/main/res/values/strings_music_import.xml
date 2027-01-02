@@ -27,7 +27,7 @@
     <string name="mimp_account_how">Spotify only allows this with Spotify Premium and a Client ID of your own:\n1. Open developer.spotify.com/dashboard and tap Create app.\n2. Put the address below in Redirect URI and choose Web API.\n3. Copy the Client ID here. The Client secret isn\'t needed.</string>
     <string name="mimp_own">With a Client ID of your own (needs Premium)</string>
     <string name="mimp_reading">Reading Spotify…</string>
-    <string name="mimp_web_how">Sign in on Spotify\'s own page. A free account is enough. Use your email or phone number: Google\'s button doesn\'t work inside apps.\n\nThe app doesn\'t see your password, and forgets the sign-in when it closes.</string>
+    <string name="mimp_web_how">Sign in on Spotify\'s own page. A free account is enough. Use your email or phone number: Google\'s button doesn\'t work inside apps.\n\nThe app doesn\'t see your password, and keeps the sign-in encrypted on this device.</string>
     <string name="mimp_web_choose">Tick what to bring over. Podcasts are followed here in YouTube Music.</string>
     <string name="mimp_web_sign_in">Spotify asks you to sign in again.</string>
     <string name="mimp_web_refused">Spotify refused this for now. Try again later, or use a file below.</string>

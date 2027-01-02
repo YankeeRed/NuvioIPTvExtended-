@@ -72,7 +72,9 @@ trace DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_DOWN DPAD_UP
 shot 12-music-down
 tap Search
 wait 4
-tap Search
+# What an empty field says can't be read from the screen, so this goes by its place.
+sh input tap 1000 196
+wait 2
 text numb
 key ENTER
 wait 10
@@ -80,14 +82,16 @@ shot 13-music-search
 see
 trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
 shot 14-music-found
+# Lyrics at once: where YouTube plays nothing, the player soon goes on to something without any.
 key DPAD_CENTER
-wait 12
-shot 15-playing
-see
-trace DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_DOWN
-shot 16-player
+wait 2
 tap Lyrics
 wait 3
-shot 17-lyrics
+shot 15-lyrics
 trace DPAD_DOWN DPAD_RIGHT DPAD_DOWN DPAD_UP
-shot 18-lyrics-moved
+shot 16-lyrics-moved
+key BACK
+wait 2
+shot 17-player
+trace DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_DOWN
+shot 18-player-moved
