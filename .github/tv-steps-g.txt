@@ -1,0 +1,17 @@
+# The app updates itself, to itself: afterwards Android must have it prepared ("speed-profile", reason "install-dm").
+wait 10
+sh appops set com.nuvio.livetv.mobile REQUEST_INSTALL_PACKAGES allow
+sh pm grant com.nuvio.livetv.mobile android.permission.POST_NOTIFICATIONS
+sh dumpsys package dexopt | grep -A4 nuvio
+sh am start -n com.nuvio.livetv.mobile/com.nuvio.android.InstallCheckActivity
+wait 20
+shot ask
+see
+tap UPDATE
+wait 45
+see
+shot after
+sh dumpsys package dexopt | grep -A4 nuvio
+sh dumpsys package com.nuvio.livetv.mobile | grep -E "lastUpdateTime|installerPackage|versionCode"
+sh dumpsys notification --noredact | grep -A3 "Starfish is updated" | head -8
+sh logcat -d | grep -E "PreparedInstall|DexMetadata|ProfileInstaller|INSTALL_FAILED|PackageInstallerSession" | tail -20

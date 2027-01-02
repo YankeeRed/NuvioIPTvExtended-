@@ -29,6 +29,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.update_done_text
+import nuvio.composeapp.generated.resources.update_done_title
 import nuvio.composeapp.generated.resources.update_notice_channel
 import nuvio.composeapp.generated.resources.update_notice_text
 import nuvio.composeapp.generated.resources.updates_title_available
@@ -91,10 +93,26 @@ internal object AppUpdateNotices {
             component = AppIconPlatform.currentLauncherComponent(context)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
-        val text = getString(Res.string.update_notice_text, tag)
+        show(context, open, getString(Res.string.updates_title_available), getString(Res.string.update_notice_text, tag))
+        AndroidAppUpdaterPlatform.saveAnnouncedTag(tag)
+        return UpdateCheckOutcome.Announced
+    }
+
+    suspend fun sayUpdated(context: Context) {
+        if (!EpisodeReleaseNotificationPlatform.notificationsAuthorized()) return
+        ensureChannel(context)
+        val open = Intent(Intent.ACTION_MAIN).apply {
+            component = AppIconPlatform.currentLauncherComponent(context)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        show(context, open, getString(Res.string.update_done_title), getString(Res.string.update_done_text))
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun show(context: Context, open: Intent, title: String, text: String) {
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
-            .setContentTitle(getString(Res.string.updates_title_available))
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
@@ -105,8 +123,6 @@ internal object AppUpdateNotices {
             )
             .build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-        AndroidAppUpdaterPlatform.saveAnnouncedTag(tag)
-        return UpdateCheckOutcome.Announced
     }
 
     private suspend fun ensureChannel(context: Context) {

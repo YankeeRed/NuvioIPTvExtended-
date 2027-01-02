@@ -159,6 +159,7 @@ class NoticeAlarmReceiver : BroadcastReceiver() {
             // The alarm itself, or after a restart or an update of the app, which can lose alarms.
             else -> {
                 if (action != NoticeAlarms.EPISODES) AndroidAppUpdaterPlatform.planChecks()
+                if (action == Intent.ACTION_MY_PACKAGE_REPLACED) AndroidAppUpdaterPlatform.onReplaced()
                 NoticeAlarms.armEpisodes(app)
                 NoticeAlarms.showDueEpisodes(app)
             }

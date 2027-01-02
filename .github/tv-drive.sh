@@ -6,9 +6,9 @@ apk=$1
 # TV_SETUP: a name for the pictures, the Android version and how the emulator draws.
 read -r name api gpu <<< "${TV_SETUP:-a 34 -gpu swiftshader_indirect}"
 steps=.github/tv-steps-$name.txt
-[ -n "${TV_ONLY:-}" ] && [ "$TV_ONLY" != "$name" ] && exit 0
-# Only looks at how smooth it is, which takes its own run.
-[ "$name" = f ] && [ "${TV_ONLY:-}" != f ] && exit 0
+[ -n "${TV_ONLY:-}" ] && [[ "$TV_ONLY" != *"$name"* ]] && exit 0
+# How smooth it is, and the update, take an app built as a release, so they have their own runs.
+[[ "$name" == [fghi] ]] && [ -z "${TV_ONLY:-}" ] && exit 0
 image="system-images;android-$api;android-tv;x86"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null

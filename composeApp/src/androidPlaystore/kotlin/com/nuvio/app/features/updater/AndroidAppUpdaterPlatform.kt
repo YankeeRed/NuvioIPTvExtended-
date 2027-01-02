@@ -7,4 +7,5 @@ object AndroidAppUpdaterPlatform {
     fun onAppOpened() = Unit
     fun planChecks() = Unit
     suspend fun checkInBackground() = Unit
+    suspend fun onReplaced() = Unit
 }

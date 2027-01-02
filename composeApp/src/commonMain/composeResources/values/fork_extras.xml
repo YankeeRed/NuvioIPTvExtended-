@@ -293,6 +293,9 @@
     <string name="notice_check_denied">%1$s: skipped, notifications were off.</string>
     <string name="notice_minutes_ago">%1$d min ago</string>
     <string name="notice_hours_ago">%1$d h ago</string>
+    <string name="update_closes_app">Starfish closes while it updates. Open it again afterwards.</string>
+    <string name="update_done_title">Starfish is updated</string>
+    <string name="update_done_text">Tap to open it.</string>
     <string name="update_notice_channel">App updates</string>
     <string name="update_notice_text">Version %1$s is ready. Tap to update.</string>
     <string name="update_notice_setting">Notify about updates</string>
