@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Tv
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -565,6 +566,15 @@ private fun PlayerHeader(
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
                             onClick = extras.onRotateClick,
+                        )
+                    }
+                    if (extras.onTvClick != null) {
+                        PlayerHeaderIconButton(
+                            icon = Icons.Rounded.Tv,
+                            contentDescription = stringResource(Res.string.tvlink_play),
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = extras.onTvClick,
                         )
                     }
                     if (extras.onCastClick != null) {

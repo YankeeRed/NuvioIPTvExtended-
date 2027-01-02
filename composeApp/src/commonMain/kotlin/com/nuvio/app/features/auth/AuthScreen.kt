@@ -88,6 +88,11 @@ import com.nuvio.app.core.auth.DeviceLinkAuthRepository
 import com.nuvio.app.core.auth.DeviceLinkAuthState
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.settings.AppBrandWordmark
+import com.nuvio.app.tv.TvMode
+import com.nuvio.app.tv.link.TvLinkHost
+import com.nuvio.app.tv.link.TvLinkNet
+import com.nuvio.app.tv.rememberTvFirstFocus
+import com.nuvio.app.tv.tvFocus
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.PI
@@ -110,6 +115,8 @@ import nuvio.composeapp.generated.resources.compose_auth_tagline
 import nuvio.composeapp.generated.resources.compose_auth_terms_link
 import nuvio.composeapp.generated.resources.compose_auth_terms_prefix
 import nuvio.composeapp.generated.resources.compose_auth_welcome_back
+import nuvio.composeapp.generated.resources.tvlink_setup_phone
+import nuvio.composeapp.generated.resources.tvlink_setup_tv
 import org.jetbrains.compose.resources.stringResource
 
 internal val AuthTextPrimary = Color(0xFFF5F7F8)
@@ -803,6 +810,18 @@ private fun AuthForm(
         AuthDivider(scale = scale)
 
         Spacer(modifier = Modifier.height(metrics.secondaryTop))
+
+        if (!isSignUp && TvLinkNet.available) {
+            AuthSecondaryButton(
+                text = stringResource(if (TvMode.on) Res.string.tvlink_setup_tv else Res.string.tvlink_setup_phone),
+                enabled = !isLoading,
+                height = metrics.secondaryHeight,
+                scale = scale,
+                modifier = Modifier.tvFocus(rememberTvFirstFocus()),
+                onClick = TvLinkHost::showCode,
+            )
+            Spacer(modifier = Modifier.height(14.dp * scale))
+        }
 
         if (!isSignUp && deviceLinkEnabled) {
             DeviceLinkAuthSection(

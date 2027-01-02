@@ -285,12 +285,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         // hit testing and accessibility while the player covers the page.
         val covered = showNowPlaying || (musicVideo != null && !musicVideoMinimized)
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().layout { measurable, constraints ->
-                val page = measurable.measure(constraints)
-                layout(page.width, page.height) {
-                    if (!covered) page.place(0, 0)
-                }
-            }) {
+            Column(Modifier.fillMaxSize().behind(covered)) {
                 // The browsing pages set their own side margins, so their rows and lists reach the screen's edge.
                 val browsing = panel == "Listening" || panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
                 Box(Modifier.weight(1f).then(if (browsing) Modifier.bleed(16.dp) else Modifier)) {

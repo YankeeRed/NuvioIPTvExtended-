@@ -39,6 +39,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Only the WireGuard service runs in this process; the app itself starts nothing there.
         if (process == "$packageName:wireguard_sdk") return
         LocalCrashReports.install(this)
+        com.nuvio.app.tv.link.TvLinkNet.install(this)
         com.nuvio.app.tv.TvRemote.install(this)
         // Before anything is counted: after an update the app can start without its screen, and what was
         // counted then was saved over everything from before.

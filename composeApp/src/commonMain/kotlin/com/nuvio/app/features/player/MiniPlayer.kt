@@ -219,7 +219,21 @@ internal fun PlayerScreenRuntime.miniPlayerSession(): MiniPlayerSession? {
     val surface = surface ?: return null
     val source = surface.source ?: return null
     val live = isContinuousLivePlayback
-    val launch = PlayerLaunch(
+    return MiniPlayerSession(
+        id = MiniPlayer.nextSessionId(),
+        launch = launchNow().resumedAt(playbackSnapshot.positionMs.takeUnless { live }),
+        progress = playbackSession,
+        live = live,
+        surface = surface,
+        source = source,
+        state = PlayerCarriedState(this),
+        playing = shouldPlay,
+        snapshot = playbackSnapshot,
+    )
+}
+
+/** What is playing, as it would be opened again. Without where it is, and without its torrent. */
+internal fun PlayerScreenRuntime.launchNow(): PlayerLaunch = PlayerLaunch(
         profileId = profileId,
         title = title,
         sourceUrl = activeSourceUrl,
@@ -250,18 +264,6 @@ internal fun PlayerScreenRuntime.miniPlayerSession(): MiniPlayerSession? {
         sourceFilename = activeSourceFilename,
         stream = activeStream,
     )
-    return MiniPlayerSession(
-        id = MiniPlayer.nextSessionId(),
-        launch = launch.resumedAt(playbackSnapshot.positionMs.takeUnless { live }),
-        progress = playbackSession,
-        live = live,
-        surface = surface,
-        source = source,
-        state = PlayerCarriedState(this),
-        playing = shouldPlay,
-        snapshot = playbackSnapshot,
-    )
-}
 
 /**
  * The floating player over the app. [fullPlayerGone] is false while a full player is still closing;

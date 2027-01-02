@@ -80,6 +80,8 @@ internal data class PlayerExtraControls(
     val onRotateClick: (() -> Unit)? = null,
     val casting: Boolean = false,
     val onCastClick: (() -> Unit)? = null,
+    /** Goes on with the video in Starfish on the TV. */
+    val onTvClick: (() -> Unit)? = null,
     val onCustomizeClick: (() -> Unit)? = null,
     val onQualityClick: (() -> Unit)? = null,
     val rated: Boolean = false,

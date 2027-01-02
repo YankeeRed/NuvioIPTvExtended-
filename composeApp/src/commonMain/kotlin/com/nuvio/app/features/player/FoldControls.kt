@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -236,6 +237,9 @@ internal fun FoldControls(
                     description = extras.rotateLabel(),
                     onClick = extras.onRotateClick,
                 )
+            }
+            if (extras.onTvClick != null) {
+                IconTile(icon = Icons.Rounded.Tv, description = stringResource(Res.string.tvlink_play), onClick = interact(extras.onTvClick))
             }
             if (extras.onCastClick != null) {
                 IconTile(

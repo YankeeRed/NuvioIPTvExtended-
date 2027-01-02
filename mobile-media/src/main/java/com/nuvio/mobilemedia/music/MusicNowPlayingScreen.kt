@@ -5,6 +5,8 @@
 
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.keepsRemote
+import com.nuvio.mobilemedia.behind
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -223,7 +225,8 @@ internal fun NowPlayingContent(
         val sideways = maxWidth > maxHeight
         val tall = maxHeight >= 740.dp
         val phoneWide = maxWidth < 600.dp
-        val page = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+        // Sideways, what opens over the player covers all of it.
+        val page = Modifier.fillMaxSize().behind(sideways && panel != null).windowInsetsPadding(WindowInsets.safeDrawing)
         if (sideways) Row(page.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             PlayerRoundButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.touch_action_close), iconSize = 30.dp, onClick = actions.close)
             if (hifi) Turntable(state, actions, Modifier.weight(0.42f).fillMaxHeight(), cut = false)
@@ -280,7 +283,7 @@ internal fun NowPlayingContent(
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, null) { panel = null },
                 contentAlignment = Alignment.BottomCenter) {
                 Column(Modifier.fillMaxWidth().fillMaxHeight(if (sideways) 1f else 0.86f).clip(RoundedCornerShape(topStart = if (sideways) 0.dp else 26.dp, topEnd = if (sideways) 0.dp else 26.dp))
-                    .playerBackdrop(color).clickable(remember { MutableInteractionSource() }, null) {}
+                    .playerBackdrop(color).clickable(remember { MutableInteractionSource() }, null) {}.keepsRemote()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(if (sideways) WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical else WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                     .padding(start = 22.dp, end = 22.dp, top = if (sideways) 6.dp else 16.dp, bottom = 10.dp)) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {

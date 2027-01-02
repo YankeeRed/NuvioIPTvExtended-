@@ -93,7 +93,7 @@ internal object AppUpdaterRepository {
         return releases
             .firstNotNullOfOrNull { (build, release) ->
                 // The release is titled "Mobile <version name>".
-                val version = release.name.orEmpty().removePrefix("Mobile ").trim()
+                val version = release.name.orEmpty().removePrefix("Mobile ").removeSuffix("(phone + TV)").trim()
                     .takeIf { VersionUtils.parse(it) != null } ?: return@firstNotNullOfOrNull null
                 val downloads = "https://github.com/$repo/releases/download/"
                 val asset = chooseBestApkAsset(

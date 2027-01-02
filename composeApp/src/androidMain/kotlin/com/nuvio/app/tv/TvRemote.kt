@@ -56,6 +56,7 @@ object TvRemote {
     fun install(app: Application) {
         if (!isTv(app)) return
         TvMode.on = true
+        com.nuvio.app.tv.link.TvLinkHost.hands = TvHands(app) { front }
         TvMode.inMenu = { front?.let { root -> TvFocus.here(root).let { it == null || it.inMenu } } == true }
         TvMode.focusAt = { x, y -> front?.let { TvFocus.at(it, x, y) } == true }
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
@@ -80,10 +81,18 @@ object TvRemote {
         if (TvMode.on) onKey(activity.window.decorView as ViewGroup, event, page) else page()
 
     private fun onKey(root: ViewGroup, event: KeyEvent, page: () -> Boolean): Boolean {
+        // The frame moves when something is drawn, and not every button looks different with the remote on it.
+        if (event.action == KeyEvent.ACTION_DOWN) listOf(0L, 60L, 250L, 700L).forEach { root.postDelayed({ root.invalidate() }, it) }
         if (onKey(root, event)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return page()
         presses++
         val way = way(event)
+        // Left behind on a page that is covered now: the first arrow fetches the remote.
+        if (way != null && !root.isInTouchMode && TvFocus.lost(root)) {
+            val middle = root.width * 0.4f
+            TvFocus.intoPage(root, androidx.compose.ui.geometry.Rect(middle, 0f, middle + 1f, 1f), null)
+            if (!TvFocus.lost(root)) return true
+        }
         val upright = way == TvFocus.Way.UP || way == TvFocus.Way.DOWN
         val opens = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
         val leaves = event.keyCode == KeyEvent.KEYCODE_BACK
@@ -102,7 +111,7 @@ object TvRemote {
             // What was pressed can be gone with its page, and the remote then ends up in the menu.
             listOf(350L, 800L).forEach { wait ->
                 root.postDelayed({
-                    if (TvMode.settled && press == presses && root.isAttachedToWindow && !root.isInTouchMode && TvFocus.here(root)?.inMenu == true) TvFocus.intoPage(root, from.at, known)
+                    if (TvMode.settled && press == presses && root.isAttachedToWindow && !root.isInTouchMode && (TvFocus.here(root)?.inMenu == true || TvFocus.lost(root))) TvFocus.intoPage(root, from.at, known)
                 }, wait)
             }
         }

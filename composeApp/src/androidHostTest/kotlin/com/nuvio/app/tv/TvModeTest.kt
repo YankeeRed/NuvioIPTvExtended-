@@ -126,6 +126,37 @@ class TvModeTest {
         assertEquals("Live TV", opened)
     }
 
+    @Test fun aCoveredPageIsOutOfReach() {
+        val front = FocusRequester()
+        val covered = mutableStateOf(false)
+        val on = mutableStateOf("")
+        lateinit var input: InputModeManager
+        compose.setContent {
+            input = LocalInputModeManager.current
+            Box(Modifier.fillMaxSize()) {
+                RootTabHost(AppScreenTab.Home, covered = covered.value) {
+                    LazyColumn { items(4) { i -> Box(Modifier.size(300.dp, 60.dp).onFocusChanged { if (it.isFocused) on.value = "old $i" }.clickable { }) } }
+                }
+                Column(Modifier.padding(top = 90.dp)) {
+                    Box(Modifier.size(200.dp, 60.dp).focusRequester(front).onFocusChanged { if (it.isFocused) on.value = "first" }.clickable { })
+                    Box(Modifier.padding(top = 120.dp).size(200.dp, 60.dp).onFocusChanged { if (it.isFocused) on.value = "second" }.clickable { })
+                }
+            }
+        }
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard); front.requestFocus() }
+        val root = compose.activity.window.decorView as ViewGroup
+        compose.runOnIdle { assertTrue(TvFocus.move(root, TvFocus.Way.DOWN)) }
+        compose.runOnIdle { assertTrue(on.value.startsWith("old"), on.value) }
+        // Left on the page that gets covered: that is noticed.
+        compose.runOnIdle { covered.value = true }
+        compose.waitForIdle()
+        compose.runOnIdle { assertTrue(TvFocus.lost(root)) }
+        compose.runOnIdle { front.requestFocus() }
+        compose.runOnIdle { assertTrue(TvFocus.move(root, TvFocus.Way.DOWN)) }
+        compose.runOnIdle { assertEquals("second", on.value); assertFalse(TvFocus.lost(root)) }
+    }
+
     @Test fun holdingBackTurnsThePointerOnAndOkTaps() {
         var taps = 0
         compose.setContent { Box(Modifier.fillMaxSize().clickable { taps++ }) }

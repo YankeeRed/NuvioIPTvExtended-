@@ -145,6 +145,7 @@ internal fun AppTabHost(
         selectedTab = selectedTab,
         modifier = modifier,
         active = state.rootActionsEnabled,
+        covered = com.nuvio.app.features.livetv.ui.MediaPages.hostedInline,
         profileId = state.profileId,
     ) { tab ->
         when (tab) {

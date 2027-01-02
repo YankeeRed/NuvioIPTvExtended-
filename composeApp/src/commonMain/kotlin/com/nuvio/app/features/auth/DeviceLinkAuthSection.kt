@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.DeviceLinkAuthFailure
 import com.nuvio.app.core.auth.DeviceLinkAuthState
 import com.nuvio.app.tv.rememberTvFirstFocus
@@ -55,6 +56,10 @@ internal fun DeviceLinkAuthSection(
     val uriHandler = LocalUriHandler.current
     var openFailed by remember(state) { mutableStateOf(false) }
 
+    // A server of one's own has no page to type a code on: the phone says yes to it instead, see TvLinkHost.
+    val server by com.nuvio.app.core.network.ServerConfigurationRepository.active.collectAsStateWithLifecycle()
+    if (server.isCustom && state is DeviceLinkAuthState.Idle) return
+
     when (state) {
         DeviceLinkAuthState.Idle -> {
             AuthSecondaryButton(
@@ -62,8 +67,6 @@ internal fun DeviceLinkAuthSection(
                 enabled = enabled,
                 height = height,
                 scale = scale,
-                // The code and a phone are the easy way in with a remote.
-                modifier = Modifier.tvFocus(rememberTvFirstFocus()),
                 onClick = onStart,
             )
         }
@@ -104,20 +107,22 @@ internal fun DeviceLinkAuthSection(
 
                 Spacer(modifier = Modifier.height(12.dp * scale))
 
-                AuthPrimaryButton(
-                    text = stringResource(Res.string.compose_auth_link_open),
-                    isLoading = state.isCompleting,
-                    enabled = enabled && !state.isCompleting,
-                    height = height,
-                    scale = scale,
-                    onClick = {
-                        openFailed = runCatching {
-                            uriHandler.openUri(state.verificationUrl)
-                        }.isFailure
-                    },
-                )
+                if (!server.isCustom) {
+                    AuthPrimaryButton(
+                        text = stringResource(Res.string.compose_auth_link_open),
+                        isLoading = state.isCompleting,
+                        enabled = enabled && !state.isCompleting,
+                        height = height,
+                        scale = scale,
+                        onClick = {
+                            openFailed = runCatching {
+                                uriHandler.openUri(state.verificationUrl)
+                            }.isFailure
+                        },
+                    )
 
-                Spacer(modifier = Modifier.height(10.dp * scale))
+                    Spacer(modifier = Modifier.height(10.dp * scale))
+                }
 
                 Text(
                     text = if (state.isCompleting) {

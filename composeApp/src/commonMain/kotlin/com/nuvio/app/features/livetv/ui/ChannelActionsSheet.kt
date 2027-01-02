@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,6 +63,8 @@ import com.nuvio.app.features.livetv.model.ChannelPlacement
 import com.nuvio.app.features.livetv.model.EpgAssignment
 import com.nuvio.app.features.livetv.model.EpgChannelEntry
 import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.tv.link.canPlayOnTv
+import com.nuvio.app.tv.link.playChannelOnTv
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
@@ -84,6 +87,7 @@ import nuvio.composeapp.generated.resources.livetv_group_new
 import nuvio.composeapp.generated.resources.livetv_group_new_hint
 import nuvio.composeapp.generated.resources.livetv_rename_hint
 import nuvio.composeapp.generated.resources.livetv_watch_from_start
+import nuvio.composeapp.generated.resources.tvlink_play
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.features.livetv.multiview.MultiviewQueue
 import com.nuvio.app.features.livetv.multiview.isMultiviewSupported
@@ -133,6 +137,7 @@ internal fun ChannelActionsSheet(
             }
             NuvioBottomSheetDivider()
             NuvioBottomSheetActionRow(title = stringResource(Res.string.action_play), icon = Icons.Filled.PlayArrow, onClick = { close(onPlay) })
+            if (canPlayOnTv) NuvioBottomSheetActionRow(title = stringResource(Res.string.tvlink_play), icon = Icons.Rounded.Tv, onClick = { close { playChannelOnTv(channel) } })
             if (onWatchFromStart != null) {
                 NuvioBottomSheetActionRow(title = stringResource(Res.string.livetv_watch_from_start), icon = Icons.Filled.Replay, onClick = { close(onWatchFromStart) })
             }

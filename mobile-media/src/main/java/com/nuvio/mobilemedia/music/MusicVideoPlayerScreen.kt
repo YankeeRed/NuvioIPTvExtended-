@@ -5,6 +5,7 @@
 
 package com.nuvio.mobilemedia.music
 
+import com.nuvio.mobilemedia.keepsRemote
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.SystemClock
@@ -435,7 +436,7 @@ internal fun MusicVideoContent(
         }
 
         if (sideways) {
-            AnimatedVisibility(controls || error != null, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(controls && !overlay || error != null, enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.72f), 0.35f to Color.Black.copy(alpha = 0.28f),
                     0.6f to Color.Black.copy(alpha = 0.34f), 1f to Color.Black.copy(alpha = 0.82f))).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Row(Modifier.fillMaxWidth().align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -463,7 +464,7 @@ internal fun MusicVideoContent(
                     }
                 }
             }
-            if (overlay) Column(Modifier.fillMaxSize().background(PlayerInk.copy(alpha = 0.9f)).clickable(remember { MutableInteractionSource() }, null) {}
+            if (overlay) Column(Modifier.fillMaxSize().background(PlayerInk.copy(alpha = 0.9f)).clickable(remember { MutableInteractionSource() }, null) {}.keepsRemote()
                 .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 28.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(panel.labelRes), Modifier.weight(1f), color = Color.White, fontFamily = MusicDisplay, fontSize = 22.sp, fontWeight = FontWeight.Bold)

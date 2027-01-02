@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.details.components.DetailTvAction
+import com.nuvio.app.features.details.components.LocalDetailTvAction
 import com.nuvio.app.features.details.components.TicketDetailsTheme
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
@@ -31,6 +33,7 @@ import com.nuvio.app.navigation.EntityBrowseRoute
 import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.PersonDetailRoute
 import com.nuvio.app.navigation.StreamRoute
+import com.nuvio.app.tv.link.canPlayOnTv
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.person_role_creator
@@ -141,7 +144,11 @@ internal fun DetailsDestination(
         }
     }
     val liveSettings by LiveTvPreferences.settings.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalDetailDownloadAction provides downloadAction.takeIf { liveSettings.showDownloadButton }) {
+    val tvAction = remember { if (canPlayOnTv) DetailTvAction() else null }
+    CompositionLocalProvider(
+        LocalDetailDownloadAction provides downloadAction.takeIf { liveSettings.showDownloadButton },
+        LocalDetailTvAction provides tvAction,
+    ) {
         TicketDetailsTheme { MetaDetailsScreen(
             type = route.type,
             id = route.id,

@@ -465,6 +465,7 @@ internal fun AppGate(
 
     val showAuth = gateScreen == AppGateScreen.Auth.name
     Box(modifier = Modifier.fillMaxSize()) {
+        if (ownsAppRuntime) Box(Modifier.fillMaxSize().zIndex(NuvioTokens.Z.toast)) { com.nuvio.app.tv.link.TvLinkHostView() }
         AnimatedContent(
             targetState = if (introPending && showAuth) AppGateScreen.Loading.name else gateScreen,
             label = "app_gate",

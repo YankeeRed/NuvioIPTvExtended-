@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -237,6 +238,11 @@ import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.features.watching.domain.isSeriesLikeWatchingContentType
 import com.nuvio.app.navigation.*
+import com.nuvio.app.tv.TvMode
+import com.nuvio.app.tv.link.TvLinkHost
+import com.nuvio.app.tv.link.TvLinkPlayer
+import com.nuvio.app.tv.link.TvLinkWish
+import com.nuvio.app.tv.link.channelFor
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.servers.ServerRepository
@@ -1439,6 +1445,36 @@ internal fun MainAppContent(
                 manualSelection = true,
                 startFromBeginning = resumePositionMs == null,
             )
+        }
+
+        /** What a paired phone wants on this TV. */
+        fun playForPhone(wish: TvLinkWish): Boolean {
+            val video = wish.video
+            val channel = video?.takeIf { it.live }?.let(::channelFor)
+            // Torrents have to be allowed on the TV itself; otherwise it looks for another source.
+            val title = wish.title ?: video?.takeIf { it.torrentHash != null && !(P2pSettingsRepository.isVisible && P2pSettingsRepository.uiState.value.p2pEnabled) }?.asTitle()
+            if (title == null && channel == null && (video == null || video.url.isBlank() && video.torrentHash == null)) return false
+            com.nuvio.app.features.player.MiniPlayer.close()
+            if (navController.currentRoute is PlayerRoute) navController.popBackStack()
+            when {
+                title != null -> launchPlaybackWithDownloadPreference(
+                    type = title.type, videoId = title.videoId, parentMetaId = title.metaId, parentMetaType = title.metaType, title = title.title,
+                    logo = title.logo, poster = title.poster, background = title.background, seasonNumber = title.season, episodeNumber = title.episode,
+                    episodeTitle = title.episodeTitle, episodeThumbnail = title.thumbnail, pauseDescription = null, resumePositionMs = title.resumeMs,
+                    resumeProgressFraction = null, manualSelection = false, startFromBeginning = false,
+                )
+                channel != null -> openLiveChannel(channel, null)
+                video != null -> {
+                    TvLinkPlayer.keep(video.torrentHash ?: video.url, video.tracks)
+                    val launchId = PlayerLaunchStore.put(video.launch(activePlaybackProfileId))
+                    navController.navigate(PlayerRoute(launchId = launchId, title = video.title))
+                }
+            }
+            return true
+        }
+        if (ownsAppRuntime && TvMode.on) {
+            val play by rememberUpdatedState({ wish: TvLinkWish -> playForPhone(wish) })
+            LaunchedEffect(Unit) { TvLinkHost.wishes.collect { it.answer.complete(play(it)) } }
         }
 
         val onPlay: ContentPlayAction =

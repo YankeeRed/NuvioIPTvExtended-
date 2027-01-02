@@ -1,5 +1,11 @@
 # In: no account, one profile.
 wait 20
+shot s1-sign-in
+tap Set up with my phone
+wait 2
+shot s2-code
+key BACK
+wait 2
 tap Continue Without Account
 wait 12
 tap Manage Profiles
