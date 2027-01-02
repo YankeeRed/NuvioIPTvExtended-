@@ -203,7 +203,10 @@ class FirstStartTest {
         assertEquals(listOf(SetupStep.GEMINI), opened)
     }
 
-    @Test fun aWrongCodeIsSaid() {
+    // Width qualifiers make Robolectric loop on text-field dialogs: robolectric/robolectric#8460.
+    @Test
+    @Config(qualifiers = "h891dp")
+    fun aWrongCodeIsSaid() {
         var closed = false
         compose.setContent {
             NuvioTheme(ticketLook = true) { HomeCodeDialog({ closed = true }) { if (it == "right") HomeServerAnswer.OPENED else HomeServerAnswer.WRONG_CODE } }
