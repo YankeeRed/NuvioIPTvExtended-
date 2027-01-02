@@ -67,6 +67,12 @@ while read -r what rest; do
       "$adb" shell "input keyevent $back" < /dev/null; sleep 2
       "$adb" shell "am profile stop $pkg" < /dev/null; sleep 4
       "$adb" pull /data/local/tmp/p.trace p.trace > /dev/null 2>&1; echo "WORK $part"; python3 .github/tv-profile.py p.trace ;;
+    # work NAME KEYS: the processor time the app's main thread takes for the keys there and back, six times over, in hundredths of a second.
+    work) set -- $rest; part=$1; shift; there=""; back=""
+      for k in "$@"; do there="$there KEYCODE_$k"; case $k in DPAD_DOWN) k=DPAD_UP ;; DPAD_UP) k=DPAD_DOWN ;; DPAD_LEFT) k=DPAD_RIGHT ;; DPAD_RIGHT) k=DPAD_LEFT ;; esac; back="KEYCODE_$k $back"; done
+      for round in 1 2 3 4 5 6; do
+        "$adb" shell "p=\$(pidof $pkg); a=\$(cut -d' ' -f14,15 /proc/\$p/task/\$p/stat); for k in $there $back; do input keyevent \$k; sleep 0.3; done; sleep 1; b=\$(cut -d' ' -f14,15 /proc/\$p/task/\$p/stat); set -- \$a \$b; echo WORKED $part \$((\$3+\$4-\$1-\$2))" < /dev/null
+      done ;;
     roam) ADB="$adb" python3 .github/tv-roam.py $rest < /dev/null ;;
     do) run_steps ".github/$rest" ;;
     wait) sleep "$rest" ;;

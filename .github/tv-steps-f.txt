@@ -1,21 +1,18 @@
-# How smooth the app is, and what it is busy with: moving over Home, a title's page, the Live TV guide and Library.
+# How much work moving around is: Home, a title's page, Settings. Compare with another version's app in the same way.
 do tv-steps-in.txt
 do tv-steps-addon.txt
-wait 10
+wait 15
 key DPAD_RIGHT 2
-prof home-down DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+work home-down DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
 key DPAD_DOWN 3
-prof home-row DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
-shot 01-row
+work home-row DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
 key DPAD_CENTER
 wait 9
-prof title DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+work title DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
 shot 02-title
+prof title DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
 key BACK
 wait 4
 tap Settings
 wait 4
-prof settings DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_UP DPAD_UP
-tap Home
-wait 5
-prof still SHIFT_LEFT
+work settings DPAD_DOWN DPAD_DOWN DPAD_DOWN
