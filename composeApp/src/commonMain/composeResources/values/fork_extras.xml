@@ -464,6 +464,8 @@
     <string name="sagas_ai_problem_unknown">Gemini doesn&apos;t know a franchise by that name. Try the name of a film or show from it.</string>
     <string name="private_viewing_section">Privacy</string>
     <string name="private_viewing">Private Viewing</string>
+    <string name="same_titles">One entry per title</string>
+    <string name="same_titles_desc">A show or movie added from several sources, such as an anime list and TMDB, is in your library once. Watched episodes, progress and downloads count for all of them.</string>
     <string name="private_viewing_desc">Nothing you play is saved: no progress, Continue Watching, watched marks or history. Trackers and add-ons aren&apos;t told either. For this profile, on this device.</string>
     <string name="private_viewing_on">Private Viewing is on: nothing is saved</string>
     <string name="anilist_connect">Connect AniList</string>

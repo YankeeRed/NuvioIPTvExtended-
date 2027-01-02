@@ -11,6 +11,7 @@ import com.nuvio.app.features.addons.AddonsUiState
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.profiles.ProfilePreload
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -1282,8 +1283,9 @@ object WatchProgressRepository {
         val normalizedContentId = contentId.trim()
         if (normalizedContentId.isBlank()) return
 
-        val entriesToRemove = currentEntries().filter { entry ->
-            if (entry.parentMetaId != normalizedContentId) {
+        val sameIds = SameTitles.twins.value.of(normalizedContentId)
+        val entriesToRemove = currentEntries(everyId = true).filter { entry ->
+            if (entry.parentMetaId !in sameIds) {
                 false
             } else if (seasonNumber != null && episodeNumber != null) {
                 entry.seasonNumber == seasonNumber && entry.episodeNumber == episodeNumber
@@ -1354,7 +1356,9 @@ object WatchProgressRepository {
 
     fun resumeEntryForSeries(metaId: String): WatchProgressEntry? {
         ensureLoaded()
-        return currentEntries().resumeEntryForSeries(metaId)
+        val entries = currentEntries()
+        return entries.resumeEntryForSeries(metaId)
+            ?: SameTitles.twins.value.main("series", metaId)?.let { entries.resumeEntryForSeries(it.id) }
     }
 
     fun continueWatching(): List<WatchProgressEntry> {
@@ -1587,6 +1591,8 @@ object WatchProgressRepository {
         }
     }
 
+    internal fun onSameTitlesChanged() = publish()
+
     private fun publish() {
         val entries = currentEntries()
         val sortedEntries = entries.sortedByDescending { it.lastUpdatedEpochMs }
@@ -1731,7 +1737,8 @@ object WatchProgressRepository {
             keysToRemove.mapNotNull(entriesByProgressKey::remove)
         }
 
-    private fun currentEntries(): List<WatchProgressEntry> {
+    /** With [everyId] a title that is known under two ids is there under both, as it is stored. */
+    private fun currentEntries(everyId: Boolean = false): List<WatchProgressEntry> {
         val providerEntries = activeProgressProvider()
             ?.snapshot()
             ?.entries
@@ -1742,7 +1749,7 @@ object WatchProgressRepository {
             providerEntries = providerEntries,
         )
         return if (activeSource.providerId == null) {
-            projectedEntries
+            if (everyId) projectedEntries else SameTitles.twins.value.progress(projectedEntries)
         } else {
             providerMetadataOverlay.project(source = activeSource, entries = projectedEntries)
         }
@@ -1866,8 +1873,9 @@ object WatchProgressRepository {
             val ids = videoIds.toSet()
             val keysToRemove = entriesByProgressKey
                 .filterValues { entry ->
-                    entry.videoId in ids &&
-                        (parentMetaId == null || entry.parentMetaId == parentMetaId)
+                    val shown = SameTitles.twins.value.progress(entry)
+                    (entry.videoId in ids || shown.videoId in ids) &&
+                        (parentMetaId == null || entry.parentMetaId == parentMetaId || shown.parentMetaId == parentMetaId)
                 }
                 .keys
                 .toList()

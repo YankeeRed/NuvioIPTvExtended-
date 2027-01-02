@@ -11,10 +11,11 @@ internal actual class DownloadSubtitleStorage actual constructor(localVideoUri: 
         else File(URI(localVideoUri)).path + ".subtitles",
     )
 
-    actual fun read(fileName: String): String? =
+    actual fun read(fileName: String): String? = synchronized(LOCK) {
         runCatching { AtomicFile(file(fileName)).readFully().decodeToString() }.getOrNull()
+    }
 
-    actual fun write(fileName: String, text: String) {
+    actual fun write(fileName: String, text: String): Unit = synchronized(LOCK) {
         check(directory.isDirectory || directory.mkdirs()) { "Cannot create subtitle directory" }
         val file = AtomicFile(file(fileName))
         val output = file.startWrite()
@@ -37,5 +38,10 @@ internal actual class DownloadSubtitleStorage actual constructor(localVideoUri: 
     private fun file(fileName: String): File {
         require(fileName.isNotBlank() && File(fileName).name == fileName && fileName != "." && fileName != "..")
         return File(directory, fileName)
+    }
+
+    private companion object {
+        /** Opening an AtomicFile throws away what is being written to it at that moment. */
+        val LOCK = Any()
     }
 }

@@ -3,6 +3,7 @@ package com.nuvio.app.features.library
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.ADDON_LIBRARY_RESOURCE
 import com.nuvio.app.features.addons.AddonEventDispatcher
@@ -28,6 +29,7 @@ import com.nuvio.app.features.tracking.supportsContentType
 import com.nuvio.app.features.tracking.effectiveLibrarySourceMode as resolveEffectiveLibrarySourceMode
 import com.nuvio.app.features.tracking.providerId
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watched.watchedItemTypeAliases
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -334,6 +336,11 @@ object LibraryRepository {
     }
 
     private fun toggleLocalSavedInternal(item: LibraryItem): TrackingMembershipApplyResult {
+        val saved = savedTwins(item.id, item.type)
+        if (saved.any { it.id != item.id }) {
+            saved.forEach { removeLocal(it.id, it.type) }
+            return TrackingMembershipApplyResult(addedStatus = null)
+        }
         val savedItem = item.copy(savedAtEpochMs = LibraryClock.nowEpochMs(), statusUpdatedAt = 0L)
         val initialStatus = initialStatus(savedItem)
         val result = localState.toggle(savedItem.copy(status = initialStatus))
@@ -376,7 +383,8 @@ object LibraryRepository {
     fun remove(id: String) {
         ensureLoaded()
         val removedType = if (AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) savedItem(id)?.type else null
-        val result = localState.removeById(id)
+        val results = SameTitles.twins.value.of(id).map { localState.removeById(it) }
+        val result = results.last().copy(affectedCount = results.sumOf { it.affectedCount })
         if (result.affectedCount > 0) {
             removedType?.let { type ->
                 AddonEventDispatcher.library(type = type, id = id, action = AddonLibraryAction.LIBRARY_REMOVE)
@@ -393,6 +401,11 @@ object LibraryRepository {
 
     private fun remove(id: String, type: String) {
         ensureLoaded()
+        savedTwins(id, type).forEach { removeLocal(it.id, it.type) }
+        removeLocal(id, type)
+    }
+
+    private fun removeLocal(id: String, type: String) {
         val result = localState.remove(id, type)
         if (result.affectedCount > 0) {
             log.i {
@@ -410,9 +423,9 @@ object LibraryRepository {
         activeLibraryProvider()?.let { provider -> return provider.contains(id, type) }
 
         return if (type != null) {
-            localState.contains(id, type)
+            localState.contains(id, type) || savedTwins(id, type).isNotEmpty()
         } else {
-            localState.containsId(id)
+            SameTitles.twins.value.of(id).any(localState::containsId)
         }
     }
 
@@ -421,7 +434,15 @@ object LibraryRepository {
 
         activeLibraryProvider()?.let { provider -> return provider.membershipLookup() }
 
-        val keys = localState.keys()
+        val twins = SameTitles.twins.value
+        val keys = localState.keys().toMutableSet()
+        if (!twins.isEmpty) {
+            localState.snapshot().items.mapNotNull { item -> twins.main(item.type, item.id) }.distinct().forEach { main ->
+                twins.of(main.type, main.id).forEach { twin ->
+                    watchedItemTypeAliases(twin.type).forEach { type -> keys += libraryItemKey(twin.id, type) }
+                }
+            }
+        }
         return LibraryMembershipLookup { itemId, itemType -> libraryItemKey(itemId, itemType) in keys }
     }
 
@@ -430,7 +451,7 @@ object LibraryRepository {
 
         activeLibraryProvider()?.let { provider -> return provider.find(id) }
 
-        return localState.findById(id)
+        return SameTitles.twins.value.of(id).firstNotNullOfOrNull(localState::findById)
     }
 
     fun libraryListTabs(item: LibraryItem? = null): List<TrackingLibraryTab> =
@@ -456,7 +477,7 @@ object LibraryRepository {
 
     suspend fun getMembershipSnapshot(item: LibraryItem): Map<String, Boolean> {
         ensureLoaded()
-        val localStatus = localState.find(item.id, item.type)?.effectiveStatus
+        val localStatus = findLocal(item.id, item.type)?.effectiveStatus
         val memberships = linkedMapOf<String, Boolean>()
         if (!item.isServerItem) {
             TrackingProviderRegistry.connectedLibraryProviders().forEach { provider ->
@@ -504,7 +525,7 @@ object LibraryRepository {
     ): TrackingMembershipApplyResult {
         ensureLoaded()
         val localDesired = selectedLocalLibraryStatus(desiredMembership)
-        val currentLocalStatus = localState.find(item.id, item.type)?.effectiveStatus
+        val currentLocalStatus = findLocal(item.id, item.type)?.effectiveStatus
         val profileId = localState.snapshot().token.profileId
         val requestedChanges = TrackingProviderRegistry.connectedLibraryProviders()
             .filter { provider -> targetProviderIds == null || provider.providerId in targetProviderIds }
@@ -560,7 +581,7 @@ object LibraryRepository {
     }
 
     private fun applyLocalStatus(item: LibraryItem, status: TrackingListStatus?) {
-        val existing = localState.find(item.id, item.type)
+        val existing = findLocal(item.id, item.type)
         when {
             status == null -> remove(item.id, item.type)
             existing == null -> save(item.copy(status = status, statusUpdatedAt = 0L))
@@ -614,7 +635,7 @@ object LibraryRepository {
             .firstOrNull { provider -> provider.snapshot().tabs.any { tab -> tab.key == listKey } }
         val isLocalList = isLocalLibraryStatusKey(listKey)
         val currentMembership = if (isLocalList) {
-            localLibraryMembership(localState.find(item.id, item.type)?.effectiveStatus)
+            localLibraryMembership(findLocal(item.id, item.type)?.effectiveStatus)
         } else {
             targetProvider?.membership(item).orEmpty()
         }
@@ -696,6 +717,18 @@ object LibraryRepository {
         pushJob.start()
     }
 
+    internal fun onSameTitlesChanged() = publish()
+
+    /** What is saved on this device of a title that is known under more than one id. */
+    private fun savedTwins(id: String, type: String): List<LibraryItem> {
+        val twins = SameTitles.twins.value
+        twins.main(type, id) ?: return emptyList()
+        val ids = twins.of(type, id).mapTo(HashSet()) { it.id }
+        return localState.snapshot().items.filter { it.id in ids && it.type.isEpisodicType() == type.isEpisodicType() }
+    }
+
+    private fun findLocal(id: String, type: String): LibraryItem? = localState.find(id, type) ?: savedTwins(id, type).firstOrNull()
+
     private fun publish() {
         val localSnapshot = localState.snapshot()
         localState.runIfCurrent(localSnapshot) {
@@ -718,7 +751,7 @@ object LibraryRepository {
             return
         }
 
-        val items = localSnapshot.items
+        val items = SameTitles.twins.value.library(localSnapshot.items)
             .sortedByDescending { it.savedAtEpochMs }
         val sections = localLibraryStatusSections(items)
 

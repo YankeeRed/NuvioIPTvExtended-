@@ -614,6 +614,8 @@ data class LiveTvSettings(
     val groupIcons: Boolean = true,
     /** Download in the menu on a title's page. */
     val showDownloadButton: Boolean = true,
+    /** A title that was added from several sources is there once, with one watch history. */
+    val mergeSameTitles: Boolean = true,
     val detailedGuideRows: Boolean = false,
     val twoLineChannelNames: Boolean = false,
     val videosEnabled: Boolean = false,

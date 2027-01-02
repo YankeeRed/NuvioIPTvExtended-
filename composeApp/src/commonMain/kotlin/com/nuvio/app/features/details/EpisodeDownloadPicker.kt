@@ -60,6 +60,7 @@ import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.downloads.DownloadWatchStatus
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.downloads.watchStatusOf
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.search.SeasonPackDialog
 import com.nuvio.app.features.settings.SettingsSwitchRow
@@ -227,7 +228,8 @@ internal fun EpisodeDownloadPicker(
             DownloadsRepository.uiState
         }.collectAsStateWithLifecycle()
         val saved = remember(downloads, currentMeta.id) {
-            downloads.items.filter { it.parentMetaId == currentMeta.id }.associateBy { it.seasonNumber to it.episodeNumber }
+            val ids = SameTitles.twins.value.of(currentMeta.id)
+            downloads.items.filter { it.parentMetaId in ids }.associateBy { it.seasonNumber to it.episodeNumber }
         }
         val choices by DownloadsRepository.smartSettings.collectAsStateWithLifecycle()
         fun searchOf(episode: MetaVideo) = DownloadPicks.searchOf(profileId, currentMeta.id, episode.season, episode.episode)

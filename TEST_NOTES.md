@@ -25,6 +25,9 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Every title is in your library once.** A show or movie you added from different places, such as an anime list, AIOStreams and Nuvio, is now one entry with one watch history. What you watched under either of them counts, it is once in Continue Watching, and removing it removes it everywhere.
+  - Titles are the same when they share an IMDb or TMDB id, or have the same name, kind and first year. The public anime list links Kitsu, MyAnimeList, AniList and AniDB entries to their show. Later seasons and second halves that an anime list keeps as titles of their own stay separate, because their episode numbers start over.
+  - Nothing is deleted: both entries stay stored and are only shown as one. To see them apart again, turn off Settings › Tracking › One entry per title. Applies to the library and history kept by Nuvio, not to lists kept by Trakt, Simkl or MDBList.
 - **Downloads from add-ons and TorBox go to your folder too.** Pick one in Settings › Downloads › Movies & TV and every new download ends up there, where a file manager can see it. They stay on the phone even if you remove the app.
   - A download is made inside the app first and moved once it is complete, so it needs room for the file twice for a moment. If the folder is full or its drive is not connected, the download stays inside the app and still plays. Subtitles stay inside the app. What you downloaded before is not moved. Both players can play from the folder.
 - **The folder button on Downloads works.** It opens the folder you picked. If you picked none, it says where your downloads are.

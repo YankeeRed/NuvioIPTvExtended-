@@ -3,6 +3,7 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.features.cloud.EpisodeNumber
 import com.nuvio.app.features.cloud.ovasAfterSeasons
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.buildP2pMagnetUri
 import com.nuvio.app.features.player.SubtitleRequestExtras
@@ -115,8 +116,9 @@ object DownloadsRepository {
             items.savedCopies(EpisodeLookup(normalizedParentMetaId, seasonNumber, episodeNumber, showName, episodeName))
                 .firstOrNull { it.hasPlayableLocalFile() }
         } else {
+            val sameIds = SameTitles.twins.value.of(normalizedParentMetaId)
             items.firstOrNull { item ->
-                item.parentMetaId == normalizedParentMetaId &&
+                item.parentMetaId in sameIds &&
                     item.seasonNumber == null &&
                     item.episodeNumber == null &&
                     item.hasPlayableLocalFile()

@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.details.components.DetailTvAction
 import com.nuvio.app.features.details.components.LocalDetailTvAction
 import com.nuvio.app.features.details.components.TicketDetailsTheme
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.watching.domain.isSeriesLikeWatchingContentType
+import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.navigation.DetailRoute
 import com.nuvio.app.navigation.EntityBrowseRoute
 import com.nuvio.app.navigation.NuvioNavigator
@@ -94,7 +96,22 @@ internal fun DetailsDestination(
     animatedVisibilityScope: AnimatedVisibilityScope,
     onDownloadEpisode: ContentPlayAction? = null,
 ) {
-    val onBack = rememberGuardedPopBackStack(navController, route)
+    val openedRoute = route
+    val onBack = rememberGuardedPopBackStack(navController, openedRoute)
+    // A title is always opened under the same id, whichever source it was picked from, so it has one watch history.
+    val twins by SameTitles.twins.collectAsStateWithLifecycle()
+    @Suppress("NAME_SHADOWING")
+    val route = remember(openedRoute, twins) {
+        twins.main(openedRoute.type, openedRoute.id)?.takeIf { it.id != openedRoute.id }?.let { main ->
+            openedRoute.copy(
+                type = main.type,
+                id = main.id,
+                episodeFocus = openedRoute.episodeFocus?.let { focus ->
+                    focus.copy(videoId = buildPlaybackVideoId(main.id, focus.seasonNumber, focus.episodeNumber, focus.videoId))
+                },
+            )
+        } ?: openedRoute
+    }
     if (route.chooseDownloadEpisode && onDownloadEpisode != null) {
         EpisodeDownloadPicker(
             type = route.type,

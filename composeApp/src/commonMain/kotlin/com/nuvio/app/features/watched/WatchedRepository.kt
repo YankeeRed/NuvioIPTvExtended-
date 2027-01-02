@@ -8,6 +8,7 @@ import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.ADDON_LIBRARY_RESOURCE
 import com.nuvio.app.features.addons.AddonEventDispatcher
 import com.nuvio.app.features.addons.AddonLibraryAction
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
@@ -905,7 +906,9 @@ object WatchedRepository {
                 ?.let { providerId -> dirtyProviderKeys.getOrPut(providerId, ::mutableSetOf) }
                 ?: dirtyNuvioKeys
             var extraKeysChanged = false
-            val removed = items.mapNotNull { watchedItem ->
+            val removed = items.flatMap { item ->
+                SameTitles.twins.value.of(item.type, item.id).map { item.copy(id = it.id, type = it.type) }
+            }.mapNotNull { watchedItem ->
                 val keys = watchedItemKeys(
                     type = watchedItem.type,
                     id = watchedItem.id,
@@ -953,7 +956,7 @@ object WatchedRepository {
     ): Boolean {
         ensureLoaded()
         val source = activeSource
-        val keys = watchedItemKeys(type = type, id = id, season = season, episode = episode)
+        val keys = SameTitles.twins.value.of(type, id).flatMapTo(linkedSetOf()) { watchedItemKeys(it.type, it.id, season, episode) }
         val stored = itemsStore.read { nuvioItems, providerItems, _, _ ->
             source.providerId?.let { providerId ->
                 providerItems[providerId]?.let { itemsByKey -> keys.any(itemsByKey::containsKey) } == true
@@ -1146,12 +1149,15 @@ object WatchedRepository {
         }
     }
 
+    internal fun onSameTitlesChanged() = publish()
+
     private fun publish() {
         val (nuvioItems, providerItems) = itemsStore.read { storedNuvioItems, storedProviderItems, _, _ ->
             storedNuvioItems.values.toList() to storedProviderItems.mapValues { (_, itemsByKey) ->
                 itemsByKey.values.toList()
             }
         }
+        val twins = SameTitles.twins.value
         val items = watchedItemsForSource(
             source = activeSource,
             nuvioItems = nuvioItems,
@@ -1159,10 +1165,12 @@ object WatchedRepository {
         )
             .map(WatchedItem::normalizedMarkedAt)
             .sortedByDescending { it.markedAtEpochMs }
+            .let(twins::watched)
         val fullyWatchedSeriesKeys = fullyWatchedSeriesKeysForSource(activeSource)
         val watchedKeys = items.mapTo(linkedSetOf()) {
             watchedItemKey(it.type, it.id, it.season, it.episode)
         }
+        watchedKeys += twins.otherKeys(items)
         // Merge extra watched keys from providers (e.g. Simkl anime alternate IDs)
         activeSource.providerId?.let { providerId ->
             providerExtraWatchedKeys[providerId]?.let { extraKeys -> watchedKeys += extraKeys }
@@ -1171,7 +1179,7 @@ object WatchedRepository {
         val hasLoadedRemoteItems = activeSource.providerId
             ?.let(providersLoadedFromRemote::contains)
             ?: nuvioHasLoadedRemote
-        _fullyWatchedSeriesKeys.value = fullyWatchedSeriesKeys + expandedSiblingKeys
+        _fullyWatchedSeriesKeys.value = fullyWatchedSeriesKeys + expandedSiblingKeys + twins.otherSeriesKeys(fullyWatchedSeriesKeys)
         _uiState.value = WatchedUiState(
             items = items,
             watchedKeys = watchedKeys,

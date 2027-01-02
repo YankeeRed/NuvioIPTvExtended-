@@ -13,6 +13,7 @@ import com.nuvio.app.features.cloud.cloudStream
 import com.nuvio.app.features.cloud.episodes
 import com.nuvio.app.features.cloud.namesSeveralSeasons
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import kotlinx.coroutines.CancellationException
@@ -49,7 +50,7 @@ internal fun cloudSeasonPicks(
 
 /** The episodes of [showId] in Downloads, saved or on their way. One that failed can be started again. */
 internal fun savedEpisodes(downloads: List<DownloadItem>, showId: String): Set<Pair<Int?, Int?>> = downloads
-    .filter { it.parentMetaId == showId && it.status != DownloadStatus.Failed }
+    .filter { it.parentMetaId in SameTitles.twins.value.of(showId) && it.status != DownloadStatus.Failed }
     .map { it.seasonNumber to it.episodeNumber }
     .toSet()
 

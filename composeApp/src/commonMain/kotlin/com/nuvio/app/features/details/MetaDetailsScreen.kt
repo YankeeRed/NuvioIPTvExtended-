@@ -110,6 +110,7 @@ import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.features.details.components.LocalDetailTvAction
 import com.nuvio.app.features.details.components.TicketDetailOverview
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.tv.link.canPlayOnTv
 import com.nuvio.app.tv.link.playTitleOnTv
 import dev.chrisbanes.haze.hazeSource
@@ -369,6 +370,7 @@ fun MetaDetailsScreen(
     LaunchedEffect(displayedMeta?.id) {
         deferredMetaWorkAllowed = false
         if (displayedMeta != null) {
+            SameTitles.onOpened(displayedMeta)
             delay(250)
             deferredMetaWorkAllowed = true
         }

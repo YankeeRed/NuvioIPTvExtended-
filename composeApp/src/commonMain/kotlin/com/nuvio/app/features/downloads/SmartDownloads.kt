@@ -11,6 +11,7 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.features.livetv.data.LiveTvDirs
 import com.nuvio.app.features.livetv.data.LiveTvFiles
 import com.nuvio.app.features.livetv.ondemand.OnDemandStreams
@@ -405,7 +406,7 @@ internal object SmartDownloads {
     }
 
     private fun isSaved(showId: String, video: MetaVideo) = DownloadsRepository.uiState.value.items.any {
-        it.parentMetaId == showId && it.seasonNumber == video.season && it.episodeNumber == video.episode
+        it.parentMetaId in SameTitles.twins.value.of(showId) && it.seasonNumber == video.season && it.episodeNumber == video.episode
     }
 
     /** What would be removed right now with [settings]. */
