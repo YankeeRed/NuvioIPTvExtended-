@@ -39,23 +39,5 @@ Keep every item on one line.
   - The sign-in is kept encrypted on the device and gets a new key by itself. Signing out deletes it.
 - **Your server can be built into the app.** When it is, a new device only asks for a code instead of the address.
   - The address is locked inside the app with that code, and the build takes both from the repository secrets HOME_SERVER_URL and HOME_SERVER_CODE (at least 12 letters). Without them the button isn't there.
-- **The remote no longer ends up on old pages.** On the TV, the frame in Music sat beside the buttons: it was on the page behind the one you saw. Pages behind another one are now out of the remote's reach.
-  - Covers Music and Free-Tube opened from the menu, and lyrics, queue and info over Now Playing. A panel that opens takes the remote to its first button and keeps it until you press Back.
-- **The orange frame follows the remote on the "Who's watching" page.** On the TV the frame stayed on the first profile while you were already on another one.
-  - The frame was only redrawn when the page itself changed. Now every press of the remote moves it, on all pages.
-- **No more code that can't work on the sign-in page.** With your own server, the page offered a code for nuvio.tv/link. That website only knows Nuvio's own accounts, so it always said the code was invalid. Use Set up with my phone instead.
-  - With your own server the nuvio.tv button and the link sign-in are gone; with Nuvio's own server they stay as they were.
-- **Play on TV.** A TV button in the player, on movie, show and anime pages, in the menu of an episode and in the menu of a Live TV channel starts the video in Starfish on your TV. From the player it goes on at the same second with the same source, sound and subtitles, and the phone stops.
-  - Starfish must be open on the TV with a profile picked, and both must be on the same Wi-Fi. The first time you type a code the TV shows.
-  - From a title's page the TV looks for the source itself, by its own player settings. Live TV uses the TV's own channel when it has it.
-  - Videos saved on the phone, and special links of some portal providers, can't go to the TV. Torrents need torrent playing to be allowed on the TV; otherwise it looks for another source.
-- **Your phone is the TV's remote and keyboard.** Settings › System › Phone and TV › Open the remote gives you arrows, OK, Back, pause, skip and volume. When the TV is on a text box, type it on the phone.
-  - While the TV plays, a small TV tab stays at the right edge of the app to open the remote again.
-  - What the two say to each other is encrypted, and only paired phones get in. On the TV you can forget a phone again.
-  - If a VPN app keeps the TV out of the list, type the address that the TV shows under its code.
-  - Volume only works on TVs and boxes that let apps change it.
-- **Set up with my phone: no more typing your server address on the TV.** The TV's sign-in page has a new button that shows a code. Type it in Starfish on your phone, tap Sign it in, and the TV goes to your server and your account.
-  - The same works for a new phone: press Set up with my other phone on it, and use Set up another device on the one that is signed in.
-  - If your server doesn't allow signing in this way, only the address is filled in and you can type the rest from the phone.
 
 
