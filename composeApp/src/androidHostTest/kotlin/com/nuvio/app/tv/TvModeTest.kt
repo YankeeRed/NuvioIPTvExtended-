@@ -1,8 +1,5 @@
 package com.nuvio.app.tv
 
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusManager
 import android.app.Application
 import android.graphics.Bitmap
 import android.view.KeyEvent
@@ -134,10 +131,8 @@ class TvModeTest {
         val covered = mutableStateOf(false)
         val on = mutableStateOf("")
         lateinit var input: InputModeManager
-        lateinit var focus: FocusManager
         compose.setContent {
             input = LocalInputModeManager.current
-            focus = LocalFocusManager.current
             Box(Modifier.fillMaxSize()) {
                 RootTabHost(AppScreenTab.Home, covered = covered.value) {
                     LazyColumn { items(4) { i -> Box(Modifier.size(300.dp, 60.dp).onFocusChanged { if (it.isFocused) on.value = "old $i" }.clickable { }) } }
@@ -149,14 +144,16 @@ class TvModeTest {
             }
         }
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard); front.requestFocus(); focus.moveFocus(FocusDirection.Down) }
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard); front.requestFocus() }
+        val root = compose.activity.window.decorView as ViewGroup
+        compose.runOnIdle { assertTrue(TvFocus.move(root, TvFocus.Way.DOWN)) }
         compose.runOnIdle { assertTrue(on.value.startsWith("old"), on.value) }
         // Left on the page that gets covered: that is noticed.
         compose.runOnIdle { covered.value = true }
         compose.waitForIdle()
-        val root = compose.activity.window.decorView as ViewGroup
         compose.runOnIdle { assertTrue(TvFocus.lost(root)) }
-        compose.runOnIdle { front.requestFocus(); focus.moveFocus(FocusDirection.Down) }
+        compose.runOnIdle { front.requestFocus() }
+        compose.runOnIdle { assertTrue(TvFocus.move(root, TvFocus.Way.DOWN)) }
         compose.runOnIdle { assertEquals("second", on.value); assertFalse(TvFocus.lost(root)) }
     }
 

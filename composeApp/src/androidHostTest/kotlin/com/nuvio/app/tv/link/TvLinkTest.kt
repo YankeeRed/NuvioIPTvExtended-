@@ -123,8 +123,20 @@ class TvLinkTest {
         }
     }
 
-    @Test fun overTheNetworkAVideoReachesTheTv() = runBlocking {
-        withTimeout(60_000) {
+    /** The TV asks the main thread what is playing, so that thread has to stay free for it. */
+    private fun besideTheMainThread(run: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
+        val all = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).async { withTimeout(60_000) { run() } }
+        val until = System.nanoTime() + 90_000_000_000
+        while (!all.isCompleted && System.nanoTime() < until) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(5)
+        }
+        assertTrue(all.isCompleted, "Never ended")
+        runBlocking { all.await() }
+    }
+
+    @Test fun overTheNetworkAVideoReachesTheTv() = besideTheMainThread {
+        run {
             val serving = launch(Dispatchers.Default) { TvLinkNet.serve("tv-tv-tv-tv", "Living room", TvLinkHost::onPhone) }
             TvLinkHost.showCode()
             val code = assertNotNull(TvLinkHost.state.value.code)
