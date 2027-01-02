@@ -5,7 +5,11 @@ import java.io.File
 import java.net.URI
 
 internal actual class DownloadSubtitleStorage actual constructor(localVideoUri: String) {
-    private val directory = File(File(URI(localVideoUri)).path + ".subtitles")
+    // They stay inside the app when the video moves to the picked folder.
+    private val directory = File(
+        if (localVideoUri.startsWith("content:")) (DownloadsPlatformDownloader.insideFile(localVideoUri)?.path ?: "missing") + ".subtitles"
+        else File(URI(localVideoUri)).path + ".subtitles",
+    )
 
     actual fun read(fileName: String): String? =
         runCatching { AtomicFile(file(fileName)).readFully().decodeToString() }.getOrNull()

@@ -2581,10 +2581,11 @@ private class NuvioLibmpvView(
             startFraction != null -> String.format(Locale.US, "start=%.4f%%", startFraction * 100f)
             else -> null
         }
+        val mpvFile = sourceUrl.openDocumentForMpv() ?: sourceUrl.toMpvSource()
         if (startOption != null) {
-            mpv.command("loadfile", sourceUrl.toMpvSource(), "replace", "-1", startOption)
+            mpv.command("loadfile", mpvFile, "replace", "-1", startOption)
         } else {
-            mpv.command("loadfile", sourceUrl.toMpvSource(), "replace")
+            mpv.command("loadfile", mpvFile, "replace")
         }
         currentSourceAudioUrl?.takeIf { it.isNotBlank() }?.let { sourceAudioUrl ->
             mpv.command("audio-add", sourceAudioUrl.toMpvSource(), "auto")
@@ -2650,6 +2651,12 @@ private class NuvioLibmpvView(
                 }
             }
         }
+    }
+
+    /** mpv knows no documents: it gets the opened file of one, and closes it itself. */
+    private fun String.openDocumentForMpv(): String? {
+        if (!startsWith("content:", ignoreCase = true)) return null
+        return runCatching { context.contentResolver.openFileDescriptor(Uri.parse(this), "r")?.let { "fdclose://${it.detachFd()}" } }.getOrNull()
     }
 
     private fun String.toMpvSource(): String =

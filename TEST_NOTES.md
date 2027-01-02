@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Downloads from add-ons and TorBox go to your folder too.** Pick one in Settings › Downloads › Movies & TV and every new download ends up there, where a file manager can see it. They stay on the phone even if you remove the app.
+  - A download is made inside the app first and moved once it is complete, so it needs room for the file twice for a moment. If the folder is full or its drive is not connected, the download stays inside the app and still plays. Subtitles stay inside the app. What you downloaded before is not moved. Both players can play from the folder.
 - **The folder button on Downloads works.** It opens the folder you picked. If you picked none, it says where your downloads are.
   - It used to open the app's own private folder, which no file manager can show. Downloads from add-ons and debrid still stay inside the app, and it tells you so.
 - **A long folder name no longer squeezes the text beside it.** In Settings › Downloads it now goes on over two lines.

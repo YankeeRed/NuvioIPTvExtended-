@@ -996,6 +996,7 @@ internal fun MainAppContent(
                 item.folder?.let { folder ->
                     coroutineScope.launch { NuvioToastController.show(getString(Res.string.playlist_download_reconnect, folder.label)) }
                 }
+                if (item.inPickedFolder) coroutineScope.launch { NuvioToastController.show(getString(Res.string.downloads_folder_away)) }
                 return
             }
             if (item.isFile) {

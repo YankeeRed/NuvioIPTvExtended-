@@ -71,6 +71,51 @@ class PlaylistFolderDownloadTest {
         prefs.edit().clear().commit()
     }
 
+    @Test fun anAddOnDownloadMovesToTheFolderWhenItIsDone(): Unit = runBlocking {
+        val scheduler = DownloadsPlatformDownloader.scheduler(context)
+        DownloadsStorage.initialize(context)
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(Buffer().write(video)))
+            val item = downloadItem(server.url("/addon.mp4").toString(), "addon.mp4")
+            assertFalse(scheduler.execute(scheduler.store.begin(item, moveTo = folder)) { })
+            val saved = assertNotNull(scheduler.store.get(item.fileName)).item
+            assertEquals(DownloadStatus.Completed, saved.status, saved.errorMessage)
+            assertTrue(saved.inPickedFolder)
+            assertContentEquals(video, context.contentResolver.openInputStream(Uri.parse(saved.localFileUri))!!.use { it.readBytes() })
+            assertFalse(File(scheduler.directory, item.fileName).exists())
+            assertFalse(File(provider.directory, "${item.fileName}.part").exists())
+
+            // Its subtitles stayed inside the app, and are still found.
+            DownloadSubtitleStorage(File(scheduler.directory, item.fileName).toURI().toString()).write("0.srt", "words")
+            assertNotNull(DownloadSubtitleStorage(saved.localFileUri!!).localFileUri("0.srt"))
+
+            DownloadsStorage.savePayload(buildJsonObject { put("items", Json.encodeToJsonElement(listOf(saved))) }.toString())
+            DownloadsRepository.onProfileChanged()
+            provider.mounted = false
+            assertFalse(DownloadsRepository.cancelDownload(saved.id))
+            provider.mounted = true
+            // Deleted with a file manager: the entry can still go.
+            assertTrue(File(provider.directory, item.fileName).delete())
+            assertTrue(DownloadsRepository.cancelDownload(saved.id))
+            assertTrue(DownloadsRepository.uiState.value.items.isEmpty())
+        }
+    }
+
+    @Test fun aDownloadStaysInsideTheAppWhenTheFolderIsAway(): Unit = runBlocking {
+        val scheduler = AndroidDownloadScheduler(context)
+        provider.mounted = false
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(Buffer().write(video)))
+            val item = downloadItem(server.url("/inside.mp4").toString(), "inside.mp4")
+            assertFalse(scheduler.execute(scheduler.store.begin(item, moveTo = folder)) { })
+            val saved = assertNotNull(scheduler.store.get(item.fileName)).item
+            assertEquals(DownloadStatus.Completed, saved.status, saved.errorMessage)
+            assertFalse(saved.inPickedFolder)
+            assertContentEquals(video, File(scheduler.directory, item.fileName).readBytes())
+            File(scheduler.directory, item.fileName).delete()
+        }
+    }
+
     @Test fun documentOperationsWork() {
         val docs = AndroidDownloadDocuments(context.contentResolver, folder)
         val partial = docs.createPartial("source.mp4")

@@ -139,7 +139,7 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
         PersistedSubtitleSelectionType.ADDON -> {
             if (!isUserExplicitSubtitleSelection) {
                 val fetchKey = addonSubtitleFetchKey.takeUnless {
-                    activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
+                    com.nuvio.app.features.downloads.isDownloadedVideo(activeSourceUrl) && externalSubtitles.isNotEmpty()
                 }
                 if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return false
 

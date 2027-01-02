@@ -77,6 +77,10 @@ data class DownloadItem(
     val isFile: Boolean
         get() = contentType == DownloadFileContentType
 
+    /** Moved to the folder picked for downloads once it was done; only then is its address a document. */
+    val inPickedFolder: Boolean
+        get() = folder == null && localFileUri?.startsWith("content://") == true
+
     val isPlayable: Boolean
         get() = status == DownloadStatus.Completed && !localFileUri.isNullOrBlank()
 

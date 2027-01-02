@@ -378,7 +378,7 @@ object DownloadsRepository {
         ensureLoaded()
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return true
 
-        val completedInFolder = item.folder != null && item.status == DownloadStatus.Completed
+        val completedInFolder = (item.folder != null || item.inPickedFolder) && item.status == DownloadStatus.Completed
         if (completedInFolder) {
             // Keep the entry and its document URI until the removable drive confirms deletion.
             if (!DownloadsPlatformDownloader.removeFile(item.localFileUri)) return false

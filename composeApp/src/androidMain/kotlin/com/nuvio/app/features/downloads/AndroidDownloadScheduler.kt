@@ -64,7 +64,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
 
     fun enqueue(item: DownloadItem): AndroidDownloadTransfer {
         val previous = store.get(item.fileName)
-        val transfer = store.begin(item)
+        val moveTo = if (item.folder == null) pickedDownloadFolder(context, com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) else null
+        val transfer = store.begin(item, moveTo)
         val existing = previous?.generation == transfer.generation
         if (!existing) DownloadRetries.set(item.id, null)
         // Both start by themselves, which Android only takes as ordinary work once the app is off the screen.
@@ -144,6 +145,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
             pause(item.fileName)
             transfer = store.get(item.fileName) ?: transfer
         }
+        // Moved to the folder, and closed before the app let go of its own copy.
+        if (transfer.item.status == DownloadStatus.Completed && transfer.item.inPickedFolder) File(directory, item.fileName).delete()
         return transfer.item
     }
 
@@ -265,14 +268,24 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 if (partial != destination && !partial.renameTo(destination)) {
                     throw IOException("Could not finalize the downloaded file")
                 }
+                current
+            }
+            val moved = if (isActive(transfer)) transfer.moveTo?.let { moveToFolder(destination, it) } else null
+            currentCoroutineContext().ensureActive()
+            val done = updateActive(transfer) { current ->
                 val bytes = destination.length()
                 current.copy(item = current.item.copy(
                     status = DownloadStatus.Completed,
-                    localFileUri = destination.toURI().toString(),
+                    localFileUri = moved?.toString() ?: destination.toURI().toString(),
                     downloadedBytes = bytes,
                     totalBytes = bytes,
                     errorMessage = null,
                 ))
+            }
+            if (moved != null) {
+                if (done?.item?.localFileUri == moved.toString()) destination.delete()
+                // Cancelled while it was copied.
+                else if (store.get(fileName) == null) runCatching { DocumentsContract.deleteDocument(context.contentResolver, moved) }
             }
             false
         } catch (cancelled: CancellationException) {
@@ -288,6 +301,17 @@ internal class AndroidDownloadScheduler(val context: Context) {
             retry
         } finally {
             if (client !== downloadHttpClient) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
+        }
+    }
+
+    /** Null when the folder doesn't take it: it is full, or its drive isn't there. The download is kept inside the app then. */
+    private suspend fun moveToFolder(file: File, folder: DownloadFolder): Uri? = withContext(Dispatchers.IO) {
+        try {
+            AndroidDownloadDocuments(context.contentResolver, folder).copyIn(file)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         }
     }
 

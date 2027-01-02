@@ -1214,5 +1214,7 @@
     <string name="tvlink_copy_failed">That didn&apos;t work. Try again.</string>
     <string name="tvlink_copied_title">Copied from your phone</string>
     <string name="downloads_folder_inside">These downloads are kept inside the app. Pick a folder under the gear to open it here</string>
-    <string name="downloads_folder_partly">Downloads from add-ons are kept inside the app, so they aren&apos;t in this folder</string>
+    <string name="downloads_folder_partly">Older downloads are still inside the app, so they aren&apos;t in this folder</string>
+    <string name="downloads_folder_desc">Movies and shows save here. Without a folder they stay inside the app</string>
+    <string name="downloads_folder_away">The download folder can&apos;t be reached right now. Connect the drive, or pick the folder again</string>
 </resources>

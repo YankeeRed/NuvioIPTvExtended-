@@ -19,6 +19,8 @@ internal data class AndroidDownloadTransfer(
     val retryCount: Int = 0,
     val partialDocumentUri: String? = null,
     val readyToPublishBytes: Long? = null,
+    /** Where the finished file goes; it is downloaded inside the app first. */
+    val moveTo: DownloadFolder? = null,
 )
 
 internal class AndroidDownloadStore(private val directory: File) {
@@ -29,7 +31,7 @@ internal class AndroidDownloadStore(private val directory: File) {
 
     fun get(fileName: String): AndroidDownloadTransfer? = state.value[fileName]
 
-    fun begin(item: DownloadItem): AndroidDownloadTransfer = synchronized(lock) {
+    fun begin(item: DownloadItem, moveTo: DownloadFolder? = null): AndroidDownloadTransfer = synchronized(lock) {
         val previous = get(item.fileName)?.takeIf { it.item.id == item.id }
         if (previous?.item?.status == DownloadStatus.Downloading) return@synchronized previous
         val transfer = AndroidDownloadTransfer(
@@ -39,6 +41,7 @@ internal class AndroidDownloadStore(private val directory: File) {
             validator = previous?.validator,
             partialDocumentUri = previous?.partialDocumentUri,
             readyToPublishBytes = previous?.readyToPublishBytes,
+            moveTo = moveTo,
         )
         save(transfer)
         transfer

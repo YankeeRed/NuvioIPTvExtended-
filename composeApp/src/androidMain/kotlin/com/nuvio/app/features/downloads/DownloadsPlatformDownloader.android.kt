@@ -32,6 +32,11 @@ internal actual object DownloadsPlatformDownloader {
         return downloadScheduler ?: AndroidDownloadScheduler(context.applicationContext).also { downloadScheduler = it }
     }
 
+    /** The file inside the app that [documentUri] was before it was moved to the picked folder. */
+    internal fun insideFile(documentUri: String): File? = downloadScheduler?.let { scheduler ->
+        scheduler.store.transfers.value.values.firstOrNull { it.item.localFileUri == documentUri }?.let { File(scheduler.directory, it.item.fileName) }
+    }
+
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =
         downloadScheduler?.store?.transfers?.value?.values?.toList().orEmpty()
 
@@ -76,7 +81,12 @@ internal actual object DownloadsPlatformDownloader {
         if (localFileUri.isNullOrBlank()) return false
         if (localFileUri.startsWith("content://")) {
             val resolver = appContext?.contentResolver ?: return false
-            return runCatching { DocumentsContract.deleteDocument(resolver, Uri.parse(localFileUri)) }.getOrDefault(false)
+            val uri = Uri.parse(localFileUri)
+            // Deleted with a file manager already is fine too.
+            return runCatching { DocumentsContract.deleteDocument(resolver, uri) }.getOrDefault(false) || runCatching {
+                val tree = DocumentsContract.buildTreeDocumentUri(uri.authority, DocumentsContract.getTreeDocumentId(uri))
+                AndroidDownloadDocuments(resolver, DownloadFolder(tree.toString(), "")).isGone(uri)
+            }.getOrDefault(false)
         }
         val file = localFileUri.toLocalFileOrNull() ?: return false
         return runCatching { file.delete() }.getOrDefault(false)
@@ -114,10 +124,12 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun openFile(localFileUri: String): Boolean {
         val context = appContext ?: return false
-        val file = localFileUri.toLocalFileOrNull()?.takeIf(File::isFile) ?: return false
+        val document = localFileUri.takeIf { it.startsWith("content://") }?.let(Uri::parse)
+        val file = if (document == null) localFileUri.toLocalFileOrNull()?.takeIf(File::isFile) ?: return false else null
         return runCatching {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            val known = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
+            val uri = document ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file!!)
+            val extension = file?.extension ?: uri.lastPathSegment.orEmpty().substringAfterLast('.', "")
+            val known = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.lowercase())
             // Many emulators and readers only list themselves for a general type.
             for (type in listOfNotNull(known, "application/octet-stream", "*/*").distinct()) {
                 val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, type)

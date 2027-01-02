@@ -78,6 +78,7 @@ import nuvio.composeapp.generated.resources.downloads_unlock_show
 import nuvio.composeapp.generated.resources.downloads_show_locked
 import nuvio.composeapp.generated.resources.downloads_show_unlocked
 import nuvio.composeapp.generated.resources.downloads_open_directory
+import nuvio.composeapp.generated.resources.downloads_folder_away
 import nuvio.composeapp.generated.resources.downloads_folder_inside
 import nuvio.composeapp.generated.resources.downloads_folder_partly
 import nuvio.composeapp.generated.resources.downloads_open_directory_failed
@@ -209,7 +210,7 @@ fun DownloadsScreen(
                     IconButton(
                         onClick = {
                             when (DownloadsPlatformDownloader.openDownloadsDirectory()) {
-                                OpenedFolder.OPENED -> if (uiState.items.any { it.status == DownloadStatus.Completed && it.folder == null }) NuvioToastController.show(folderPartlyText)
+                                OpenedFolder.OPENED -> if (uiState.items.any { it.status == DownloadStatus.Completed && it.folder == null && !it.inPickedFolder }) NuvioToastController.show(folderPartlyText)
                                 OpenedFolder.INSIDE_APP -> NuvioToastController.show(folderInsideAppText)
                                 OpenedFolder.NO_FILE_MANAGER -> NuvioToastController.show(noFileManagerText)
                             }
@@ -292,6 +293,7 @@ fun DownloadsScreen(
     val deleteItem = deleteItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
     if (deleteItem != null) {
         val reconnectMessage = deleteItem.folder?.let { stringResource(Res.string.playlist_download_reconnect, it.label) }
+            ?: if (deleteItem.inPickedFolder) stringResource(Res.string.downloads_folder_away) else null
         DeleteDownloadDialog(
             item = deleteItem,
             onConfirm = {

@@ -8,7 +8,7 @@ import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import kotlinx.coroutines.launch
 
 internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
-    if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) {
+    if (com.nuvio.app.features.downloads.isDownloadedVideo(activeSourceUrl) && externalSubtitles.isNotEmpty()) {
         SubtitleRepository.clear()
         return
     }
