@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **The remote no longer ends up on old pages.** On the TV, the frame in Music sat beside the buttons: it was on the page behind the one you saw. Pages behind another one are now out of the remote's reach.
+  - Covers Music and Free-Tube opened from the menu, and lyrics, queue and info over Now Playing. A panel that opens takes the remote to its first button and keeps it until you press Back.
 - **The orange frame follows the remote on the "Who's watching" page.** On the TV the frame stayed on the first profile while you were already on another one.
   - The frame was only redrawn when the page itself changed. Now every press of the remote moves it, on all pages.
 - **No more code that can't work on the sign-in page.** With your own server, the page offered a code for nuvio.tv/link. That website only knows Nuvio's own accounts, so it always said the code was invalid. Use Set up with my phone instead.

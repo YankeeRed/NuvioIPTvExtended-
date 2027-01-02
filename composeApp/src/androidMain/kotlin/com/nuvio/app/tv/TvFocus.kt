@@ -47,6 +47,10 @@ internal object TvFocus {
 
     fun here(root: ViewGroup): Here? = spots(root).firstOrNull { it.focused }?.let { Here(it.at, it.inMenu(root)) }
 
+    /** The remote is still on a button of a page that something else now covers. */
+    fun lost(root: ViewGroup): Boolean =
+        here(root) == null && nodes(root).any { (node, _) -> !node.layoutInfo.isPlaced && node.config.getOrNull(SemanticsProperties.Focused) == true }
+
     /**
      * Compose measures to the middle of a whole row, so from a small button at the side it jumps over a wide row of
      * tabs. Up or down from [from] stops at what it jumped over, as long as that is above or below where it started or ended.

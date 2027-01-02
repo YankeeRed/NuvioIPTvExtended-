@@ -32,6 +32,8 @@ internal fun RootTabHost(
     selectedTab: AppScreenTab,
     modifier: Modifier = Modifier,
     active: Boolean = true,
+    /** Another page lies over this one. On a TV it is then left out, or the remote would end up on buttons nobody sees. */
+    covered: Boolean = false,
     profileId: Int? = null,
     content: @Composable (AppScreenTab) -> Unit,
 ) {
@@ -67,7 +69,7 @@ internal fun RootTabHost(
         ) { measurables, constraints ->
             val placeable = measurables[displayedTabs.indexOf(selectedTab)].measure(constraints)
             layout(placeable.width, placeable.height) {
-                placeable.placeRelative(0, 0)
+                if (!(covered && TvMode.on)) placeable.placeRelative(0, 0)
             }
         }
     }

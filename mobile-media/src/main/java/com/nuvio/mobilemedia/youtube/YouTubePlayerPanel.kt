@@ -5,6 +5,7 @@
 
 package com.nuvio.mobilemedia.youtube
 
+import com.nuvio.mobilemedia.keepsRemote
 import com.nuvio.mobilemedia.R
 
 import androidx.activity.compose.BackHandler
@@ -106,7 +107,7 @@ internal fun YouTubePlayerPanel(videoId: String, vm: YouTubePlayerViewModel, pla
             shape = if (wide) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp) else RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         ) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
-                Column(Modifier.fillMaxSize().then(if (wide) Modifier.statusBarsPadding() else Modifier).navigationBarsPadding()) {
+                Column(Modifier.fillMaxSize().keepsRemote().then(if (wide) Modifier.statusBarsPadding() else Modifier).navigationBarsPadding()) {
                     Header(videoId, state.info, mode) {
                         when (mode) {
                             PanelMode.MAIN -> onDismiss()
