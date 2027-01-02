@@ -254,9 +254,12 @@ class TvModeTest {
         compose.runOnIdle { TvRemote.onKey(compose.activity, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)) { true } }
         // The page that opens takes the remote while this one is still there.
         compose.runOnIdle { TvMode.spot = 72f to 77f }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle { shown.value = false }
         compose.runOnIdle { shown.value = true }
+        // The page has to be there before the time it waits can pass.
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(4_000)
         compose.runOnIdle { assertEquals(900f to 300f, returned) }
     }
