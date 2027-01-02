@@ -88,7 +88,8 @@ while read -r what rest; do
     roam) ADB="$adb" python3 .github/tv-roam.py $rest < /dev/null ;;
     do) run_steps ".github/$rest" ;;
     wait) sleep "$rest" ;;
-    sh) "$adb" shell "$rest" < /dev/null ;;
+    # PKG stands for the app.
+    sh) "$adb" shell "${rest//PKG/$pkg}" < /dev/null ;;
     shot)
       timeout 60 "$adb" exec-out screencap -p < /dev/null > shot.png
       python3 -c "from PIL import Image; i=Image.open('shot.png').convert('RGB'); i.resize((1280,720)).save('shot.jpg',quality=72)" || continue
