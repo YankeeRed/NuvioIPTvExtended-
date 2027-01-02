@@ -189,6 +189,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         MusicAddonRegistry.init(app)
         MusicNavidrome.init(app)
         MusicNavidromeSync.init(app)
+        InternetArchive.init(app)
         restoreQueue(app)
 
         val selector = DefaultTrackSelector(app).apply {
@@ -487,6 +488,18 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         resumeVideoId = song.videoId
         resumePositionMs = target
         startPaused = !play
+        playCurrent()
+    }
+
+    /** Plays [song], another recording or form of the one playing, in its place in the queue. */
+    internal fun switchVersion(song: Song, startPositionMs: Long = 0L) {
+        val now = _state.value
+        val old = now.queue.getOrNull(now.index) ?: return
+        _state.update { it.copy(song = song, queue = it.queue.toMutableList().apply { set(now.index, song) }) }
+        originalQueue = originalQueue.map { if (it.videoId == old.videoId) song else it }
+        resumeVideoId = song.videoId
+        resumePositionMs = startPositionMs.coerceAtLeast(0L)
+        startPaused = !now.isPlaying && !now.isBuffering && now.error == null
         playCurrent()
     }
 
@@ -975,7 +988,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             if (!localUri.isNullOrBlank()) {
                 currentHeaders = MusicWebDav.headersFor(localUri)
                 appContext?.let { MusicPlaybackService.start(it) }
-                p.setMediaItem(song.toMediaItem(localUri))
+                p.setMediaItem(song.toMediaItem(if (song.fromArchive()) InternetArchive.playFrom(song) else localUri))
                 p.prepare()
                 applyResumePosition(p, song)
                 if (paused) p.playWhenReady = false else {
@@ -1076,7 +1089,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     private fun waitForConnection(song: Song, positionMs: Long, message: String) {
         val now = _state.value
         val saved = MusicDownloads.state.value.completed.mapTo(HashSet()) { it.videoId }
-        val offline = (now.index + 1..now.queue.lastIndex).firstOrNull { now.queue[it].localUri != null || now.queue[it].videoId in saved }
+        val offline = (now.index + 1..now.queue.lastIndex).firstOrNull { now.queue[it].localUri != null && !now.queue[it].fromArchive() || now.queue[it].videoId in saved }
         resumeVideoId = song.videoId
         resumePositionMs = positionMs
         _state.update { it.copy(isPlaying = false, isBuffering = true, error = null) }
@@ -1127,6 +1140,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         return when {
             id.startsWith("webdav:") -> "WebDAV"
             id.startsWith("navidrome:") -> "Navidrome"
+            song.fromArchive() -> "Internet Archive"
             id.startsWith("local:") || song.localUri != null -> "This device"
             MusicAddonRegistry.isAddonTrack(id) -> MusicAddonRegistry.sourceName(id) ?: "Addon"
             else -> "YouTube"

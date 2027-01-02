@@ -136,6 +136,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
     fun back() {
         when {
             showNowPlaying -> showNowPlaying = false
+            panel == "Archive" && InternetArchive.back() -> Unit
             panel.isNotEmpty() -> panel = if (panel == "Import") "Settings" else ""
             yoursOpen -> showYours = false
             detail.open -> {
@@ -287,7 +288,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().behind(covered)) {
                 // The browsing pages set their own side margins, so their rows and lists reach the screen's edge.
-                val browsing = panel == "Listening" || panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
+                val browsing = panel == "Listening" || panel == "Archive" || panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
                 Box(Modifier.weight(1f).then(if (browsing) Modifier.bleed(16.dp) else Modifier)) {
                     when (panel) {
                         "Account" -> Accounts(accounts, "Music")
@@ -304,6 +305,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                             }, onClear = MusicPlays::clear)
                         }
                         "Drive" -> MusicDrivePage()
+                        "Archive" -> InternetArchivePage(onPlay = { songs, index -> play(songs, index) })
                         "Import" -> MusicImportPage(onOpen = { openNext = it; ui.musicTab = MusicTab.LIBRARY; ui.tabTaps++ })
                         "Queue" -> Queue(playerState.value, { selected = it })
                         else -> when {
@@ -399,7 +401,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                         thumbnailUrl = artist.thumbnailUrl,
                                         type = BrowseType.ARTIST
                                     )
-                                }
+                                },
+                                onOpenArchive = { InternetArchive.search(""); panel = "Archive" }
                             )
                             state.tab == MusicTab.LIBRARY -> MusicLibraryScreen(
                                 liked = likedTracks.map { it.toSong() },
@@ -469,7 +472,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                         type = item.type
                                     )
                                 },
-                                onLoadMore = vm::loadMoreSearch
+                                onLoadMore = vm::loadMoreSearch,
+                                onOpenArchive = { InternetArchive.search(state.search.query); panel = "Archive" }
                             )
                         }
                     }
@@ -609,7 +613,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                         MusicLibrary.removeFromPlaylist(openPlaylist.id, song.videoId); selected = null
                     }
                 }
-                if (!song.isEpisode) {
+                if (!song.isEpisode && !song.fromArchive()) {
                     SheetRow(Icons.Default.Radio, stringResource(R.string.look_start_radio), stringResource(R.string.look_radio_sub)) { MusicPlayer.startRadio(song); selected = null }
                     SheetRow(Icons.Default.Person, stringResource(R.string.look_go_artist)) { panel = ""; vm.openArtist(song); selected = null }
                     SheetRow(Icons.Default.Album, stringResource(R.string.look_go_album)) { panel = ""; vm.openAlbum(song); selected = null }

@@ -231,7 +231,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        setup: ["a 31 -gpu swiftshader_indirect -feature -Vulkan", "b 31 -gpu swiftshader_indirect -feature -Vulkan", "c 31 -gpu guest", "d 31 -gpu swiftshader_indirect -feature -Vulkan", "e 31 -gpu swiftshader_indirect -feature -Vulkan", "f 31 -gpu swiftshader_indirect -feature -Vulkan", "g 31 -gpu swiftshader_indirect -feature -Vulkan", "h 34 -gpu swiftshader_indirect -feature -Vulkan", "i 36 -gpu swiftshader_indirect -feature -Vulkan"]
+        setup: ["a 31 -gpu swiftshader_indirect -feature -Vulkan", "b 31 -gpu swiftshader_indirect -feature -Vulkan", "c 31 -gpu guest", "d 31 -gpu swiftshader_indirect -feature -Vulkan", "e 31 -gpu swiftshader_indirect -feature -Vulkan", "f 31 -gpu swiftshader_indirect -feature -Vulkan", "g 31 -gpu swiftshader_indirect -feature -Vulkan", "h 34 -gpu guest", "i 36 -gpu guest"]
     env:
       TV_SETUP: ${{ matrix.setup }}
       TV_ONLY: ${{ inputs.tv_only }}

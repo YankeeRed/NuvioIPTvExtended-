@@ -296,13 +296,14 @@ object MobileMedia {
             "Downloads" -> stringResource(R.string.media_downloads)
             "Drive" -> "Google Drive"
             "Import" -> stringResource(R.string.mimp_title)
+            "Archive" -> "Internet Archive"
             else -> null
         }
         if (ui.watching && online) {
             // A video is playing: no heading or tabs over it.
         } else if (panelTitle != null) {
             // Imports is a page of the settings.
-            MediaHeader(panelTitle, onBack = { ui.panel = if (ui.panel == "Import") "Settings" else "" })
+            MediaHeader(panelTitle, onBack = { if (ui.panel != "Archive" || com.nuvio.mobilemedia.music.MusicRuntime.current?.internetArchive?.back() != true) ui.panel = if (ui.panel == "Import") "Settings" else "" })
         } else {
             // In the new look the heading names the place picked in the bottom row.
             val place = when {

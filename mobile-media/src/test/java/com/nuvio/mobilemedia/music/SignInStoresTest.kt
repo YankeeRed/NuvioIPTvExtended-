@@ -13,7 +13,7 @@ class SignInStoresTest {
 
     @Test fun everySignInHasItsPlace() {
         assertEquals(
-            setOf("youtube", "youtube_music", "media_sources", "spotify", "spotify_app", "lastfm", "music_keys", "webdav", "navidrome", "google_drive"),
+            setOf("youtube", "youtube_music", "media_sources", "spotify", "spotify_app", "lastfm", "music_keys", "webdav", "navidrome", "google_drive", "internet_archive"),
             SignInStores.ids,
         )
     }

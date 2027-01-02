@@ -80,6 +80,7 @@ internal fun MusicSearchScreen(
     onTrackClick: (Song) -> Unit,
     onBrowseClick: (BrowseItem) -> Unit,
     onLoadMore: () -> Unit,
+    onOpenArchive: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -226,6 +227,7 @@ internal fun MusicSearchScreen(
                     modifier = if (index == 0) Modifier.focusRequester(firstFilterFocus) else Modifier
                 )
             }
+            if (onOpenArchive != null) MusicPill(label = "Internet Archive", selected = false, compact = true, onClick = onOpenArchive)
         }
 
         if (state.suggestions.isNotEmpty() && state.query.isNotBlank()) {

@@ -99,7 +99,7 @@ internal class NowPlayingActions(
     val seek: (Long) -> Unit = {}, val shuffle: () -> Unit = {}, val repeat: () -> Unit = {}, val like: () -> Unit = {}, val dislike: () -> Unit = {},
     val jump: (Int) -> Unit = {}, val manageQueue: () -> Unit = {}, val radio: () -> Unit = {}, val save: () -> Unit = {},
     val download: () -> Unit = {}, val video: () -> Unit = {}, val artist: () -> Unit = {}, val album: () -> Unit = {},
-    val share: () -> Unit = {}, val sound: () -> Unit = {}, val settings: () -> Unit = {},
+    val share: () -> Unit = {}, val sound: () -> Unit = {}, val versions: () -> Unit = {}, val settings: () -> Unit = {},
     val shiftLyrics: (Long) -> Unit = {}, val retryLyrics: () -> Unit = {}, val speed: (Float) -> Unit = {},
 )
 
@@ -141,6 +141,7 @@ internal fun MusicNowPlayingScreen(
     }
     var picking by remember { mutableStateOf(false) }
     var showSound by remember { mutableStateOf(false) }
+    var showVersions by remember { mutableStateOf(false) }
     val shareLabel = stringResource(R.string.touch_music_ui_share)
 
     DisposableEffect(Unit) {
@@ -188,10 +189,11 @@ internal fun MusicNowPlayingScreen(
             share = {
                 song?.let {
                     val link = it.videoId.takeIf { id -> id.matches(Regex("[A-Za-z0-9_-]{11}")) }?.let { id -> "\nhttps://music.youtube.com/watch?v=$id" }
+                        ?: if (it.fromArchive()) "\nhttps://archive.org/details/${ArchiveRead.showOf(it.videoId)}" else null
                     com.nuvio.mobilemedia.sharePlainText(context, shareLabel, listOf(it.title, tidyArtist(it.artist)).filter(String::isNotBlank).joinToString(" — ") + link.orEmpty())
                 }
             },
-            sound = { showSound = true }, settings = onOpenSettings,
+            sound = { showSound = true }, versions = { if (song != null && !song.isEpisode) showVersions = true else showSound = true }, settings = onOpenSettings,
             speed = MusicPlayer::setEpisodeSpeed,
             shiftLyrics = { ms -> song?.let { MusicSettings.setLyricsShift(it.videoId, ms) } },
             retryLyrics = { lyricsViewModel.load(song) },
@@ -207,6 +209,7 @@ internal fun MusicNowPlayingScreen(
             picking = false
         },
     )
+    if (showVersions) SongVersionsSheet(state, onSound = { showVersions = false; showSound = true }, onDismiss = { showVersions = false })
     if (showSound) SignalPathDialog(state = state, onCheckPath = MusicPlayer::refreshSignalPath, onDismiss = { showSound = false })
 }
 
@@ -249,7 +252,7 @@ internal fun NowPlayingContent(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     if (state.videoSong != null) SongVideoSwitch(false, {}, actions.video, episode = song?.isEpisode == true)
                     else state.playbackSource?.let {
-                        Text(stringResource(R.string.mplay_from, it), color = PlayerDim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.mplay_from, it), Modifier.clip(CircleShape).clickable(onClick = actions.versions).padding(horizontal = 12.dp, vertical = 6.dp), color = PlayerDim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Box(Modifier.offset(x = 8.dp)) { MoreMenu(state, actions) { panel = NowPlayingPanel.INFO } }
@@ -379,6 +382,7 @@ private fun MoreMenu(state: MusicPlayerStore.State, actions: NowPlayingActions, 
         DropdownMenu(open, { open = false }, containerColor = Color(0xFF23242C)) {
             val online = state.song != null && state.song.localUri.isNullOrBlank()
             listOfNotNull(
+                if (state.song != null && !state.song.isEpisode) R.string.march_versions to actions.versions else null,
                 if (online && state.song?.isEpisode != true) R.string.look_go_artist to actions.artist else null,
                 if (online && state.song?.isEpisode != true) R.string.look_go_album to actions.album else null,
                 if (state.song != null) R.string.touch_music_ui_share to actions.share else null,
@@ -397,8 +401,8 @@ private fun MoreMenu(state: MusicPlayerStore.State, actions: NowPlayingActions, 
 private fun Seek(state: MusicPlayerStore.State, actions: NowPlayingActions, barHeight: Dp) {
     val quality = listOfNotNull(state.audioCodec?.uppercase(), state.audioSampleRateHz?.let(::formatSignalSampleRate)).joinToString(" · ")
     PlayerSeekBar(state.positionMs, state.durationMs, actions.seek, barHeight = barHeight) {
-        if (quality.isNotEmpty() && hifi) LcdText(quality, Modifier.clickable(onClick = actions.sound).padding(horizontal = 8.dp, vertical = 2.dp), size = 20.sp, color = HiFiBlue.copy(alpha = .62f))
-        else if (quality.isNotEmpty()) Text(quality, Modifier.clip(CircleShape).clickable(onClick = actions.sound).background(Color.White.copy(alpha = 0.1f))
+        if (quality.isNotEmpty() && hifi) LcdText(quality, Modifier.clickable(onClick = actions.versions).padding(horizontal = 8.dp, vertical = 2.dp), size = 20.sp, color = HiFiBlue.copy(alpha = .62f))
+        else if (quality.isNotEmpty()) Text(quality, Modifier.clip(CircleShape).clickable(onClick = actions.versions).background(Color.White.copy(alpha = 0.1f))
             .padding(horizontal = 12.dp, vertical = 4.dp), color = PlayerDim, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
@@ -513,7 +517,7 @@ private fun NowInfoPanel(song: Song?, state: MusicPlayerStore.State, isLiked: Bo
         stringResource(R.string.touch_music_ui_album) to (song?.albumName ?: stringResource(R.string.touch_music_ui_single)),
         stringResource(R.string.touch_music_ui_artist) to (song?.artist ?: stringResource(R.string.touch_music_ui_unknown_artist)),
         stringResource(R.string.touch_music_ui_duration) to duration.ifBlank { "—" },
-        stringResource(R.string.touch_stream_info_source) to if (song?.localUri != null) stringResource(R.string.touch_live_tv_ui_this_device) else stringResource(R.string.touch_music_ui_streaming),
+        stringResource(R.string.touch_stream_info_source) to if (song?.fromArchive() == true) "Internet Archive" else if (song?.localUri != null) stringResource(R.string.touch_live_tv_ui_this_device) else stringResource(R.string.touch_music_ui_streaming),
         stringResource(R.string.touch_music_ui_format) to if (song?.isVideo == true) stringResource(R.string.touch_music_ui_video_upload) else stringResource(R.string.touch_music_ui_catalogue_track),
         stringResource(R.string.touch_profile_insights_stat_library) to if (isLiked) stringResource(R.string.touch_youtube_ui_liked) else stringResource(R.string.touch_music_ui_not_liked)
     )
