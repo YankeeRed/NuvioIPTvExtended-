@@ -101,7 +101,7 @@ object TvRemote {
             // What was pressed can be gone with its page, and the remote then ends up in the menu.
             listOf(350L, 800L).forEach { wait ->
                 root.postDelayed({
-                    if (press == presses && root.isAttachedToWindow && !root.isInTouchMode && TvFocus.here(root)?.inMenu == true) TvFocus.intoPage(root, from.at, known)
+                    if (TvMode.settled && press == presses && root.isAttachedToWindow && !root.isInTouchMode && TvFocus.here(root)?.inMenu == true) TvFocus.intoPage(root, from.at, known)
                 }, wait)
             }
         }

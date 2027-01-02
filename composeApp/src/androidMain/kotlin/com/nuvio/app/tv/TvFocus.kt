@@ -112,7 +112,8 @@ internal object TvFocus {
     private fun Rect.holds(other: Rect) = left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom
 
     private fun spots(root: ViewGroup): List<Spot> = nodes(root).mapNotNull { (node, shift) ->
-        if (!node.config.contains(SemanticsActions.RequestFocus)) return@mapNotNull null
+        // The other pages of the menu are still there, out of sight.
+        if (!node.layoutInfo.isPlaced || !node.config.contains(SemanticsActions.RequestFocus)) return@mapNotNull null
         val at = node.boundsInRoot.translate(shift)
         if (at.width < 1f || at.height < 1f) null else Spot(node, at)
     }
@@ -121,7 +122,7 @@ internal object TvFocus {
         if (way == Way.LEFT || way == Way.RIGHT) return false
         val step = root.height * 0.4f * if (way == Way.DOWN) 1f else -1f
         return nodes(root).mapNotNull { (node, shift) ->
-            val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) ?: return@mapNotNull null
+            val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.takeIf { node.layoutInfo.isPlaced } ?: return@mapNotNull null
             val more = if ((way == Way.DOWN) != range.reverseScrolling) range.value() < range.maxValue() else range.value() > 0f
             val at = node.boundsInRoot.translate(shift)
             // Only what the remote is in or over, so the menu at the side doesn't move the page next to it.

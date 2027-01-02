@@ -68,7 +68,7 @@ done < "$1"
 # A channel and a film to play, served to the emulator as http://10.0.2.2:8000/.
 which ffmpeg > /dev/null || sudo apt-get -qq install -y ffmpeg > /dev/null
 mkdir -p served
-ffmpeg -v error -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=frequency=300 -t 600 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -f mpegts served/one.ts
+timeout 150 ffmpeg -nostdin -v error -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=frequency=300 -t 600 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -f mpegts served/one.ts
 cp served/one.ts served/two.ts
 printf '#EXTM3U\n#EXTINF:-1 group-title="Test",Channel One\nhttp://10.0.2.2:8000/one.ts\n#EXTINF:-1 group-title="Test",Channel Two\nhttp://10.0.2.2:8000/two.ts\n' > served/tv.m3u
 (cd served && python3 -m http.server 8000 > /dev/null 2>&1 &)

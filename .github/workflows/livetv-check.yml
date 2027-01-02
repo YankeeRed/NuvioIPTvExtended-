@@ -202,7 +202,7 @@ jobs:
     needs: tv-app
     if: ${{ !cancelled() && inputs.tv && needs.tv-app.result != 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

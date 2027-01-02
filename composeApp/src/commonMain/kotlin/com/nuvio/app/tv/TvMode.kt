@@ -68,6 +68,9 @@ object TvMode {
     /** The middle of what the remote is on, in the app's main window. */
     var spot: Pair<Float, Float>? by mutableStateOf(null)
 
+    /** The page beside the menu is in front, and the remote has its place on it. */
+    var settled = false
+
     /** The remote is in the menu, or nowhere. */
     var inMenu: () -> Boolean = { false }
 
@@ -163,7 +166,12 @@ private fun RememberedSpot(start: FocusRequester) {
         if (!back) runCatching { start.requestFocus() }
         // Only while this page is in front: what opens on top of it has places of its own.
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            snapshotFlow { TvMode.spot }.collect { spot -> if (spot != null) { x = spot.first; y = spot.second } }
+            TvMode.settled = true
+            try {
+                snapshotFlow { TvMode.spot }.collect { spot -> if (spot != null) { x = spot.first; y = spot.second } }
+            } finally {
+                TvMode.settled = false
+            }
         }
     }
 }

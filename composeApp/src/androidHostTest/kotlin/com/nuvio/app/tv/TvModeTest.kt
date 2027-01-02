@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -40,6 +41,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nuvio.app.AppScreenTab
+import com.nuvio.app.RootTabHost
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.nuvio
@@ -230,6 +233,28 @@ class TvModeTest {
         compose.runOnIdle { assertEquals("box", focused) }
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         compose.runOnIdle { assertEquals("menu", focused) }
+    }
+
+    @Test fun aPageOutOfSightIsLeftAlone() {
+        val shown = mutableStateOf("first")
+        lateinit var input: InputModeManager
+        var focused = ""
+        compose.setContent {
+            input = LocalInputModeManager.current
+            RootTabHost(if (shown.value == "first") AppScreenTab.Home else AppScreenTab.Library) { tab ->
+                val name = if (tab == AppScreenTab.Home) "first" else "second"
+                LazyColumn(Modifier.fillMaxSize()) {
+                    item { Box(Modifier.padding(top = if (name == "first") 0.dp else 200.dp).size(200.dp, 60.dp).onFocusChanged { if (it.isFocused) focused = name }.clickable { }) }
+                }
+            }
+        }
+        val root = compose.activity.window.decorView as ViewGroup
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        compose.runOnIdle { assertTrue(TvFocus.at(root, 20f, 20f)) }
+        compose.runOnIdle { assertEquals("first", focused); shown.value = "second" }
+        compose.runOnIdle { focused = ""; assertFalse(TvFocus.at(root, 20f, 20f)) }
+        compose.runOnIdle { assertEquals("", focused) }
     }
 
     @Test fun upAndDownDontJumpOverARow() {
