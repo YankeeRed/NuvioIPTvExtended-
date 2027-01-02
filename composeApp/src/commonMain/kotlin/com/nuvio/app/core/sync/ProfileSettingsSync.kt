@@ -51,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -148,6 +149,7 @@ object ProfileSettingsSync {
                     return@withLock false
                 }
 
+                var unsent = false
                 isApplyingRemoteBlob = true
                 try {
                     val remoteBlob = runCatching {
@@ -158,18 +160,28 @@ object ProfileSettingsSync {
                     }
                     val remoteSignature = buildSignature(remoteBlob)
                     if (remoteSignature == localSignature) {
+                        AgreedSettings.keep(profileId, featuresOf(localBlob))
                         log.d { "pull(profileId=$profileId) — remote matches local" }
                         return@withLock false
                     }
 
                     if (ProfileRepository.activeProfileId != profileId) return@withLock false
-                    applyRemoteBlob(remoteBlob)
+                    // What was changed here and never got to the server stays, and goes there now.
+                    val agreed = AgreedSettings.of(profileId)
+                    val merged = mergeSettings(agreed, featuresOf(exportSettingsBlob()), featuresOf(remoteBlob), if (com.nuvio.app.tv.TvMode.on) emptySet() else setOf(PROFILE_PLAYER_SETTINGS_FEATURE))
+                    applyRemoteBlob(remoteBlob.copy(features = json.decodeFromJsonElement(MobileProfileSettingsFeatures.serializer(), merged.features)))
+                    AgreedSettings.keep(profileId, agreedSettings(agreed, featuresOf(exportSettingsBlob()), featuresOf(remoteBlob)))
                     skipNextPushSignature = currentObservedStateSignature()
+                    unsent = merged.unsent
                 } finally {
                     isApplyingRemoteBlob = false
                 }
 
                 log.i { "pull(profileId=$profileId) — applied remote settings blob" }
+                if (unsent) runCatching { pushToRemoteLocked(profileId, exportSettingsBlob()) }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    log.w(error) { "pull(profileId=$profileId) — own changes not sent yet" }
+                }
                 true
             } catch (error: Exception) {
                 log.e(error) { "pull(profileId=$profileId) — FAILED" }
@@ -573,6 +585,8 @@ object ProfileSettingsSync {
                 .drop(1)
                 .debounce(PUSH_DEBOUNCE_MS)
                 .collect {
+                    // A change made while the server's settings come in is sent after that, not forgotten.
+                    while (isApplyingRemoteBlob || isServerSyncInFlight) delay(250)
                     val signature = currentObservedStateSignature()
                     if (signature == lastSyncedSignature) return@collect
                     if (signature == skipNextPushSignature) {
@@ -582,7 +596,6 @@ object ProfileSettingsSync {
                     }
                     val authState = AuthRepository.state.value
                     if (authState !is AuthState.Authenticated || authState.isAnonymous) return@collect
-                    if (isApplyingRemoteBlob || isServerSyncInFlight) return@collect
                     if (pushCurrentProfileToRemote()) lastSyncedSignature = signature
                 }
         }
@@ -596,7 +609,12 @@ object ProfileSettingsSync {
         val previous=SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob",pullParams).decodeList<SettingsBlobResponse>().firstOrNull()?.settingsJson
         check(policyRevision==com.nuvio.app.features.sharing.SharingPolicy.current.revision && account==com.nuvio.app.core.auth.AuthRepository.state.value) { "Sharing choices changed during sync." }
         val local=json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(),blob).jsonObject
-        val merged=JsonObject((previous.orEmpty()+local)+( "features" to com.nuvio.app.features.sharing.SharingTransfer.core(local.getValue("features").jsonObject,previous?.get("features")?.jsonObject ?: JsonObject(emptyMap()),profileId,true,sourceProfile=matchSource)))
+        val theirs=previous?.get("features") as? JsonObject ?: JsonObject(emptyMap())
+        val own=local.getValue("features").jsonObject
+        val agreed=if(matchSource==null) AgreedSettings.of(profileId) else null
+        // A setting this device never had isn't one that was removed: the server keeps it.
+        val features=mergeSettings(agreed,own,theirs,own.keys).features
+        val merged=JsonObject((previous.orEmpty()+local)+( "features" to com.nuvio.app.features.sharing.SharingTransfer.core(features,theirs,profileId,true,sourceProfile=matchSource)))
         com.nuvio.app.features.sharing.SharingTransactions.verify(sharingStamp)
         val params = buildJsonObject {
             put("p_profile_id", profileId)
@@ -605,6 +623,7 @@ object ProfileSettingsSync {
             putSyncOriginClientId()
         }
         SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        if(matchSource==null) AgreedSettings.keep(profileId,agreedSettings(agreed,own,merged.getValue("features").jsonObject))
         log.d { "pushToRemoteLocked(profileId=$profileId) — success" }
     }
 
@@ -753,6 +772,9 @@ object ProfileSettingsSync {
         TraktCommentsSettings.ensureLoaded()
         EpisodeReleaseNotificationsRepository.ensureLoaded()
     }
+
+    private fun featuresOf(blob: MobileProfileSettingsBlob): JsonObject =
+        json.encodeToJsonElement(MobileProfileSettingsFeatures.serializer(), blob.features).jsonObject
 
     private fun buildSignature(blob: MobileProfileSettingsBlob): String =
         json.encodeToString(MobileProfileSettingsBlob.serializer(), blob)
