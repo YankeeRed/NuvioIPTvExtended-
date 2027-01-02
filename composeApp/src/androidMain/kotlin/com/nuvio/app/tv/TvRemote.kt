@@ -84,7 +84,7 @@ object TvRemote {
 
     private fun onKey(root: ViewGroup, event: KeyEvent, page: () -> Boolean): Boolean {
         // The frame moves when something is drawn, and not every button looks different with the remote on it.
-        if (event.action == KeyEvent.ACTION_DOWN) listOf(0L, 60L, 250L, 700L).forEach { root.postDelayed({ root.invalidate() }, it) }
+        if (event.action == KeyEvent.ACTION_DOWN) watched[root]?.let { ring -> listOf(0L, 60L, 250L, 700L).forEach { root.postDelayed(ring.follow, it) } }
         val seen = TvFocus.Seen(root)
         if (onKey(root, event, seen)) return true
         if (closesSmallVideo(root, event)) return true
@@ -227,6 +227,9 @@ internal class FocusRing(private val root: ViewGroup) : Drawable(), ViewTreeObse
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xB3000000.toInt(); strokeWidth = 6f * density }
     private val spot = Rect()
     private val frame = RectF()
+
+    /** Moves the frame to where the remote is now. Nothing is drawn when it is there already. */
+    val follow = Runnable { if (root.isAttachedToWindow) onPreDraw() }
 
     override fun onPreDraw(): Boolean {
         root.findFocus()?.let { TvRemote.listen(root, it) }

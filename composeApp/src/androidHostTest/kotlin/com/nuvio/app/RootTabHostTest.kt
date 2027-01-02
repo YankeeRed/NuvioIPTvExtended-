@@ -87,6 +87,14 @@ class RootTabHostTest {
     }
 
     @Test
+    fun aWeakDeviceKeepsOnlyHomeAndThePageBefore() {
+        var kept = emptyList<AppScreenTab>()
+        for (tab in listOf(AppScreenTab.Home, AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings)) kept = keptTabs(kept, tab, weak = true)
+        assertEquals(listOf(AppScreenTab.Home, AppScreenTab.Library, AppScreenTab.Settings), kept)
+        assertEquals(listOf(AppScreenTab.Home, AppScreenTab.Settings, AppScreenTab.Library), keptTabs(kept, AppScreenTab.Library, weak = true))
+    }
+
+    @Test
     fun inactiveTabsAreNotMeasuredAgain() {
         setContent()
         val homeMeasures = measures.getValue(AppScreenTab.Home)

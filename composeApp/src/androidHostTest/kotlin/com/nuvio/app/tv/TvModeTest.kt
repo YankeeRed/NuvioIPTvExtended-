@@ -132,6 +132,20 @@ class TvModeTest {
         assertEquals("Live TV", opened)
     }
 
+    @Test fun theCacheIsClearedAtTheNextStart() {
+        val app = compose.activity.applicationContext
+        val kept = java.io.File(app.filesDir, "kept").apply { writeText("x") }
+        val picture = java.io.File(app.cacheDir, "pictures/one").apply { parentFile!!.mkdirs(); writeText("12345") }
+        com.nuvio.app.core.storage.AppCacheFiles.install(app)
+        assertTrue(picture.exists())
+        assertTrue(com.nuvio.app.core.storage.AppCache.size!!() >= 5)
+        java.io.File(app.filesDir, "clear-cache").writeText("")
+        com.nuvio.app.core.storage.AppCacheFiles.install(app)
+        assertFalse(picture.exists())
+        assertFalse(java.io.File(app.filesDir, "clear-cache").exists())
+        assertTrue(kept.exists())
+    }
+
     @Test fun aCoveredPageIsOutOfReach() {
         val front = FocusRequester()
         val covered = mutableStateOf(false)

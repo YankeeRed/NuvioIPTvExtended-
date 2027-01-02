@@ -1234,4 +1234,9 @@
     <string name="tv_stop_music">Stop music</string>
     <string name="tv_close_video">Close video</string>
     <string name="tv_back_closes">Back closes it</string>
+    <string name="app_cache_clear">Clear cache</string>
+    <string name="app_cache_size">%1$s in use.</string>
+    <string name="app_cache_about">Removes saved pictures and temporary files. Your settings, sign-ins and downloads stay.</string>
+    <string name="app_cache_ask">Starfish closes and the cache is cleared. Open Starfish again afterwards. Pictures load again the first time. Your settings, sign-ins and downloads stay.</string>
+    <string name="app_cache_yes">Clear and close</string>
 </resources>

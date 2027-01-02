@@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.rememberLifecycleOwner
+import com.nuvio.app.core.ui.DeviceStrength
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.tv.TvMode
 
@@ -48,9 +49,9 @@ internal fun RootTabHost(
 
     key(profileId) {
         val tabStateHolder = rememberSaveableStateHolder()
-        val visitedTabs = remember { mutableSetOf<AppScreenTab>() }
-        val displayedTabs = remember(selectedTab) { (visitedTabs + selectedTab).toList() }
-        SideEffect { visitedTabs += selectedTab }
+        val visitedTabs = remember { mutableListOf<AppScreenTab>() }
+        val displayedTabs = remember(selectedTab) { keptTabs(visitedTabs, selectedTab, DeviceStrength.weak) }
+        SideEffect { visitedTabs.clear(); visitedTabs += displayedTabs }
 
         Layout(
             modifier = modifier.fillMaxSize().onFocusChanged { holdsRemote[0] = it.hasFocus },
@@ -73,6 +74,16 @@ internal fun RootTabHost(
             }
         }
     }
+}
+
+/**
+ * Pages stay as they were left. Where memory is short only Home and the one before this do, or the app gets slower with
+ * every page looked at; the others still come back to the place they were scrolled to.
+ */
+internal fun keptTabs(visited: List<AppScreenTab>, selected: AppScreenTab, weak: Boolean): List<AppScreenTab> {
+    if (!weak) return if (selected in visited) visited.toList() else visited + selected
+    val all = visited - selected + selected
+    return all.filter { it == AppScreenTab.Home || it in all.takeLast(2) }
 }
 
 @Composable

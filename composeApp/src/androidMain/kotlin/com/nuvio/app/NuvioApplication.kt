@@ -38,6 +38,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         }
         // Only the WireGuard service runs in this process; the app itself starts nothing there.
         if (process == "$packageName:wireguard_sdk") return
+        com.nuvio.app.core.storage.AppCacheFiles.install(this)
         LocalCrashReports.install(this)
         com.nuvio.app.tv.link.TvLinkNet.install(this)
         com.nuvio.app.tv.TvRemote.install(this)

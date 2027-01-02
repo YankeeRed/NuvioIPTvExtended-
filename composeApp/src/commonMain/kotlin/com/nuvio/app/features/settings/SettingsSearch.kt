@@ -491,6 +491,15 @@ internal fun settingsSearchEntries(
             category = advancedCategory,
         )
     }
+    if (com.nuvio.app.core.storage.AppCache.clearAndClose != null) addRow(
+        page = SettingsPage.Advanced,
+        key = "clear-cache",
+        title = stringResource(Res.string.app_cache_clear),
+        description = stringResource(Res.string.app_cache_about),
+        pageLabel = advancedPage,
+        section = stringResource(Res.string.settings_advanced_section_cache),
+        category = advancedCategory,
+    )
     addRow(
         page = SettingsPage.Advanced,
         key = "clear-cw-cache",

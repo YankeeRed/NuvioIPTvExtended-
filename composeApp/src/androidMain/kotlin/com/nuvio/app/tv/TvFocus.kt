@@ -9,7 +9,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import com.nuvio.app.tv.link.Field
@@ -57,7 +56,8 @@ internal object TvFocus {
     class Seen(private val root: ViewGroup) {
         private val focused by lazy { nodes(root).filter { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true } }
         val here: Here? by lazy { focused.firstNotNullOfOrNull(::spotOf)?.let { Here(it.at, it.inMenu(root)) } }
-        val lost: Boolean get() = focused.any { (node, _) -> !node.layoutInfo.isPlaced } && here == null
+        /** Out of sight is only looked through when nothing in sight has the remote, which is rare. */
+        val lost: Boolean by lazy { here == null && nodes(root, unseen = true).any { (node, _) -> !node.layoutInfo.isPlaced && node.config.getOrNull(SemanticsProperties.Focused) == true } }
         val onField: Boolean get() = root.findFocus()?.onCheckIsTextEditor() == true || focused.any { (node, _) -> node.config.contains(SemanticsActions.SetText) }
     }
 
@@ -66,13 +66,16 @@ internal object TvFocus {
      * tabs. Up or down from [from] stops at what it jumped over, as long as that is above or below where it started or ended.
      */
     fun stopBetween(root: ViewGroup, from: Here, way: Way) {
-        val nodes = nodes(root)
-        val to = nodes.filter { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true }.firstNotNullOfOrNull(::spotOf) ?: return
-        if (to.inMenu(root) || from.inMenu) return
-        // No room for a button there.
-        val gap = if (way == Way.DOWN) to.at.top - from.at.bottom else from.at.top - to.at.bottom
-        if (gap < 12f * root.resources.displayMetrics.density) return
-        nodes.mapNotNull(::spotOf).filter { it.node.id != to.node.id && !it.inMenu(root) && between(from.at, it.at, to.at, way) }
+        // Where the remote went is known without going through the page, and mostly it is right next to where it was.
+        val now = FocusRing.focusedSpot(root)
+        if (now.isEmpty) return
+        val upper = if (way == Way.DOWN) from.at.bottom else now.bottom.toFloat()
+        val lower = if (way == Way.DOWN) now.top.toFloat() else from.at.top
+        if (lower - upper < 12f * root.resources.displayMetrics.density) return
+        val nodes = nodes(root, between = upper to lower)
+        val to = Rect(now.left.toFloat(), now.top.toFloat(), now.right.toFloat(), now.bottom.toFloat())
+        if (from.inMenu || to.right <= TvRailWidth.value * root.resources.displayMetrics.density) return
+        nodes.mapNotNull(::spotOf).filter { it.node.config.getOrNull(SemanticsProperties.Focused) != true && !it.inMenu(root) && between(from.at, it.at, to, way) }
             .sortedBy { cost(from.at, it.at, way) ?: Float.MAX_VALUE }.any { it.take() }
     }
 
@@ -174,14 +177,27 @@ internal object TvFocus {
         }.sortedByDescending { it.second }.any { (node, _) -> node.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, step) == true }
     }
 
-    private fun nodes(root: ViewGroup): List<Pair<SemanticsNode, Offset>> = buildList {
+    /**
+     * Everything on the page in [root]. Pages that are kept but not shown are left out unless [unseen]: after a while
+     * that is most of what there is. With [between], so is what's in rows that don't reach in between those heights.
+     */
+    private fun nodes(root: ViewGroup, unseen: Boolean = false, between: Pair<Float, Float>? = null): List<Pair<SemanticsNode, Offset>> = buildList {
+        fun inside(node: SemanticsNode, shift: Offset) {
+            if (!unseen && !node.layoutInfo.isPlaced) return
+            add(node to shift)
+            if (between != null && node.config.contains(SemanticsProperties.HorizontalScrollAxisRange)) {
+                val at = node.boundsInRoot.translate(shift)
+                if (at.bottom <= between.first || at.top >= between.second) return
+            }
+            node.children.forEach { inside(it, shift) }
+        }
         val base = IntArray(2).also(root::getLocationInWindow)
         fun look(view: View) {
             if (view.visibility != View.VISIBLE) return
             if (view is RootForTest) {
                 val at = IntArray(2).also(view::getLocationInWindow)
                 val shift = Offset((at[0] - base[0]).toFloat(), (at[1] - base[1]).toFloat())
-                view.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).forEach { add(it to shift) }
+                inside(view.semanticsOwner.unmergedRootSemanticsNode, shift)
             }
             if (view is ViewGroup) for (i in 0 until view.childCount) look(view.getChildAt(i))
         }

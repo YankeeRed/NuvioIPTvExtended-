@@ -9,12 +9,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.storage.AppCache
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
@@ -22,12 +24,20 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.calendar.CalendarRepository
+import com.nuvio.app.features.downloads.formatBytes
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.app_cache_about
+import nuvio.composeapp.generated.resources.app_cache_ask
+import nuvio.composeapp.generated.resources.app_cache_clear
+import nuvio.composeapp.generated.resources.app_cache_size
+import nuvio.composeapp.generated.resources.app_cache_yes
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_done
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_subtitle
@@ -116,6 +126,7 @@ internal fun LazyListScope.advancedSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                ClearCacheRow(isTablet)
                 val scope = rememberCoroutineScope()
                 var cleared by rememberSaveable { mutableStateOf(false) }
                 SettingsNavigationRow(
@@ -142,6 +153,29 @@ internal fun LazyListScope.advancedSettingsContent(
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ClearCacheRow(isTablet: Boolean) {
+    val clear = AppCache.clearAndClose ?: return
+    var asked by remember { mutableStateOf(false) }
+    val size by produceState<Long?>(null) { value = withContext(Dispatchers.Default) { runCatching { AppCache.size?.invoke() }.getOrNull() } }
+    SettingsNavigationRow(
+        title = stringResource(Res.string.app_cache_clear),
+        description = listOfNotNull(size?.let { stringResource(Res.string.app_cache_size, formatBytes(it)) }, stringResource(Res.string.app_cache_about)).joinToString(" "),
+        isTablet = isTablet,
+        onClick = { asked = true },
+    )
+    if (asked) DialogSurface(
+        onDismissRequest = { asked = false },
+        title = stringResource(Res.string.app_cache_clear),
+        message = stringResource(Res.string.app_cache_ask),
+    ) {
+        DialogButtons {
+            DialogButton(text = stringResource(Res.string.app_cache_yes), onClick = clear)
+            DialogButton(text = stringResource(Res.string.action_cancel), onClick = { asked = false })
         }
     }
 }
