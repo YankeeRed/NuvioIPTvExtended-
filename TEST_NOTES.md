@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **No more code that can't work on the sign-in page.** With your own server, the page offered a code for nuvio.tv/link. That website only knows Nuvio's own accounts, so it always said the code was invalid. Use Set up with my phone instead.
+  - With your own server the nuvio.tv button and the link sign-in are gone; with Nuvio's own server they stay as they were.
 - **Play on TV.** A TV button in the player, on movie, show and anime pages, in the menu of an episode and in the menu of a Live TV channel starts the video in Starfish on your TV. From the player it goes on at the same second with the same source, sound and subtitles, and the phone stops.
   - Starfish must be open on the TV with a profile picked, and both must be on the same Wi-Fi. The first time you type a code the TV shows.
   - From a title's page the TV looks for the source itself, by its own player settings. Live TV uses the TV's own channel when it has it.
