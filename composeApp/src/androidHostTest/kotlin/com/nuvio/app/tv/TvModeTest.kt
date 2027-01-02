@@ -50,6 +50,7 @@ import com.nuvio.app.AppScreenTab
 import com.nuvio.app.RootTabHost
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.NuvioDragHandle
+import com.nuvio.app.core.ui.NuvioReorderableItem
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.nuvio
 import java.io.File
@@ -409,7 +410,7 @@ class TvModeTest {
                 ) {
                     items(rows.size, key = { rows[it] }) { at ->
                         val row = rows[at]
-                        com.nuvio.app.core.ui.NuvioReorderableItem(key = row, compactOnDrag = false) { handle, _ ->
+                        NuvioReorderableItem(key = row, compactOnDrag = false) { handle, _ ->
                             Row(Modifier.fillMaxWidth()) { Text(row); with(handle!!) { NuvioDragHandle(row, androidx.compose.ui.graphics.Color.White) } }
                         }
                     }
@@ -445,6 +446,7 @@ class TvModeTest {
         remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_LEFT)
         assertEquals(7, stars.intValue)
         compose.runOnIdle { picture.value = true }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(200)
         compose.waitForIdle()
         remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_LEFT)

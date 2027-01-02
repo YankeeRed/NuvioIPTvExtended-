@@ -573,6 +573,7 @@ class MediaLooksTest {
             bar.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
             repeat(3) { bar.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionRight) } }
             bar.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionLeft) }
+            compose.waitForIdle()
             compose.mainClock.advanceTimeBy(700)
             compose.waitForIdle()
             assertEquals(80_000L, went)
