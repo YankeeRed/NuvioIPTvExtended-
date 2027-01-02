@@ -70,12 +70,17 @@ data class MusicSearchState(
     val rows: List<SearchResult> = emptyList(),
     /** Rows from the user's music addons, kept separate so a YouTube page can be replaced. */
     val addonRows: List<SearchResult> = emptyList(),
+    /** YouTube's own answer, and what the other places found: [rows] is all of it as one list. */
+    val youtubeRows: List<SearchResult> = emptyList(),
+    val others: OtherResults = OtherResults(),
     val continuation: String? = null,
     val error: String? = null,
     val suggestions: List<String> = emptyList(),
     /** Songs and artists YouTube Music offers while the listener is still typing. */
     val typeahead: List<SearchResult> = emptyList()
 ) {
+    internal fun merged() = copy(rows = oneList(addonRows, youtubeRows, others))
+
     /** The playable tracks in this result page, in display order. */
     val songs: List<Song>
         get() = rows.mapNotNull {
@@ -202,6 +207,7 @@ class MusicViewModel constructor(
     private var searchMoreJob: Job? = null
     private var geminiJob: Job? = null
     private var addonSearchJob: Job? = null
+    private var otherSearchJob: Job? = null
     private var suggestionJob: Job? = null
     private var detailJob: Job? = null
     private var detailMoreJob: Job? = null
@@ -675,12 +681,15 @@ class MusicViewModel constructor(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
             addonSearchJob?.cancel()
+            otherSearchJob?.cancel()
             _state.update {
                 it.copy(
                     search = it.search.copy(
                         submitted = false,
                         rows = emptyList(),
-                        addonRows = emptyList()
+                        addonRows = emptyList(),
+                        youtubeRows = emptyList(),
+                        others = OtherResults()
                     )
                 )
             }
@@ -697,6 +706,8 @@ class MusicViewModel constructor(
                     loading = true,
                     rows = emptyList(),
                     addonRows = emptyList(),
+                    youtubeRows = emptyList(),
+                    others = OtherResults(),
                     continuation = null,
                     error = null,
                     suggestions = emptyList()
@@ -704,6 +715,7 @@ class MusicViewModel constructor(
             )
         }
         searchAddons(trimmed, _state.value.search.filter)
+        searchOthers(trimmed, _state.value.search.filter)
         searchJob = viewModelScope.launch {
             val filter = _state.value.search.filter
             val result = withContext(Dispatchers.IO) {
@@ -717,10 +729,10 @@ class MusicViewModel constructor(
                         else it.copy(
                             search = it.search.copy(
                                 loading = false,
-                                rows = it.search.addonRows + page.rows,
+                                youtubeRows = page.rows,
                                 continuation = page.continuation,
                                 error = null
-                            )
+                            ).merged()
                         )
                     }
                 },
@@ -752,15 +764,28 @@ class MusicViewModel constructor(
             _state.update { current ->
                 if (current.search.query != query || current.search.filter != filter) current
                 else {
-                    val old = current.search.addonRows
-                    val youtubeRows = current.search.rows.filterNot { row -> old.any { it == row } }
-                    current.copy(
-                        search = current.search.copy(
-                            addonRows = rows,
-                            rows = rows + youtubeRows
-                        )
-                    )
+                    current.copy(search = current.search.copy(addonRows = rows).merged())
                 }
+            }
+        }
+    }
+
+    /** One's own server and the Internet Archive, each shown as soon as it answers; one that doesn't is left out. */
+    private fun searchOthers(query: String, filter: SearchFilter) {
+        otherSearchJob?.cancel()
+        if (filter != SearchFilter.ALL && filter != SearchFilter.SONGS && filter != SearchFilter.ALBUMS) return
+        fun put(change: (OtherResults) -> OtherResults) = _state.update { current ->
+            if (current.search.query != query || current.search.filter != filter) current
+            else current.copy(search = current.search.copy(others = change(current.search.others)).merged())
+        }
+        otherSearchJob = viewModelScope.launch {
+            if (filter != SearchFilter.ALBUMS && MusicNavidrome.config.value.configured) launch {
+                val songs = withContext(Dispatchers.IO) { MusicNavidrome.search(query, 10) }.getOrNull().orEmpty().map { it.song }
+                if (songs.isNotEmpty()) put { it.copy(own = songs) }
+            }
+            if (filter != SearchFilter.SONGS) launch {
+                val shows = try { InternetArchive.few(query) } catch (error: java.io.IOException) { emptyList() }
+                if (shows.isNotEmpty()) put { it.copy(free = shows.map(::archiveRow)) }
             }
         }
     }
@@ -789,9 +814,9 @@ class MusicViewModel constructor(
                         it.copy(
                             search = it.search.copy(
                                 loadingMore = false,
-                                rows = it.search.rows + page.rows,
+                                youtubeRows = it.search.youtubeRows + page.rows,
                                 continuation = page.continuation
-                            )
+                            ).merged()
                         )
                     }
                 },

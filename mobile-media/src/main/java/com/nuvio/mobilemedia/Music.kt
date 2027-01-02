@@ -464,6 +464,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                     play(songs, index)
                                 },
                                 onBrowseClick = { item ->
+                                    val show = archiveShow(item)
+                                    if (show != null) { InternetArchive.search(""); InternetArchive.open(ArchivePlace.Show(show)); panel = "Archive" } else
                                     vm.openDetail(
                                         browseId = item.browseId,
                                         title = item.title,

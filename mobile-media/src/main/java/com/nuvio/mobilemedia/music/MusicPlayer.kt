@@ -149,6 +149,8 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     private var resumePositionMs: Long = 0L
     /** Prepare the next track without starting audio (used while its music video is open). */
     private var startPaused = false
+    /** The song played from one's own server in place of YouTube. */
+    private var ownPlaying: String? = null
 
     /** Songs in a row that couldn't be played; a song that plays for a moment sets it back. */
     private var failures = 0
@@ -489,6 +491,22 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         resumePositionMs = target
         startPaused = !play
         playCurrent()
+    }
+
+    /** Plays the song of now from one's own server or from YouTube, where it is. */
+    internal fun pickOwn(own: Boolean) {
+        val now = _state.value
+        val song = now.song ?: return
+        OwnSongs.pick(song, own)
+        startPaused = !now.isPlaying && !now.isBuffering && now.error == null
+        replay(now.positionMs)
+    }
+
+    private fun replay(positionMs: Long) {
+        resumeVideoId = _state.value.song?.videoId
+        resumePositionMs = positionMs.coerceAtLeast(0L)
+        // A look-up cancels the work it runs in, so it starts on its own.
+        scope.launch { playCurrent() }
     }
 
     /** Plays [song], another recording or form of the one playing, in its place in the queue. */
@@ -931,6 +949,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         // The end of the song before plays on only when that song went over into this one by itself.
         if (ending?.handing != true) dropEnding()
         onlineTrack = null
+        ownPlaying = null
         recovery = HttpStreamRecovery("Music")
         val chosen = _state.value.queue.getOrNull(_state.value.index) ?: return
         val p = player ?: return
@@ -999,6 +1018,24 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                 _state.update {
                     it.copy(isBuffering = false, playbackSource = sourceLabel(song))
                 }
+                prefetchNext()
+                return@launch
+            }
+            // The same recording on one's own server sounds better than YouTube's.
+            val own = if (online()) OwnSongs.instead(song) else null
+            if (own != null) {
+                ownPlaying = song.videoId
+                currentHeaders = emptyMap()
+                appContext?.let { MusicPlaybackService.start(it) }
+                p.setMediaItem(song.toMediaItem(own.song.localUri.orEmpty()))
+                p.prepare()
+                applyResumePosition(p, song)
+                if (paused) p.playWhenReady = false else {
+                    p.play()
+                    startFadeIn()
+                    MusicLibrary.recordPlayed(song)
+                }
+                _state.update { it.copy(isBuffering = false, playbackSource = "Navidrome") }
                 prefetchNext()
                 return@launch
             }
@@ -1340,6 +1377,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
         prefetchJob?.cancel()
         prefetchJob = scope.launch(Dispatchers.IO) {
             val song = audioVersion(next) ?: next
+            if (OwnSongs.instead(song) != null) return@launch
             runCatching { MusicStreamResolver.resolve(song.videoId) }
         }
     }
@@ -1395,6 +1433,13 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             val p = player ?: return
             val song = _state.value.song
             val stream = onlineTrack
+            // One's own server stopped answering or can't give this song: YouTube goes on from here.
+            if (song != null && ownPlaying == song.videoId && online()) {
+                OwnSongs.pick(song, false)
+                startPaused = !p.playWhenReady
+                replay(p.currentPosition)
+                return
+            }
             if (song != null && p.playWhenReady && error.isConnectionError()) {
                 val at = p.currentPosition.coerceAtLeast(0L)
                 if (!online()) { waitForConnection(song, at, errorText(error)); return }

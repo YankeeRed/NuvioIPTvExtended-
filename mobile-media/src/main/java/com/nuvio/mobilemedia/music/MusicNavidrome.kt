@@ -218,6 +218,20 @@ class MusicNavidromeStore internal constructor(private val library: MusicRuntime
         }
     }
 
+    /** Songs whose title, artist and album have all of [words]. */
+    internal fun search(words: String, limit: Int = 20): Result<List<OwnCopy>> {
+        val config = _config.value
+        if (!config.configured) return Result.failure(IllegalStateException("Navidrome isn't connected."))
+        return request(config, "search3", mapOf("query" to words, "songCount" to limit.toString(), "artistCount" to "0", "albumCount" to "0")).map { root ->
+            copies(root.optJSONObject("searchResult3")?.optJSONArray("song"), config)
+        }
+    }
+
+    internal fun copies(list: org.json.JSONArray?, config: NavidromeConfig): List<OwnCopy> {
+        val kept = (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }.associateBy { "navidrome:" + it.optString("id") }
+        return list.toSongs(config).map { song -> kept[song.videoId].let { OwnCopy(song, it?.optString("suffix").orEmpty(), it?.optInt("bitRate", 0) ?: 0) } }
+    }
+
     fun scrobble(song: Song, submission: Boolean = true): Result<Unit> {
         val config = _config.value
         if (!config.configured) return Result.success(Unit)

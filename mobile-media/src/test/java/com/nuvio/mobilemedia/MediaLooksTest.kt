@@ -539,8 +539,10 @@ class MediaLooksTest {
         val studio = Song("abcdefghijk", "Glass Garden", "Neon Harbour", null, "3:20")
         var youtube: com.nuvio.mobilemedia.music.MusicAudioQuality? = null
         var archive = ""
-        show { MusicTheme { com.nuvio.mobilemedia.music.SongVersionsContent(studio, com.nuvio.mobilemedia.music.SongVersions(studio, recordings = listOf(first, second), current = studio.videoId, loading = false),
-            {}, {}, { youtube = it }) { version, file -> archive = version.show.id + file.format } } }
+        show { MusicTheme { com.nuvio.mobilemedia.music.SongVersionsContent(studio, com.nuvio.mobilemedia.music.SongVersions(studio, recordings = listOf(first, second), current = studio.videoId, loading = false,
+            own = com.nuvio.mobilemedia.music.OwnCopy(studio, "flac", 940), ownNow = true),
+            {}, {}, { youtube = it }, {}) { version, file -> archive = version.show.id + file.format } } }
+        compose.onNodeWithText("FLAC · 940 kbps").assertIsDisplayed()
         picture("song-versions")
         compose.onNodeWithText("Low").performClick()
         assertEquals(com.nuvio.mobilemedia.music.MusicAudioQuality.LOW, youtube)
