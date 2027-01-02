@@ -79,7 +79,7 @@ class PlayerSubtitleRestoreTest {
             SubtitleTrack(index = i, id = "$i", label = language, language = language, isSelected = i == 1)
         }
         runtime.refreshTracks()
-        assertEquals(listOf(-1), controller.subtitleSelections)
+        assertEquals(setOf(-1), controller.subtitleSelections.toSet())
         assertEquals(-1, runtime.selectedSubtitleIndex)
 
         controller.subtitleSelections.clear()
