@@ -67,6 +67,7 @@ fun App(
             nativeProfileSwitcherController = nativeProfileSwitcherController,
             appGateController = appGateController,
         )
+        if (ownsAppRuntime) com.nuvio.app.tv.TvQrHost()
     }
 }
 

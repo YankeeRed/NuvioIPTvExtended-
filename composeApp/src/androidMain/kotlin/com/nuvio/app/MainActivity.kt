@@ -81,6 +81,10 @@ open class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
         com.nuvio.app.tv.TvRemote.onKey(this, event) { super.dispatchKeyEvent(event) }
 
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        if (!com.nuvio.app.tv.TvPages.show(intent) { super.startActivity(intent, options) }) super.startActivity(intent, options)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Sign in on the TV with a QR code.** Scan it with your phone's camera and approve there, nothing to type with the remote. Works for Nuvio, YouTube, Trakt, TorBox, Google Drive, MDBList, Plex and more.
+  - The code is made on the TV itself. On a TV, every web page the app opens (like the page for a key) now shows as a QR code too. Some cloud services still ask for the short code on screen. Spotify, AniList and Simkl can't be finished from a QR code: sign in on the phone, then use Copy keys and sign-ins under Phone and TV.
 - **Search all finds things on the Internet Archive.** Films, books, games and sound from archive.org are in the results next to everything else. Touch one to see its files: videos play or download, other files download. No account needed.
   - Up to 30 of each kind, the most used first. Pick Internet Archive under the sources to see only those. Things that can only be borrowed or only be listened to are left out. A video you stopped is in Continue Watching like one from your cloud.
 - **Download songs from Jamendo and the Internet Archive.** Use the download button in the player, hold a song, or download a whole concert at once. They are saved where your other songs go and play without internet.

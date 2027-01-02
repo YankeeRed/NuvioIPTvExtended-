@@ -1227,4 +1227,8 @@
     <string name="downloads_folder_partly">Older downloads are still inside the app, so they aren&apos;t in this folder</string>
     <string name="downloads_folder_desc">Movies and shows save here. Without a folder they stay inside the app</string>
     <string name="downloads_folder_away">The download folder can&apos;t be reached right now. Connect the drive, or pick the folder again</string>
+    <string name="tvqr_scan">Scan with your phone</string>
+    <string name="tvqr_title">Open this on your phone</string>
+    <string name="tvqr_phone_title">Sign in on your phone first</string>
+    <string name="tvqr_phone_text">This sign-in only works in the app it was started in. Sign in with Starfish on your phone. Then, on the phone, go to Settings › System › Phone and TV › Open the remote, pick this TV and choose Copy keys and sign-ins.</string>
 </resources>

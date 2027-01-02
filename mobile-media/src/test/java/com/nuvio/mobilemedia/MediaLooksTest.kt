@@ -538,6 +538,18 @@ class MediaLooksTest {
     }
 
     @Test
+    fun youTubeSignInOnTheTv() {
+        var link = ""
+        MobileMedia.signInQr = { link = it; androidx.compose.material3.Text("The code to scan") }
+        try {
+            show { AccountPage(com.nuvio.mobilemedia.youtube.YouTubeAccountState(checked = true, code = "AB CD"), "Music", {}, {}, {}, {}, {}, {}, {}) }
+            compose.onNodeWithText("The code to scan").assertIsDisplayed()
+            compose.onNodeWithText("AB CD").assertIsDisplayed()
+            assertEquals("https://www.youtube.com/activate?user_code=AB-CD", link)
+        } finally { MobileMedia.signInQr = null }
+    }
+
+    @Test
     fun musicAccounts() {
         fun service(name: String, about: Int, color: Long, who: String?) =
             MusicService(name, about, androidx.compose.ui.graphics.Color(color), who) { androidx.compose.material3.Text("Inside $name") }

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.DeviceLinkAuthFailure
 import com.nuvio.app.core.auth.DeviceLinkAuthState
+import com.nuvio.app.tv.SignInQr
 import com.nuvio.app.tv.rememberTvFirstFocus
 import com.nuvio.app.tv.tvFocus
 import nuvio.composeapp.generated.resources.Res
@@ -84,6 +85,7 @@ internal fun DeviceLinkAuthSection(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (!server.isCustom) SignInQr(state.verificationUrl, Modifier.padding(bottom = 12.dp * scale))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

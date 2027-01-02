@@ -34,6 +34,9 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.features.trakt.TRAKT_ACTIVATION_URL
 import com.nuvio.app.features.trakt.TraktAuthUiState
+import com.nuvio.app.tv.SignInQr
+import com.nuvio.app.tv.TvMode
+import com.nuvio.app.tv.TvQr
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -63,6 +66,7 @@ internal fun TraktDeviceCodeDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        SignInQr(TvQr.traktLink(verificationUrl, userCode), Modifier.fillMaxWidth())
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,7 +78,7 @@ internal fun TraktDeviceCodeDialog(
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         ) {
             Column(
-                modifier = Modifier.padding(vertical = 18.dp, horizontal = 14.dp),
+                modifier = Modifier.padding(vertical = if (TvMode.on) 6.dp else 18.dp, horizontal = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -135,7 +139,7 @@ internal fun TraktDeviceCodeDialog(
                 text = stringResource(Res.string.trakt_device_open_activate),
                 onClick = {
                     browserError = false
-                    runCatching { uriHandler.openUri(verificationUrl) }
+                    runCatching { uriHandler.openUri(if (TvMode.on) TvQr.traktLink(verificationUrl, userCode) else verificationUrl) }
                         .onFailure { browserError = true }
                 },
                 style = DialogButtonStyle.Primary,

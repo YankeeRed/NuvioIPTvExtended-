@@ -223,5 +223,6 @@ internal fun installMediaOptions(app: Context) {
     com.nuvio.app.features.livetv.ui.MediaPages.options = { videos, profile -> MobileMedia.Options(profile, videos) }
     NuTubeDownloads.links = ::playerDownloadLinks
     MobileMedia.askGemini = { com.nuvio.app.features.home.sagas.SagaAi.write(it) }
+    if (com.nuvio.app.tv.TvMode.on) MobileMedia.signInQr = { com.nuvio.app.tv.SignInQr(it) }
     MobileMedia.musicSwitches = { com.nuvio.app.features.livetv.ui.MusicPageSwitches() }
 }

@@ -107,6 +107,7 @@ private fun SpotifySignIn(signedIn: Boolean) {
             Choice(stringResource(R.string.mimp_sign_out), action = library.spotifyWeb::signOut)
         } else {
             Words(stringResource(R.string.mimp_web_how))
+            if (MobileMedia.signInQr != null) Words(stringResource(R.string.macc_spotify_tv))
             Button({
                 runCatching { context.startActivity(Intent(context, SpotifyLoginActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { android.widget.Toast.makeText(context, noBrowser, android.widget.Toast.LENGTH_LONG).show() }
