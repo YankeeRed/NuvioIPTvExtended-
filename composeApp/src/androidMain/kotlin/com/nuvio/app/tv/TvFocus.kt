@@ -45,21 +45,34 @@ internal object TvFocus {
     /** Where the remote is, and whether that is in the menu. */
     class Here(val at: Rect, val inMenu: Boolean)
 
-    fun here(root: ViewGroup): Here? = spots(root).firstOrNull { it.focused }?.let { Here(it.at, it.inMenu(root)) }
+    fun here(root: ViewGroup): Here? = Seen(root).here
 
     /** The remote is still on a button of a page that something else now covers. */
-    fun lost(root: ViewGroup): Boolean =
-        here(root) == null && nodes(root).any { (node, _) -> !node.layoutInfo.isPlaced && node.config.getOrNull(SemanticsProperties.Focused) == true }
+    fun lost(root: ViewGroup): Boolean = Seen(root).lost
+
+    /**
+     * What has the remote at this moment, looked up once for all that asks while a button is handled. Going through a
+     * page is most of the work of a press, and measuring everything on it was nearly all of that.
+     */
+    class Seen(private val root: ViewGroup) {
+        private val focused by lazy { nodes(root).filter { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true } }
+        val here: Here? by lazy { focused.firstNotNullOfOrNull(::spotOf)?.let { Here(it.at, it.inMenu(root)) } }
+        val lost: Boolean get() = focused.any { (node, _) -> !node.layoutInfo.isPlaced } && here == null
+        val onField: Boolean get() = root.findFocus()?.onCheckIsTextEditor() == true || focused.any { (node, _) -> node.config.contains(SemanticsActions.SetText) }
+    }
 
     /**
      * Compose measures to the middle of a whole row, so from a small button at the side it jumps over a wide row of
      * tabs. Up or down from [from] stops at what it jumped over, as long as that is above or below where it started or ended.
      */
     fun stopBetween(root: ViewGroup, from: Here, way: Way) {
-        val spots = spots(root)
-        val to = spots.firstOrNull { it.focused } ?: return
+        val nodes = nodes(root)
+        val to = nodes.filter { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true }.firstNotNullOfOrNull(::spotOf) ?: return
         if (to.inMenu(root) || from.inMenu) return
-        spots.filter { it !== to && !it.inMenu(root) && between(from.at, it.at, to.at, way) }
+        // No room for a button there.
+        val gap = if (way == Way.DOWN) to.at.top - from.at.bottom else from.at.top - to.at.bottom
+        if (gap < 12f * root.resources.displayMetrics.density) return
+        nodes.mapNotNull(::spotOf).filter { it.node.id != to.node.id && !it.inMenu(root) && between(from.at, it.at, to.at, way) }
             .sortedBy { cost(from.at, it.at, way) ?: Float.MAX_VALUE }.any { it.take() }
     }
 
@@ -83,9 +96,7 @@ internal object TvFocus {
         at.right <= TvRailWidth.value * root.resources.displayMetrics.density && node.config.getOrNull(SemanticsProperties.Role) == Role.Tab
 
     /** The remote is on a text field. */
-    fun onField(root: ViewGroup): Boolean =
-        root.findFocus()?.onCheckIsTextEditor() == true ||
-            nodes(root).any { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true && node.config.contains(SemanticsActions.SetText) }
+    fun onField(root: ViewGroup): Boolean = Seen(root).onField
 
     /** The text field the remote is on, with what it holds. What a password field holds stays on the TV. */
     fun field(root: ViewGroup): Field? = typed(root)?.let { node ->
@@ -132,11 +143,14 @@ internal object TvFocus {
 
     private fun Rect.holds(other: Rect) = left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom
 
-    private fun spots(root: ViewGroup): List<Spot> = nodes(root).mapNotNull { (node, shift) ->
+    private fun spots(root: ViewGroup): List<Spot> = nodes(root).mapNotNull(::spotOf)
+
+    private fun spotOf(seen: Pair<SemanticsNode, Offset>): Spot? {
+        val (node, shift) = seen
         // The other pages of the menu are still there, out of sight.
-        if (!node.layoutInfo.isPlaced || !node.config.contains(SemanticsActions.RequestFocus)) return@mapNotNull null
+        if (!node.layoutInfo.isPlaced || !node.config.contains(SemanticsActions.RequestFocus)) return null
         val at = node.boundsInRoot.translate(shift)
-        if (at.width < 1f || at.height < 1f) null else Spot(node, at)
+        return if (at.width < 1f || at.height < 1f) null else Spot(node, at)
     }
 
     private fun scroll(root: ViewGroup, from: Rect, way: Way): Boolean {

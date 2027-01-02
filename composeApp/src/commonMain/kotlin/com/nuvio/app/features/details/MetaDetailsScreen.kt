@@ -110,6 +110,7 @@ import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.features.details.components.LocalDetailTvAction
 import com.nuvio.app.features.details.components.TicketDetailOverview
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.tv.link.canPlayOnTv
 import com.nuvio.app.tv.link.playTitleOnTv
 import dev.chrisbanes.haze.hazeSource
@@ -369,6 +370,7 @@ fun MetaDetailsScreen(
     LaunchedEffect(displayedMeta?.id) {
         deferredMetaWorkAllowed = false
         if (displayedMeta != null) {
+            SameTitles.onOpened(displayedMeta)
             delay(250)
             deferredMetaWorkAllowed = true
         }
@@ -2148,13 +2150,19 @@ private fun rememberEpisodeFocusScroll(
         var positionedOffset = focusedOffset()
         // Section insertions and remeasurement can move the target before the user starts browsing.
         // So can a page that was too short to scroll that far at first, and has grown below the episode since.
-        snapshotFlow { focusedOffset() to (listState.canScrollForward && (focusedOffset() ?: headerInset) > headerInset) }.collect { (offset, canGetCloser) ->
+        // Every layout counts: told only of changes, it missed room that appeared while it was still scrolling.
+        var triesLeft = 20
+        snapshotFlow { listState.layoutInfo }.collect {
+            val offset = focusedOffset()
+            val canGetCloser = listState.canScrollForward && (offset ?: headerInset) > headerInset && triesLeft > 0
             if (keepInView && (offset != positionedOffset || canGetCloser)) {
                 if (listState.isScrollInProgress) {
                     keepInView = false
                 } else {
                     listState.scrollToItem(itemIndex, scrollOffset = -headerInset)
-                    positionedOffset = focusedOffset()
+                    val reached = focusedOffset()
+                    if (reached == offset) triesLeft-- else triesLeft = 20
+                    positionedOffset = reached
                 }
             }
         }

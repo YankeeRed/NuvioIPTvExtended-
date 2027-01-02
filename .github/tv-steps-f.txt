@@ -1,0 +1,10 @@
+# How heavy the app is right after it is opened: as just installed, and prepared by Android. tv-steps-pages.txt has the
+# work of moving around once it is warm ("do tv-steps-pages.txt", after "compile speed-profile" or "compile speed").
+do tv-steps-in.txt
+do tv-steps-addon.txt
+wait 10
+cold verify
+shot cold
+cold speed-profile
+cold verify
+cold speed-profile

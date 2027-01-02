@@ -53,6 +53,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import com.nuvio.app.features.library.SameTitles
 import com.nuvio.app.features.simkl.SimklSyncRepository
 import com.nuvio.app.features.simkl.SimklMutationRepository
 import com.nuvio.app.features.simkl.activeRewatchSessionId
@@ -643,6 +644,7 @@ internal fun MainAppContent(
         if (!ownsAppRuntime) return@LaunchedEffect
         NetworkStatusRepository.ensureStarted()
         LibraryStatusAutomation.ensureStarted()
+        SameTitles.ensureStarted()
         EpisodeReleaseNotificationsRepository.refreshAsync()
         kotlinx.coroutines.delay(5_000)
         initialHomeReady = true
@@ -996,6 +998,7 @@ internal fun MainAppContent(
                 item.folder?.let { folder ->
                     coroutineScope.launch { NuvioToastController.show(getString(Res.string.playlist_download_reconnect, folder.label)) }
                 }
+                if (item.inPickedFolder) coroutineScope.launch { NuvioToastController.show(getString(Res.string.downloads_folder_away)) }
                 return
             }
             if (item.isFile) {

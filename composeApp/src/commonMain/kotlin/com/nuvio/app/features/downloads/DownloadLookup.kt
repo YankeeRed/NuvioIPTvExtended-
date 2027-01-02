@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.home.sagas.plainTitle
+import com.nuvio.app.features.library.SameTitles
 
 /** An episode to look for in Downloads, with the names that find it when its show was saved under another id. */
 internal data class EpisodeLookup(
@@ -20,7 +21,8 @@ internal fun List<DownloadItem>.savedCopies(wanted: EpisodeLookup): List<Downloa
     val numbered = filter {
         it.status == DownloadStatus.Completed && it.seasonNumber == wanted.season && it.episodeNumber == wanted.episode
     }
-    val (own, others) = numbered.partition { it.parentMetaId == wanted.showId }
+    val ids = SameTitles.twins.value.of(wanted.showId)
+    val (own, others) = numbered.partition { it.parentMetaId in ids }
     return own + others.filter { it.isUnderAnotherId(wanted) }
 }
 

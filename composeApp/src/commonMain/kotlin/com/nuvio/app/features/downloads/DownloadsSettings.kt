@@ -51,7 +51,7 @@ import nuvio.composeapp.generated.resources.auto_source_tap_desc
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
 import nuvio.composeapp.generated.resources.dlp_backup
 import nuvio.composeapp.generated.resources.dlp_movies
-import nuvio.composeapp.generated.resources.dlp_movies_desc
+import nuvio.composeapp.generated.resources.downloads_folder_desc
 import nuvio.composeapp.generated.resources.dlp_quality
 import nuvio.composeapp.generated.resources.dlp_show_button
 import nuvio.composeapp.generated.resources.dlp_show_button_desc
@@ -110,7 +110,7 @@ internal fun LazyListScope.downloadsSettingsContent(isTablet: Boolean) {
                 if (picker != null) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.dlp_movies),
-                        description = stringResource(Res.string.dlp_movies_desc),
+                        description = stringResource(Res.string.downloads_folder_desc),
                         isTablet = isTablet,
                         trailingContent = { DownloadSettingValue(picker.folder?.label ?: stringResource(Res.string.playlist_download_choose)) },
                         onClick = picker.choose,

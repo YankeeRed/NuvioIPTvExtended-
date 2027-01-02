@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedShortMonthName
+import com.nuvio.app.core.ui.SoftPicture
 import com.nuvio.app.core.ui.TicketShape
 import com.nuvio.app.core.ui.TicketTitle
 import com.nuvio.app.core.ui.nuvio
@@ -157,7 +158,7 @@ internal fun ContinueTicket(
             width = ContinueTicketWidth, height = 124.dp, stubWidth = 86.dp, onClick = onClick, onLongClick = onLongClick,
             stub = {
                 // The end of the picture, out of focus, so the stub looks torn from the same sheet.
-                AsyncImage(model, null, Modifier.fillMaxSize().blur(22.dp), alignment = Alignment.CenterEnd, contentScale = ContentScale.Crop)
+                SoftPicture(model, 22.dp, Modifier.fillMaxSize(), alignment = Alignment.CenterEnd)
                 Box(Modifier.fillMaxSize().background(colors.surfaceCard.copy(alpha = 0.82f)))
                 Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     ContinueStub(item, minutes)

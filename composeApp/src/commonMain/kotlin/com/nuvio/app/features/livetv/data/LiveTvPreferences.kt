@@ -202,6 +202,7 @@ internal object LiveTvKeys {
     const val nameRemovals = "name_removals"
     const val groupIcons = "group_icons"
     const val showDownloadButton = "show_download_button"
+    const val mergeSameTitles = "merge_same_titles"
     const val detailedGuideRows = "detailed_guide_rows"
     const val twoLineChannelNames = "two_line_channel_names"
     const val videosEnabled = "videos_enabled"
@@ -1442,6 +1443,7 @@ internal open class LiveTvPreferencesStore {
             nameRemovals = p.str(LiveTvKeys.nameRemovals) ?: d.nameRemovals,
             groupIcons = p.bool(LiveTvKeys.groupIcons) ?: d.groupIcons,
             showDownloadButton = p.bool(LiveTvKeys.showDownloadButton) ?: d.showDownloadButton,
+            mergeSameTitles = p.bool(LiveTvKeys.mergeSameTitles) ?: d.mergeSameTitles,
             detailedGuideRows = p.bool(LiveTvKeys.detailedGuideRows) ?: d.detailedGuideRows,
             twoLineChannelNames = p.bool(LiveTvKeys.twoLineChannelNames) ?: d.twoLineChannelNames,
             videosEnabled = p.bool(LiveTvKeys.videosEnabled) ?: d.videosEnabled,
@@ -1862,6 +1864,7 @@ internal open class LiveTvPreferencesStore {
         p[LiveTvKeys.nameRemovals] = s.nameRemovals
         p[LiveTvKeys.groupIcons] = s.groupIcons
         p[LiveTvKeys.showDownloadButton] = s.showDownloadButton
+        p[LiveTvKeys.mergeSameTitles] = s.mergeSameTitles
         p[LiveTvKeys.detailedGuideRows] = s.detailedGuideRows
         p[LiveTvKeys.twoLineChannelNames] = s.twoLineChannelNames
         putMenuBool(LiveTvKeys.videosEnabled, s.videosEnabled, seenMenu.videosEnabled)

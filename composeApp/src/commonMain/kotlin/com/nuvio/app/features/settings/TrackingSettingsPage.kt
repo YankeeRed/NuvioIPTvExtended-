@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.library.LibrarySourceMode
+import com.nuvio.app.features.livetv.data.LiveTvPreferences
 import com.nuvio.app.features.mdblist.MdbListTracker
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.simkl.SimklAnimeIdPreference
@@ -55,6 +56,8 @@ import com.nuvio.app.features.trakt.normalizeTraktContinueWatchingDaysCap
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.same_titles
+import nuvio.composeapp.generated.resources.same_titles_desc
 import nuvio.composeapp.generated.resources.tracking_source_mdblist
 import nuvio.composeapp.generated.resources.settings_mdblist_library_description
 import nuvio.composeapp.generated.resources.settings_mdblist_progress_description
@@ -185,6 +188,19 @@ internal fun LazyListScope.trackingSettingsContent(
                     onCheckedChange = { PrivateViewing.set(it, profileId) },
                 )
             }
+        }
+    }
+
+    item {
+        val live by LiveTvPreferences.settings.collectAsStateWithLifecycle()
+        SettingsGroup(isTablet = isTablet) {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.same_titles),
+                description = stringResource(Res.string.same_titles_desc),
+                checked = live.mergeSameTitles,
+                isTablet = isTablet,
+                onCheckedChange = { on -> LiveTvPreferences.updateSettings { it.copy(mergeSameTitles = on) } },
+            )
         }
     }
 

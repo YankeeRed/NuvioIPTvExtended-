@@ -6,9 +6,12 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal class DownloadFolderException(cause: Exception? = null) :
     IOException("Download folder unavailable. Reconnect the drive and grant access to the same folder.", cause)
@@ -49,6 +52,38 @@ internal class AndroidDownloadDocuments(private val resolver: ContentResolver, f
             stream
         } catch (error: Exception) {
             stream.close()
+            throw error
+        }
+    }
+
+    fun find(fileName: String): Uri? = access { children().firstOrNull { it.second == fileName }?.first }
+
+    /** Whether the folder can be read and [uri] is no longer in it. False while that can't be told. */
+    fun isGone(uri: Uri): Boolean = runCatching { children().none { it.first == uri } }.getOrDefault(false)
+
+    /** Puts a copy of [file] in the folder. Nothing half done is left behind. */
+    suspend fun copyIn(file: File): Uri {
+        // Copied before the app was closed, but not written down yet.
+        find(file.name)?.takeIf { size(it) == file.length() }?.let { return it }
+        find("${file.name}.part")?.let { DocumentsContract.deleteDocument(resolver, it) }
+        val partial = createPartial(file.name)
+        try {
+            val job = currentCoroutineContext()
+            open(partial, 0L).use { output ->
+                file.inputStream().use { input ->
+                    val buffer = ByteArray(1 shl 20)
+                    while (true) {
+                        job.ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            if (size(partial) != file.length()) throw IOException("The copy is not complete")
+            return publish(partial, file.name)
+        } catch (error: Throwable) {
+            runCatching { DocumentsContract.deleteDocument(resolver, partial) }
             throw error
         }
     }

@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.notifications.BackgroundNotices
@@ -21,10 +22,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.update_closes_app
 import nuvio.composeapp.generated.resources.updates_checksum_mismatch
 import nuvio.composeapp.generated.resources.updates_download_failed_http
 import nuvio.composeapp.generated.resources.updates_downloaded_file_missing
 import nuvio.composeapp.generated.resources.updates_empty_download_body
+import nuvio.composeapp.generated.resources.updates_install_failed
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jetbrains.compose.resources.getString
@@ -32,6 +35,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 object AndroidAppUpdaterPlatform {
     private const val preferencesName = "nuvio_updater"
@@ -47,6 +51,8 @@ object AndroidAppUpdaterPlatform {
     private const val lastCheckKey = "last_background_check_ms"
     private const val lastOutcomeKey = "last_background_check_outcome"
     private const val installStartedKey = "install_started"
+    private const val sayUpdatedKey = "say_updated"
+    private val installing = AtomicBoolean(false)
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(60, TimeUnit.SECONDS)
@@ -71,6 +77,14 @@ object AndroidAppUpdaterPlatform {
             planChecks()
         }
         askOnceToNotify()
+    }
+
+    /** The new version is in. Installed this way, Android offers no button to open it, so a notification does. */
+    suspend fun onReplaced() {
+        val context = appContext ?: return
+        if (!preferences().getBoolean(sayUpdatedKey, false)) return
+        preferences().edit().remove(sayUpdatedKey).commit()
+        runCatching { AppUpdateNotices.sayUpdated(context) }
     }
 
     fun planChecks() {
@@ -260,7 +274,24 @@ object AndroidAppUpdaterPlatform {
         val context = requireContext()
         val apkFile = File(path)
         check(apkFile.exists()) { runBlocking { getString(Res.string.updates_downloaded_file_missing) } }
+        if (!installing.compareAndSet(false, true)) return@runCatching
+        MainScope().launch {
+            try {
+                val started = withContext(Dispatchers.IO) { PreparedInstall.start(context, apkFile) { openInstaller(context, apkFile) } }
+                if (started) {
+                    // Written at once: Android stops the app as soon as the installation begins.
+                    preferences().edit().putBoolean(installStartedKey, true).putBoolean(sayUpdatedKey, true).commit()
+                    Toast.makeText(context, getString(Res.string.update_closes_app), Toast.LENGTH_LONG).show()
+                } else openInstaller(context, apkFile)
+            } finally {
+                installing.set(false)
+            }
+        }
+        Unit
+    }
 
+    /** Android's own window for installing a file. */
+    private fun openInstaller(context: Context, apkFile: File) {
         val apkUri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -272,10 +303,12 @@ object AndroidAppUpdaterPlatform {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-        context.startActivity(intent)
+        runCatching { context.startActivity(intent) }.onFailure {
+            Toast.makeText(context, runBlocking { getString(Res.string.updates_install_failed) }, Toast.LENGTH_LONG).show()
+            return
+        }
         // Written at once: Android stops the app as soon as the installation begins.
-        preferences().edit().putBoolean(installStartedKey, true).commit()
-        Unit
+        preferences().edit().putBoolean(installStartedKey, true).remove(sayUpdatedKey).commit()
     }
 
     private fun preferences() = requireContext().getSharedPreferences(preferencesName, Context.MODE_PRIVATE)

@@ -139,7 +139,7 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
         PersistedSubtitleSelectionType.ADDON -> {
             if (!isUserExplicitSubtitleSelection) {
                 val fetchKey = addonSubtitleFetchKey.takeUnless {
-                    activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
+                    com.nuvio.app.features.downloads.isDownloadedVideo(activeSourceUrl) && externalSubtitles.isNotEmpty()
                 }
                 if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return false
 
@@ -222,6 +222,12 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
             secondaryPreferredSubtitleLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
             deviceLanguages = DeviceLanguagePreferences.preferredLanguageCodes(),
         )
+    }
+    // The player put one on by itself after the choice was made, in a language nobody asked for: choose again.
+    val shown = subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }
+    if (preferredSubtitleSelectionApplied && !useCustomSubtitles && shown != null && isOtherSubtitleLanguage(shown, preferredSubtitleTargets)) {
+        disableAutomaticSubtitleSelection()
+        preferredSubtitleSelectionApplied = false
     }
     if (preferredSubtitleSelectionApplied) {
         // Addon subtitles can arrive after the first pass settled on a lower-ranked language or on none;

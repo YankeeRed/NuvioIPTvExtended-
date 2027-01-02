@@ -5,6 +5,7 @@
 package com.nuvio.app.features.curio.engine
 
 import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.library.AnimeLink
 import com.nuvio.app.features.search.AnimeListEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,15 @@ internal object CurioAnimeIds {
         return ids.mapNotNull { id ->
             val row = list[id.lowercase().split(':').take(2).joinToString(":").removePrefix("kitsu:")]
             row?.show?.let { id to AnimeListEntry("tmdb:$it", row.season) }
+        }.toMap()
+    }
+
+    /** What the list says about each of [ids] it knows, written as in [showsOf]. */
+    suspend fun linksOf(ids: List<String>): Map<String, AnimeLink> {
+        val list = lock.withLock { current() }
+        return ids.mapNotNull { id ->
+            val row = list[id.lowercase().split(':').take(2).joinToString(":").removePrefix("kitsu:")]
+            row?.let { id to AnimeLink(it.imdb, it.tmdbTv, it.tmdbMovie, it.season) }
         }.toMap()
     }
 

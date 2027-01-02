@@ -38,12 +38,18 @@ internal object LibraryStatusAutomation {
             )
                 .debounce(DEBOUNCE_MS)
                 .map { inputs ->
+                    // The history goes by one id for a title, which can be another than the one it was saved under.
+                    val twins = SameTitles.twins.value
+                    val saved = inputs.library.items.groupBy { item -> (twins.main(item.type, item.id) ?: KnownTitle(item.id, item.type)).let { it.type to it.id } }
                     inputs.library.token to LibraryStatusRules.changes(
-                        items = inputs.library.items,
+                        items = saved.flatMap { (main, items) -> items.map { it.copy(id = main.second, type = main.first) } },
                         progress = inputs.progress,
                         watched = inputs.watched,
                         fullyWatchedSeriesKeys = inputs.fullyWatchedSeriesKeys,
-                    )
+                    ).flatMap { change ->
+                        saved[change.contentType to change.contentId].orEmpty()
+                            .map { change.copy(contentId = it.id, contentType = it.type) }
+                    }.distinct()
                 }
                 .filter { (_, changes) -> changes.isNotEmpty() }
                 .distinctUntilChanged()

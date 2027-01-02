@@ -83,12 +83,13 @@ object TvRemote {
     private fun onKey(root: ViewGroup, event: KeyEvent, page: () -> Boolean): Boolean {
         // The frame moves when something is drawn, and not every button looks different with the remote on it.
         if (event.action == KeyEvent.ACTION_DOWN) listOf(0L, 60L, 250L, 700L).forEach { root.postDelayed({ root.invalidate() }, it) }
-        if (onKey(root, event)) return true
+        val seen = TvFocus.Seen(root)
+        if (onKey(root, event, seen)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return page()
         presses++
         val way = way(event)
         // Left behind on a page that is covered now: the first arrow fetches the remote.
-        if (way != null && !root.isInTouchMode && TvFocus.lost(root)) {
+        if (way != null && !root.isInTouchMode && seen.lost) {
             val middle = root.width * 0.4f
             TvFocus.intoPage(root, androidx.compose.ui.geometry.Rect(middle, 0f, middle + 1f, 1f), null)
             if (!TvFocus.lost(root)) return true
@@ -97,13 +98,13 @@ object TvRemote {
         val opens = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
         val leaves = event.keyCode == KeyEvent.KEYCODE_BACK
         if (way != null) TvMode.opening = false else if (opens || leaves) TvMode.opening = true
-        val from = if (root.isInTouchMode || !(upright || opens || leaves)) null else TvFocus.here(root)
+        val from = if (root.isInTouchMode || !(upright || opens || leaves)) null else seen.here
         TvMode.refused = false
         TvMode.onPage = upright && from?.inMenu == false
         val done = try { page() } finally { TvMode.onPage = false }
         if (from == null || from.inMenu) return done
         if (upright) {
-            if (TvMode.refused) TvFocus.move(root, way!!) else if (done) TvFocus.stopBetween(root, from, way!!)
+            if (TvMode.refused) TvFocus.move(root, way!!) else if (done && event.repeatCount == 0) TvFocus.stopBetween(root, from, way!!)
         } else if (root in pages && event.repeatCount == 0) {
             if (opens) trail.addLast(from.at.center).also { if (trail.size > 20) trail.removeFirst() }
             val known = if (leaves) trail.removeLastOrNull() else null
@@ -118,14 +119,14 @@ object TvRemote {
         return done
     }
 
-    private fun onKey(root: ViewGroup, event: KeyEvent): Boolean {
+    private fun onKey(root: ViewGroup, event: KeyEvent, seen: TvFocus.Seen): Boolean {
         if (pointers.getOrPut(root) { TvPointer(root) }.onKey(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER) keyboard(root)
             // With the keyboard up, the arrows are its own and don't get here.
             else if (way(event) != null) TvMode.typing = false
         }
-        return leavesTextField(root, event)
+        return leavesTextField(root, event, seen)
     }
 
     /** OK on a text field brings up the keyboard; until then the field waits, see [TvScreen]. */
@@ -144,9 +145,9 @@ object TvRemote {
      * A text field keeps the arrows for its cursor. It lets go of those of a real remote, but not of those a phone used
      * as the remote sends.
      */
-    private fun leavesTextField(root: ViewGroup, event: KeyEvent): Boolean {
+    private fun leavesTextField(root: ViewGroup, event: KeyEvent, seen: TvFocus.Seen): Boolean {
         val way = way(event) ?: return false
-        if (event.device?.isVirtual == false || !TvFocus.onField(root)) return false
+        if (event.device?.isVirtual == false || !seen.onField) return false
         return event.action == KeyEvent.ACTION_UP || TvFocus.move(root, way)
     }
 
@@ -177,7 +178,7 @@ object TvRemote {
     internal fun listen(root: ViewGroup, focused: View) {
         if (root in pages || root.getTag(R.id.tv_listened) != null || focused === root || focused.getTag(R.id.tv_listened) != null) return
         focused.setTag(R.id.tv_listened, true)
-        focused.setOnKeyListener { _, _, event -> onKey(root, event) }
+        focused.setOnKeyListener { _, _, event -> onKey(root, event, TvFocus.Seen(root)) }
     }
 
     private fun watch(root: View) {

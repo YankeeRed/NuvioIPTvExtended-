@@ -293,6 +293,9 @@
     <string name="notice_check_denied">%1$s: skipped, notifications were off.</string>
     <string name="notice_minutes_ago">%1$d min ago</string>
     <string name="notice_hours_ago">%1$d h ago</string>
+    <string name="update_closes_app">Starfish closes while it updates. Open it again afterwards.</string>
+    <string name="update_done_title">Starfish is updated</string>
+    <string name="update_done_text">Tap to open it.</string>
     <string name="update_notice_channel">App updates</string>
     <string name="update_notice_text">Version %1$s is ready. Tap to update.</string>
     <string name="update_notice_setting">Notify about updates</string>
@@ -464,6 +467,8 @@
     <string name="sagas_ai_problem_unknown">Gemini doesn&apos;t know a franchise by that name. Try the name of a film or show from it.</string>
     <string name="private_viewing_section">Privacy</string>
     <string name="private_viewing">Private Viewing</string>
+    <string name="same_titles">One entry per title</string>
+    <string name="same_titles_desc">A show or movie added from several sources, such as an anime list and TMDB, is in your library once. Watched episodes, progress and downloads count for all of them.</string>
     <string name="private_viewing_desc">Nothing you play is saved: no progress, Continue Watching, watched marks or history. Trackers and add-ons aren&apos;t told either. For this profile, on this device.</string>
     <string name="private_viewing_on">Private Viewing is on: nothing is saved</string>
     <string name="anilist_connect">Connect AniList</string>
@@ -1214,5 +1219,7 @@
     <string name="tvlink_copy_failed">That didn&apos;t work. Try again.</string>
     <string name="tvlink_copied_title">Copied from your phone</string>
     <string name="downloads_folder_inside">These downloads are kept inside the app. Pick a folder under the gear to open it here</string>
-    <string name="downloads_folder_partly">Downloads from add-ons are kept inside the app, so they aren&apos;t in this folder</string>
+    <string name="downloads_folder_partly">Older downloads are still inside the app, so they aren&apos;t in this folder</string>
+    <string name="downloads_folder_desc">Movies and shows save here. Without a folder they stay inside the app</string>
+    <string name="downloads_folder_away">The download folder can&apos;t be reached right now. Connect the drive, or pick the folder again</string>
 </resources>

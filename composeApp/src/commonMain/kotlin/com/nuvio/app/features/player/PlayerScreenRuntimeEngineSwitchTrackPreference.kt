@@ -97,6 +97,8 @@ private fun PlayerScreenRuntime.captureCurrentSubtitleSelectionForEngineSwitch()
         ?: subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }
         ?: subtitleTracks.firstOrNull { it.isSelected }
     if (selected == null) return null
+    // Not picked by anybody: the new player chooses by the settings instead.
+    if (!isUserExplicitSubtitleSelection && isOtherSubtitleLanguage(selected, preferredSubtitleTargetsForSettings(playerSettingsUiState))) return null
     return CapturedSubtitleSelection(
         type = PersistedSubtitleSelectionType.INTERNAL,
         language = selected.language,

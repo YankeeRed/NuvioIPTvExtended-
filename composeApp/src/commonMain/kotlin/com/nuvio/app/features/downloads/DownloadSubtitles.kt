@@ -24,6 +24,9 @@ internal fun List<StreamSubtitle>.preferredFirst(languages: List<String>): List<
     languages.indexOfFirst { languageMatchesPreference(subtitle.language, it) }.takeIf { it >= 0 } ?: languages.size
 }
 
+/** A video on this device: inside the app, or in the folder picked for downloads. */
+internal fun isDownloadedVideo(url: String): Boolean = url.startsWith("file:") || url.startsWith("content:")
+
 internal object DownloadSubtitles {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -84,7 +87,7 @@ internal object DownloadSubtitles {
     }
 
     fun localSubtitles(localVideoUri: String): List<StreamSubtitle> {
-        if (!localVideoUri.startsWith("file:")) return emptyList()
+        if (!isDownloadedVideo(localVideoUri)) return emptyList()
         val storage = DownloadSubtitleStorage(localVideoUri)
         return readManifest(storage).tracks.mapNotNull { track ->
             val uri = storage.localFileUri(track.fileName) ?: return@mapNotNull null

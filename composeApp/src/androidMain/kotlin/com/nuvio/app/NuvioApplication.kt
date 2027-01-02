@@ -41,11 +41,18 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         LocalCrashReports.install(this)
         com.nuvio.app.tv.link.TvLinkNet.install(this)
         com.nuvio.app.tv.TvRemote.install(this)
+        com.nuvio.app.core.ui.DeviceStrength.weak = com.nuvio.app.tv.TvRemote.isTv(this) || hasLittleMemory()
         // Before anything is counted: after an update the app can start without its screen, and what was
         // counted then was saved over everything from before.
         com.nuvio.app.features.livetv.data.LiveTvFiles.initialize(this)
         com.nuvio.app.features.datause.DataUsePlatform.initialize(this)
         com.nuvio.app.features.livetv.media.installCarMusic(this)
+    }
+
+    private fun hasLittleMemory(): Boolean {
+        val manager = getSystemService(android.app.ActivityManager::class.java) ?: return false
+        val memory = android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+        return manager.isLowRamDevice || memory.totalMem < 3_600_000_000L
     }
 
     override fun attachBaseContext(base: Context) {
@@ -55,7 +62,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: Context): ImageLoader {
         return ImageLoader.Builder(context)
-            .crossfade(true)
+            // Fading in draws every picture twice for a moment, just when a row comes in.
+            .crossfade(!com.nuvio.app.core.ui.DeviceStrength.weak)
             .diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .components {
