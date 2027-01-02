@@ -61,6 +61,7 @@ import com.nuvio.app.features.livetv.data.LiveTvRepository
 import com.nuvio.app.features.livetv.model.ChannelGroup
 import com.nuvio.app.features.livetv.model.ChannelSort
 import com.nuvio.app.features.livetv.model.LiveChannel
+import com.nuvio.app.tv.tvHandle
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_save
@@ -252,7 +253,7 @@ private fun ManageGroups(groups: List<ChannelGroup>, hidden: Set<String>, ticked
                     onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); toggle(g.id) },
                     ticked = g.id in ticked,
                     carrying = if (block.isNotEmpty() && g.id in block) block.size else 0,
-                    handle = Modifier.draggableHandle(
+                    handle = Modifier.tvHandle(own = true).draggableHandle(
                         onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                         onDragStopped = { landed() },
                     ),
@@ -360,7 +361,7 @@ private fun ManageChannels(
                         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); toggle(c.key) },
                         ticked = c.key in ticked,
                         carrying = if (block.isNotEmpty() && c.key in block) block.size else 0,
-                        handle = Modifier.draggableHandle(
+                        handle = Modifier.tvHandle(own = true).draggableHandle(
                             onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                             onDragStopped = { landed() },
                         ),

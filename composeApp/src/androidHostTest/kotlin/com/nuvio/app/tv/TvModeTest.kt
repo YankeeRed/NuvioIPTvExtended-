@@ -43,11 +43,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.RootTabHost
 import com.nuvio.app.core.ui.FloatingNavigationItem
+import com.nuvio.app.core.ui.NuvioDragHandle
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.nuvio
 import java.io.File
@@ -377,6 +379,78 @@ class TvModeTest {
         compose.onNodeWithText("Stop music").assertIsDisplayed().performClick()
         compose.onNodeWithText("Stop music").assertDoesNotExist()
         compose.onNodeWithText("Home").assertIsDisplayed()
+    }
+
+    private fun remote(code: Int) {
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val key = KeyEvent(action, code)
+            compose.runOnIdle { TvRemote.onKey(compose.activity, key) { compose.activity.window.decorView.dispatchKeyEvent(key) } }
+        }
+        compose.waitForIdle()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
+        compose.waitForIdle()
+    }
+
+    private fun withRemote() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.runOnIdle { keyboard.requestInputMode(InputMode.Keyboard) }
+    }
+
+    private lateinit var keyboard: InputModeManager
+
+    @Test fun aRowIsCarriedWithTheArrows() {
+        val rows = androidx.compose.runtime.mutableStateListOf("one", "two", "three", "four")
+        compose.setContent {
+            keyboard = LocalInputModeManager.current
+            NuvioTheme(ticketLook = true) {
+                com.nuvio.app.core.ui.NuvioReorderableLazyColumn(
+                    state = androidx.compose.foundation.lazy.rememberLazyListState(), itemSpacing = 0.dp, modifier = Modifier.fillMaxSize(),
+                    onReorder = { from, to -> rows.add(rows.indexOf(to), rows.removeAt(rows.indexOf(from))); true },
+                ) {
+                    items(rows.size, key = { rows[it] }) { at ->
+                        val row = rows[at]
+                        com.nuvio.app.core.ui.NuvioReorderableItem(key = row, compactOnDrag = false) { handle, _ ->
+                            Row(Modifier.fillMaxWidth()) { Text(row); with(handle!!) { NuvioDragHandle(row, androidx.compose.ui.graphics.Color.White) } }
+                        }
+                    }
+                }
+            }
+        }
+        withRemote()
+        compose.onNodeWithContentDescription("one").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        remote(KeyEvent.KEYCODE_DPAD_CENTER)
+        remote(KeyEvent.KEYCODE_DPAD_DOWN)
+        remote(KeyEvent.KEYCODE_DPAD_DOWN)
+        remote(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("two", "three", "one", "four"), rows.toList())
+        // Put down: the arrows are for walking again.
+        remote(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(listOf("two", "three", "one", "four"), rows.toList())
+    }
+
+    @Test fun starsAndPicturesKnowTheArrows() {
+        val stars = androidx.compose.runtime.mutableIntStateOf(6)
+        val skipped = mutableListOf<Boolean>()
+        var shown = 0
+        val picture = mutableStateOf(false)
+        compose.setContent {
+            keyboard = LocalInputModeManager.current
+            NuvioTheme(ticketLook = true) {
+                if (picture.value) TvPicture(takes = true, onSkip = { skipped += it }) { shown++ }
+                else com.nuvio.app.features.details.components.RatingStars(stars.intValue, { stars.intValue = it })
+            }
+        }
+        withRemote()
+        compose.onNode(androidx.compose.ui.test.isFocusable()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals(7, stars.intValue)
+        compose.runOnIdle { picture.value = true }
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals(listOf(true, false), skipped)
+        remote(KeyEvent.KEYCODE_DPAD_CENTER); remote(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(2, shown)
     }
 
     /** What a phone's camera would read in [picture]. */

@@ -57,6 +57,7 @@ import com.nuvio.mobilemedia.dialNeedle
 import com.nuvio.mobilemedia.dialScale
 import com.nuvio.mobilemedia.hifi
 import com.nuvio.mobilemedia.lcdPanel
+import com.nuvio.mobilemedia.tvSeek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -133,6 +134,7 @@ internal fun PlayerSeekBar(
     Column(modifier.fillMaxWidth().then(if (dial) Modifier.lcdPanel().padding(horizontal = 13.dp, vertical = 5.dp) else Modifier)) {
         Canvas(
             Modifier.fillMaxWidth().height(if (dial) barHeight * .85f else barHeight)
+                .tvSeek(positionMs, durationMs, { dragged = it }, seek)
                 .semantics {
                     contentDescription = label
                     progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)

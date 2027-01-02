@@ -31,10 +31,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import coil3.ColorImage
@@ -557,6 +560,22 @@ class MediaLooksTest {
             compose.onNodeWithContentDescription("Close").assertDoesNotExist()
             compose.runOnIdle { MobileMedia.onTv = true }
             compose.onNodeWithContentDescription("Close").assertIsDisplayed().performClick()
+        } finally { MobileMedia.onTv = false }
+    }
+
+    @Test
+    fun theTimeBarMovesWithTheArrows() {
+        var went = -1L
+        MobileMedia.onTv = true
+        try {
+            show { MusicTheme { com.nuvio.mobilemedia.music.PlayerSeekBar(60_000, 200_000, { went = it }) } }
+            val bar = compose.onNode(androidx.compose.ui.test.isFocusable())
+            bar.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            repeat(3) { bar.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionRight) } }
+            bar.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionLeft) }
+            compose.mainClock.advanceTimeBy(700)
+            compose.waitForIdle()
+            assertEquals(80_000L, went)
         } finally { MobileMedia.onTv = false }
     }
 

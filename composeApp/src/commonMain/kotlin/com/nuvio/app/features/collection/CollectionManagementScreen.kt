@@ -59,6 +59,7 @@ import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
+import com.nuvio.app.tv.tvHandle
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
@@ -316,7 +317,7 @@ private fun CollectionListItem(
         ) {
             IconButton(
                 modifier = with(dragHandleScope) {
-                    Modifier.draggableHandle(
+                    Modifier.tvHandle().draggableHandle(
                         onDragStarted = {
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         },

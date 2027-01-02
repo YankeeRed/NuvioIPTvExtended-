@@ -30,6 +30,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
+import com.nuvio.app.tv.tvHandle
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
@@ -130,7 +131,7 @@ fun ReorderableCollectionItemScope.NuvioDragHandle(
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     IconButton(
-        modifier = modifier.draggableHandle(
+        modifier = modifier.tvHandle().draggableHandle(
             onDragStarted = {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             },

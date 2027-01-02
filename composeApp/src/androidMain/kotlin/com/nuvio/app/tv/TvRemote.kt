@@ -293,6 +293,10 @@ internal class TvPointer(private val root: ViewGroup) : Choreographer.FrameCallb
 
     fun onKey(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
+        if (carrying) return carry(event, down)
+        if (!on && down && event.repeatCount == 0 && (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER)) {
+            TvFocus.handles(root).here?.let { pickUp(it); return true }
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (down && event.isLongPress) {
                 swallowBack = true
@@ -329,6 +333,61 @@ internal class TvPointer(private val root: ViewGroup) : Choreographer.FrameCallb
         return true
     }
 
+    /** What a list is dragged by was picked up: a finger that stays down and goes from row to row. */
+    private var carrying = false
+    private var puttingDown = false
+    private var moving = false
+
+    private fun pickUp(at: Offset) {
+        carrying = true
+        puttingDown = false
+        moving = false
+        x = at.x
+        y = at.y
+        pressedAt = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN)
+        // A drag begins after a little way, which would be missing from the first row.
+        val slop = android.view.ViewConfiguration.get(root.context).scaledTouchSlop + 1f
+        y += slop
+        touch(MotionEvent.ACTION_MOVE)
+        android.widget.Toast.makeText(root.context, R.string.tv_picked_up, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun carry(event: KeyEvent, down: Boolean): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) toNextRow(-1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) toNextRow(1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BACK ->
+                if (down) { if (event.repeatCount == 0) puttingDown = true } else if (puttingDown) putDown()
+            // Leaving the app or the volume still work.
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> Unit
+            else -> return false
+        }
+        return true
+    }
+
+    private fun toNextRow(way: Int) {
+        if (moving) return
+        moving = true
+        val near = 12f * density
+        val next = TvFocus.handles(root).all.map { (it.y - y) * way }.filter { it > near * 2 }.minOrNull()
+        val step = (next ?: (ROW * density)).coerceAtMost(ROW * 2 * density) * way
+        fun go(left: Int) {
+            if (!carrying) return
+            if (left == 0) { root.postDelayed({ moving = false }, 90); return }
+            y = (y + step / STEPS).coerceIn(1f, root.height - 1f)
+            touch(MotionEvent.ACTION_MOVE)
+            root.postDelayed({ go(left - 1) }, 16)
+        }
+        go(STEPS)
+    }
+
+    private fun putDown() {
+        touch(MotionEvent.ACTION_UP)
+        pressedAt = 0L
+        carrying = false
+    }
+
     private fun toggle() {
         on = !on
         if (on) {
@@ -342,6 +401,7 @@ internal class TvPointer(private val root: ViewGroup) : Choreographer.FrameCallb
 
     fun stop() {
         on = false
+        carrying = false
         held.clear()
         if (pressedAt != 0L) {
             touch(MotionEvent.ACTION_CANCEL)
@@ -401,6 +461,8 @@ internal class TvPointer(private val root: ViewGroup) : Choreographer.FrameCallb
 
     private companion object {
         const val NUDGE = 10f
+        const val ROW = 64f
+        const val STEPS = 6
         const val START_SPEED = 90f
         const val TOP_SPEED = 620f
         const val ACCELERATION = 700f

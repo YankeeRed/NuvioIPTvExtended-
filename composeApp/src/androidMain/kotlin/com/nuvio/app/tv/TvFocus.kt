@@ -98,6 +98,15 @@ internal object TvFocus {
     /** The remote is on a text field. */
     fun onField(root: ViewGroup): Boolean = Seen(root).onField
 
+    /** The middle of each list handle on the page, and of the one the remote is on. */
+    class Handles(val here: Offset?, val all: List<Offset>)
+
+    fun handles(root: ViewGroup): Handles {
+        val found = nodes(root).filter { (node, _) -> node.layoutInfo.isPlaced && node.config.any { it.key.name == "TvHandle" } }
+        fun middle(seen: Pair<SemanticsNode, Offset>) = seen.first.boundsInRoot.translate(seen.second).center
+        return Handles(found.firstOrNull { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true }?.let(::middle), found.map(::middle))
+    }
+
     /** The text field the remote is on, with what it holds. What a password field holds stays on the TV. */
     fun field(root: ViewGroup): Field? = typed(root)?.let { node ->
         val secret = node.config.contains(SemanticsProperties.Password)

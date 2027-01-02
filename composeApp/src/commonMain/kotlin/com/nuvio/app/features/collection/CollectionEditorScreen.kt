@@ -70,6 +70,7 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.trakt.TraktPublicListSearchResult
+import com.nuvio.app.tv.tvHandle
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
@@ -586,7 +587,7 @@ private fun FolderListItem(
         ) {
             IconButton(
                 modifier = with(dragHandleScope) {
-                    Modifier.draggableHandle(
+                    Modifier.tvHandle().draggableHandle(
                         onDragStarted = {
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         },

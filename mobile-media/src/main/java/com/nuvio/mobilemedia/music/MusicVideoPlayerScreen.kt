@@ -5,6 +5,8 @@
 
 package com.nuvio.mobilemedia.music
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.nuvio.mobilemedia.TvPicture
 import com.nuvio.mobilemedia.keepsRemote
 import android.content.Context
 import android.graphics.Color as AndroidColor
@@ -437,7 +439,8 @@ internal fun MusicVideoContent(
         }
 
         if (sideways) {
-            AnimatedVisibility(controls && !overlay || error != null, enter = fadeIn(), exit = fadeOut()) {
+            if (!controls && !overlay && error == null) TvPicture(takes = true, onSkip = { hint = if (it) 1 else -1; act.seek(place + if (it) 10_000L else -10_000L) }) { controls = true; touched++ }
+            AnimatedVisibility(controls && !overlay || error != null, modifier = Modifier.onPreviewKeyEvent { touched++; false }, enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.72f), 0.35f to Color.Black.copy(alpha = 0.28f),
                     0.6f to Color.Black.copy(alpha = 0.34f), 1f to Color.Black.copy(alpha = 0.82f))).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp, vertical = 8.dp)) {
                     Row(Modifier.fillMaxWidth().align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -150,7 +150,7 @@ internal fun Queue(state: MusicPlayerStore.State, select: (Song) -> Unit) {
                         Icon(Icons.Default.Close, stringResource(R.string.look_remove_queue), Modifier.size(20.dp), tint = MusicPalette.textMuted)
                     }
                     Icon(MediaIcons.DragHandle, stringResource(R.string.look_move), tint = MusicPalette.textSecondary,
-                        modifier = Modifier.size(40.dp).pointerInput(key) {
+                        modifier = Modifier.size(40.dp).tvHandle(own = true).pointerInput(key) {
                             detectDragGestures(onDragStart = { dragged = key; dragBy = 0f }, onDragEnd = { dragged = null; dragBy = 0f },
                                 onDragCancel = { dragged = null; dragBy = 0f }) { change, amount ->
                                 change.consume()

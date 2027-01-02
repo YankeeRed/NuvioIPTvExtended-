@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.horizontalDrag
@@ -32,6 +33,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -45,6 +51,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.tracking.TrackingRatings
+import com.nuvio.app.tv.TvMode
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.min
@@ -92,6 +99,12 @@ fun RatingStars(
                     true
                 }
             }
+            .onKeyEvent { event ->
+                val way = when (event.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 } * if (rtl) -1 else 1
+                if (way != 0 && event.type == KeyEventType.KeyDown) select(currentValue + way)
+                way != 0
+            }
+            .then(if (TvMode.on) Modifier.focusable() else Modifier)
             .pointerInput(rtl) {
                 fun valueAt(x: Float): Int {
                     val width = size.width.toFloat().coerceAtLeast(1f)

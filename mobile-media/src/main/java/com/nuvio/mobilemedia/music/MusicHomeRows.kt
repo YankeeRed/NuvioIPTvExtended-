@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.nuvio.mobilemedia.MediaIcons
 import com.nuvio.mobilemedia.R
+import com.nuvio.mobilemedia.tvHandle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -171,7 +172,7 @@ internal fun MusicHomeRowsSheet(onDismiss: () -> Unit) {
                     Icon(
                         MediaIcons.DragHandle, stringResource(R.string.mhome_drag),
                         tint = MusicPalette.textMuted,
-                        modifier = Modifier.size(24.dp).pointerInput(row) {
+                        modifier = Modifier.size(24.dp).tvHandle(own = true).pointerInput(row) {
                             detectDragGestures(
                                 onDragStart = { dragging = row; dragOffset = 0f },
                                 onDragEnd = { dragging = null; dragOffset = 0f; MusicHomeRows.setOrder(order) },

@@ -83,6 +83,7 @@ import com.nuvio.app.features.livetv.sports.knownTeamSearchResults
 import com.nuvio.app.features.livetv.sports.leagueTeamSearchResults
 import com.nuvio.app.features.livetv.ui.LiveAction
 import com.nuvio.app.features.livetv.ui.LiveActionsTicket
+import com.nuvio.app.tv.tvHandle
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_save
@@ -448,7 +449,7 @@ internal fun SportsFollowingTab(follows: SportsFollows, actions: SportsActions, 
                         trailing = {
                             Icon(
                                 Icons.Filled.DragHandle, contentDescription = null, tint = tokens.colors.textMuted,
-                                modifier = Modifier.draggableHandle(
+                                modifier = Modifier.tvHandle(own = true).draggableHandle(
                                     onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                 ),
                             )

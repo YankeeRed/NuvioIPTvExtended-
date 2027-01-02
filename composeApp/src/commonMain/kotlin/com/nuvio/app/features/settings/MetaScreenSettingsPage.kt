@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.tv.tvHandle
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.layout_random_episode_sub
 import nuvio.composeapp.generated.resources.shuffle_save_failed
@@ -377,7 +378,7 @@ private fun MetaSectionRow(
             )
             IconButton(
                 modifier = with(dragHandleScope) {
-                    Modifier.draggableHandle(
+                    Modifier.tvHandle().draggableHandle(
                         onDragStarted = {
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         },

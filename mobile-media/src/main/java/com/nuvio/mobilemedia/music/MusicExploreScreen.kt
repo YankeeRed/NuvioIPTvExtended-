@@ -5,9 +5,16 @@
 
 package com.nuvio.mobilemedia.music
 
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.draw.shadow
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import com.nuvio.mobilemedia.MobileMedia
 import com.nuvio.mobilemedia.lcdPanel
 import com.nuvio.mobilemedia.hifiKey
 import com.nuvio.mobilemedia.hifi
@@ -286,7 +293,15 @@ private fun TunerDial(modifier: Modifier, moods: List<MoodGenre>, onPick: (MoodG
     val under by rememberUpdatedState(mood)
     Column(modifier) {
         HiFiHeading(stringResource(R.string.media_moods), Modifier.padding(horizontal = 4.dp).padding(bottom = 6.dp), if (held) mood.title else stringResource(R.string.media_tune_in)) { onPick(mood) }
-        Column(Modifier.fillMaxWidth().lcdPanel().pointerInput(Unit) {
+        Column(Modifier.fillMaxWidth().lcdPanel().onKeyEvent { event ->
+            val down = event.type == KeyEventType.KeyDown
+            val way = when (event.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
+            when {
+                way != 0 -> { if (down) { held = true; at = (at + way.toFloat() / moods.size).coerceIn(0f, 1f) }; true }
+                event.key == Key.DirectionCenter || event.key == Key.Enter -> { if (!down) { held = false; pick(under) }; true }
+                else -> false
+            }
+        }.then(if (MobileMedia.onTv) Modifier.focusable() else Modifier).pointerInput(Unit) {
             detectHorizontalDragGestures(onDragStart = { held = true; at = (it.x / size.width).coerceIn(0f, 1f) }, onDragCancel = { held = false },
                 onDragEnd = { held = false; pick(under) }) { change, _ -> change.consume(); at = (change.position.x / size.width).coerceIn(0f, 1f) }
         }.padding(horizontal = 13.dp, vertical = 9.dp)) {

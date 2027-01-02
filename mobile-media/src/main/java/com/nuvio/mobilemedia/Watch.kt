@@ -27,8 +27,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -377,7 +380,8 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
         }
     }
     // The buttons fade after a few seconds of playing, like YouTube; a tap brings them back.
-    LaunchedEffect(controls, playingNow, scrubMs, showPanel) {
+    var pressed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(controls, playingNow, scrubMs, showPanel, pressed) {
         if (controls && playingNow && scrubMs == null && !showPanel) {
             delay(3500)
             controls = false
@@ -466,7 +470,10 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                 if (!waiting && !controls) NextVideoCard(upNext, remaining) { advance(false) }
                 TranslatedLines(player, video.videoId, captionLanguage)
                 if (full && chatOn) LiveChatOverlay(chat)
-                if (controls) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f))) {
+                if (!controls) TvPicture(takes = full && !showPanel, onSkip = ::skip) { controls = true }
+                if (controls) Box(Modifier.fillMaxSize().onPreviewKeyEvent { pressed++; false }.background(Color.Black.copy(alpha = .45f))) {
+                    val middle = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { if (MobileMedia.onTv && full) { delay(60); runCatching { middle.requestFocus() } } }
                     Row(
                         Modifier.align(Alignment.TopStart).fillMaxWidth()
                             .then(if (full) Modifier.statusBarsPadding().padding(horizontal = 12.dp) else Modifier)
@@ -494,14 +501,14 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
                         OverlayButton(Icons.Filled.SkipPrevious, stringResource(R.string.touch_action_previous), size = 48.dp, round = true) { advance(true) }
                         val icon = when { ended -> Icons.Filled.Replay; playingNow -> Icons.Filled.Pause; else -> Icons.Filled.PlayArrow }
                         val label = when { ended -> R.string.watch_replay; playingNow -> R.string.media_pause; else -> R.string.media_play }
-                        OverlayButton(icon, stringResource(label), size = 64.dp, iconSize = 38.dp, round = true) {
+                        Box(Modifier.focusRequester(middle)) { OverlayButton(icon, stringResource(label), size = 64.dp, iconSize = 38.dp, round = true) {
                             when {
                                 ended -> { player.seekTo(0L); player.play() }
                                 playingNow -> player.pause()
                                 else -> player.play()
                             }
                             controls = true
-                        }
+                        } }
                         OverlayButton(Icons.Filled.SkipNext, stringResource(R.string.touch_action_next), size = 48.dp, round = true) { advance(false) }
                     }
                     Column(
@@ -782,6 +789,7 @@ private fun SeekBar(position: Long, duration: Long, marks: List<Long>, onScrub: 
     val accent = MaterialTheme.colorScheme.primary
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(28.dp)
+            .tvSeek(position, duration, { dragging = it; onScrub(it?.let { at -> (at * duration).toLong() }) }, onSeek)
             .pointerInput(duration) {
                 detectTapGestures { o ->
                     if (duration > 0) onSeek(((o.x / size.width).coerceIn(0f, 1f) * duration).toLong())

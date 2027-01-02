@@ -22,6 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **More of the app works with the remote.** On the TV you can now jump in songs and videos with left and right on the time bar, rate a title with left and right on the stars, and change the order of lists: OK on the handle picks a row up, up and down move it, OK puts it down.
+  - In Free-Tube full screen, music videos and trailers, the buttons faded away and only a tap brought them back. Now any arrow or OK does, and left and right jump 10 seconds. The moods dial in Music works with left and right too. Phones work as before.
 - **Close the music bar and the small video with the remote.** On the TV, Back now closes a video that plays small, and the music bar has a close button. The menu on the left also shows Stop music or Close video while something plays, on every page.
   - Back closes the small video first and only then leaves the page. Music keeps playing when you press Back, so you can go on looking around. Phones work as before.
 - **Sign in on the TV with a QR code.** Scan it with your phone's camera and approve there, nothing to type with the remote. Works for Nuvio, YouTube, Trakt, TorBox, Google Drive, MDBList, Plex and more.
