@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mjam_entry">Independent artists who give their music away, in FLAC</string>
+    <string name="mjam_about">Independent artists who give their music away.</string>
+    <string name="mjam_search">Song, artist or style</string>
+    <string name="mjam_all">Popular</string>
+    <string name="mjam_rock">Rock</string>
+    <string name="mjam_metal">Metal</string>
+    <string name="mjam_pop">Pop</string>
+    <string name="mjam_hiphop">Hip-hop</string>
+    <string name="mjam_electronic">Electronic</string>
+    <string name="mjam_songwriter">Singer-songwriter</string>
+    <string name="mjam_jazz">Jazz</string>
+    <string name="mjam_classical">Classical</string>
+    <string name="mjam_lounge">Lounge</string>
+    <string name="mjam_relaxation">Relaxing</string>
+    <string name="mjam_soundtrack">Soundtrack</string>
+    <string name="mjam_world">World</string>
+    <string name="mjam_nothing">Nothing found. Only artists who signed up with Jamendo are here, so well-known bands are missing.</string>
+    <string name="mjam_offline">Jamendo didn\'t answer.</string>
+    <string name="mjam_key_how">Jamendo needs a free Client ID. Create an account at devportal.jamendo.com, add an application there (any name will do), and copy its Client ID here. The Client Secret is not needed.</string>
+    <string name="mjam_get_key">Get a Client ID</string>
+    <string name="mjam_connect">Connect</string>
+    <string name="mjam_connected">Jamendo is connected. Its songs are in Music\'s search and on its own page under Explore.</string>
+    <string name="mjam_wrong_key">Jamendo doesn\'t know this Client ID. Check that all of it was copied.</string>
+    <string name="mjam_how">This song on Jamendo</string>
+</resources>

@@ -783,9 +783,13 @@ class MusicViewModel constructor(
                 val songs = withContext(Dispatchers.IO) { MusicNavidrome.search(query, 10) }.getOrNull().orEmpty().map { it.song }
                 if (songs.isNotEmpty()) put { it.copy(own = songs) }
             }
+            if (filter != SearchFilter.ALBUMS) launch {
+                val songs = try { JamendoMusic.find(query, 5) } catch (error: java.io.IOException) { emptyList() }
+                if (songs.isNotEmpty()) put { it.copy(free = songs.map { song -> SearchResult.Track(song) } + it.free) }
+            }
             if (filter != SearchFilter.SONGS) launch {
                 val shows = try { InternetArchive.few(query) } catch (error: java.io.IOException) { emptyList() }
-                if (shows.isNotEmpty()) put { it.copy(free = shows.map(::archiveRow)) }
+                if (shows.isNotEmpty()) put { it.copy(free = it.free + shows.map(::archiveRow)) }
             }
         }
     }

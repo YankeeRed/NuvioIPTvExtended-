@@ -22,7 +22,7 @@ internal object SignInStores {
         "spotify" to Secure(SpotifyWebStore.STORE, listOf(SpotifyWebStore.COOKIES), listOf(SpotifyWebStore.COOKIES)),
         "spotify_app" to Secure("nuvio_music_spotify", listOf("refresh"), listOf("client", "refresh")),
         "lastfm" to Secure("nuvio_music_lastfm_secure", listOf("session_key"), listOf("username", "session_key", "enabled")),
-        "music_keys" to Secure("nuvio_music_clients", listOf("lastfm", "drive"), listOf("lastfm", "lastfm_secret", "drive", "drive_secret")),
+        "music_keys" to Secure("nuvio_music_clients", listOf("lastfm", "drive", "jamendo"), listOf("lastfm", "lastfm_secret", "drive", "drive_secret", "jamendo")),
         "webdav" to Secure("nuvio_music_webdav", listOf("url"), listOf("url", "user", "password")),
         "navidrome" to Secure("nuvio_music_navidrome", listOf("token"), listOf("url", "user", "token", "salt")),
         "internet_archive" to Secure(InternetArchiveStore.STORE, listOf("sig"), listOf("name", "item", "user", "sig")),

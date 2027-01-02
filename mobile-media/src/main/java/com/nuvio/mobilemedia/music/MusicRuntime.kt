@@ -42,6 +42,7 @@ internal class MusicRuntime(val profile: Int, val account: AccountScope) {
     val musicImport by lazy { MusicImportStore(this) }
     val internetArchive by lazy { InternetArchiveStore(this) }
     internal val ownCopies by lazy { OwnCopies(this) }
+    internal val jamendo by lazy { Jamendo(this) }
     val musicEqualizer by lazy { MusicEqualizerStore(this) }
     val musicFeedCache by lazy { MusicFeedCacheStore(this) }
     val musicLibrary by lazy { MusicLibraryStore(this) }
@@ -118,6 +119,7 @@ val MusicDriveUploader get() = library.musicDriveUploader
 internal val MusicEpisodes get() = library.musicEpisodes
 internal val MusicImport get() = library.musicImport
 val InternetArchive get() = library.internetArchive
+internal val JamendoMusic get() = library.jamendo
 internal val OwnSongs get() = library.ownCopies
 val MusicEqualizer get() = library.musicEqualizer
 internal val MusicFeedCache get() = library.musicFeedCache

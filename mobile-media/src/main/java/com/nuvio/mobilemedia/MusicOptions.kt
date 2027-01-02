@@ -152,6 +152,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
         if (busy) LinearProgressIndicator()
         if (error) Text(s(R.string.mopt_connect_failed))
         }
+        OptionGroup("Jamendo") { MusicTheme { JamendoKey() } }
         OptionGroup("Last.fm") {
         val clients = library.integrations
         val keys by clients.lastFm.collectAsState()

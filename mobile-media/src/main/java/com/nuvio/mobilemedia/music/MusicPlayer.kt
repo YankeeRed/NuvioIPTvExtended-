@@ -1007,7 +1007,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             if (!localUri.isNullOrBlank()) {
                 currentHeaders = MusicWebDav.headersFor(localUri)
                 appContext?.let { MusicPlaybackService.start(it) }
-                p.setMediaItem(song.toMediaItem(if (song.fromArchive()) InternetArchive.playFrom(song) else localUri))
+                p.setMediaItem(song.toMediaItem(if (song.fromArchive()) InternetArchive.playFrom(song) else if (song.fromJamendo()) JamendoMusic.playFrom(song) else localUri))
                 p.prepare()
                 applyResumePosition(p, song)
                 if (paused) p.playWhenReady = false else {
@@ -1126,7 +1126,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     private fun waitForConnection(song: Song, positionMs: Long, message: String) {
         val now = _state.value
         val saved = MusicDownloads.state.value.completed.mapTo(HashSet()) { it.videoId }
-        val offline = (now.index + 1..now.queue.lastIndex).firstOrNull { now.queue[it].localUri != null && !now.queue[it].fromArchive() || now.queue[it].videoId in saved }
+        val offline = (now.index + 1..now.queue.lastIndex).firstOrNull { now.queue[it].localUri != null && !now.queue[it].isFree() || now.queue[it].videoId in saved }
         resumeVideoId = song.videoId
         resumePositionMs = positionMs
         _state.update { it.copy(isPlaying = false, isBuffering = true, error = null) }
@@ -1178,6 +1178,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             id.startsWith("webdav:") -> "WebDAV"
             id.startsWith("navidrome:") -> "Navidrome"
             song.fromArchive() -> "Internet Archive"
+            song.fromJamendo() -> "Jamendo"
             id.startsWith("local:") || song.localUri != null -> "This device"
             MusicAddonRegistry.isAddonTrack(id) -> MusicAddonRegistry.sourceName(id) ?: "Addon"
             else -> "YouTube"

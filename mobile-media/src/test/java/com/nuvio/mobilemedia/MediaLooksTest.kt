@@ -530,6 +530,30 @@ class MediaLooksTest {
     }
 
     @Test
+    fun jamendoPages() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        val list = com.nuvio.mobilemedia.music.JamendoList(songs.mapIndexed { i, song -> song.copy(videoId = "jamendo:$i") }, loading = false)
+        var page by mutableStateOf(0)
+        var key = ""
+        var genre = ""
+        var played = -1
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
+            if (page == 0) com.nuvio.mobilemedia.music.JamendoKeyContent(false, false, null, {}, {}) { key = it }
+            else com.nuvio.mobilemedia.music.JamendoContent(list, "", "", "jamendo:0", true, {}, { genre = it }, {}, {}) { played = it }
+        } } }
+        compose.onNodeWithText("Client ID").performTextInput("abc")
+        picture("jamendo-key")
+        compose.onNodeWithText("Connect").performClick()
+        assertEquals("abc", key)
+        page = 1
+        compose.onNodeWithText("Metal").performClick()
+        assertEquals("metal", genre)
+        picture("jamendo-page")
+        compose.onNodeWithText(songs[1].title).performClick()
+        assertEquals(1, played)
+    }
+
+    @Test
     fun aSongCanBePlayedFromYouTubeOrTheArchive() {
         MusicRuntime.attach(1, AccountScope(Any()))
         val flac = com.nuvio.mobilemedia.music.ArchiveFormat.FLAC
@@ -541,7 +565,7 @@ class MediaLooksTest {
         var archive = ""
         show { MusicTheme { com.nuvio.mobilemedia.music.SongVersionsContent(studio, com.nuvio.mobilemedia.music.SongVersions(studio, recordings = listOf(first, second), current = studio.videoId, loading = false,
             own = com.nuvio.mobilemedia.music.OwnCopy(studio, "flac", 940), ownNow = true),
-            {}, {}, { youtube = it }, {}) { version, file -> archive = version.show.id + file.format } } }
+            {}, {}, { youtube = it }, {}, {}) { version, file -> archive = version.show.id + file.format } } }
         compose.onNodeWithText("FLAC · 940 kbps").assertIsDisplayed()
         picture("song-versions")
         compose.onNodeWithText("Low").performClick()

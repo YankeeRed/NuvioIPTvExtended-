@@ -288,7 +288,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().behind(covered)) {
                 // The browsing pages set their own side margins, so their rows and lists reach the screen's edge.
-                val browsing = panel == "Listening" || panel == "Archive" || panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
+                val browsing = panel == "Listening" || panel == "Archive" || panel == "Jamendo" || panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
                 Box(Modifier.weight(1f).then(if (browsing) Modifier.bleed(16.dp) else Modifier)) {
                     when (panel) {
                         "Account" -> Accounts(accounts, "Music")
@@ -305,6 +305,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                             }, onClear = MusicPlays::clear)
                         }
                         "Drive" -> MusicDrivePage()
+                        "Jamendo" -> JamendoPage(onPlay = { songs, index -> play(songs, index) })
                         "Archive" -> InternetArchivePage(onPlay = { songs, index -> play(songs, index) })
                         "Import" -> MusicImportPage(onOpen = { openNext = it; ui.musicTab = MusicTab.LIBRARY; ui.tabTaps++ })
                         "Queue" -> Queue(playerState.value, { selected = it })
@@ -402,7 +403,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                         type = BrowseType.ARTIST
                                     )
                                 },
-                                onOpenArchive = { InternetArchive.search(""); panel = "Archive" }
+                                onOpenArchive = { InternetArchive.search(""); panel = "Archive" },
+                                onOpenJamendo = { JamendoMusic.search(""); panel = "Jamendo" }
                             )
                             state.tab == MusicTab.LIBRARY -> MusicLibraryScreen(
                                 liked = likedTracks.map { it.toSong() },
@@ -475,7 +477,8 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                                     )
                                 },
                                 onLoadMore = vm::loadMoreSearch,
-                                onOpenArchive = { InternetArchive.search(state.search.query); panel = "Archive" }
+                                onOpenArchive = { InternetArchive.search(state.search.query); panel = "Archive" },
+                                onOpenJamendo = { JamendoMusic.search(state.search.query); panel = "Jamendo" }
                             )
                         }
                     }
@@ -615,7 +618,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                         MusicLibrary.removeFromPlaylist(openPlaylist.id, song.videoId); selected = null
                     }
                 }
-                if (!song.isEpisode && !song.fromArchive()) {
+                if (!song.isEpisode && !song.isFree()) {
                     SheetRow(Icons.Default.Radio, stringResource(R.string.look_start_radio), stringResource(R.string.look_radio_sub)) { MusicPlayer.startRadio(song); selected = null }
                     SheetRow(Icons.Default.Person, stringResource(R.string.look_go_artist)) { panel = ""; vm.openArtist(song); selected = null }
                     SheetRow(Icons.Default.Album, stringResource(R.string.look_go_album)) { panel = ""; vm.openAlbum(song); selected = null }

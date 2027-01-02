@@ -25,9 +25,11 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Jamendo in Music.** More than half a million songs by independent artists who give their music away, in FLAC. They are in Music's search, and Explore has a page with the popular ones by style.
+  - It needs a free Client ID once: the page tells where to get it. It is kept encrypted on the device and goes along in your password-locked backup. In the player, Versions and quality picks FLAC, MP3 or Ogg.
 - **Your own FLAC copies play by themselves.** When a song is also on your Navidrome server, the better copy plays in place of YouTube. Nothing to do; the player shows Playing from Navidrome.
   - On Wi-Fi by default. Music settings, FLAC and MP3: Always FLAC does so on mobile data too, Always MP3 never. It has to be the same song and the same length, so a live version isn't taken for the album one. If your server stops answering, YouTube goes on from the same spot. In the player, Versions and quality switches between the two.
-- **One search for all your music.** Songs on your Navidrome server and concerts on the Internet Archive now show up in Music's normal search.
+- **One search for all your music.** Songs on your Navidrome server, songs on Jamendo and concerts on the Internet Archive now show up in Music's normal search.
 - **Internet Archive in Music.** Play free live concerts and releases, many of them in FLAC. Open it from Explore, or from Search.
   - Only the collections where bands and labels allow it are searched, so many well-known bands are missing. Automatic plays FLAC on Wi-Fi and MP3 on mobile data; Always FLAC and Always MP3 are there too. Songs from it can go in playlists and the queue, but can't be downloaded yet.
   - No account is needed. Signed in you have your favorites: the password is sent to the Internet Archive once and not kept, and the sign-in is in your password-locked backup.

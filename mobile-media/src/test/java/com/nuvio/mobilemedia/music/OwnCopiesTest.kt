@@ -47,4 +47,15 @@ class OwnCopiesTest {
         assertEquals(listOf("c1", "Barton Hall", "Neon Harbour", "1977-05-08"), listOf(opened.id, opened.title, opened.by, opened.date))
         assertNull(archiveShow(BrowseItem("MPREb_1", "Album", "", null, BrowseType.ALBUM)))
     }
+
+    @Test fun jamendoAnswers() {
+        val songs = JamendoRead.tracks("""{"headers":{"status":"success","code":0},"results":[{"id":"1848357","name":"Glass Garden","duration":272,"artist_name":"Neon Harbour",
+            "album_name":"","album_image":"","image":"https://example.com/i.jpg","audio":"https://prod-1.storage.jamendo.com/?trackid=1848357&format=mp32&from=app-devsite"},{"id":"2","name":"No sound","audio":""}]}""")
+        val song = songs.single()
+        assertEquals(listOf("jamendo:1848357", "4:32", "https://example.com/i.jpg", null), listOf(song.videoId, song.durationText, song.thumbnailUrl, song.albumName))
+        assertEquals("https://prod-1.storage.jamendo.com/?trackid=1848357&format=flac&from=app-devsite", JamendoRead.link(song.localUri!!, ArchiveFormat.FLAC))
+        assertTrue(song.isFree())
+        val error = runCatching { JamendoRead.tracks("""{"headers":{"status":"failed","code":5},"results":[]}""") }.exceptionOrNull() as JamendoError
+        assertTrue(error.wrongKey)
+    }
 }
