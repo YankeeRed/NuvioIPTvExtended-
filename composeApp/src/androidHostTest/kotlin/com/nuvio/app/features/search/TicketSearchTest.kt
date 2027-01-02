@@ -16,7 +16,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -249,7 +248,8 @@ class TicketSearchTest {
         settle()
         compose.onNodeWithText("harbor.mp4").performClick()
         settle()
-        compose.onNodeWithText("Play").performClick()
+        // The file says what a touch does, and the menu that opens offers it.
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Play") and !androidx.compose.ui.test.hasText("harbor.mp4"))[0].performClick()
         assertEquals("https://archive.org/download/harbor_film/harbor.mp4", played)
     }
 
