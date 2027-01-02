@@ -500,7 +500,7 @@ class MediaLooksTest {
         var opened = ""
         var played = -1
         var page by mutableStateOf(0)
-        show { MusicTheme {
+        show { MusicTheme { CompositionLocalProvider(LocalTrackMenu provides {}) {
             when (page) {
                 0 -> com.nuvio.mobilemedia.music.ArchiveStartContent(com.nuvio.mobilemedia.music.ArchiveStart(list(shows), list(bands), com.nuvio.mobilemedia.music.ArchiveList(loading = false, failed = true)),
                     com.nuvio.mobilemedia.music.ArchiveAccount("Harbour fan", "harbour_fan", "a", "b"), com.nuvio.mobilemedia.music.ArchiveQuality.AUTO, null,
@@ -509,7 +509,7 @@ class MediaLooksTest {
                 2 -> com.nuvio.mobilemedia.music.ArchiveShowContent(shows[0], Result.success(album), songs, songs[1].videoId, true, true, com.nuvio.mobilemedia.music.ArchiveActions(play = { _, index -> played = index }))
                 else -> com.nuvio.mobilemedia.music.ArchiveSignInContent(com.nuvio.mobilemedia.music.ArchiveAccount(), false, com.nuvio.mobilemedia.music.ArchiveSignIn.WRONG_PASSWORD, {}, {}) { _, _ -> }
             }
-        } }
+        } } }
         compose.onNodeWithText("Harbour fan").assertIsDisplayed()
         picture("archive-start")
         compose.onNodeWithText("Barton Hall", substring = true).performClick()
