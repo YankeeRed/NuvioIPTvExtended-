@@ -72,7 +72,8 @@ trace DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_DOWN DPAD_UP
 shot 12-music-down
 tap Search
 wait 4
-tap Search songs
+# What an empty field says can't be read from the screen, so this goes by its place.
+sh input tap 1000 196
 wait 2
 text numb
 key ENTER

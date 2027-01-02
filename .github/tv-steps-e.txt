@@ -25,7 +25,7 @@ tap Media
 wait 2
 tap Free-Tube
 wait 3
-tap Watch
+tap Search, play and download
 wait 2
 shot 01-free-tube-settings
 see

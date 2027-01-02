@@ -26,9 +26,9 @@ def look():
     words = ' / '.join(t for t in ((c.get('text') or c.get('content-desc')) for c in n.iter('node')) if t)[:60]
     return n.get('package'), words, list(map(int, re.findall(r'-?\d+', n.get('bounds'))))
 
-def framed(box):
+def framed(box, image=None):
     """How many of the four sides of [box] have the frame next to them."""
-    try: image = Image.open(BytesIO(sh('exec-out', 'screencap -p'))).convert('RGB')
+    try: image = image or Image.open(BytesIO(sh('exec-out', 'screencap -p'))).convert('RGB')
     except Exception: return None, None
     w, h = image.size
     l, t, r, b = box
@@ -42,6 +42,8 @@ def framed(box):
     return sides, image
 
 wrong = pictures = seen = 0
+# To know that this can tell a wrong frame from a right one: the place before must no longer have one.
+places, before, told, missed = set(), None, 0, 0
 steps = []
 for i in range(presses):
     n = pick.randrange(100)
@@ -78,5 +80,11 @@ for i in range(presses):
             sh('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1'); time.sleep(6)
         continue
     seen += 1
-print(f'ROAMED {name}: {seen} right, {wrong} wrong of {presses}')
+    places.add((words, tuple(box)))
+    if before and max(abs(a - b) for a, b in zip(before, box)) > 60 and image:
+        if framed(before, image)[0] >= 2: missed += 1
+        else: told += 1
+    before = box
+print(f'ROAMED {name}: {seen} right, {wrong} wrong of {presses}, {len(places)} places; the place before had no frame {told} times, seemed to have one {missed} times')
+print('  ' + ' | '.join(sorted({w for w, _ in places}))[:900])
 sys.stdout.flush()
