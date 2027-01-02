@@ -35,8 +35,11 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -359,6 +362,72 @@ class TvModeTest {
         // Too large to keep clear of both edges: in the middle.
         assertEquals(-50f, NearTheEdge.calculateScrollDistance(0f, 900f, 1_000f))
         assertEquals(0f, NearTheEdge.calculateScrollDistance(-100f, 1_500f, 1_000f))
+    }
+
+    @Test fun whatPlaysSmallIsClosedFromTheMenu() {
+        val playing = mutableStateOf(true)
+        compose.setContent {
+            NuvioTheme(ticketLook = true) {
+                TvRail(
+                    listOf(FloatingNavigationItem(selected = true, onClick = {}, icon = Icons.Filled.Home, label = "Home")), emptyList(),
+                    playing = if (playing.value) listOf(FloatingNavigationItem(selected = false, onClick = { playing.value = false }, icon = Icons.Filled.LiveTv, label = "Stop music")) else emptyList(),
+                )
+            }
+        }
+        compose.onNodeWithText("Stop music").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Stop music").assertDoesNotExist()
+        compose.onNodeWithText("Home").assertIsDisplayed()
+    }
+
+    /** What a phone's camera would read in [picture]. */
+    private fun scanned(picture: Bitmap): String {
+        val pixels = IntArray(picture.width * picture.height).also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }
+        val light = com.google.zxing.RGBLuminanceSource(picture.width, picture.height, pixels)
+        return com.google.zxing.qrcode.QRCodeReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(light)),
+            mapOf(com.google.zxing.DecodeHintType.TRY_HARDER to true)).text
+    }
+
+    @Test fun aSignInIsScannedFromTheTv() {
+        TvQr.maker = ::qrSquares
+        var opened = ""
+        compose.setContent {
+            NuvioTheme(ticketLook = true) {
+                com.nuvio.app.features.settings.TraktDeviceCodeDialog(
+                    com.nuvio.app.features.trakt.TraktAuthUiState(deviceUserCode = "5055CC52", deviceVerificationUrl = "https://trakt.tv/activate", isPolling = true, statusMessage = "Waiting for approval"),
+                    onCancel = { opened = "cancel" }, onDismiss = {},
+                )
+            }
+        }
+        val dialog = compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
+        File(System.getenv("NUVIO_TEST_SCREENSHOTS")?.takeIf { it.isNotBlank() } ?: System.getProperty("java.io.tmpdir")!!, "tv-qr-trakt.jpg").apply { parentFile!!.mkdirs() }
+            .outputStream().use { dialog.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        assertEquals("https://trakt.tv/activate/5055CC52", scanned(compose.onNodeWithContentDescription("Scan with your phone").captureToImage().asAndroidBitmap()))
+        compose.onNodeWithText("Cancel").assertIsDisplayed().performClick()
+        assertEquals("cancel", opened)
+    }
+
+    @Test fun aWebPageOpensOnThePhone() {
+        TvQr.maker = ::qrSquares
+        val page = "https://aistudio.google.com/apikey"
+        fun web(link: String) = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))
+        try {
+            assertFalse(TvPages.show(web("nuvio://here")) { })
+            assertFalse(TvPages.show(web(page).setType("video/mp4").setDataAndType(android.net.Uri.parse(page), "video/mp4")) { })
+            var video = false
+            assertTrue(TvPages.show(web("https://www.youtube.com/watch?v=abc")) { video = true })
+            assertTrue(video)
+            assertNull(TvQr.page)
+            assertTrue(TvPages.show(web(page)) { error("no browser") })
+            compose.setContent { NuvioTheme(ticketLook = true) { TvQrHost() } }
+            assertEquals(page, scanned(compose.onNodeWithContentDescription("Scan with your phone").captureToImage().asAndroidBitmap()))
+            // Simkl answers the app that asked, so its page would be no use on the phone.
+            compose.runOnIdle { TvQr.page = "https://simkl.com/oauth2/authorize?client_id=1" }
+            compose.onNodeWithText("Sign in on your phone first").assertIsDisplayed()
+            compose.onNodeWithText("Close").performClick()
+            compose.runOnIdle { assertNull(TvQr.page) }
+            TvMode.on = false
+            assertFalse(TvPages.show(web(page)) { })
+        } finally { TvQr.page = null }
     }
 
     private fun save(name: String) {

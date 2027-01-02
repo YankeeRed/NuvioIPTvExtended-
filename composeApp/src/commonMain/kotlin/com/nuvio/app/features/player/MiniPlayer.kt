@@ -70,6 +70,7 @@ import nuvio.composeapp.generated.resources.compose_action_pause
 import nuvio.composeapp.generated.resources.mini_player_close
 import nuvio.composeapp.generated.resources.mini_player_expand
 import nuvio.composeapp.generated.resources.mini_player_failed
+import nuvio.composeapp.generated.resources.tv_back_closes
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -427,7 +428,8 @@ private fun FloatingPlayer(
                         )
                         val code = localizedSeasonEpisodeCode(launch.seasonNumber, launch.episodeNumber)
                         val line = listOfNotNull(code, launch.episodeTitle?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                        if (line.isNotBlank()) Text(
+                        if (com.nuvio.app.tv.TvMode.on) Text(stringResource(Res.string.tv_back_closes), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, maxLines = 1)
+                        else if (line.isNotBlank()) Text(
                             text = line,
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary,

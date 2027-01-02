@@ -66,4 +66,23 @@ class InternetArchiveTest {
         assertTrue(InternetArchiveStore.refused(""))
         assertFalse(InternetArchiveStore.refused("""{"success":true}"""))
     }
+
+    @Test fun someBandsOnlyAllowListening() {
+        fun album(collection: String) = ArchiveRead.album(ArchiveRead.tree("""{"metadata":{"identifier":"a","title":"A","mediatype":"etree","collection":["etree"$collection]},"files":[]}"""))!!
+        assertTrue(album("").downloads)
+        assertEquals(false, album(""","stream_only"""").downloads)
+        assertTrue(concert.downloads)
+    }
+
+    @Test fun freeSongsCanBeDownloaded() {
+        val song = ArchiveRead.song(concert.show, concert.tracks[0], concert.tracks[0].pick(true))
+        assertTrue(song.canDownload())
+        assertEquals(false, song.copy(videoId = "local:1").canDownload())
+    }
+
+    @Test fun jamendoSaysWhatCanBeDownloaded() {
+        fun answer(track: String) = JamendoRead.download("""{"headers":{"status":"success","code":0},"results":[$track]}""")
+        assertEquals("https://prod-1.storage.jamendo.com/download/track/1/flac/", answer("""{"id":"1","audiodownload":"https:\/\/prod-1.storage.jamendo.com\/download\/track\/1\/flac\/","audiodownload_allowed":true}"""))
+        assertEquals(null, answer("""{"id":"1","audiodownload":"","audiodownload_allowed":false}"""))
+    }
 }

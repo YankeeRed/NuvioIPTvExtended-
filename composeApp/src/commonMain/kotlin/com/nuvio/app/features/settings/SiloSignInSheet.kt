@@ -42,6 +42,7 @@ import com.nuvio.app.features.servers.message
 import com.nuvio.app.features.servers.silo.SiloProfile
 import com.nuvio.app.features.servers.silo.SiloProvider
 import com.nuvio.app.features.servers.silo.SiloSignInProblem
+import com.nuvio.app.tv.SignInQr
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
@@ -204,6 +205,7 @@ private fun CodeStep(state: SiloSignInState, flow: SiloSignInFlow) {
             SignInPrimaryButton(stringResource(Res.string.silo_new_code)) { flow.newCode() }
         }
         code != null -> {
+            SignInQr(code.linkWithCode, Modifier.fillMaxWidth().padding(bottom = NuvioTokens.Space.s16))
             SignInPrimaryButton(stringResource(Res.string.silo_approve_in_browser)) {
                 runCatching { uriHandler.openUri(code.linkWithCode) }
             }

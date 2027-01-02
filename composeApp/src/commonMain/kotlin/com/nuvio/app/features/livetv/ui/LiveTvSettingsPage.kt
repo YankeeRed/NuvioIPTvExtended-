@@ -3250,6 +3250,7 @@ private fun DriveSignInDialog(prompt: SignInPrompt, onCancel: () -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
+        com.nuvio.app.tv.SignInQr(prompt.qrUrl, Modifier.fillMaxWidth())
         Text(
             text = prompt.userCode,
             style = MaterialTheme.typography.displaySmall,

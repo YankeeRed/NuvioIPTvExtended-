@@ -138,18 +138,13 @@ jobs:
           # Fit the build into the runner's memory (the project's own settings ask for 12 GB + 8 GB).
           sed -i -E 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx6144M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/; s/^kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx6656M/' gradle.properties
           echo 'org.gradle.workers.max=3' >> gradle.properties
+          # Compiling and packing together take nearly all of the machine's memory; room on the disk keeps it from being shut down.
+          { sudo fallocate -l 12G /build-swap && sudo chmod 600 /build-swap && sudo mkswap /build-swap && sudo swapon /build-swap; } || echo "::warning::No extra swap"
           # How full the machine is, so a build that is shut down says why.
-          (while sleep 30; do echo "MEMORY $(free -m | awk '/Mem:/{print $3" used "$7" free MB"}') DISK $(df -m . | awk 'NR==2{print $4" free MB"}')"; done) &
+          (while sleep 30; do echo "MEMORY $(free -m | awk '/Mem:/{print $3" used "$7" free MB"} /Swap:/{print "SWAP "$3" used"}' | tr '\n' ' ')"; done) &
           watch=$!
-          build() {
-            ./gradlew "$1" -Pnuvio.app.testBuild=true -Pnuvio.app.testUpdateRepo="$UPDATE_REPO" \
-              -Pnuvio.app.versionName="$NAME" -Pnuvio.app.versionCode="$CODE" --stacktrace
-          }
-          # Compiling and packing keep several GB each. Together they no longer fit, so the compilers end before the packing.
-          build :androidApp:minifyFullReleaseWithR8
-          ./gradlew --stop
-          pkill -f KotlinCompileDaemon || true
-          build :androidApp:assembleFullRelease
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.testBuild=true -Pnuvio.app.testUpdateRepo="$UPDATE_REPO" \
+            -Pnuvio.app.versionName="$NAME" -Pnuvio.app.versionCode="$CODE" --stacktrace
           kill "$watch" || true
 
       - name: Package OpenVPN 2 corresponding source

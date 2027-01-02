@@ -530,6 +530,53 @@ class MediaLooksTest {
     }
 
     @Test
+    fun aFreeSongKeepsItsAddressInTheDownloads() {
+        val song = songs[0].copy(videoId = "jamendo:1", localUri = "https://example.com/1.mp3")
+        // So it still plays when the download is removed.
+        assertEquals(song.localUri, com.nuvio.mobilemedia.music.songFromData(com.nuvio.mobilemedia.music.songToData(song))!!.localUri)
+        assertEquals(null, com.nuvio.mobilemedia.music.songFromData(com.nuvio.mobilemedia.music.songToData(song.copy(videoId = "abc")))!!.localUri)
+    }
+
+    @Test
+    fun youTubeSignInOnTheTv() {
+        var link = ""
+        MobileMedia.signInQr = { link = it; androidx.compose.material3.Text("The code to scan") }
+        try {
+            show { AccountPage(com.nuvio.mobilemedia.youtube.YouTubeAccountState(checked = true, code = "AB CD"), "Music", {}, {}, {}, {}, {}, {}, {}) }
+            compose.onNodeWithText("The code to scan").assertIsDisplayed()
+            compose.onNodeWithText("AB CD").assertIsDisplayed()
+            assertEquals("https://www.youtube.com/activate?user_code=AB-CD", link)
+        } finally { MobileMedia.signInQr = null }
+    }
+
+    @Test
+    fun theMusicBarIsClosedWithTheRemote() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        show { MusicTheme { MiniPlayerCard(songs[0], true, .4f, androidx.compose.ui.Modifier, false) {} } }
+        try {
+            compose.onNodeWithContentDescription("Close").assertDoesNotExist()
+            compose.runOnIdle { MobileMedia.onTv = true }
+            compose.onNodeWithContentDescription("Close").assertIsDisplayed().performClick()
+        } finally { MobileMedia.onTv = false }
+    }
+
+    @Test
+    fun musicAccounts() {
+        fun service(name: String, about: Int, color: Long, who: String?) =
+            MusicService(name, about, androidx.compose.ui.graphics.Color(color), who) { androidx.compose.material3.Text("Inside $name") }
+        show { MusicAccountsContent(listOf(
+            service("YouTube Music", R.string.macc_youtube, 0xFFD93025, "Harbour fan"), service("Spotify", R.string.macc_spotify, 0xFF1B8A45, null),
+            service("Internet Archive", R.string.macc_archive, 0xFF6B6F80, null), service("Jamendo", R.string.macc_jamendo, 0xFFC2185B, "Connected"),
+            service("Last.fm", R.string.macc_lastfm, 0xFFB3261E, null))) }
+        compose.onNodeWithText("Harbour fan").assertIsDisplayed()
+        compose.onNodeWithText("Internet Archive").performClick()
+        compose.onNodeWithText("Inside Internet Archive").assertIsDisplayed()
+        picture("music-accounts")
+        compose.onNodeWithText("Spotify").performClick()
+        compose.onNodeWithText("Inside Internet Archive").assertDoesNotExist()
+    }
+
+    @Test
     fun jamendoPages() {
         MusicRuntime.attach(1, AccountScope(Any()))
         val list = com.nuvio.mobilemedia.music.JamendoList(songs.mapIndexed { i, song -> song.copy(videoId = "jamendo:$i") }, loading = false)

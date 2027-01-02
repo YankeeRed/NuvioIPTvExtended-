@@ -510,6 +510,14 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
     }
 
     /** Plays [song], another recording or form of the one playing, in its place in the queue. */
+    /** A free song that is saved plays from its file, unless another form of it was picked. */
+    private fun savedFree(song: Song): Boolean {
+        if (!song.isFree()) return false
+        val file = MusicDownloads.songFiles.finished(song.videoId) ?: return false
+        val picked = if (song.fromArchive()) InternetArchive.picked(song) else JamendoMusic.picked(song)
+        return picked == null || picked.ending == file.extension
+    }
+
     internal fun switchVersion(song: Song, startPositionMs: Long = 0L) {
         val now = _state.value
         val old = now.queue.getOrNull(now.index) ?: return
@@ -1004,7 +1012,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
             evenVolume.song(song.videoId)
             // Local files skip YouTube lookup entirely.
             val localUri = song.localUri
-            if (!localUri.isNullOrBlank()) {
+            if (!localUri.isNullOrBlank() && !savedFree(song)) {
                 currentHeaders = MusicWebDav.headersFor(localUri)
                 appContext?.let { MusicPlaybackService.start(it) }
                 p.setMediaItem(song.toMediaItem(if (song.fromArchive()) InternetArchive.playFrom(song) else if (song.fromJamendo()) JamendoMusic.playFrom(song) else localUri))
@@ -1022,7 +1030,7 @@ class MusicPlayerStore internal constructor(private val library: MusicRuntime) {
                 return@launch
             }
             // The same recording on one's own server sounds better than YouTube's.
-            val own = if (online()) OwnSongs.instead(song) else null
+            val own = if (online() && !song.isFree()) OwnSongs.instead(song) else null
             if (own != null) {
                 ownPlaying = song.videoId
                 currentHeaders = emptyMap()

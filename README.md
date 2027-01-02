@@ -157,6 +157,7 @@ This app exists because of the people below. Problems with this version should n
 | [AltMount](https://github.com/kipsilabs/altmount) and others | Usenet streams | [Notice](native/usenet/licenses/Usenet-engine-NOTICE.md) |
 | [Anime4K](https://github.com/bloc97/Anime4K) | Upscaling anime | MIT |
 | [Silero VAD](https://github.com/snakers4/silero-vad) and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Subtitle timing | MIT, Apache-2.0 |
+| [ZXing](https://github.com/zxing/zxing) | QR codes on the TV | Apache-2.0 |
 | [Haze](https://github.com/chrisbanes/haze) | Blur effects | Apache-2.0 |
 | [Coil](https://github.com/coil-kt/coil), [Ktor](https://github.com/ktorio/ktor), [Kotlin](https://kotlinlang.org) and [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) | Pictures, network, app | Apache-2.0 |
 | Bebas Neue, Anton, Barlow Condensed, VT323 and Schibsted Grotesk | Letters | SIL OFL 1.1 |

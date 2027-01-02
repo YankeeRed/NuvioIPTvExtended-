@@ -6,7 +6,9 @@ import com.nuvio.app.features.debrid.DebridServiceCredential
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.supports
 import com.nuvio.app.features.livetv.model.LiveTvClock
+import com.nuvio.app.features.search.InternetArchiveFiles
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -184,6 +186,12 @@ object CloudLibraryRepository {
         contentId: String,
         videoId: String,
     ): CloudLibraryPlaybackTargetLookupResult {
+        InternetArchiveFiles.idOf(contentId)?.let { id ->
+            val item = runCatching { InternetArchiveFiles.open(id) }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            val file = item?.files?.firstOrNull { item.playbackVideoId(it) == videoId }
+            return if (file == null) CloudLibraryPlaybackTargetLookupResult.NotFound
+            else CloudLibraryPlaybackTargetLookupResult.Found(CloudLibraryPlaybackTarget(item, file))
+        }
         DebridSettingsRepository.ensureLoaded()
         if (!DebridSettingsRepository.snapshot().cloudLibraryEnabled) {
             loadedConnectionKeys = emptyList()
@@ -229,6 +237,7 @@ object CloudLibraryRepository {
         item: CloudLibraryItem,
         file: CloudLibraryFile,
     ): CloudLibraryPlaybackResult {
+        archiveLink(item, file)?.let { return it }
         DebridSettingsRepository.ensureLoaded()
         if (!DebridSettingsRepository.snapshot().cloudLibraryEnabled) {
             return CloudLibraryPlaybackResult.Failed(getString(Res.string.cloud_library_playback_disabled))
@@ -240,7 +249,13 @@ object CloudLibraryRepository {
         return result
     }
 
+    /** Files of the Internet Archive need no account and no cloud library. */
+    private fun archiveLink(item: CloudLibraryItem, file: CloudLibraryFile): CloudLibraryPlaybackResult? =
+        file.playbackUrl?.takeIf { InternetArchiveFiles.isFrom(item) }
+            ?.let { CloudLibraryPlaybackResult.Success(url = it, filename = file.name, videoSizeBytes = file.sizeBytes) }
+
     suspend fun resolveDownload(item: CloudLibraryItem, file: CloudLibraryFile): CloudLibraryPlaybackResult {
+        archiveLink(item, file)?.let { return it }
         DebridSettingsRepository.ensureLoaded()
         if (!DebridSettingsRepository.snapshot().cloudLibraryEnabled) {
             return CloudLibraryPlaybackResult.Failed(getString(Res.string.cloud_library_playback_disabled))

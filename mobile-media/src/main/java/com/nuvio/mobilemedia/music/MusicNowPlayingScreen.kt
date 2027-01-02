@@ -130,7 +130,7 @@ internal fun MusicNowPlayingScreen(
     val speed = if (song?.isEpisode == true) episodeSpeed else musicSpeed
     val entry = song?.let { downloads.entry(it.videoId) }
     val download = when {
-        song == null || !song.localUri.isNullOrBlank() -> null
+        song == null || !song.canDownload() -> null
         downloads.starting.containsKey(song.videoId) -> SongDownloadState(progress = 0f)
         else -> when (entry?.status) {
             MusicDownloadStatus.COMPLETE -> SongDownloadState(done = true)

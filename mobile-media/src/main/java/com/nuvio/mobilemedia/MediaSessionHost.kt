@@ -60,6 +60,11 @@ object MobileMedia {
     private val switching = Mutex()
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Used with a remote: nothing can be swiped away. */
+    var onTv by mutableStateOf(false)
+
+    fun stopMusic() { MusicRuntime.current?.musicPlayer?.stop() }
+
     fun pause() { MusicRuntime.current?.musicPlayer?.pause() }
 
     fun closeMusic(context: Context) {
@@ -106,6 +111,9 @@ object MobileMedia {
 
     /** Draws the app's own Music switches (play while browsing, background play) at the top of the page's ⚙. */
     var musicSwitches: (@Composable () -> Unit)? = null
+
+    /** On a TV: draws a link as a code for the phone's camera. Null on a phone, which opens the page itself. */
+    var signInQr: (@Composable (link: String) -> Unit)? = null
 
     /** Starts Music for [profile] if it isn't running yet (Settings › Downloads reads its song settings). */
     suspend fun ensureMusic(app: Context, profile: Int): Boolean = switching.withLock {
@@ -287,7 +295,7 @@ object MobileMedia {
         val app = LocalContext.current.applicationContext
         // The heading: the page's name and its icons, or the page opened from them with a back arrow.
         val panelTitle = when (ui.panel) {
-            "Account" -> stringResource(R.string.media_account)
+            "Account" -> stringResource(if (video) R.string.media_account else R.string.macc_title)
             "Settings" -> stringResource(R.string.media_settings)
             "Party" -> stringResource(R.string.media_party)
             "Listening" -> stringResource(R.string.mstats_title)
@@ -324,7 +332,7 @@ object MobileMedia {
                 if (online && ui.personal == null) {
                     if (!video) MediaIconButton(MediaIcons.Party, stringResource(R.string.media_party)) { ui.panel = "Party" }
                     if (!video) MediaIconButton(MediaIcons.Listening, stringResource(R.string.mstats_title)) { ui.panel = "Listening" }
-                    MediaIconButton(MediaIcons.Account, stringResource(R.string.media_account)) { ui.panel = "Account" }
+                    MediaIconButton(MediaIcons.Account, stringResource(if (video) R.string.media_account else R.string.macc_title)) { ui.panel = "Account" }
                     MediaIconButton(MediaIcons.Settings, stringResource(R.string.media_settings)) { ui.panel = "Settings" }
                 }
             }
@@ -403,7 +411,7 @@ internal fun Accounts(accounts: YouTubeAccountViewModel, name: String) = Composi
     // Open the sign-in page once for each new code, in a browser (never the YouTube app).
     var openedFor by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(code) {
-        if (code != null && code != openedFor) {
+        if (code != null && code != openedFor && MobileMedia.signInQr == null) {
             openedFor = code
             state.activateLink?.let { YouTubeSignInReturn.openActivatePage(context, it) }
         }
@@ -449,11 +457,12 @@ internal fun AccountPage(state: YouTubeAccountState, name: String, select: (Int)
             val code = state.code
             if (code != null) MediaCard {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    state.activateLink?.let { link -> MobileMedia.signInQr?.let { qr -> qr(link); Spacer(Modifier.height(12.dp)) } }
                     Text(stringResource(R.string.look_code_title), color = colors.onSurfaceVariant)
                     Text(code, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineLarge, color = colors.primary,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
                     Text(stringResource(R.string.look_code_at, state.url), Modifier.padding(top = 4.dp, bottom = 14.dp), color = colors.onSurface)
-                    MediaButton(openPage, Modifier.fillMaxWidth()) { Text(stringResource(R.string.look_open_page)) }
+                    if (MobileMedia.signInQr == null) MediaButton(openPage, Modifier.fillMaxWidth()) { Text(stringResource(R.string.look_open_page)) }
                     Row {
                         TextButton({ copy(code) }) { Text(stringResource(R.string.nutube_copy_code)) }
                         TextButton(cancel) { Text(stringResource(R.string.touch_action_cancel)) }

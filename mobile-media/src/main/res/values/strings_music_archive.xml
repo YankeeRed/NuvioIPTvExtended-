@@ -45,4 +45,6 @@
     <string name="march_none">The Internet Archive has no recording of this song.</string>
     <string name="march_playing">Playing now</string>
     <string name="march_sound_details">Sound details</string>
+    <string name="march_listen_only">Only for listening: this band doesn\'t let people download it.</string>
+    <string name="march_account_how">An account at archive.org is only needed for your favorites there. Everything plays without one.</string>
 </resources>

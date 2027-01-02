@@ -43,14 +43,12 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
     val settings = MusicSettings
     val player = MusicPlayer
     val registry = MusicAddonRegistry
-    val scrobbler = MusicScrobbler
     LaunchedEffect(app) {
         settings.init(app)
         registry.init(app)
         withContext(Dispatchers.IO) { library.internetArchive.init(app) }
         MusicLosslessOutput.init(app)
         MusicLosslessOutput.refresh()
-        scrobbler.init(app)
     }
     val audio by settings.audioQuality.collectAsState()
     val autoplay by settings.autoplay.collectAsState()
@@ -62,9 +60,6 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
     val prefer by settings.preferAddonSources.collectAsState()
     val songsOnly by settings.songsNotVideos.collectAsState()
     val addons by registry.configs.collectAsState()
-    val account by scrobbler.config.collectAsState()
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -72,6 +67,14 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
     Column(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
         if (appSwitches) MobileMedia.musicSwitches?.invoke()
         OptionPanel {
+        var accounts by remember { mutableStateOf(false) }
+        ListItem(
+            headlineContent = { Text(s(R.string.macc_title)) },
+            supportingContent = { Text(s(R.string.macc_entry_sub)) },
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            modifier = Modifier.clickable { accounts = true },
+        )
+        if (accounts) Over(s(R.string.macc_title), { accounts = false }) { MusicAccountsOver() }
         // Which rows Music Home shows, and in what order.
         var editHome by remember { mutableStateOf(false) }
         ListItem(
@@ -88,14 +91,7 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             modifier = Modifier.clickable { if (onImports != null) onImports() else imports = true },
         )
-        if (imports) androidx.compose.ui.window.Dialog({ imports = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
-                    MediaHeader(s(R.string.mimp_title), onBack = { imports = false })
-                    MusicTheme { MusicImportPage(onOpen = null) }
-                }
-            }
-        }
+        if (imports) Over(s(R.string.mimp_title), { imports = false }) { MusicTheme { MusicImportPage(onOpen = null) } }
         // Song download folder and quality, Wi-Fi and Google Drive now live in Settings › Downloads.
         }
         OptionPanel {
@@ -152,27 +148,52 @@ internal fun MusicOptions(appSwitches: Boolean = true, scroll: Boolean = true, o
         if (busy) LinearProgressIndicator()
         if (error) Text(s(R.string.mopt_connect_failed))
         }
-        OptionGroup("Jamendo") { MusicTheme { JamendoKey() } }
-        OptionGroup("Last.fm") {
-        val clients = library.integrations
-        val keys by clients.lastFm.collectAsState()
-        if (!keys.ready) ClientForm(false)
-        else if (account.configured) {
-            Toggle(stringResource(R.string.mopt_scrobble_as, account.username), account.enabled) { scrobbler.setEnabled(app, it) }
-            Choice(s(R.string.mopt_disconnect)) { scrobbler.logout(app) }
-        } else {
-            if (!busy) Confirm(s(R.string.mopt_remove_lastfm_keys)) { clients.store(false, "", "") }
-            OutlinedTextField(username, { username = it }, label = { Text(s(R.string.mopt_lastfm_username)) }, singleLine = true)
-            OutlinedTextField(password, { password = it }, label = { Text(s(R.string.mopt_lastfm_password)) },
-                singleLine = true, visualTransformation = PasswordVisualTransformation())
-            Choice(s(R.string.mopt_connect_lastfm)) {
-                if (!busy) scope.launch {
-                    busy = true
-                    try { error = scrobbler.login(app, username, password).isFailure }
-                    finally { password = ""; busy = false }
-                }
+    }
+}
+
+@Composable
+internal fun ColumnScope.LastFmSetting() {
+    val app = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val scrobbler = MusicScrobbler
+    val account by scrobbler.config.collectAsState()
+    val clients = library.integrations
+    val keys by clients.lastFm.collectAsState()
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    @Composable fun s(id: Int) = stringResource(id)
+    if (!keys.ready) ClientForm(false)
+    else if (account.configured) {
+        Toggle(stringResource(R.string.mopt_scrobble_as, account.username), account.enabled) { scrobbler.setEnabled(app, it) }
+        Choice(s(R.string.mopt_disconnect)) { scrobbler.logout(app) }
+    } else {
+        if (!busy) Confirm(s(R.string.mopt_remove_lastfm_keys)) { clients.store(false, "", "") }
+        OutlinedTextField(username, { username = it }, label = { Text(s(R.string.mopt_lastfm_username)) }, singleLine = true)
+        OutlinedTextField(password, { password = it }, label = { Text(s(R.string.mopt_lastfm_password)) },
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        Choice(s(R.string.mopt_connect_lastfm)) {
+            if (!busy) scope.launch {
+                busy = true
+                try { error = scrobbler.login(app, username, password).isFailure }
+                finally { password = ""; busy = false }
             }
         }
+        if (busy) LinearProgressIndicator()
+        if (error) Text(s(R.string.mopt_connect_failed))
+    }
+}
+
+/** A page of its own over the settings. */
+@Composable
+private fun Over(title: String, close: () -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.ui.window.Dialog(close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+                MediaHeader(title, onBack = close)
+                content()
+            }
         }
     }
 }

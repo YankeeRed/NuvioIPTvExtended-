@@ -53,6 +53,8 @@ internal object MediaPages {
      * The flag says it is part of the bar at the bottom (ticket look), so it brings no card of its own.
      */
     var musicBar: (@Composable (Modifier, Boolean) -> Boolean)? = null
+    /** Ends the music and takes its bar away. */
+    var stopMusic: () -> Unit = {}
     /** Whether a song is on right now. */
     var musicPlaying: (@Composable () -> Boolean)? = null
     var forget: ((Int) -> Unit)? = null

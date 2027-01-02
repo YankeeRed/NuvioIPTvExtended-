@@ -112,7 +112,7 @@ internal val TvRailWidth = 88.dp
 
 /** The menu at the left edge, one press of Left away from everything. [section] are the places of Music, Free-Tube or Sports while one is open. */
 @Composable
-internal fun TvRail(items: List<FloatingNavigationItem>, section: List<FloatingNavigationItem>, modifier: Modifier = Modifier) {
+internal fun TvRail(items: List<FloatingNavigationItem>, section: List<FloatingNavigationItem>, modifier: Modifier = Modifier, playing: List<FloatingNavigationItem> = emptyList()) {
     val colors = MaterialTheme.nuvio.colors
     val first = remember { FocusRequester() }
     RememberedSpot(first)
@@ -132,6 +132,8 @@ internal fun TvRail(items: List<FloatingNavigationItem>, section: List<FloatingN
         }.focusGroup().width(TvRailWidth).fillMaxHeight().background(colors.surfaceCard).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 12.dp).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        // What plays small, to be closed from any page. The remote stays in the menu when its button goes.
+        playing.forEach { item -> RailItem(item) { runCatching { first.requestFocus() }; item.onClick() } }
         val here = section.indexOfFirst { it.selected }
         section.forEachIndexed { i, item -> RailItem(item, if (i == here) Modifier.tvFocus(first) else Modifier) }
         if (section.isNotEmpty()) Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(colors.textMuted.copy(alpha = 0.4f)))
@@ -180,11 +182,11 @@ private fun RememberedSpot(start: FocusRequester) {
 }
 
 @Composable
-private fun RailItem(item: FloatingNavigationItem, modifier: Modifier = Modifier) {
+private fun RailItem(item: FloatingNavigationItem, modifier: Modifier = Modifier, onClick: () -> Unit = item.onClick) {
     val colors = MaterialTheme.nuvio.colors
     val ink = if (item.selected) colors.accent else colors.textSecondary
     Column(
-        modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(8.dp)).selectable(item.selected, role = Role.Tab, onClick = item.onClick),
+        modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(8.dp)).selectable(item.selected, role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         val icon = item.icon

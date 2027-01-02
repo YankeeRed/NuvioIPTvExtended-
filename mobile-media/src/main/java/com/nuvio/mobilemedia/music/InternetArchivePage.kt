@@ -16,6 +16,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
@@ -69,6 +71,7 @@ internal class ArchiveActions(
     val search: (String) -> Unit = {}, val open: (ArchiveShow) -> Unit = {}, val favorites: () -> Unit = {}, val account: () -> Unit = {},
     val quality: (ArchiveQuality) -> Unit = {}, val more: () -> Unit = {}, val retry: () -> Unit = {}, val play: (List<Song>, Int) -> Unit = { _, _ -> },
     val favorite: (ArchiveShow, Boolean) -> Unit = { _, _ -> }, val newest: (Boolean) -> Unit = {}, val inside: (String) -> Unit = {},
+    val download: (ArchiveShow, List<Song>) -> Unit = { _, _ -> },
 )
 
 private suspend fun <T> tried(block: suspend () -> T): T? = try { block() } catch (error: CancellationException) { throw error } catch (error: Exception) { null }
@@ -84,6 +87,8 @@ internal fun InternetArchivePage(onPlay: (List<Song>, Int) -> Unit) {
     val quality by archive.quality.collectAsState()
     val places by archive.places.collectAsState()
     val favorites by archive.favorites.collectAsState()
+    val downloads = MusicDownloads.state.collectAsState()
+    val saved by remember(downloads) { derivedStateOf { downloads.value.completed.mapTo(HashSet()) { it.videoId } as Set<String> } }
     // Only what the pages show of it: the place in the song changes all the time.
     val player = MusicPlayer.state.collectAsState()
     val playingId by remember(player) { derivedStateOf { player.value.song?.videoId } }
@@ -107,9 +112,9 @@ internal fun InternetArchivePage(onPlay: (List<Song>, Int) -> Unit) {
         scope.launch { if (tried { archive.favorite(show, on) } != true) say(notTaken) }
     }
     val open: (ArchiveShow) -> Unit = { archive.open(if (it.artist) ArchivePlace.Artist(it) else ArchivePlace.Show(it)) }
-    val saved = rememberSaveableStateHolder()
+    val pages = rememberSaveableStateHolder()
     val place = places.lastOrNull()
-    saved.SaveableStateProvider("${places.size}:" + when (place) {
+    pages.SaveableStateProvider("${places.size}:" + when (place) {
         null -> "start"
         is ArchivePlace.Found -> place.words
         is ArchivePlace.Artist -> place.show.id
@@ -134,7 +139,10 @@ internal fun InternetArchivePage(onPlay: (List<Song>, Int) -> Unit) {
                 val album by produceState<Result<ArchiveAlbum>?>(null, place, again) { value = null; value = tried { archive.album(place.show.id) }.let { if (it == null) Result.failure(IllegalStateException()) else Result.success(it) } }
                 val songs = remember(album, quality) { album?.getOrNull()?.let { archive.songs(it) }.orEmpty() }
                 ArchiveShowContent(place.show, album, songs, playingId, playing, favorites?.any { it.id == place.show.id } == true,
-                    ArchiveActions(play = onPlay, retry = { again++ }, favorite = ::heart))
+                    ArchiveActions(play = onPlay, retry = { again++ }, favorite = ::heart, download = { show, list ->
+                        MusicDownloads.downloadAll(list, collection = musicFolder("$ARCHIVE_ID${show.id}", listOf(show.by, show.date, ArchiveRead.place(show)).filter { it.isNotBlank() }.joinToString(" - "), album = true))
+                        say(app.resources.getQuantityString(R.plurals.music_dl_collection_added, list.size, list.size))
+                    }), saved)
             }
             ArchivePlace.Favorites -> ArchiveListContent(ArchiveList(favorites.orEmpty(), loading = favorites == null), null, null, false, ArchiveActions(open = open))
         }
@@ -268,7 +276,7 @@ internal fun ArchiveListContent(list: ArchiveList, words: String?, band: Archive
 }
 
 @Composable
-internal fun ArchiveShowContent(show: ArchiveShow, album: Result<ArchiveAlbum>?, songs: List<Song>, playingId: String?, playing: Boolean, liked: Boolean, actions: ArchiveActions) {
+internal fun ArchiveShowContent(show: ArchiveShow, album: Result<ArchiveAlbum>?, songs: List<Song>, playingId: String?, playing: Boolean, liked: Boolean, actions: ArchiveActions, saved: Set<String> = emptySet()) {
     val tracks = album?.getOrNull()?.tracks.orEmpty()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp, start = 12.dp, end = 12.dp)) {
         item(key = "head") {
@@ -284,11 +292,16 @@ internal fun ArchiveShowContent(show: ArchiveShow, album: Result<ArchiveAlbum>?,
             if (songs.isNotEmpty()) Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button({ actions.play(songs, 0) }) { Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.music_dl_play_all)) }
                 IconButton({ actions.play(songs.shuffled(), 0) }) { Icon(Icons.Default.Shuffle, stringResource(R.string.music_dl_shuffle), tint = MusicPalette.text) }
+                val missing = songs.filter { it.videoId !in saved }
+                if (album?.getOrNull()?.downloads == true) IconButton({ actions.download(show, songs) }, enabled = missing.isNotEmpty()) {
+                    Icon(if (missing.isEmpty()) Icons.Default.DownloadDone else Icons.Default.Download, stringResource(R.string.music_lib_download_all), tint = if (missing.isEmpty()) MusicPalette.accent else MusicPalette.text)
+                }
                 IconButton({ actions.favorite(show, !liked) }) {
                     Icon(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(if (liked) R.string.march_unfavorite else R.string.march_favorite), tint = if (liked) MusicPalette.accent else MusicPalette.text)
                 }
             }
         }
+        if (album?.getOrNull()?.downloads == false) item(key = "rules") { Words(stringResource(R.string.march_listen_only), Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) }
         itemsIndexed(songs, key = { _, song -> song.videoId }) { index, song ->
             MusicTrackRow(song, index, isCurrent = song.videoId == playingId, isPlaying = playing && song.videoId == playingId, onClick = { actions.play(songs, index) }, showArtwork = false, compact = true, last = index == songs.lastIndex)
         }
@@ -356,6 +369,21 @@ internal fun ArchiveSignInContent(account: ArchiveAccount, busy: Boolean, proble
             }
         }
     }
+}
+
+/** The account among Music's settings. */
+@Composable
+internal fun ArchiveAccountSetting() {
+    val app = LocalContext.current.applicationContext
+    val archive = InternetArchive
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { archive.init(app) } } }
+    val account by archive.account.collectAsState()
+    var signing by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Words(if (account.signedIn) stringResource(R.string.march_signed_in, account.name) else stringResource(R.string.march_account_how))
+        Choice(stringResource(if (account.signedIn) R.string.mimp_sign_out else R.string.march_sign_in)) { if (account.signedIn) archive.signOut() else signing = true }
+    }
+    if (signing) LocalSheet({ signing = false }) { ArchiveSignInSheet(account, { signing = false }) }
 }
 
 /** The way in from Explore. */

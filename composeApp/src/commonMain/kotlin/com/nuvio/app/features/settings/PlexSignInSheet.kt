@@ -39,6 +39,7 @@ import com.nuvio.app.features.servers.plex.PlexHomeUser
 import com.nuvio.app.features.servers.plex.PlexProvider
 import com.nuvio.app.features.servers.plex.PlexReach
 import com.nuvio.app.features.servers.plex.PlexServer
+import com.nuvio.app.tv.SignInQr
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
@@ -143,6 +144,7 @@ private fun CodeStep(state: PlexSignInState, flow: PlexSignInFlow) {
         }
         state.mode == PlexCodeMode.BROWSER -> {
             val page = state.authPage
+            if (page != null) SignInQr(page, Modifier.fillMaxWidth().padding(bottom = NuvioTokens.Space.s16))
             SignInPrimaryButton(stringResource(Res.string.plex_continue), enabled = page != null) {
                 if (page != null && runCatching { uriHandler.openUri(page) }.isSuccess) opened = true
             }

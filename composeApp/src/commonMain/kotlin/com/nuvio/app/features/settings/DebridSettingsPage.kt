@@ -71,6 +71,7 @@ import com.nuvio.app.features.debrid.DebridStreamSortCriterion
 import com.nuvio.app.features.debrid.DebridStreamSortDirection
 import com.nuvio.app.features.debrid.DebridStreamSortKey
 import com.nuvio.app.features.debrid.DebridStreamVisualTag
+import com.nuvio.app.tv.SignInQr
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
@@ -1511,6 +1512,7 @@ private fun DebridDeviceAuthDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                SignInQr(activeSession.verificationUrl, Modifier.fillMaxWidth())
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()

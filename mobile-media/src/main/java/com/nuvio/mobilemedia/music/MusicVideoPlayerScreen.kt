@@ -325,6 +325,7 @@ internal fun MusicVideoPlayerScreen(
     }
 
     if (minimized) {
+        if (com.nuvio.mobilemedia.MobileMedia.onTv) BackHandler { onClose(songPosition()) }
         MiniVideoPlayerSurface(
             modifier = modifier,
             player = player,
