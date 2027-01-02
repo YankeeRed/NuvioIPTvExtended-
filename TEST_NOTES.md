@@ -25,6 +25,11 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Search all finds things on the Internet Archive.** Films, books, games and sound from archive.org are in the results next to everything else. Touch one to see its files: videos play or download, other files download. No account needed.
+  - Up to 30 of each kind, the most used first. Pick Internet Archive under the sources to see only those. Things that can only be borrowed or only be listened to are left out. A video you stopped is in Continue Watching like one from your cloud.
+- **Download songs from Jamendo and the Internet Archive.** Use the download button in the player, hold a song, or download a whole concert at once. They are saved where your other songs go and play without internet.
+  - In FLAC or MP3 by the FLAC and MP3 setting, or in the form you picked for the song. Some bands and artists only allow listening: the app says so and doesn't download those.
+- **All of Music's sign-ins in one place.** Music settings, Accounts has YouTube Music, Spotify, Internet Archive, Jamendo and Last.fm in one list, with who is signed in. The person button at the top of Music opens it too.
 - **Jamendo in Music.** More than half a million songs by independent artists who give their music away, in FLAC. They are in Music's search, and Explore has a page with the popular ones by style.
   - It needs a free Client ID once: the page tells where to get it. It is kept encrypted on the device and goes along in your password-locked backup. In the player, Versions and quality picks FLAC, MP3 or Ogg.
 - **Your own FLAC copies play by themselves.** When a song is also on your Navidrome server, the better copy plays in place of YouTube. Nothing to do; the player shows Playing from Navidrome.

@@ -84,6 +84,8 @@ import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.everything_all_kinds
 import nuvio.composeapp.generated.resources.everything_all_sources
+import nuvio.composeapp.generated.resources.everything_archive_in
+import nuvio.composeapp.generated.resources.everything_archive_offline
 import nuvio.composeapp.generated.resources.everything_cloud_missing
 import nuvio.composeapp.generated.resources.everything_cloud_problem
 import nuvio.composeapp.generated.resources.everything_download
@@ -146,6 +148,7 @@ internal class EverythingSearchState(
     val onKind: (EverythingKind?) -> Unit,
     val onSource: (String?) -> Unit,
     val onShowMore: () -> Unit,
+    val archive: ArchiveResults = ArchiveResults(),
 ) {
     val searching: Boolean get() = local.query != query
 
@@ -154,6 +157,7 @@ internal class EverythingSearchState(
         sections.map { it.addonName }.distinct().forEach { add("addon:$it" to it) }
         cloud.providers.forEach { add("cloud:${it.providerId}" to it.providerName) }
         torrents.sources.forEach { add("torrent:${it.id}" to it.label) }
+        add(InternetArchiveFiles.PROVIDER to InternetArchiveFiles.NAME)
         add(LIVE to null)
         add(LIBRARY to null)
         add(DOWNLOADS to null)
@@ -171,6 +175,8 @@ internal class EverythingSearchState(
     val torrentHits: List<TorrentHit> by lazy {
         torrents.shown(torrentSources.map { it.id }).filter { kind == null || it.kind == kind }
     }
+    val showsArchive get() = source == null || source == InternetArchiveFiles.PROVIDER
+    val archiveFinds get() = archive.finds.filter { shows(InternetArchiveFiles.PROVIDER, it.kind) }
     val library get() = local.library.takeIf { shows(LIBRARY, EverythingKind.Video) }.orEmpty()
     val downloads get() = local.downloads.filter { item ->
         shows(DOWNLOADS, if (item.isFile) EverythingSearch.kindOfFile(CloudLibraryFile(item.id, item.title, playable = false), "") else EverythingKind.Video)
@@ -194,6 +200,7 @@ internal fun rememberEverythingSearchState(query: String, sections: List<HomeCat
     // Progress changes every second; which downloads there are doesn't.
     val downloadIds = downloads.items.map { it.id }
     val torrents = rememberTorrentResults(query)
+    val archive = rememberArchiveResults(query)
     var kind by rememberSaveable { mutableStateOf<EverythingKind?>(null) }
     var source by rememberSaveable { mutableStateOf<String?>(null) }
     var shown by rememberSaveable(query, kind, source) { mutableStateOf(FILES_PER_PAGE) }
@@ -228,6 +235,7 @@ internal fun rememberEverythingSearchState(query: String, sections: List<HomeCat
         onKind = { kind = it },
         onSource = { source = it },
         onShowMore = { shown += FILES_PER_PAGE },
+        archive = archive,
     )
 }
 
@@ -373,6 +381,26 @@ internal fun LazyListScope.everythingSections(
             }
         }
     }
+    EverythingKind.entries.forEach { kind ->
+        val ofKind = state.archiveFinds.filter { it.kind == kind }
+        if (ofKind.isEmpty()) return@forEach
+        item(key = "everything_archive_header:${kind.name}") {
+            Header(stringResource(Res.string.everything_archive_in, stringResource(kind.label), ofKind.size), horizontalPadding)
+        }
+        // A few of each kind: more when this source or this kind is picked.
+        val few = if (state.source == null && state.kind == null) state.shown / 5 else state.shown
+        items(ofKind.take(few), key = { "everything_archive:${it.id}" }) { find ->
+            Box(rowPadding) { ArchiveFindRow(find, state.downloading, onCloudFilePlay, onDownloadPlay, onDownloadsClick) }
+        }
+        if (ofKind.size > few) item(key = "everything_more_archive:${kind.name}") {
+            TextButton(onClick = state.onShowMore, modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                Text(stringResource(Res.string.everything_show_more, ofKind.size - few))
+            }
+        }
+    }
+    if (state.showsArchive && state.archive.failed) item(key = "everything_archive_problem") {
+        Note(stringResource(Res.string.everything_archive_offline), Modifier.padding(horizontal = horizontalPadding))
+    }
     items(state.torrentSources.filter { it.id in state.torrents.problems }, key = { "everything_torrent_problem:${it.id}" }) {
         Note(
             stringResource(Res.string.everything_cloud_problem, it.label, stringResource(state.torrents.problems.getValue(it.id).text)),
@@ -414,9 +442,9 @@ internal fun LazyListScope.everythingSections(
             onPosterLongClick = onPosterLongClick,
         )
     }
-    if (loading || state.searching || state.torrentSources.any { it.id in state.torrents.waiting } || (state.showsCloud && state.cloud.isRefreshing)) {
+    if (loading || state.searching || state.torrentSources.any { it.id in state.torrents.waiting } || (state.showsCloud && state.cloud.isRefreshing) || (state.showsArchive && state.archive.waiting)) {
         item(key = "everything_loading") { HomeSkeletonRow(horizontalPadding = horizontalPadding) }
-    } else if (state.torrentHits.isEmpty() && sections.isEmpty() && files.isEmpty() && library.isEmpty() && downloads.isEmpty()) {
+    } else if (state.torrentHits.isEmpty() && state.archiveFinds.isEmpty() && sections.isEmpty() && files.isEmpty() && library.isEmpty() && downloads.isEmpty()) {
         item(key = "everything_nothing") {
             Note(stringResource(Res.string.everything_nothing), Modifier.padding(horizontal = horizontalPadding))
         }
@@ -478,6 +506,8 @@ internal fun CloudFileRow(
 ) {
     val scope = rememberCoroutineScope()
     val magnet = hit.item.magnetLink
+    // A video from the Internet Archive plays, or is kept: nothing is paid for, so nobody has it in a cloud.
+    val choose = hit.file.playable && InternetArchiveFiles.isFrom(hit.item)
     var asking by remember { mutableStateOf(false) }
     var preparing by remember { mutableStateOf(false) }
     val cover by produceState<P2pVpnCover?>(null, asking) {
@@ -519,7 +549,8 @@ internal fun CloudFileRow(
         ).joinToString(" · "),
         onClick = {
             when {
-                hit.file.playable -> onCloudFilePlay?.invoke(hit.item, hit.file)
+                choose && download?.status != DownloadStatus.Completed -> asking = true
+                hit.file.playable && !choose -> onCloudFilePlay?.invoke(hit.item, hit.file)
                 download?.status == DownloadStatus.Completed -> onDownloadPlay?.invoke(download)
                 download != null && download.status != DownloadStatus.Failed -> onDownloadsClick()
                 else -> asking = true
@@ -533,7 +564,7 @@ internal fun CloudFileRow(
     DialogSurface(
         onDismissRequest = { asking = false },
         title = hit.file.name,
-        message = if (hit.file.playable) null else stringResource(
+        message = if (choose) listOfNotNull(size, hit.item.providerName).joinToString(" · ") else if (hit.file.playable) null else stringResource(
             Res.string.everything_download_message,
             hit.file.sizeBytes?.let(::formatBytes) ?: hit.item.providerName,
         ) + coverText?.let { "\n\n$it" }.orEmpty(),
@@ -548,7 +579,11 @@ internal fun CloudFileRow(
                     asking = false
                 },
             )
-            if (!hit.file.playable) DialogButton(
+            if (choose) DialogButton(
+                text = stringResource(Res.string.action_play),
+                onClick = { asking = false; onCloudFilePlay?.invoke(hit.item, hit.file) },
+            )
+            if (!hit.file.playable || (choose && (download == null || download.status == DownloadStatus.Failed))) DialogButton(
                 text = stringResource(Res.string.everything_download),
                 style = DialogButtonStyle.Primary,
                 enabled = !preparing,
@@ -592,7 +627,7 @@ internal val EverythingKind.icon: ImageVector
         EverythingKind.Other -> Icons.AutoMirrored.Rounded.InsertDriveFile
     }
 
-private val EverythingKind.label: StringResource
+internal val EverythingKind.label: StringResource
     get() = when (this) {
         EverythingKind.Video -> Res.string.everything_kind_video
         EverythingKind.Books -> Res.string.everything_kind_books

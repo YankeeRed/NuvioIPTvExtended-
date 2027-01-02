@@ -24,4 +24,6 @@
     <string name="mjam_connected">Jamendo is connected. Its songs are in Music\'s search and on its own page under Explore.</string>
     <string name="mjam_wrong_key">Jamendo doesn\'t know this Client ID. Check that all of it was copied.</string>
     <string name="mjam_how">This song on Jamendo</string>
+    <string name="mjam_listen_only">This artist doesn\'t let people download the song.</string>
+    <string name="mjam_download_key">Add your Jamendo Client ID in Music settings to download this.</string>
 </resources>

@@ -287,7 +287,7 @@ object MobileMedia {
         val app = LocalContext.current.applicationContext
         // The heading: the page's name and its icons, or the page opened from them with a back arrow.
         val panelTitle = when (ui.panel) {
-            "Account" -> stringResource(R.string.media_account)
+            "Account" -> stringResource(if (video) R.string.media_account else R.string.macc_title)
             "Settings" -> stringResource(R.string.media_settings)
             "Party" -> stringResource(R.string.media_party)
             "Listening" -> stringResource(R.string.mstats_title)
@@ -324,7 +324,7 @@ object MobileMedia {
                 if (online && ui.personal == null) {
                     if (!video) MediaIconButton(MediaIcons.Party, stringResource(R.string.media_party)) { ui.panel = "Party" }
                     if (!video) MediaIconButton(MediaIcons.Listening, stringResource(R.string.mstats_title)) { ui.panel = "Listening" }
-                    MediaIconButton(MediaIcons.Account, stringResource(R.string.media_account)) { ui.panel = "Account" }
+                    MediaIconButton(MediaIcons.Account, stringResource(if (video) R.string.media_account else R.string.macc_title)) { ui.panel = "Account" }
                     MediaIconButton(MediaIcons.Settings, stringResource(R.string.media_settings)) { ui.panel = "Settings" }
                 }
             }

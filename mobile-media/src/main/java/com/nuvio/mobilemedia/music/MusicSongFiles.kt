@@ -342,7 +342,7 @@ internal class SongFileStore(private val library: MusicRuntime, private val scop
                     if (response.code == 403 || response.code == 410) {
                         response.close()
                         // YouTube refused this client's link (or it expired): look the song up through the next client.
-                        report(entry.song, "YouTube answered ${response.code} at ${bytes / 1024} KB (client ${source.client.ifBlank { "add-on" }})")
+                        report(entry.song, "${if (source.client.isBlank()) "The server" else "YouTube"} answered ${response.code} at ${bytes / 1024} KB (client ${source.client.ifBlank { "add-on" }})")
                         if (source.client.isBlank() || refused.size + 1 >= MAX_REFUSED) {
                             throw SongLinkRefused()
                         }
@@ -437,8 +437,12 @@ internal class SongFileStore(private val library: MusicRuntime, private val scop
         while (true) {
             waitOnline(c)
             try {
+                // Goes on with the form it began in, also when it is another connection by now.
+                val begun = _files.value.firstOrNull { it.videoId == videoId && it.bytes > 0L }?.extension
                 return withContext(Dispatchers.IO) {
-                    MusicStreamResolver.downloadSource(videoId, MusicSettings.downloadQuality.value.maxKbps, refused)
+                    if (videoId.startsWith(ARCHIVE_ID)) library.internetArchive.run { init(c); downloadSource(videoId, begun) }
+                    else if (videoId.startsWith(JAMENDO_ID)) library.run { internetArchive.init(c); jamendo.downloadSource(c, videoId, begun) }
+                    else MusicStreamResolver.downloadSource(videoId, MusicSettings.downloadQuality.value.maxKbps, refused)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -643,6 +647,8 @@ internal fun songToData(song: Song): ByteArray = JSONObject().apply {
     put("albumName", song.albumName ?: JSONObject.NULL)
     put("isVideo", song.isVideo)
     put("isEpisode", song.isEpisode)
+    // Without it a free song that is no longer saved couldn't be played.
+    if (song.isFree()) put("stream", song.localUri ?: JSONObject.NULL)
 }.toString().toByteArray(Charsets.UTF_8)
 
 internal fun songFromData(data: ByteArray?): Song? = runCatching {
@@ -659,6 +665,7 @@ internal fun songFromData(data: ByteArray?): Song? = runCatching {
         albumId = str("albumId"),
         albumName = str("albumName"),
         isVideo = json.optBoolean("isVideo", false),
-        isEpisode = json.optBoolean("isEpisode", false)
+        isEpisode = json.optBoolean("isEpisode", false),
+        localUri = str("stream"),
     )
 }.getOrNull()

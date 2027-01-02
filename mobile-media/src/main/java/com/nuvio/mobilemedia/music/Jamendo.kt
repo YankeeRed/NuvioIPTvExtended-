@@ -39,11 +39,19 @@ internal class JamendoError(val code: Int) : IOException("Jamendo error $code") 
 internal object JamendoRead {
     private fun JsonObject.word(name: String) = (get(name) as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
 
-    fun tracks(text: String): List<Song> {
+    private fun results(text: String): List<JsonObject> {
         val root = ArchiveRead.tree(text) ?: throw IOException("No answer")
         val code = (root["headers"] as? JsonObject)?.word("code")?.toIntOrNull() ?: throw IOException("No answer")
         if (code != 0) throw JamendoError(code)
-        return (root["results"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::song) }
+        return (root["results"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+    }
+
+    fun tracks(text: String): List<Song> = results(text).mapNotNull(::song)
+
+    /** Where the file of the one song asked for is, or null when its artist doesn't let people save it. */
+    fun download(text: String): String? {
+        val track = results(text).firstOrNull() ?: throw IOException("Nothing there")
+        return track.word("audiodownload").takeIf { it.startsWith("https://") && track.word("audiodownload_allowed") != "false" }
     }
 
     private fun song(it: JsonObject): Song? {
@@ -74,12 +82,14 @@ internal class Jamendo(private val library: MusicRuntime) {
 
     fun search(words: String) { _words.value = words.trim() }
 
-    private suspend fun ask(key: String, build: HttpUrl.Builder.() -> Unit): List<Song> = withContext(Dispatchers.IO) {
+    private suspend fun ask(key: String, build: HttpUrl.Builder.() -> Unit): List<Song> = JamendoRead.tracks(read(key, build))
+
+    private suspend fun read(key: String, build: HttpUrl.Builder.() -> Unit): String = withContext(Dispatchers.IO) {
         val url = "https://api.jamendo.com/v3.0/tracks/".toHttpUrl().newBuilder().addQueryParameter("client_id", key).addQueryParameter("format", "json")
             .addQueryParameter("audioformat", ArchiveFormat.MP3.onJamendo).addQueryParameter("imagesize", "500").addQueryParameter("type", "single albumtrack").apply(build).build()
         http.newCall(Request.Builder().url(url).header("User-Agent", "Starfish/1.0").build()).execute().use { answer ->
             if (!answer.isSuccessful) throw IOException("HTTP ${answer.code}")
-            JamendoRead.tracks(answer.body?.string().orEmpty())
+            answer.body?.string().orEmpty()
         }
     }
 
@@ -114,6 +124,16 @@ internal class Jamendo(private val library: MusicRuntime) {
     fun formatOf(song: Song): ArchiveFormat = picked[song.videoId] ?: if (library.internetArchive.lossless()) ArchiveFormat.FLAC else ArchiveFormat.MP3
     fun playFrom(song: Song): String = JamendoRead.link(song.localUri.orEmpty(), formatOf(song))
     fun pick(song: Song, format: ArchiveFormat) { picked[song.videoId] = format }
+    fun picked(song: Song): ArchiveFormat? = picked[song.videoId]
+
+    /** The file to save for a song, see [InternetArchiveStore.downloadSource]. */
+    suspend fun downloadSource(context: android.content.Context, videoId: String, keep: String?): SongFileSource {
+        if (key.value.isBlank()) error(context.getString(com.nuvio.mobilemedia.R.string.mjam_download_key))
+        val format = jamendoFormats.firstOrNull { it.ending == keep } ?: picked[videoId] ?: if (library.internetArchive.lossless()) ArchiveFormat.FLAC else ArchiveFormat.MP3
+        val link = JamendoRead.download(read(key.value) { addQueryParameter("id", videoId.removePrefix(JAMENDO_ID)); addQueryParameter("audiodlformat", format.onJamendo) })
+            ?: error(context.getString(com.nuvio.mobilemedia.R.string.mjam_listen_only))
+        return SongFileSource(link, 0L, format.ending, "Starfish/1.0")
+    }
 
     companion object {
         const val PAGE = 40

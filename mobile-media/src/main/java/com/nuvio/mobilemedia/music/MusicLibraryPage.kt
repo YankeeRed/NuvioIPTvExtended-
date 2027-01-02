@@ -1084,7 +1084,7 @@ private fun SongListPage(
             }
     }
     val plain = shown.map { it.song }
-    val downloadable = plain.filter { it.videoId.isNotBlank() && it.localUri == null }
+    val downloadable = plain.filter { it.canDownload() }
     val missing = downloadable.filter { downloads.entry(it.videoId)?.status != MusicDownloadStatus.COMPLETE }
     val length = totalLength(songs.map { it.song })
     val count = pluralStringResource(R.plurals.music_dl_songs, songs.size, songs.size)

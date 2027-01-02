@@ -22,5 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
-
-
+- **Search all finds things on the Internet Archive.** Films, books, games and sound from archive.org are in the results next to everything else. Touch one to see its files: videos play or download, other files download. No account needed.
+  - Up to 30 of each kind, the most used first. Pick Internet Archive under the sources to see only those. Things that can only be borrowed or only be listened to are left out. A video you stopped is in Continue Watching like one from your cloud.
+- **Download songs from Jamendo and the Internet Archive.** Use the download button in the player, hold a song, or download a whole concert at once. They are saved where your other songs go and play without internet.
+  - In FLAC or MP3 by the FLAC and MP3 setting, or in the form you picked for the song. Some bands and artists only allow listening: the app says so and doesn't download those.
+- **All of Music's sign-ins in one place.** Music settings, Accounts has YouTube Music, Spotify, Internet Archive, Jamendo and Last.fm in one list, with who is signed in. The person button at the top of Music opens it too.

@@ -291,7 +291,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                 val browsing = panel == "Listening" || panel == "Archive" || panel == "Jamendo" || panel.isEmpty() && (state.tab != MusicTab.LOCAL || state.detail.open || openPlaylist != null)
                 Box(Modifier.weight(1f).then(if (browsing) Modifier.bleed(16.dp) else Modifier)) {
                     when (panel) {
-                        "Account" -> Accounts(accounts, "Music")
+                        "Account" -> MusicAccountsPage(accounts)
                         "Settings" -> MusicOptions(onImports = { panel = "Import" })
                         "Party" -> Party()
                         "Listening" -> {
@@ -583,7 +583,7 @@ private fun MusicPage(owner: PanelOwner, accounts: YouTubeAccountViewModel, ui: 
                     selected = null
                 }
                 SheetRow(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.music_dl_add_queue)) { MusicPlayer.enqueue(song); selected = null }
-                if (song.localUri.isNullOrBlank()) when (entry?.status) {
+                if (song.canDownload()) when (entry?.status) {
                     null -> SheetRow(Icons.Default.Download, stringResource(R.string.music_dl_download),
                         if (MusicDownloads.songFiles.folder.value == SongFolder.PhoneMusic) stringResource(R.string.music_dl_folder_music_short) else null) {
                         MusicDownloads.download(song); selected = null

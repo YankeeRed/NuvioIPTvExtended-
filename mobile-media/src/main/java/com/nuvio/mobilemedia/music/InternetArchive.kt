@@ -32,8 +32,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** How a recording is stored, best first. */
-internal enum class ArchiveFormat(val label: String, val lossless: Boolean) {
-    FLAC24("FLAC 24-bit", true), FLAC("FLAC", true), MP3("MP3", false), OGG("Ogg", false)
+internal enum class ArchiveFormat(val label: String, val lossless: Boolean, val ending: String) {
+    FLAC24("FLAC 24-bit", true, "flac"), FLAC("FLAC", true, "flac"), MP3("MP3", false, "mp3"), OGG("Ogg", false, "ogg")
 }
 
 internal enum class ArchiveQuality { AUTO, LOSSLESS, SMALL }
@@ -55,7 +55,8 @@ internal data class ArchiveShow(val id: String, val title: String, val by: Strin
     val artist: Boolean get() = kind == "collection"
 }
 
-internal data class ArchiveAlbum(val show: ArchiveShow, val tracks: List<ArchiveTrack>)
+/** Some bands let people listen, but not save: those have no [downloads]. */
+internal data class ArchiveAlbum(val show: ArchiveShow, val tracks: List<ArchiveTrack>, val downloads: Boolean = true)
 
 internal data class ArchiveAccount(val name: String = "", val item: String = "", val user: String = "", val sig: String = "") {
     val signedIn: Boolean get() = user.isNotBlank() && sig.isNotBlank()
@@ -120,7 +121,9 @@ internal object ArchiveRead {
             val length = group.filter { it.word("name") in playable }.map { seconds(it.word("length")) }.firstOrNull { it > 0 } ?: 0
             ArchiveTrack(key, tidyTitle(group.map { it.word("title") }.firstOrNull { it.isNotBlank() } ?: key.substringAfterLast('/')), length, kept)
         }
-        return ArchiveAlbum(show, tracks.sortedWith { a, b -> byNumber(a.key, b.key) })
+        val rules = root["metadata"] as? JsonObject
+        val downloads = "stream_only" !in rules?.get("collection").words() && rules?.word("access-restricted-item") != "true"
+        return ArchiveAlbum(show, tracks.sortedWith { a, b -> byNumber(a.key, b.key) }, downloads)
     }
 
     private fun file(it: JsonObject): ArchiveFile? {
@@ -322,6 +325,17 @@ class InternetArchiveStore internal constructor(private val library: MusicRuntim
     }
 
     internal fun pick(song: Song, format: ArchiveFormat) { picked[song.videoId] = format }
+    internal fun picked(song: Song): ArchiveFormat? = picked[song.videoId]
+
+    /** The file to save for a song: the form picked for it or what the setting says, and [keep] to go on with one that was begun. */
+    internal suspend fun downloadSource(videoId: String, keep: String?): SongFileSource {
+        val id = ArchiveRead.showOf(videoId)
+        val album = album(id)
+        if (!album.downloads) error(app?.getString(com.nuvio.mobilemedia.R.string.march_listen_only) ?: "Listening only")
+        val track = album.tracks.firstOrNull { videoId == "$ARCHIVE_ID$id/${it.key}" } ?: throw IOException("Nothing there")
+        val file = track.files.firstOrNull { it.format.ending == keep } ?: track.files.firstOrNull { it.format == picked[videoId] } ?: track.pick(lossless())
+        return SongFileSource(ArchiveRead.url(id, file.name), file.bytes, file.format.ending, "Starfish/1.0")
+    }
 
     /** Recordings of one song, the most played concerts first. */
     internal suspend fun versions(title: String, artist: String): List<ArchiveVersion> {

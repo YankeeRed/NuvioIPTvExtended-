@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="macc_title">Accounts</string>
+    <string name="macc_entry_sub">YouTube Music, Spotify, Internet Archive, Jamendo and Last.fm</string>
+    <string name="macc_about">Every place Music can sign in to. All of them are optional.</string>
+    <string name="macc_connected">Connected</string>
+    <string name="macc_youtube">Your library, likes and playlists</string>
+    <string name="macc_spotify">Bring your playlists and podcasts over</string>
+    <string name="macc_spotify_how">Choose which playlists to bring over under Imports in Music settings.</string>
+    <string name="macc_archive">Your favorite concerts</string>
+    <string name="macc_jamendo">Free music by independent artists, in FLAC</string>
+    <string name="macc_lastfm">Keeps a list of what you listen to</string>
+</resources>

@@ -245,7 +245,7 @@ class MusicDownloadsStore internal constructor(private val library: MusicRuntime
     fun download(song: Song) {
         if (appContext == null) return
         val id = song.videoId
-        if (id.isBlank() || !song.localUri.isNullOrBlank()) return
+        if (!song.canDownload()) return
         if (preparingJobs.containsKey(id)) return
         val old = manager?.downloadIndex?.getDownload(id)
         if (old != null && old.state != Download.STATE_FAILED) return

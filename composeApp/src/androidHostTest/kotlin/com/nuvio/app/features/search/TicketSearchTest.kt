@@ -220,6 +220,7 @@ class TicketSearchTest {
                 TorrentHit("Harbor maps", "Book site", 3_145_728, null, "b", emptyList(), EverythingKind.Books),
             ))),
             downloading = emptyMap(), kind = null, chosenSource = null, shown = 40, onKind = {}, onSource = {}, onShowMore = {},
+            archive = ArchiveResults(listOf(ArchiveFind("harbor_film", "The Harbor at Night", "Example Pictures", "1941", EverythingKind.Video))),
         )
         compose.setContent {
             Look {
@@ -237,6 +238,19 @@ class TicketSearchTest {
         settle()
         save("search-all-down")
         compose.onNodeWithText("2.1 GB").assertIsDisplayed()
+    }
+
+    @Test fun whatIsInAnArchiveItem() {
+        val find = ArchiveFind("harbor_film", "The Harbor at Night", "Example Pictures", "1941", EverythingKind.Video)
+        val item = InternetArchiveFiles.item("""{"metadata":{"identifier":"harbor_film","title":"The Harbor at Night"},"files":[
+            {"name":"harbor.mp4","size":"734003200"},{"name":"harbor_programme.pdf","size":"2097152"}]}""")
+        var played = ""
+        compose.setContent { Look { ArchiveFilesDialog(find, Result.success(item), emptyMap(), {}, { _, file -> played = file.playbackUrl.orEmpty() }, null, {}) } }
+        settle()
+        compose.onNodeWithText("harbor.mp4").performClick()
+        settle()
+        compose.onNodeWithText("Play").performClick()
+        assertEquals("https://archive.org/download/harbor_film/harbor.mp4", played)
     }
 
     /** Pictures load and give their colors on other threads. */

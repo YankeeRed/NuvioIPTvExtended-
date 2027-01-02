@@ -33,7 +33,8 @@ internal suspend fun collectionTracks(
     return tracks
 }
 
-internal fun Song.canDownload() = videoId.isNotBlank() && localUri.isNullOrBlank()
+// A free song has the address it is streamed from in localUri, so it is no file yet.
+internal fun Song.canDownload() = videoId.isNotBlank() && (localUri.isNullOrBlank() || isFree())
 
 // A playlist may contain the same track on several pages. A file belongs
 // to the track, so preserve the first occurrence and any partial download.
