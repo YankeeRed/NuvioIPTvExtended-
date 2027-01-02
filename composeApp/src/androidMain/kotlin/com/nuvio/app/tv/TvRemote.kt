@@ -87,6 +87,7 @@ object TvRemote {
         val upright = way == TvFocus.Way.UP || way == TvFocus.Way.DOWN
         val opens = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
         val leaves = event.keyCode == KeyEvent.KEYCODE_BACK
+        if (way != null) TvMode.opening = false else if (opens || leaves) TvMode.opening = true
         val from = if (root.isInTouchMode || !(upright || opens || leaves)) null else TvFocus.here(root)
         TvMode.refused = false
         TvMode.onPage = upright && from?.inMenu == false

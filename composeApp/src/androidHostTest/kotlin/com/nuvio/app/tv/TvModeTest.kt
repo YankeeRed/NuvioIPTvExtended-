@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -68,7 +69,7 @@ class TvModeTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Before fun on() { TvMode.on = true }
-    @After fun off() { TvMode.on = false; TvMode.typing = false }
+    @After fun off() { TvMode.on = false; TvMode.typing = false; TvMode.opening = false; TvMode.spot = null; TvMode.focusAt = { _, _ -> false } }
 
     @Test fun arrowsAndOkOnThePicture() {
         fun on(key: Key, live: Boolean = false, offered: Boolean = false) = tvPlayerAction(key, onVideo = true, live = live, offered = offered)
@@ -233,6 +234,29 @@ class TvModeTest {
         compose.runOnIdle { assertEquals("box", focused) }
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         compose.runOnIdle { assertEquals("menu", focused) }
+    }
+
+    @Test fun backReturnsToWhatWasPressed() {
+        val shown = mutableStateOf(true)
+        var returned: Pair<Float, Float>? = null
+        TvMode.focusAt = { x, y -> returned = x to y; true }
+        compose.setContent {
+            val pages = rememberSaveableStateHolder()
+            NuvioTheme(ticketLook = true) {
+                if (shown.value) pages.SaveableStateProvider("home") {
+                    TvRail(listOf(FloatingNavigationItem(selected = true, onClick = { }, icon = Icons.Filled.Home, label = "Home")), emptyList())
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.runOnIdle { TvMode.spot = 900f to 300f }
+        compose.runOnIdle { TvRemote.onKey(compose.activity, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)) { true } }
+        // The page that opens takes the remote while this one is still there.
+        compose.runOnIdle { TvMode.spot = 72f to 77f }
+        compose.runOnIdle { shown.value = false }
+        compose.runOnIdle { shown.value = true }
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.runOnIdle { assertEquals(900f to 300f, returned) }
     }
 
     @Test fun aPageOutOfSightIsLeftAlone() {

@@ -62,7 +62,8 @@ wait 8
 shot 11-channel-up
 key DPAD_CENTER
 wait 1
-trace DPAD_DOWN DPAD_RIGHT DPAD_RIGHT
+key DPAD_DOWN
+key DPAD_RIGHT
 shot 12-buttons
 key BACK
 wait 2

@@ -68,6 +68,9 @@ object TvMode {
     /** The middle of what the remote is on, in the app's main window. */
     var spot: Pair<Float, Float>? by mutableStateOf(null)
 
+    /** OK or Back was pressed and no arrow since: where the remote goes now is the pages' doing, not a place to return to. */
+    var opening = false
+
     /** The page beside the menu is in front, and the remote has its place on it. */
     var settled = false
 
@@ -168,7 +171,7 @@ private fun RememberedSpot(start: FocusRequester) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             TvMode.settled = true
             try {
-                snapshotFlow { TvMode.spot }.collect { spot -> if (spot != null) { x = spot.first; y = spot.second } }
+                snapshotFlow { TvMode.spot }.collect { spot -> if (spot != null && !TvMode.opening) { x = spot.first; y = spot.second } }
             } finally {
                 TvMode.settled = false
             }
