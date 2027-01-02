@@ -53,7 +53,7 @@ class OwnCopiesTest {
             "album_name":"","album_image":"","image":"https://example.com/i.jpg","audio":"https://prod-1.storage.jamendo.com/?trackid=1848357&format=mp32&from=app-devsite"},{"id":"2","name":"No sound","audio":""}]}""")
         val song = songs.single()
         assertEquals(listOf("jamendo:1848357", "4:32", "https://example.com/i.jpg", null), listOf(song.videoId, song.durationText, song.thumbnailUrl, song.albumName))
-        assertEquals("https://prod-1.storage.jamendo.com/?trackid=1848357&format=flac&from=app-devsite", JamendoRead.link(song.localUri!!, ArchiveFormat.FLAC))
+        assertEquals("https://prod-1.storage.jamendo.com/?trackid=1848357&from=app-devsite&format=flac", JamendoRead.link(song.localUri!!, ArchiveFormat.FLAC))
         assertTrue(song.isFree())
         val error = runCatching { JamendoRead.tracks("""{"headers":{"status":"failed","code":5},"results":[]}""") }.exceptionOrNull() as JamendoError
         assertTrue(error.wrongKey)
