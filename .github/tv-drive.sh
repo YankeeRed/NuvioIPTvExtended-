@@ -22,7 +22,7 @@ adb=$ANDROID_HOME/platform-tools/adb
 mkdir -p "$HOME/.android"; [ -f "$HOME/.android/adbkey" ] || "$adb" keygen "$HOME/.android/adbkey"
 "$adb" start-server
 "$ANDROID_HOME/emulator/emulator" -avd tv -skip-adb-auth -no-window -no-audio -no-boot-anim -no-snapshot $gpu -cores 4 > emulator.log 2>&1 &
-timeout 240 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { "$adb" devices; tail -40 emulator.log; exit 1; }
+timeout 480 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { "$adb" devices; tail -40 emulator.log; exit 1; }
 "$adb" install -r -g "$apk" || exit 1
 pkg=$("$adb" shell pm list packages com.nuvio | head -n 1 | tr -d '\r' | cut -d: -f2)
 python3 -m pip -q install pillow
