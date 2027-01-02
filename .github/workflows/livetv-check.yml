@@ -29,6 +29,10 @@ on:
         default: ""
         type: string
 
+      tv_release:
+        description: "With tv: build the app the way a release is built (smaller and faster), to measure it"
+        type: boolean
+        default: false
       tv_only:
         description: "With tv: only this steps file, such as f"
         type: string
@@ -44,7 +48,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: livetv-check-${{ inputs.only }}${{ inputs.tv && format('tv{0}-', inputs.tv_apk_run) || '' }}${{ inputs.branch || github.ref }}
+  group: livetv-check-${{ inputs.only }}${{ inputs.tv && format('tv{0}{1}-', inputs.tv_apk_run, inputs.tv_only) || '' }}${{ inputs.branch || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -208,8 +212,9 @@ jobs:
           chmod +x gradlew
           sed -i -E 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx6144M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/; s/^kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx6656M/' gradle.properties
           echo 'org.gradle.workers.max=3' >> gradle.properties
-          ./gradlew :androidApp:assembleFullDebug --stacktrace
-          mkdir -p out && cp "$(find androidApp/build/outputs/apk/full/debug -name '*.apk' | head -n 1)" out/app.apk && ls -la out
+          ./gradlew :androidApp:assembleFull${{ inputs.tv_release && 'Benchmark' || 'Debug' }} --stacktrace
+          find androidApp/build/outputs -name '*.dm' -o -name '*.apk' | head -40
+          mkdir -p out && cp "$(find androidApp/build/outputs/apk/full/${{ inputs.tv_release && 'benchmark' || 'debug' }} -name '*.apk' | head -n 1)" out/app.apk && ls -la out
 
       - uses: actions/upload-artifact@v4
         with:

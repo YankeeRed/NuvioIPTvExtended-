@@ -1,18 +1,18 @@
-# How much work moving around is: Home, a title's page, Settings. Compare with another version's app in the same way.
+# How much work moving around is: Home, a title's page, Settings. First as just installed, then the way Android prepares
+# the app with its list of what matters, then with everything prepared. Compare with another version in the same way.
 do tv-steps-in.txt
 do tv-steps-addon.txt
 wait 15
-key DPAD_RIGHT 2
-work home-down DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
-key DPAD_DOWN 3
-work home-row DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
-key DPAD_CENTER
-wait 9
-work title DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
-shot 02-title
-prof title DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
-key BACK
-wait 4
-tap Settings
-wait 4
-work settings DPAD_DOWN DPAD_DOWN DPAD_DOWN
+sh dumpsys package dexopt | grep -A4 nuvio
+do tv-steps-pages.txt
+compile speed-profile
+wait 20
+shot again
+tap Home
+wait 5
+do tv-steps-pages.txt
+compile speed
+wait 20
+tap Home
+wait 5
+do tv-steps-pages.txt
