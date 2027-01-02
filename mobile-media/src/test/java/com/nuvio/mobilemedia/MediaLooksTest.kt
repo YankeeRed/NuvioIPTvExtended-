@@ -550,6 +550,17 @@ class MediaLooksTest {
     }
 
     @Test
+    fun theMusicBarIsClosedWithTheRemote() {
+        MusicRuntime.attach(1, AccountScope(Any()))
+        show { MusicTheme { MiniPlayerCard(songs[0], true, .4f, androidx.compose.ui.Modifier, false) {} } }
+        try {
+            compose.onNodeWithContentDescription("Close").assertDoesNotExist()
+            compose.runOnIdle { MobileMedia.onTv = true }
+            compose.onNodeWithContentDescription("Close").assertIsDisplayed().performClick()
+        } finally { MobileMedia.onTv = false }
+    }
+
+    @Test
     fun musicAccounts() {
         fun service(name: String, about: Int, color: Long, who: String?) =
             MusicService(name, about, androidx.compose.ui.graphics.Color(color), who) { androidx.compose.material3.Text("Inside $name") }

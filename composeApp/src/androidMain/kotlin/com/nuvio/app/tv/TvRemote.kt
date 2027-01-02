@@ -30,6 +30,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.window.DialogWindowProvider
 import com.nuvio.app.R
+import com.nuvio.app.features.player.MiniPlayer
 import java.util.WeakHashMap
 
 /**
@@ -86,6 +87,7 @@ object TvRemote {
         if (event.action == KeyEvent.ACTION_DOWN) listOf(0L, 60L, 250L, 700L).forEach { root.postDelayed({ root.invalidate() }, it) }
         val seen = TvFocus.Seen(root)
         if (onKey(root, event, seen)) return true
+        if (closesSmallVideo(root, event)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return page()
         presses++
         val way = way(event)
@@ -118,6 +120,13 @@ object TvRemote {
             }
         }
         return done
+    }
+
+    /** A video playing small goes first with Back, like anything else that is on top of the page. Holding Back is the pointer's. */
+    private fun closesSmallVideo(root: ViewGroup, event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK || root !in pages || MiniPlayer.session == null) return false
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) MiniPlayer.close()
+        return true
     }
 
     private fun onKey(root: ViewGroup, event: KeyEvent, seen: TvFocus.Seen): Boolean {

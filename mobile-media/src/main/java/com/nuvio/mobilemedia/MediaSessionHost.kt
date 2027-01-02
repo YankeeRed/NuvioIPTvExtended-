@@ -60,6 +60,11 @@ object MobileMedia {
     private val switching = Mutex()
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Used with a remote: nothing can be swiped away. */
+    var onTv by mutableStateOf(false)
+
+    fun stopMusic() { MusicRuntime.current?.musicPlayer?.stop() }
+
     fun pause() { MusicRuntime.current?.musicPlayer?.pause() }
 
     fun closeMusic(context: Context) {

@@ -8,6 +8,8 @@
 
 package com.nuvio.mobilemedia
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -181,6 +183,9 @@ internal fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modif
             IconButton(onClick = { player.next() }) {
                 Icon(MediaIcons.Next, stringResource(R.string.media_next), tint = scheme.onBackground, modifier = Modifier.size(27.dp))
             }
+            if (MobileMedia.onTv) IconButton(onClick = { player.stop() }) {
+                Icon(Icons.Default.Close, stringResource(R.string.touch_music_ui_close), tint = scheme.onBackground)
+            }
         } else Row(
             Modifier.fillMaxWidth().padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -202,6 +207,9 @@ internal fun MiniPlayerCard(song: Song, playing: Boolean, progress: Float, modif
             }
             IconButton(onClick = { player.next() }) {
                 Icon(MediaIcons.Next, stringResource(R.string.media_next), tint = MusicPalette.text, modifier = Modifier.size(20.dp))
+            }
+            if (MobileMedia.onTv) IconButton(onClick = { player.stop() }) {
+                Icon(Icons.Default.Close, stringResource(R.string.touch_music_ui_close), tint = scheme.onBackground)
             }
         }
         // Progress along the bottom edge.

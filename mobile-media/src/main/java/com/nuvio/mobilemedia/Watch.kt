@@ -548,6 +548,7 @@ private fun WatchItem(video: YtPlayable, feed: YouTubeViewModel, details: YouTub
     }
 
     if (docked) {
+        if (MobileMedia.onTv) BackHandler(onBack = close)
         // Shrunk to a bar above the menu bar while you browse: tap to open again, ✕ to close.
         Surface(
             shape = RoundedCornerShape(if (film) 5.dp else 14.dp),

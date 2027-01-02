@@ -364,6 +364,21 @@ class TvModeTest {
         assertEquals(0f, NearTheEdge.calculateScrollDistance(-100f, 1_500f, 1_000f))
     }
 
+    @Test fun whatPlaysSmallIsClosedFromTheMenu() {
+        val playing = mutableStateOf(true)
+        compose.setContent {
+            NuvioTheme(ticketLook = true) {
+                TvRail(
+                    listOf(FloatingNavigationItem(selected = true, onClick = {}, icon = Icons.Filled.Home, label = "Home")), emptyList(),
+                    playing = if (playing.value) listOf(FloatingNavigationItem(selected = false, onClick = { playing.value = false }, icon = Icons.Filled.LiveTv, label = "Stop music")) else emptyList(),
+                )
+            }
+        }
+        compose.onNodeWithText("Stop music").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Stop music").assertDoesNotExist()
+        compose.onNodeWithText("Home").assertIsDisplayed()
+    }
+
     /** What a phone's camera would read in [picture]. */
     private fun scanned(picture: Bitmap): String {
         val pixels = IntArray(picture.width * picture.height).also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }

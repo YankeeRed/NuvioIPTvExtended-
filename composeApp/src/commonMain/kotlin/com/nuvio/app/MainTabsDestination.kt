@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.SportsSoccer
@@ -74,6 +75,8 @@ import nuvio.composeapp.generated.resources.livetv_sports
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
 import nuvio.composeapp.generated.resources.phone_menu_more
+import nuvio.composeapp.generated.resources.tv_close_video
+import nuvio.composeapp.generated.resources.tv_stop_music
 import org.jetbrains.compose.resources.stringResource
 
 // On a phone, rotating for full screen can cross the tablet breakpoint. Switching between
@@ -488,6 +491,10 @@ internal fun MainTabsDestination(
                 items = (barPages + PhoneMenu.morePages(menuLayout, visiblePages)).distinct().sortedBy { it == MenuPage.Settings }.map(::railItem),
                 section = section.map { tab -> FloatingNavigationItem(selected = tab.selected, onClick = { pickSection(tab.id) }, icon = tab.icon, label = tab.label) },
                 modifier = Modifier.align(Alignment.CenterStart),
+                playing = buildList {
+                    if (musicBarShown) add(FloatingNavigationItem(selected = false, onClick = { MediaPages.stopMusic() }, icon = Icons.Filled.Close, label = stringResource(Res.string.tv_stop_music)))
+                    if (com.nuvio.app.features.player.MiniPlayer.session != null) add(FloatingNavigationItem(selected = false, onClick = com.nuvio.app.features.player.MiniPlayer::close, icon = Icons.Filled.Close, label = stringResource(Res.string.tv_close_video)))
+                },
             )
         }
     }

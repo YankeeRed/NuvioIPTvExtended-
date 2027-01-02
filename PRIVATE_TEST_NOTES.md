@@ -22,6 +22,8 @@ Keep every item on one line.
 ## Sports
 
 ## Other
+- **Close the music bar and the small video with the remote.** On the TV, Back now closes a video that plays small, and the music bar has a close button. The menu on the left also shows Stop music or Close video while something plays, on every page.
+  - Back closes the small video first and only then leaves the page. Music keeps playing when you press Back, so you can go on looking around. Phones work as before.
 - **Sign in on the TV with a QR code.** Scan it with your phone's camera and approve there, nothing to type with the remote. Works for Nuvio, YouTube, Trakt, TorBox, Google Drive, MDBList, Plex and more.
   - The code is made on the TV itself. On a TV, every web page the app opens (like the page for a key) now shows as a QR code too. Some cloud services still ask for the short code on screen. Spotify, AniList and Simkl can't be finished from a QR code: sign in on the phone, then use Copy keys and sign-ins under Phone and TV.
 - **Search all finds things on the Internet Archive.** Films, books, games and sound from archive.org are in the results next to everything else. Touch one to see its files: videos play or download, other files download. No account needed.

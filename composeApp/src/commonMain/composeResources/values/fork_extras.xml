@@ -1231,4 +1231,7 @@
     <string name="tvqr_title">Open this on your phone</string>
     <string name="tvqr_phone_title">Sign in on your phone first</string>
     <string name="tvqr_phone_text">This sign-in only works in the app it was started in. Sign in with Starfish on your phone. Then, on the phone, go to Settings › System › Phone and TV › Open the remote, pick this TV and choose Copy keys and sign-ins.</string>
+    <string name="tv_stop_music">Stop music</string>
+    <string name="tv_close_video">Close video</string>
+    <string name="tv_back_closes">Back closes it</string>
 </resources>
