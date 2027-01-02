@@ -29,12 +29,18 @@ on:
         default: ""
         type: string
 
+      only:
+        description: "Only these tests, for a quick look, such as com.nuvio.app.tv.*"
+        required: false
+        default: ""
+        type: string
+
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: livetv-check-${{ inputs.tv && format('tv{0}-', inputs.tv_apk_run) || '' }}${{ inputs.branch || github.ref }}
+  group: livetv-check-${{ inputs.only }}${{ inputs.tv && format('tv{0}-', inputs.tv_apk_run) || '' }}${{ inputs.branch || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -86,12 +92,22 @@ jobs:
 
       - name: Compile Android and run shared unit tests
         env:
+          ONLY: ${{ inputs.only }}
           NUVIO_TEST_SCREENSHOTS: ${{ inputs.screenshots && format('{0}/screenshots', runner.temp) || '' }}
         run: |
           chmod +x gradlew
           # Fit the build into the runner's memory (the project's own settings ask for 12 GB + 8 GB).
           sed -i -E 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/; s/^kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx6656M/' gradle.properties
           echo 'org.gradle.workers.max=3' >> gradle.properties
+          # A test that never ends: say where it is stuck, then end it, so the others still count.
+          (
+            sleep 2400
+            for p in $(pgrep -f "Gradle Test Executor|GradleWorkerMain"); do echo "STUCK TEST in $p"; timeout 30 jstack "$p" | head -400; kill -9 "$p"; done
+          ) &
+          if [ -n "$ONLY" ]; then
+            ./gradlew :composeApp:compileAndroidMain :composeApp:testAndroidHostTest --tests "$ONLY" -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+            exit
+          fi
           ./gradlew :composeApp:compileAndroidMain :composeApp:testAndroidHostTest \
             --tests 'com.nuvio.app.features.livetv.*' --tests 'com.nuvio.app.features.downloads.*' --tests 'com.nuvio.app.features.updater.*' --tests 'com.nuvio.app.tv.*' --tests '*LocalAccountDataCleaner*' --tests '*RootTabHostTest*' --tests '*NuTubeRotation*' --tests '*FloatingNavigationBar*' --tests '*SimilarTitles*' --tests 'com.nuvio.app.features.tmdb.*' --tests '*AniList*' --tests '*Curio*' --tests '*PrivateViewing*' --tests '*TrackingSettingsPresentation*' --tests '*ScrobbleCoordinator*' --tests '*MetaDetails*' --tests '*AppLaunch*' --tests '*AppUrlBridge*' --tests '*EverythingSearch*' --tests 'com.nuvio.app.features.torrentsearch.*' --tests '*CloudLibraryStore*' --tests '*TraktAuthFlow*' --tests '*Simkl*' --tests '*PlayerVolumeBoost*' --tests '*PlayerTrackSelection*' --tests '*PlayerSubtitleRestore*' --tests '*PlayerEngineSwitchTrack*' --tests '*TitleLookup*' --tests '*MiniPlayer*' --tests '*PlayerToolbar*' --tests '*SleepTimer*' --tests '*PlayerSourceFallback*' --tests '*PlayerNextEpisodeTransition*' --tests 'com.nuvio.app.features.notifications.*' --tests 'com.nuvio.app.features.watchstats.*' --tests '*EpisodesLeft*' --tests '*HomeUpcoming*' --tests '*DownloadedTitles*' --tests '*SmartDownload*' --tests '*AnimeEnhancement*' --tests '*AutoPlaybackEngine*' --tests '*SharedPlayerSurface*' --tests '*StreamFilters*' --tests '*SeasonPacks*' --tests '*StreamParser*' --tests '*AddonUseful*' --tests '*StreamAutoPlaySelector*' --tests '*BadSources*' --tests '*MoreAndSettingsTickets*' --tests '*FourPagesTickets*' --tests 'com.nuvio.app.features.details.*' --tests '*StarfishBrand*' --tests '*MdbListRating*' --tests '*MdbListSettings*' --tests '*AppIcon*' --tests '*SettingsPagesTest*' --tests '*SettingsNavigation*' --tests '*PlaybackAvailability*' --tests '*P2pVpnWarning*' --tests '*GainAudioProcessor*' --tests 'com.nuvio.app.features.home.*' --tests 'com.nuvio.app.features.library.*' --tests 'com.nuvio.app.features.cloud.*' --tests 'com.nuvio.app.features.insights.*' --tests 'com.nuvio.app.features.datause.*' --tests 'com.nuvio.app.features.backup.*' --tests 'com.nuvio.app.features.setup.*' --tests 'com.nuvio.app.features.search.*' --tests 'com.nuvio.app.features.watched.*' --tests 'com.nuvio.app.features.watching.*' \
             :mobile-media:testDebugUnitTest \

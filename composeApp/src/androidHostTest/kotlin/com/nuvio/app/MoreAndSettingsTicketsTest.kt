@@ -116,6 +116,7 @@ class MoreAndSettingsTicketsTest {
     }
 
     @Test fun everyMainPageIsInOneTicket() {
+        com.nuvio.app.tv.link.TvLinkNet.install(org.robolectric.RuntimeEnvironment.getApplication())
         val groups = listOf(SettingsPage.GroupWatching, SettingsPage.GroupSections, SettingsPage.GroupLooks, SettingsPage.GroupAccounts, SettingsPage.GroupPhone)
         val inside = groups.flatMap { it.ticketPages() }.map { it.first }
         assertEquals(inside.size, inside.toSet().size)
