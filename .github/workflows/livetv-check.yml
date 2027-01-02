@@ -18,16 +18,28 @@ on:
         required: false
         default: false
         type: boolean
+      tv:
+        description: "Instead of the tests: use the app on an Android TV emulator with the steps in .github/tv-steps-*.txt"
+        required: false
+        default: false
+        type: boolean
+      tv_apk_run:
+        description: "With tv: the run whose app is used again, so nothing is built"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: livetv-check-${{ inputs.branch || github.ref }}
+  group: livetv-check-${{ inputs.tv && format('tv{0}-', inputs.tv_apk_run) || '' }}${{ inputs.branch || github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
+    if: ${{ !inputs.tv }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +93,7 @@ jobs:
           sed -i -E 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/; s/^kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx6656M/' gradle.properties
           echo 'org.gradle.workers.max=3' >> gradle.properties
           ./gradlew :composeApp:compileAndroidMain :composeApp:testAndroidHostTest \
-            --tests 'com.nuvio.app.features.livetv.*' --tests 'com.nuvio.app.features.downloads.*' --tests 'com.nuvio.app.features.updater.*' --tests '*LocalAccountDataCleaner*' --tests '*RootTabHostTest*' --tests '*NuTubeRotation*' --tests '*FloatingNavigationBar*' --tests '*SimilarTitles*' --tests 'com.nuvio.app.features.tmdb.*' --tests '*AniList*' --tests '*Curio*' --tests '*PrivateViewing*' --tests '*TrackingSettingsPresentation*' --tests '*ScrobbleCoordinator*' --tests '*MetaDetails*' --tests '*AppLaunch*' --tests '*AppUrlBridge*' --tests '*EverythingSearch*' --tests 'com.nuvio.app.features.torrentsearch.*' --tests '*CloudLibraryStore*' --tests '*TraktAuthFlow*' --tests '*Simkl*' --tests '*PlayerVolumeBoost*' --tests '*PlayerTrackSelection*' --tests '*PlayerSubtitleRestore*' --tests '*PlayerEngineSwitchTrack*' --tests '*TitleLookup*' --tests '*MiniPlayer*' --tests '*PlayerToolbar*' --tests '*SleepTimer*' --tests '*PlayerSourceFallback*' --tests '*PlayerNextEpisodeTransition*' --tests 'com.nuvio.app.features.notifications.*' --tests 'com.nuvio.app.features.watchstats.*' --tests '*EpisodesLeft*' --tests '*HomeUpcoming*' --tests '*DownloadedTitles*' --tests '*SmartDownload*' --tests '*AnimeEnhancement*' --tests '*AutoPlaybackEngine*' --tests '*SharedPlayerSurface*' --tests '*StreamFilters*' --tests '*SeasonPacks*' --tests '*StreamParser*' --tests '*AddonUseful*' --tests '*StreamAutoPlaySelector*' --tests '*BadSources*' --tests '*MoreAndSettingsTickets*' --tests '*FourPagesTickets*' --tests 'com.nuvio.app.features.details.*' --tests '*StarfishBrand*' --tests '*MdbListRating*' --tests '*MdbListSettings*' --tests '*AppIcon*' --tests '*SettingsPagesTest*' --tests '*SettingsNavigation*' --tests '*PlaybackAvailability*' --tests '*P2pVpnWarning*' --tests '*GainAudioProcessor*' --tests 'com.nuvio.app.features.home.*' --tests 'com.nuvio.app.features.library.*' --tests 'com.nuvio.app.features.cloud.*' --tests 'com.nuvio.app.features.insights.*' --tests 'com.nuvio.app.features.datause.*' --tests 'com.nuvio.app.features.backup.*' --tests 'com.nuvio.app.features.search.*' --tests 'com.nuvio.app.features.watched.*' --tests 'com.nuvio.app.features.watching.*' \
+            --tests 'com.nuvio.app.features.livetv.*' --tests 'com.nuvio.app.features.downloads.*' --tests 'com.nuvio.app.features.updater.*' --tests 'com.nuvio.app.tv.*' --tests '*LocalAccountDataCleaner*' --tests '*RootTabHostTest*' --tests '*NuTubeRotation*' --tests '*FloatingNavigationBar*' --tests '*SimilarTitles*' --tests 'com.nuvio.app.features.tmdb.*' --tests '*AniList*' --tests '*Curio*' --tests '*PrivateViewing*' --tests '*TrackingSettingsPresentation*' --tests '*ScrobbleCoordinator*' --tests '*MetaDetails*' --tests '*AppLaunch*' --tests '*AppUrlBridge*' --tests '*EverythingSearch*' --tests 'com.nuvio.app.features.torrentsearch.*' --tests '*CloudLibraryStore*' --tests '*TraktAuthFlow*' --tests '*Simkl*' --tests '*PlayerVolumeBoost*' --tests '*PlayerTrackSelection*' --tests '*PlayerSubtitleRestore*' --tests '*PlayerEngineSwitchTrack*' --tests '*TitleLookup*' --tests '*MiniPlayer*' --tests '*PlayerToolbar*' --tests '*SleepTimer*' --tests '*PlayerSourceFallback*' --tests '*PlayerNextEpisodeTransition*' --tests 'com.nuvio.app.features.notifications.*' --tests 'com.nuvio.app.features.watchstats.*' --tests '*EpisodesLeft*' --tests '*HomeUpcoming*' --tests '*DownloadedTitles*' --tests '*SmartDownload*' --tests '*AnimeEnhancement*' --tests '*AutoPlaybackEngine*' --tests '*SharedPlayerSurface*' --tests '*StreamFilters*' --tests '*SeasonPacks*' --tests '*StreamParser*' --tests '*AddonUseful*' --tests '*StreamAutoPlaySelector*' --tests '*BadSources*' --tests '*MoreAndSettingsTickets*' --tests '*FourPagesTickets*' --tests 'com.nuvio.app.features.details.*' --tests '*StarfishBrand*' --tests '*MdbListRating*' --tests '*MdbListSettings*' --tests '*AppIcon*' --tests '*SettingsPagesTest*' --tests '*SettingsNavigation*' --tests '*PlaybackAvailability*' --tests '*P2pVpnWarning*' --tests '*GainAudioProcessor*' --tests 'com.nuvio.app.features.home.*' --tests 'com.nuvio.app.features.library.*' --tests 'com.nuvio.app.features.cloud.*' --tests 'com.nuvio.app.features.insights.*' --tests 'com.nuvio.app.features.datause.*' --tests 'com.nuvio.app.features.backup.*' --tests 'com.nuvio.app.features.search.*' --tests 'com.nuvio.app.features.watched.*' --tests 'com.nuvio.app.features.watching.*' \
             :mobile-media:testDebugUnitTest \
             :vpn-android:testDebugUnitTest --tests '*VpnProfilesScreen*' --tests '*VpnIpCheck*' --tests '*VpnAppWideStartup*' --tests '*VpnAndroidTest*' \
             -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace --continue
@@ -128,3 +140,85 @@ jobs:
           name: livetv-test-report
           path: composeApp/build/reports/tests/
           if-no-files-found: ignore
+
+  # The app for a TV emulator: a debug build, so it needs no signing key.
+  tv-app:
+    if: ${{ inputs.tv && inputs.tv_apk_run == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch || github.ref }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache-dependency-path: vpn-android/native/go.sum
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make room
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift; yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.22.1" > /dev/null
+
+      - name: Write app keys
+        uses: ./.github/actions/app-keys
+        with:
+          backend_url: ${{ secrets.NUVIO_BACKEND_URL }}
+          backend_key: ${{ secrets.NUVIO_BACKEND_KEY }}
+          tmdb_api_key: ${{ secrets.TMDB_API_KEY }}
+          trakt_client_id: ${{ secrets.TRAKT_CLIENT_ID }}
+          trakt_client_secret: ${{ secrets.TRAKT_CLIENT_SECRET }}
+          simkl_client_id: ${{ secrets.SIMKL_CLIENT_ID }}
+          simkl_app_name: ${{ secrets.SIMKL_APP_NAME }}
+          mdblist_client_id: ${{ secrets.MDBLIST_CLIENT_ID }}
+          google_drive_client_id: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          google_drive_client_secret: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+          premiumize_client_id: ${{ secrets.PREMIUMIZE_CLIENT_ID }}
+          imdb_ratings_api_base_url: ${{ secrets.IMDB_RATINGS_API_BASE_URL }}
+          imdb_tapframe_api_base_url: ${{ secrets.IMDB_TAPFRAME_API_BASE_URL }}
+          introdb_api_url: ${{ secrets.INTRODB_API_URL }}
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          sed -i -E 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx6144M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/; s/^kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx6656M/' gradle.properties
+          echo 'org.gradle.workers.max=3' >> gradle.properties
+          ./gradlew :androidApp:assembleFullDebug --stacktrace
+          mkdir -p out && cp "$(find androidApp/build/outputs/apk/full/debug -name '*.apk' | head -n 1)" out/app.apk && ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-app
+          path: out/app.apk
+          compression-level: 0
+          retention-days: 3
+
+  tv:
+    needs: tv-app
+    if: ${{ !cancelled() && inputs.tv && needs.tv-app.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        setup: ["a 31 -gpu swiftshader_indirect -feature -Vulkan", "b 31 -gpu swiftshader_indirect -feature -Vulkan", "c 31 -gpu guest"]
+    env:
+      TV_SETUP: ${{ matrix.setup }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch || github.ref }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tv-app
+          run-id: ${{ inputs.tv_apk_run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Use the app with a remote
+        run: bash .github/tv-drive.sh app.apk

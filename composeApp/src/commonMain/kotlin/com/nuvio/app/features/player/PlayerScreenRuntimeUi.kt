@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import com.nuvio.app.features.downloads.SmartDownloads
 import com.nuvio.app.features.player.skip.creditsStartSeconds
 import androidx.compose.runtime.setValue
@@ -51,6 +54,8 @@ import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
 import com.nuvio.app.isIos
+import com.nuvio.app.tv.LocalTvPlayFocus
+import com.nuvio.app.tv.TvMode
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -155,6 +160,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
     val keyFocusRequester = remember { FocusRequester() }
+    val playFocus = remember { if (TvMode.on) FocusRequester() else null }
+    val panelFocus = remember { FocusRequester() }
+    var remoteOnVideo by remember { mutableStateOf(false) }
+    if (playFocus != null) TvPlayerFocus(keyFocusRequester, playFocus, panelFocus)
+    val skipOffered = rememberTvSkipOffered()
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
     }
@@ -168,6 +178,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .clipToBounds()
             .onSizeChanged { layoutSize = it }
             .onKeyEvent { event ->
+                if (TvMode.on) return@onKeyEvent onTvKey(event, remoteOnVideo, skipOffered, playbackGesturesEnabled)
                 if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
                 when {
                     event.key == Key.Spacebar -> togglePlayback()
@@ -180,6 +191,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 true
             }
             .focusRequester(keyFocusRequester)
+            .onFocusChanged { remoteOnVideo = it.isFocused }
+            // With the controls up the arrows go from button to button, never to the picture behind them.
+            .focusProperties { if (TvMode.on && controlsVisible && !playerControlsLocked && errorMessage == null) canFocus = false }
             .focusable()
             .playerSurfaceTapGestures(
                 layoutSize = layoutSize,
@@ -399,12 +413,14 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         }
 
-        RenderPlayerControls(
-            displayedPositionMs = displayedPositionMs,
-            isEpisode = isEpisode,
-            folded = fold != null,
-            modifier = panelModifier,
-        )
+        CompositionLocalProvider(LocalTvPlayFocus provides playFocus) {
+            RenderPlayerControls(
+                displayedPositionMs = displayedPositionMs,
+                isEpisode = isEpisode,
+                folded = fold != null,
+                modifier = panelModifier,
+            )
+        }
         Box(modifier = videoModifier) {
             RenderPlaybackOverlays(
                 runtime = runtime,
@@ -419,7 +435,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         }
     }
-    Box(modifier = panelModifier) {
+    Box(modifier = if (TvMode.on) panelModifier.focusRequester(panelFocus).focusGroup() else panelModifier) {
         RenderLiveTvChannels() // Live TV channel panel
         RenderParty(
             runtime = runtime,
@@ -723,19 +739,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         skipsToPostCredits = activeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs)?.skipsToPostCredits == true,
         skipIntervalDismissed = skipIntervalDismissed,
         controlsVisible = controlsVisible,
-        onSkipInterval = { interval ->
-            interval.internalSkipAction(skipIntervals, playbackSnapshot.durationMs)?.let { action ->
-                val durationMs = playbackSnapshot.durationMs
-                val requestedMs = if (durationMs > 0L) action.targetMs.coerceAtMost(durationMs - 1) else action.targetMs
-                val seekMs = if (isPartyControlLocked) ownSeekTarget(requestedMs) else requestedMs
-                if (seekMs != null) {
-                    playerController?.seekTo(seekMs)
-                    scheduleProgressSyncAfterSeek()
-                    publishPartyPlayback(positionMs = seekMs)
-                    skipIntervalDismissed = true
-                }
-            }
-        },
+        onSkipInterval = { skipActiveInterval() },
         onDismissSkipInterval = { skipIntervalDismissed = true },
         sliderEdgePadding = sliderEdgePadding,
         overlayBottomPadding = overlayBottomPadding,

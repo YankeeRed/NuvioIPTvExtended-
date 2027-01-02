@@ -120,6 +120,8 @@ internal class PlayerScreenRuntime(
     var gestureController: PlayerGestureController? = null
 
     var controlsActivityTick by mutableStateOf(0)
+    /** Goes up when the channel list opens, so the remote moves into it. */
+    var tvPanelsOpened by mutableStateOf(0)
     var controlsVisible by mutableStateOf(false)
     var showRemainingTime by mutableStateOf(false)
     var playerControlsLocked by mutableStateOf(false)

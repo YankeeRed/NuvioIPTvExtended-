@@ -74,9 +74,12 @@ open class MainActivity : AppCompatActivity() {
         setContent {
             com.nuvio.app.features.livetv.media.MusicLifecycle()
             com.nuvio.app.features.livetv.record.RecordingOptimizationAwake()
-            App()
+            com.nuvio.app.tv.TvScreen { App() }
         }
     }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        com.nuvio.app.tv.TvRemote.onKey(this, event) { super.dispatchKeyEvent(event) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

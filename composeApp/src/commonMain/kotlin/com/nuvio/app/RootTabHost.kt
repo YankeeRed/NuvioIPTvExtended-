@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
@@ -24,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.tv.TvMode
 
 @Composable
 internal fun RootTabHost(
@@ -36,8 +38,10 @@ internal fun RootTabHost(
     val parentLifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val hostActive = active && parentLifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val focusManager = LocalFocusManager.current
+    val holdsRemote = remember { booleanArrayOf(false) }
     DisposableEffect(selectedTab, hostActive, profileId) {
-        onDispose { focusManager.clearFocus(force = true) }
+        // On a TV only when the remote is in the page that goes: the menu stays, and the next page has already picked its button.
+        onDispose { if (!TvMode.on || holdsRemote[0]) focusManager.clearFocus(force = true) }
     }
 
     key(profileId) {
@@ -47,7 +51,7 @@ internal fun RootTabHost(
         SideEffect { visitedTabs += selectedTab }
 
         Layout(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize().onFocusChanged { holdsRemote[0] = it.hasFocus },
             content = {
                 displayedTabs.forEach { tab ->
                     key(tab) {
@@ -87,7 +91,8 @@ private fun RootTabPane(
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer()
-                    .focusProperties { canFocus = active }
+                    // Only ever takes focus away: "true" would also hand it to the scrolling areas, where a remote gets stuck.
+                    .focusProperties { if (!active) canFocus = false }
                     .pointerInput(active) {
                         if (!active) {
                             awaitPointerEventScope {

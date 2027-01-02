@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.focusGroup
 import com.nuvio.app.features.backup.backupContent
 import com.nuvio.app.features.livetv.ui.musicSettingsContent
 import com.nuvio.app.features.livetv.ui.nuTubeSettingsContent
@@ -1008,6 +1009,8 @@ private fun TabletSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    // A remote gets here from anywhere in the menu beside it, not only from the same height.
+                    .focusGroup()
                     .padding(top = topOffset),
             ) {
                 Text(

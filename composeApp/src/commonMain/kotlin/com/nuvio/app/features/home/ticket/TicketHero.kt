@@ -31,12 +31,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -59,6 +63,7 @@ import com.nuvio.app.features.details.components.formatOneDecimal
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.tv.TvMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -102,21 +107,27 @@ internal fun TicketHero(
     val pager = rememberPagerState(initialPage = if (many) middle else 0) { if (many) 2 * middle else 1 }
     val front = items[pager.settledPage % items.size]
     LaunchedEffect(front) { onShown(front) }
-    ScreenActivityEffect(pager.settledPage, many) { active ->
-        if (!active || !many) return@ScreenActivityEffect
+    // With a remote on it, it stays: OK must open what was looked at.
+    var held by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    ScreenActivityEffect(pager.settledPage, many && !held) { active ->
+        if (!active || !many || held) return@ScreenActivityEffect
         delay(NEXT_AFTER_MS)
         if (!pager.isScrollInProgress) pager.animateScrollToPage(pager.currentPage + 1)
     }
     HorizontalPager(
         state = pager,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().onFocusChanged { held = it.hasFocus },
         contentPadding = PaddingValues(horizontal = maxOf(TicketMargin, (screenWidth - WidestTicket) / 2)),
         pageSpacing = 10.dp,
         beyondViewportPageCount = if (many) 1 else 0,
         key = { if (many) "${items[it % items.size].stableKey()}#$it" else items[0].stableKey() },
     ) { page ->
         val item = items[page % items.size]
-        TitleTicket(item, pictureHeight, inList(item), { onOpen(item) }, { onPlay(item) }, onToggleList?.let { toggle -> { toggle(item) } })
+        // The one the remote goes to comes to the middle.
+        Box(Modifier.onFocusChanged { if (TvMode.on && it.hasFocus && page != pager.targetPage) scope.launch { pager.animateScrollToPage(page) } }) {
+            TitleTicket(item, pictureHeight, inList(item), { onOpen(item) }, { onPlay(item) }, onToggleList?.let { toggle -> { toggle(item) } })
+        }
     }
 }
 

@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.auth.DeviceLinkAuthFailure
 import com.nuvio.app.core.auth.DeviceLinkAuthState
+import com.nuvio.app.tv.rememberTvFirstFocus
+import com.nuvio.app.tv.tvFocus
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_auth_link_cancel
 import nuvio.composeapp.generated.resources.compose_auth_link_code_expired
@@ -60,6 +62,8 @@ internal fun DeviceLinkAuthSection(
                 enabled = enabled,
                 height = height,
                 scale = scale,
+                // The code and a phone are the easy way in with a remote.
+                modifier = Modifier.tvFocus(rememberTvFirstFocus()),
                 onClick = onStart,
             )
         }

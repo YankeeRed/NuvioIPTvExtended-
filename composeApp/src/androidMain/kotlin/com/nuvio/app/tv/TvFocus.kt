@@ -1,0 +1,146 @@
+package com.nuvio.app.tv
+
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+
+/**
+ * Takes the remote to the nearest thing in a direction when the pages can't: Compose doesn't get from a header that
+ * floats over a list into that list, nor out of some text fields. With nothing left to go to, the page scrolls.
+ */
+internal object TvFocus {
+    enum class Way { UP, DOWN, LEFT, RIGHT }
+
+    private class Spot(val node: SemanticsNode, val at: Rect)
+
+    /** True when the remote moved, or the page under it did. */
+    fun move(root: ViewGroup, way: Way): Boolean {
+        val spots = spots(root)
+        val from = spots.firstOrNull { it.focused }
+        if (from == null) return first(root)
+        // Left leads into the menu, and only Left.
+        val upright = way == Way.UP || way == Way.DOWN
+        val others = spots.filter { it !== from && !it.at.holds(from.at) && !(upright && it.inMenu(root) != from.inMenu(root)) }
+        val ahead = others.mapNotNull { spot -> cost(from.at, spot.at, way)?.let { it to spot } }.sortedBy { it.first }
+        return ahead.any { (_, spot) -> spot.take() } || scroll(root, from.at, way)
+    }
+
+    /** The first button of a window that just opened. A text field would bring up the keyboard, so those come last. */
+    fun first(root: ViewGroup): Boolean {
+        val spots = spots(root)
+        if (spots.any { it.node.config.getOrNull(SemanticsProperties.Focused) == true }) return true
+        return spots.sortedWith(compareBy({ it.node.config.contains(SemanticsActions.SetText) }, { it.at.top }, { it.at.left })).any { it.take() }
+    }
+
+    /** Where the remote is, and whether that is in the menu. */
+    class Here(val at: Rect, val inMenu: Boolean)
+
+    fun here(root: ViewGroup): Here? = spots(root).firstOrNull { it.focused }?.let { Here(it.at, it.inMenu(root)) }
+
+    /**
+     * Compose measures to the middle of a whole row, so from a small button at the side it jumps over a wide row of
+     * tabs. Up or down from [from] stops at what it jumped over, as long as that is above or below where it started or ended.
+     */
+    fun stopBetween(root: ViewGroup, from: Here, way: Way) {
+        val spots = spots(root)
+        val to = spots.firstOrNull { it.focused } ?: return
+        if (to.inMenu(root) || from.inMenu) return
+        spots.filter { it !== to && !it.inMenu(root) && between(from.at, it.at, to.at, way) }
+            .sortedBy { cost(from.at, it.at, way) ?: Float.MAX_VALUE }.any { it.take() }
+    }
+
+    fun between(from: Rect, it: Rect, to: Rect, way: Way): Boolean {
+        val (upper, lower) = if (way == Way.DOWN) from to to else to to from
+        fun over(other: Rect) = it.left < other.right && it.right > other.left
+        return it.top >= upper.bottom - 1f && it.bottom <= lower.top + 1f && (over(from) || over(to))
+    }
+
+    /** The page under the remote was replaced by another: to what it was on before, or else the first thing in the same column. */
+    fun intoPage(root: ViewGroup, before: Rect, known: Offset?) {
+        if (known != null && at(root, known.x, known.y)) return
+        val spots = spots(root).filter { !it.inMenu(root) && it.at.left < before.right && it.at.right > before.left }
+        // Something about as wide as what was pressed, rather than the back arrow above it.
+        spots.sortedWith(compareBy({ it.at.width < before.width / 2 }, { it.node.config.contains(SemanticsActions.SetText) }, { it.at.top })).any { it.take() }
+    }
+
+    private val Spot.focused get() = node.config.getOrNull(SemanticsProperties.Focused) == true
+
+    private fun Spot.inMenu(root: ViewGroup) =
+        at.right <= TvRailWidth.value * root.resources.displayMetrics.density && node.config.getOrNull(SemanticsProperties.Role) == Role.Tab
+
+    /** The remote is on a text field. */
+    fun onField(root: ViewGroup): Boolean =
+        root.findFocus()?.onCheckIsTextEditor() == true ||
+            nodes(root).any { (node, _) -> node.config.getOrNull(SemanticsProperties.Focused) == true && node.config.contains(SemanticsActions.SetText) }
+
+    /** What is at the place the remote was at before. */
+    fun at(root: ViewGroup, x: Float, y: Float): Boolean =
+        spots(root).filter { it.at.contains(Offset(x, y)) }.minByOrNull { it.at.width * it.at.height }?.take() == true
+
+    /** How far [to] is from [from] going [way], or null when it isn't that way. Straight ahead beats nearby. */
+    fun cost(from: Rect, to: Rect, way: Way): Float? {
+        val ahead = when (way) {
+            Way.DOWN -> to.center.y - from.center.y
+            Way.UP -> from.center.y - to.center.y
+            Way.RIGHT -> to.center.x - from.center.x
+            Way.LEFT -> from.center.x - to.center.x
+        }
+        val upright = way == Way.UP || way == Way.DOWN
+        val gap = when (way) {
+            Way.DOWN -> to.top - from.bottom
+            Way.UP -> from.top - to.bottom
+            Way.RIGHT -> to.left - from.right
+            Way.LEFT -> from.left - to.right
+        }
+        val reach = if (upright) minOf(from.height, to.height) else minOf(from.width, to.width)
+        // Beside each other isn't above or below each other.
+        if (ahead <= 0f || gap < -reach / 2) return null
+        val aside = if (upright) maxOf(to.left - from.right, from.left - to.right, 0f) else maxOf(to.top - from.bottom, from.top - to.bottom, 0f)
+        return gap.coerceAtLeast(0f) + aside * 2f
+    }
+
+    private fun Spot.take(): Boolean = node.config.getOrNull(SemanticsActions.RequestFocus)?.action?.invoke() == true
+
+    private fun Rect.holds(other: Rect) = left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom
+
+    private fun spots(root: ViewGroup): List<Spot> = nodes(root).mapNotNull { (node, shift) ->
+        // The other pages of the menu are still there, out of sight.
+        if (!node.layoutInfo.isPlaced || !node.config.contains(SemanticsActions.RequestFocus)) return@mapNotNull null
+        val at = node.boundsInRoot.translate(shift)
+        if (at.width < 1f || at.height < 1f) null else Spot(node, at)
+    }
+
+    private fun scroll(root: ViewGroup, from: Rect, way: Way): Boolean {
+        if (way == Way.LEFT || way == Way.RIGHT) return false
+        val step = root.height * 0.4f * if (way == Way.DOWN) 1f else -1f
+        return nodes(root).mapNotNull { (node, shift) ->
+            val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.takeIf { node.layoutInfo.isPlaced } ?: return@mapNotNull null
+            val more = if ((way == Way.DOWN) != range.reverseScrolling) range.value() < range.maxValue() else range.value() > 0f
+            val at = node.boundsInRoot.translate(shift)
+            // Only what the remote is in or over, so the menu at the side doesn't move the page next to it.
+            if (more && at.overlaps(from)) node to at.width * at.height else null
+        }.sortedByDescending { it.second }.any { (node, _) -> node.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, step) == true }
+    }
+
+    private fun nodes(root: ViewGroup): List<Pair<SemanticsNode, Offset>> = buildList {
+        val base = IntArray(2).also(root::getLocationInWindow)
+        fun look(view: View) {
+            if (view.visibility != View.VISIBLE) return
+            if (view is RootForTest) {
+                val at = IntArray(2).also(view::getLocationInWindow)
+                val shift = Offset((at[0] - base[0]).toFloat(), (at[1] - base[1]).toFloat())
+                view.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).forEach { add(it to shift) }
+            }
+            if (view is ViewGroup) for (i in 0 until view.childCount) look(view.getChildAt(i))
+        }
+        look(root)
+    }
+}

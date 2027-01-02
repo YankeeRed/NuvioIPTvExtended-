@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Starts an Android TV emulator, installs the app and uses it with the remote as the steps file says.
+# Steps: key NAME [times] | long NAME | text WORDS | wait SECONDS | shot NAME | see | tap WORDS ON SCREEN | sh COMMAND | do FILE. Pictures go into the log.
+set -u
+apk=$1
+# TV_SETUP: a name for the pictures, the Android version and how the emulator draws.
+read -r name api gpu <<< "${TV_SETUP:-a 34 -gpu swiftshader_indirect}"
+steps=.github/tv-steps-$name.txt
+image="system-images;android-$api;android-tv;x86"
+sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null || exit 1
+export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+echo no | "$sdk/avdmanager" create avd -n tv -k "$image" -d tv_1080p --force || exit 1
+printf 'hw.keyboard=yes\nhw.dPad=yes\nhw.ramSize=3072\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/tv.avd/config.ini"
+adb=$ANDROID_HOME/platform-tools/adb
+# The TV only lets in a key it got while starting, so the key has to be there first.
+mkdir -p "$HOME/.android"; [ -f "$HOME/.android/adbkey" ] || "$adb" keygen "$HOME/.android/adbkey"
+"$adb" start-server
+"$ANDROID_HOME/emulator/emulator" -avd tv -skip-adb-auth -no-window -no-audio -no-boot-anim -no-snapshot $gpu -cores 4 > emulator.log 2>&1 &
+timeout 240 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { "$adb" devices; tail -40 emulator.log; exit 1; }
+"$adb" install -r -g "$apk" || exit 1
+pkg=com.nuvio.livetv.mobile.debug
+python3 -m pip -q install pillow
+"$adb" logcat -c
+"$adb" shell monkey -p $pkg -c android.intent.category.LEANBACK_LAUNCHER 1 || exit 1
+# The tool that reads the screen fails now and then; what it read before would be misleading.
+look() {
+  for _ in 1 2 3; do
+    rm -f ui.xml; "$adb" shell 'rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml' < /dev/null > /dev/null 2>&1
+    "$adb" pull /sdcard/ui.xml ui.xml > /dev/null 2>&1 && return
+  done
+  echo '<none/>' > ui.xml; echo "COULD NOT READ THE SCREEN"
+}
+run_steps() {
+while read -r what rest; do
+  "$adb" get-state > /dev/null 2>&1 || { echo "THE EMULATOR IS GONE"; tail -40 emulator.log; exit 1; }
+  [ -z "${what:-}" ] && continue
+  case $what in
+    \#*) continue ;;
+    key) set -- $rest; for _ in $(seq "${2:-1}"); do "$adb" shell input keyevent "KEYCODE_$1" < /dev/null; sleep 0.4; done ;;
+    # Like key, and says where the remote is after each.
+    trace) for k in $rest; do "$adb" shell input keyevent "KEYCODE_$k" < /dev/null; sleep 0.6; look; echo "$k"; python3 .github/tv-find.py ui.xml --focused; done ;;
+    long) "$adb" shell input keyevent --longpress "KEYCODE_$rest" < /dev/null ;;
+    text) "$adb" shell input text "$rest" < /dev/null ;;
+    spots) look; python3 .github/tv-find.py ui.xml --spots ;;
+    see) look; python3 .github/tv-find.py ui.xml || true ;;
+    tap)
+      # Further down the page? Scroll and look again.
+      for try in 1 2 3 4 5; do
+        look
+        if at=$(python3 .github/tv-find.py ui.xml $rest); then "$adb" shell input tap $at < /dev/null; break; fi
+        [ $try = 5 ] && { echo "NOT ON SCREEN: $rest"; python3 .github/tv-find.py ui.xml || true; break; }
+        "$adb" shell input swipe 1100 850 1100 350 400 < /dev/null; sleep 1
+      done ;;
+    do) run_steps ".github/$rest" ;;
+    wait) sleep "$rest" ;;
+    sh) "$adb" shell "$rest" < /dev/null ;;
+    shot)
+      timeout 60 "$adb" exec-out screencap -p < /dev/null > shot.png
+      python3 -c "from PIL import Image; i=Image.open('shot.png').convert('RGB'); i.resize((1280,720)).save('shot.jpg',quality=72)" || continue
+      echo "PICTURE $name-$rest.jpg"; base64 -w 1000 shot.jpg; echo "PICTURE END" ;;
+  esac
+  echo "did: $what $rest"
+done < "$1"
+}
+# A channel and a film to play, served to the emulator as http://10.0.2.2:8000/.
+which ffmpeg > /dev/null || sudo apt-get -qq install -y ffmpeg > /dev/null
+mkdir -p served
+timeout 150 ffmpeg -nostdin -v error -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=frequency=300 -t 600 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -f mpegts served/one.ts
+cp served/one.ts served/two.ts
+printf '#EXTM3U\n#EXTINF:-1 group-title="Test",Channel One\nhttp://10.0.2.2:8000/one.ts\n#EXTINF:-1 group-title="Test",Channel Two\nhttp://10.0.2.2:8000/two.ts\n' > served/tv.m3u
+(cd served && python3 -m http.server 8000 > /dev/null 2>&1 &)
+run_steps "$steps"
+"$adb" shell pidof $pkg || echo "THE APP IS GONE"
+timeout 30 "$adb" logcat -d -b crash | tail -60
+timeout 20 "$adb" emu kill || true
+exit 0

@@ -1,0 +1,72 @@
+# Live TV: add a playlist, play, change the channel.
+do tv-steps-in.txt
+tap Live TV
+wait 5
+shot 01-livetv
+see
+tap Add a playlist
+wait 4
+shot 02-add
+see
+tap Add M3U playlist
+wait 4
+shot 03-m3u
+see
+trace DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_UP
+key DPAD_CENTER
+wait 2
+shot 03b-keyboard
+key BACK
+wait 1
+trace DPAD_UP DPAD_UP
+tap Name
+wait 1
+text Test
+key BACK
+wait 1
+trace DPAD_DOWN DPAD_DOWN
+tap Playlist URL
+wait 1
+text http://10.0.2.2:8000/tv.m3u
+wait 1
+key BACK
+wait 1
+shot 04-typed
+see
+tap Save
+wait 10
+shot 05-added
+see
+tap Home
+wait 2
+tap Live TV
+wait 5
+shot 06-channels
+see
+tap Test
+wait 2
+tap Channel One
+wait 10
+shot 07-playing
+key DPAD_CENTER
+wait 1
+shot 08-controls
+key DPAD_RIGHT
+wait 1
+shot 09-right
+key BACK
+wait 2
+shot 10-hidden
+key DPAD_UP
+wait 8
+shot 11-channel-up
+key DPAD_CENTER
+wait 1
+key DPAD_DOWN
+key DPAD_RIGHT
+shot 12-buttons
+key BACK
+wait 2
+key BACK
+wait 3
+shot 13-left

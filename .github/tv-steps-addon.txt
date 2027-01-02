@@ -1,0 +1,17 @@
+tap Settings
+wait 3
+tap Media
+wait 2
+tap Content & Discovery
+wait 3
+tap Addons
+wait 3
+tap URL
+wait 1
+text https://v3-cinemeta.strem.io/manifest.json
+wait 1
+key BACK
+tap Install
+wait 6
+tap Home
+wait 15

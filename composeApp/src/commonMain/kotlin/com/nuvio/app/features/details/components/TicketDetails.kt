@@ -65,6 +65,8 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
+import com.nuvio.app.tv.rememberTvFirstFocus
+import com.nuvio.app.tv.tvFocus
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.details_director
 import nuvio.composeapp.generated.resources.details_writer
@@ -113,8 +115,10 @@ internal fun TicketDetailActions(
     fun felt(act: () -> Unit): () -> Unit = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); act() }
     Column(modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val ink = if (playEnabled) colors.onAccent else colors.textMuted
+        val first = rememberTvFirstFocus(playEnabled)
         Row(
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(4.dp)).background(if (playEnabled) colors.accent else colors.surfaceCard)
+                .tvFocus(first.takeIf { playEnabled })
                 .combinedClickable(enabled = playEnabled, role = Role.Button, onLongClick = onPlayLongClick, onClick = onPlayClick)
                 .padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
@@ -123,9 +127,9 @@ internal fun TicketDetailActions(
             TicketTitle(playLabel, 26.sp, Modifier.padding(start = 6.dp, top = 2.dp), color = ink)
         }
         if (actions.isNotEmpty()) Row(Modifier.fillMaxWidth().height(66.dp).partsTicket(actions.map { 1f / actions.size })) {
-            actions.forEach { action ->
+            actions.forEachIndexed { i, action ->
                 Column(
-                    Modifier.weight(1f).fillMaxHeight()
+                    Modifier.weight(1f).fillMaxHeight().tvFocus(first.takeIf { i == 0 && !playEnabled })
                         .combinedClickable(role = Role.Button, onLongClick = action.onLongClick, onClick = felt(action.onClick))
                         .semantics { contentDescription = action.label; selected = action.isActive }
                         .padding(horizontal = 4.dp),
