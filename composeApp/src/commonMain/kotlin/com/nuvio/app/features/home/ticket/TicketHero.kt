@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.HomeTicketColors
 import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.SoftPicture
 import com.nuvio.app.core.ui.TicketFont
 import com.nuvio.app.core.ui.TicketPalette
 import com.nuvio.app.core.ui.TicketShape
@@ -146,9 +147,7 @@ private fun TitleTicket(item: MetaPreview, pictureHeight: Dp, listed: Boolean, o
         },
         // The picture goes on below the line, upside down and out of focus.
         behindStub = {
-            AsyncImage(
-                picture, null, Modifier.fillMaxSize().graphicsLayer { scaleY = -1f }.blur(26.dp), contentScale = ContentScale.Crop, alignment = Alignment.BottomCenter,
-            )
+            SoftPicture(picture, 26.dp, Modifier.fillMaxSize().graphicsLayer { scaleY = -1f }, alignment = Alignment.BottomCenter)
         },
     ) {
         TicketHeroTitle(item.name, colors)

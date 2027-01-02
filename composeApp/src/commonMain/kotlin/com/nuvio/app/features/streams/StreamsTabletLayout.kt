@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.DeviceStrength
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.LocalOnBackdrop
@@ -108,7 +109,7 @@ internal fun TabletStreamsLayout(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = hazeState),
+                .then(if (DeviceStrength.weak) Modifier else Modifier.hazeSource(state = hazeState)),
         ) {
             if (tabletBackdrop != null) {
                 AsyncImage(
@@ -188,11 +189,14 @@ internal fun TabletStreamsLayout(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(24.dp))
-                        .hazeEffect(state = hazeState) {
-                            inputScale = HazeInputScale.Fixed(0.66f)
-                            blurRadius = 56.dp
-                        }
-                        .background(Color.Black.copy(alpha = 0.36f)),
+                        .then(
+                            if (DeviceStrength.weak) Modifier
+                            else Modifier.hazeEffect(state = hazeState) {
+                                inputScale = HazeInputScale.Fixed(0.66f)
+                                blurRadius = 56.dp
+                            },
+                        )
+                        .background(Color.Black.copy(alpha = if (DeviceStrength.weak) 0.72f else 0.36f)),
                 ) {
                     CompositionLocalProvider(LocalOnBackdrop provides true) {
                         Column(

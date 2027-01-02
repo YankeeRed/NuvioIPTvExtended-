@@ -73,6 +73,7 @@ import com.nuvio.app.core.i18n.localizedShortWeekdayName
 import com.nuvio.app.core.ui.PartOfTicket
 import com.nuvio.app.core.ui.PartsTicket
 import com.nuvio.app.core.ui.SlantedShape
+import com.nuvio.app.core.ui.SoftPicture
 import com.nuvio.app.core.ui.TicketPart
 import com.nuvio.app.core.ui.TicketShape
 import com.nuvio.app.core.ui.TicketTitle
@@ -298,7 +299,7 @@ private fun EntryOnDay(item: CalendarItem, open: (CalendarEntry) -> Unit, hold: 
 private fun BoxScope.WidePicture(wide: String?, poster: String?) {
     if (wide != null) AsyncImage(wide, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     else if (poster != null) {
-        AsyncImage(poster, null, Modifier.fillMaxSize().blur(18.dp).alpha(0.5f), contentScale = ContentScale.Crop)
+        SoftPicture(poster, 18.dp, Modifier.fillMaxSize(), alpha = 0.5f)
         AsyncImage(poster, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
 }

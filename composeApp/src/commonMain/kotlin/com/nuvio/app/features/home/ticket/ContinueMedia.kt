@@ -28,6 +28,7 @@ import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.SoftPicture
 import com.nuvio.app.core.ui.nuvio
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
@@ -75,7 +76,7 @@ internal fun ContinueMediaTicket(item: ContinueMedia) {
         TicketFrame(
             width = ContinueTicketWidth, height = 124.dp, stubWidth = 86.dp, onClick = item.open, onLongClick = { asking = true },
             stub = {
-                AsyncImage(item.picture, null, Modifier.fillMaxSize().blur(22.dp), alignment = Alignment.CenterEnd, contentScale = ContentScale.Crop)
+                SoftPicture(item.picture, 22.dp, Modifier.fillMaxSize(), alignment = Alignment.CenterEnd)
                 Box(Modifier.fillMaxSize().background(colors.surfaceCard.copy(alpha = 0.82f)))
                 Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     StubLine(kind, colors.textPrimary.copy(alpha = 0.85f))
@@ -86,7 +87,7 @@ internal fun ContinueMediaTicket(item: ContinueMedia) {
             Box(Modifier.fillMaxSize().background(colors.surface))
             if (item.podcast) {
                 // The cover is square, so it stands whole in front of itself.
-                AsyncImage(item.picture, null, Modifier.fillMaxSize().blur(18.dp), contentScale = ContentScale.Crop, alpha = 0.6f)
+                SoftPicture(item.picture, 18.dp, Modifier.fillMaxSize(), alpha = 0.6f)
                 AsyncImage(item.picture, item.title, Modifier.align(Alignment.Center).fillMaxHeight().padding(bottom = 5.dp), contentScale = ContentScale.Fit)
             } else AsyncImage(item.picture, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (item.durationMs > 0L) {

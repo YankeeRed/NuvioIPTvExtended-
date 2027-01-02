@@ -407,6 +407,8 @@ internal fun MainTabsDestination(
                             .fillMaxSize()
                             .then(when {
                                 MediaPages.hostedInline -> Modifier.clearAndSetSemantics {}
+                                // On a TV nothing looks through to the page.
+                                TvMode.on -> Modifier
                                 isTabletLayout || navBarStyleSetting != NavBarStyle.CLASSIC -> Modifier.hazeSource(state = navBarHazeState)
                                 else -> Modifier
                             })
