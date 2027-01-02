@@ -246,6 +246,11 @@ internal fun findBestForcedSubtitleTrackIndex(
     return -1
 }
 
+/** Known to be in a language that is none of [targets]. Without any, nothing is. */
+internal fun isOtherSubtitleLanguage(track: SubtitleTrack, targets: List<String>): Boolean =
+    targets.isNotEmpty() && subtitleLanguageKey(track.language) != SubtitleUnknownLanguageKey &&
+        targets.none { subtitleTrackMatchesLanguage(track, it) }
+
 internal fun subtitleTrackMatchesLanguage(track: SubtitleTrack, target: String): Boolean {
     return SubtitleLanguageMatching.trackMatchesLanguage(
         name = track.label,

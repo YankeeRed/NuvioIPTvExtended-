@@ -64,6 +64,40 @@ class PlayerSubtitleRestoreTest {
     }
 
     @Test
+    fun aSubtitleInAnotherLanguageThatThePlayerPutOnByItselfMakesWayForThePreferredOne() {
+        val runtime = runtime()
+        val controller = RecordingController()
+        runtime.playerController = controller
+        runtime.addonSubtitles = emptyList()
+        runtime.hasScannedTextTracksOnce = true
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(isLoading = false)
+        runtime.refreshTracks()
+        assertTrue(runtime.preferredSubtitleSelectionApplied)
+        assertTrue(controller.subtitleSelections.isEmpty())
+
+        controller.tracks = listOf("zh", "zh").mapIndexed { i, language ->
+            SubtitleTrack(index = i, id = "$i", label = language, language = language, isSelected = i == 1)
+        }
+        runtime.refreshTracks()
+        assertEquals(listOf(-1), controller.subtitleSelections)
+        assertEquals(-1, runtime.selectedSubtitleIndex)
+
+        controller.subtitleSelections.clear()
+        controller.tracks = listOf("en", "zh", "zh").mapIndexed { i, language ->
+            SubtitleTrack(index = i, id = "$i", label = language, language = language, isSelected = i == 2)
+        }
+        runtime.refreshTracks()
+        assertEquals(listOf(-1, 0), controller.subtitleSelections)
+        assertEquals(0, runtime.selectedSubtitleIndex)
+
+        // Picked by hand, it stays.
+        runtime.isUserExplicitSubtitleSelection = true
+        runtime.refreshTracks()
+        assertEquals(listOf(-1, 0), controller.subtitleSelections)
+        assertEquals(2, runtime.selectedSubtitleIndex)
+    }
+
+    @Test
     fun nextEpisodeSelectsCurrentSubtitleWithoutStoredManualSelection() {
         val runtime = runtime()
         val controller = advanceToEpisodeTwo(runtime)
@@ -272,6 +306,7 @@ class PlayerSubtitleRestoreTest {
     private class RecordingController : PlayerEngineController {
         val subtitleUrls = mutableListOf<String>()
         val subtitleSelections = mutableListOf<Int>()
+        var tracks = emptyList<SubtitleTrack>()
 
         override fun setSubtitleUri(url: String) {
             subtitleUrls += url
@@ -282,7 +317,7 @@ class PlayerSubtitleRestoreTest {
         }
 
         override fun getAudioTracks() = emptyList<AudioTrack>()
-        override fun getSubtitleTracks() = emptyList<SubtitleTrack>()
+        override fun getSubtitleTracks() = tracks
         override fun play() = Unit
         override fun pause() = Unit
         override fun seekTo(positionMs: Long) = Unit

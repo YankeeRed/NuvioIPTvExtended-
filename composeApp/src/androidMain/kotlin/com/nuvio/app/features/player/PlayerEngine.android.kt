@@ -2643,11 +2643,20 @@ private class NuvioLibmpvView(
             val subtitles = currentExternalSubtitles
             if (subtitles.isEmpty()) return@executeMpv
             executeSlowMpv {
-                for ((index, subtitle) in subtitles.withIndex()) {
+                for (subtitle in subtitles) {
                     // Closed, or on to another file in the meantime.
                     if (released.get() || attempt != startupAttemptId.get()) break
-                    val flag = if (index == 0) "auto" else "cached"
-                    mpv.command("sub-add", subtitle.url.toMpvSource(), flag, subtitle.name ?: subtitle.language, subtitle.language)
+                    // Only into the list: which one is shown is not decided here. "cached" would switch to each of them, and
+                    // the last one stayed on, whatever its language.
+                    val source = subtitle.url.toMpvSource()
+                    val shown = mpv.getPropertyString("sid")
+                    mpv.command("sub-add", source, "auto", subtitle.name ?: subtitle.language, subtitle.language)
+                    val now = mpv.getPropertyString("sid")
+                    if (shown != null && now != shown) {
+                        val added = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
+                            .lastOrNull { it.nodeString("type") == "sub" && it.nodeString("external-filename") == source }?.nodeInt("id")
+                        if (added != null && now?.toIntOrNull() == added) mpv.setPropertyString("sid", shown)
+                    }
                 }
             }
         }

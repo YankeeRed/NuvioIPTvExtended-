@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **Subtitles start in your language.** A new episode no longer starts with Chinese or another language when your preferred language is English.
+  - Sources that bring their own subtitles had each of them switched on in turn, so the last one stayed. They are now only added to the list. If the player still puts one on in a language you didn't choose, the app picks again by your settings. One you pick by hand stays. With "Use Forced Subtitles" on and English audio, only subtitles for signs and foreign lines show, or none.
 - **Smoother on TV boxes and smaller phones.** Moving around with the remote reacts faster, rows scroll lighter, and the newer pages open quicker after an update. Nothing was removed.
   - Every press of an arrow measured everything on the page several times; now it only looks up what the remote is on. On a TV box, and on a phone with less than 4 GB of memory, pictures appear at once instead of fading in and the out-of-focus pictures behind tickets are a tiny copy instead of a live blur. Phones with more memory look the same as before. The list Android prepares in advance after installing now has the new Home, details, Live TV, Library, Music and TV pages.
 - **Every title is in your library once.** A show or movie you added from different places, such as an anime list, AIOStreams and Nuvio, is now one entry with one watch history. What you watched under either of them counts, it is once in Continue Watching, and removing it removes it everywhere.
