@@ -8,7 +8,7 @@ read -r name api gpu <<< "${TV_SETUP:-a 34 -gpu swiftshader_indirect}"
 steps=.github/tv-steps-$name.txt
 [ -n "${TV_ONLY:-}" ] && [[ "$TV_ONLY" != *"$name"* ]] && exit 0
 # How smooth it is, and the update, take an app built as a release, so they have their own runs.
-[[ "$name" == [fghi] ]] && [ -z "${TV_ONLY:-}" ] && exit 0
+[[ "$name" == [fghik] ]] && [ -z "${TV_ONLY:-}" ] && exit 0
 image="system-images;android-$api;android-tv;x86"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
@@ -99,6 +99,9 @@ while read -r what rest; do
       for round in 1 2 3 4 5 6; do
         "$adb" shell "p=\$(pidof $pkg); a=\$(cut -d' ' -f14,15 /proc/\$p/task/\$p/stat); for k in $there $back; do input keyevent \$k; sleep 0.3; done; sleep 1; b=\$(cut -d' ' -f14,15 /proc/\$p/task/\$p/stat); set -- \$a \$b; echo WORKED $part \$((\$3+\$4-\$1-\$2))" < /dev/null
       done ;;
+    # idle NAME: how many frames are drawn and how much work is done in six seconds without a button.
+    idle) "$adb" shell dumpsys gfxinfo $pkg reset < /dev/null > /dev/null
+      echo "IDLE $rest $("$adb" shell "p=\$(pidof $pkg); w() { cut -d' ' -f14,15 \$1 | tr ' ' '+'; }; a=\$((\$(w /proc/\$p/task/\$p/stat))); b=\$((\$(w /proc/\$p/stat))); sleep 6; echo main \$((\$(w /proc/\$p/task/\$p/stat)-a)) all \$((\$(w /proc/\$p/stat)-b))" < /dev/null | tr -d '\r') $("$adb" shell dumpsys gfxinfo $pkg < /dev/null | grep "Total frames rendered" | head -n 1)" ;;
     # cold HOW: as if opened for the first time today, three times over: how long it takes to open, and the work of the
     # start and of the first walk down Home, in hundredths of a second over all of the app's threads and its main one.
     cold) "$adb" shell cmd package compile -m $rest -f $pkg < /dev/null > /dev/null

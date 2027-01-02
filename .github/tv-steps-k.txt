@@ -1,0 +1,37 @@
+# What the main thread is busy with on the main pages once the app is prepared, and what goes on while nothing is pressed.
+do tv-steps-in.txt
+do tv-steps-addon.txt
+compile speed-profile
+wait 30
+idle home-top
+key DPAD_RIGHT 2
+work home-down DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+prof home-down DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+key DPAD_DOWN 3
+idle home-rows
+work home-row DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
+prof home-row DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
+key DPAD_CENTER
+wait 10
+idle title
+work title DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+prof title DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+key BACK
+wait 4
+tap Settings
+wait 4
+idle settings
+work settings DPAD_DOWN DPAD_DOWN DPAD_DOWN
+prof settings DPAD_DOWN DPAD_DOWN DPAD_DOWN
+tap Live TV
+wait 4
+idle livetv
+tap Sports
+wait 8
+idle sports
+work sports DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+prof sports DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
+tap Home
+wait 4
+idle home-again
+work home-again DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN
