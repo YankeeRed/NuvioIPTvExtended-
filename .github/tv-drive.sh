@@ -54,6 +54,7 @@ while read -r what rest; do
         [ $try = 5 ] && { echo "NOT ON SCREEN: $rest"; python3 .github/tv-find.py ui.xml || true; break; }
         "$adb" shell input swipe 1100 850 1100 350 400 < /dev/null; sleep 1
       done ;;
+    roam) ADB="$adb" python3 .github/tv-roam.py $rest < /dev/null ;;
     do) run_steps ".github/$rest" ;;
     wait) sleep "$rest" ;;
     sh) "$adb" shell "$rest" < /dev/null ;;

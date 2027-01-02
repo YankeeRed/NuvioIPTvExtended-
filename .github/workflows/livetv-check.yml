@@ -202,11 +202,11 @@ jobs:
     needs: tv-app
     if: ${{ !cancelled() && inputs.tv && needs.tv-app.result != 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        setup: ["a 31 -gpu swiftshader_indirect -feature -Vulkan", "b 31 -gpu swiftshader_indirect -feature -Vulkan", "c 31 -gpu guest"]
+        setup: ["a 31 -gpu swiftshader_indirect -feature -Vulkan", "b 31 -gpu swiftshader_indirect -feature -Vulkan", "c 31 -gpu guest", "d 31 -gpu swiftshader_indirect -feature -Vulkan", "e 31 -gpu swiftshader_indirect -feature -Vulkan"]
     env:
       TV_SETUP: ${{ matrix.setup }}
     steps:

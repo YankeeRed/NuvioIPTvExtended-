@@ -25,6 +25,8 @@ too. Typing in the box uses the box instead and leaves this file alone.
 - Fixed: the Sports settings button closed the app in English and French, and so did the Sports list in Profiles & Sync › Choices for each setting. Please open both.
 
 ## Other
+- **The remote's frame is checked on every page.** Panels over a Live TV channel and the menu over a poster now keep the remote inside until you close them, and the empty space around the player's panels is no longer a stop.
+  - An automatic test wanders through the pages with the remote and compares the frame with what the remote is really on.
 - **A first page for new installs.** Starfish now starts with a choice: "Restore my backup", "I'm new here", and on a TV also "Copy from my phone". Devices you already use don't get it.
   - After it comes Settings › System › Set up the app: account, add-ons, TorBox, Gemini, tracking, YouTube, music accounts, Live TV and backup, each with a check mark once it is connected. You can open that page any time. Restore takes the newest backup on your server, or a file.
 - **Your sign-ins are in the backup.** YouTube, YouTube Music, Spotify, Trakt, Simkl, AniList, MDBList, Last.fm, Google Drive and your own music servers come back with a restore. Only with a backup password: turn on "Include sign-ins, API keys, Live TV and VPN" in Settings › System › Backup.

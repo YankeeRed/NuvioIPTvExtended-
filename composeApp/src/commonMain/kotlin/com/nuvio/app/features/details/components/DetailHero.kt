@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.tv.tvNoStop
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -200,6 +201,7 @@ fun DetailHero(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .tvNoStop()
                             .clickable(
                                 enabled = heroTrailerReady,
                                 interactionSource = remember { MutableInteractionSource() },

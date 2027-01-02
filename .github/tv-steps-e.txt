@@ -1,0 +1,51 @@
+# The frame on every page, second half: Settings with its pages, Music, Free-Tube and a menu over a poster.
+do tv-steps-in.txt
+tap Settings
+wait 3
+tap Media
+wait 2
+roam settings-media 20
+roam settings-media-deep 30 18
+key BACK 3
+tap Settings
+wait 2
+tap System
+wait 2
+roam settings-system 30 18
+key BACK 3
+tap Settings
+wait 2
+tap Look
+wait 2
+roam settings-look 30 18
+key BACK 3
+tap Settings
+wait 2
+tap Media
+wait 2
+tap Free-Tube
+wait 3
+tap Watch
+wait 2
+shot 01-free-tube-settings
+see
+tap Open Free-Tube
+wait 12
+shot 02-free-tube
+roam freetube 20
+roam freetube-deep 20 15
+key BACK 4
+wait 2
+tap Settings
+wait 2
+tap Media
+wait 2
+tap Music
+wait 3
+tap Play music
+wait 3
+tap Open Music
+wait 12
+roam music 22
+roam music-deep 30 18
+shot 03-end

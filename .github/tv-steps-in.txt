@@ -1,7 +1,7 @@
 # In: no account, one profile.
 wait 20
 shot s0-first-page
-trace DPAD_DOWN DPAD_DOWN DPAD_CENTER
+tap new here
 wait 3
 shot s1-sign-in
 tap Set up with my phone

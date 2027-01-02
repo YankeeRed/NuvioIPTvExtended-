@@ -1,0 +1,36 @@
+# The frame on every page, first half: wherever the remote goes, the frame has to be there.
+do tv-steps-in.txt
+do tv-steps-addon.txt
+roam home 25
+roam home-deep 45 15
+key BACK 4
+wait 2
+tap Search
+wait 2
+roam search 20
+tap Library
+wait 2
+roam library 18
+tap Live TV
+wait 2
+roam livetv 16
+tap Sports
+wait 4
+roam sports 35 10
+key BACK 3
+wait 2
+tap Calendar
+wait 2
+roam calendar 16
+key BACK 2
+tap Recordings
+wait 2
+roam recordings 14
+key BACK 2
+tap Downloads
+wait 2
+roam downloads 12
+key BACK 2
+tap Tidepool
+wait 2
+roam tidepool 14
