@@ -1,42 +1,74 @@
 # What a finger drags or holds, done with the remote, and pages the other walks leave out.
 do tv-steps-in.txt
 do tv-steps-addon.txt
+tap Home
+wait 2
 tap Settings
 wait 3
 tap Look
 wait 2
-see
-tap Home Layout
-wait 3
-shot 01-home-layout
-carry eorder
-shot 02-home-layout-moved
-key BACK
-wait 2
-tap Look
-wait 2
 tap Menu & Features
 wait 3
+shot 01-menu
 carry eorder
-shot 03-menu-moved
-key BACK
+shot 02-menu-moved
+tap Home
 wait 2
+tap Settings
+wait 3
 tap Look
 wait 2
+tap Layout
+wait 3
+tap Home Layout
+wait 3
+shot 03-home
+carry eorder
+shot 04-home-moved
+tap Home
+wait 2
+tap Settings
+wait 3
+tap Look
+wait 2
+tap Layout
+wait 3
 tap Detail Page
 wait 3
 carry eorder
-shot 04-detail-moved
-key BACK
+shot 05-detail-moved
+tap Home
 wait 2
+tap Settings
+wait 3
 tap Look
 wait 2
+tap Layout
+wait 3
 tap Poster Card Style
 wait 3
-shot 05-posters
+shot 06-posters
 roam posters 18
-key BACK 2
+tap Home
 wait 2
+tap Settings
+wait 3
+tap System
+wait 2
+tap Advanced
+wait 3
+see
+tap Clear cache
+wait 2
+see
+trace DPAD_DOWN DPAD_RIGHT
+shot 07-clear-cache
+tap Clear and close
+wait 4
+sh monkey -p PKG -c android.intent.category.LEANBACK_LAUNCHER 1
+wait 25
+see
+shot 08-after-clearing
 # A title held with OK, and its stars.
 tap Home
 wait 4
@@ -44,7 +76,7 @@ key DPAD_RIGHT 2
 key DPAD_DOWN 3
 long DPAD_CENTER
 wait 3
-shot 06-held
+shot 09-held
 see
 key BACK
 wait 2
@@ -52,10 +84,3 @@ key DPAD_CENTER
 wait 9
 spots
 trace DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
-tap Rate
-wait 3
-shot 07-stars
-trace DPAD_DOWN DPAD_RIGHT DPAD_RIGHT
-shot 08-stars-moved
-key BACK 3
-wait 2
