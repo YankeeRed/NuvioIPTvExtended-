@@ -72,7 +72,8 @@ trace DPAD_RIGHT DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_DOWN DPAD_UP
 shot 12-music-down
 tap Search
 wait 4
-tap Search
+tap Search songs
+wait 2
 text numb
 key ENTER
 wait 10
